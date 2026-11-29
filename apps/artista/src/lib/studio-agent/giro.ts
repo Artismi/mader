@@ -573,6 +573,15 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
   return v
 }
 
+/** gli occhi delle tavole sulla città: una fotografia dall'alto giudicata come una tavola (lo stesso sguardo, le stesse parti) */
+export async function giudicaCitta(url: string, parola = 'città') {
+  const st = await loadOrCreate(), { look } = await import('./mind/studio'), { emptySheet, fullLayer } = await import('./hands/sheet')
+  const im = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url })
+  const W = 800, H = Math.round(800 * im.height / im.width), cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d')!.drawImage(im, 0, 0, W, H)
+  let sh = emptySheet(W, H, '#ebe6dc'); sh = { ...sh, layers: [fullLayer(sh, 'citta', 'tavola', cv)] }
+  const L = look(st, sh, { word: parola, register: 'poetico', targets: {}, tools: [], why: '' } as never)
+  return { voto: +L.score.toFixed(4), parti: Object.fromEntries(Object.entries(L.parts).map(([k, v]) => [k, +(+v).toFixed(3)])) }
+}
 /** i gesti per terra resi in questo giro (gesti/<id>.jpg) */
 const gestiDaSalvare: { id: string; url: string }[] = []
 export function gestiNuovi() { return gestiDaSalvare.splice(0) }
