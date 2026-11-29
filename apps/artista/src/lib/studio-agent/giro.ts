@@ -518,6 +518,53 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
       v.push({ fase: 'bottega', chi: c.chi, tipo: 'tessuto', testo: `Il fondale di «${Tt.quartieri.find(x => x.id === c.q)?.nome ?? ''}» l'ho tessuto con ${t.come}, nei colori dell'area.` })
     }
   } catch (e) { o.log(`tessuti saltati: ${e instanceof Error ? e.message : e}`) }
+  // i gesti per terra, con gli strumenti veri: quello che gli abitanti fanno al suolo (e gli affreschi delle parole che
+  // contano oggi) si compone come una tavola, con gli stessi strumenti e la stessa scelta dei parametri (quaderno: si
+  // provano più regolazioni e si tiene quella che l'occhio giudica meglio). L'immagine va nel sito (gesti/) e la città la
+  // posa per terra nella forma che quel gesto ha preso.
+  try {
+    const { scegli, applicaDove } = await import('./mind/quaderno'), { look } = await import('./mind/studio'), { TOOLS } = await import('./hands/tools'), { emptySheet, flatten } = await import('./hands/sheet')
+    const r = rng(st.day * 131 + S.citta.giorno), K = S.citta.costruito!, gc = S.citta.giorno
+    type Cz = { id: string; tipo: string; chi: string; giorno: number; nome?: string; q?: number; pos?: { x: number; y: number }; dati?: Record<string, unknown>; stato: string; storia: unknown[] }
+    const cs = K.costruzioni as unknown as Cz[]
+    // gli affreschi: le due parole più pesanti oggi, se nessuno le ha dipinte da dieci giorni, le dipinge chi le pensa di più
+    const KP = (K as unknown as { parole?: Record<string, { x: number; y: number; vett?: number[]; chi?: string }> }).parole ?? {}
+    for (const [w, q] of Object.entries(KP).sort((a, b) => (b[1].vett ?? []).reduce((x, y) => x + y, 0) - (a[1].vett ?? []).reduce((x, y) => x + y, 0)).slice(0, 6)) {
+      if (cs.some(c => (c.dati as { affresco?: string })?.affresco === w && gc - c.giorno < 10)) continue
+      if (cs.filter(c => c.giorno === gc && (c.dati as { affresco?: string })?.affresco).length >= 2) break
+      const chi = q.chi ?? 'redattore'
+      cs.push({ id: `affresco${gc}.${w}`, tipo: 'intervento', chi, giorno: gc, nome: 'suolo', pos: { x: q.x, y: q.y }, dati: { tipo: 'suolo', affresco: w, parola: w, strumento: pick2(r, ['universo', 'pattern', 'materia', 'flusso', 'geometria', 'semina']), verbo: 'affresca', gesto: `Ho affrescato «${w}» per terra, grande, dove la si pensa.` }, stato: 'in piedi', storia: [{ giorno: gc, chi, cosa: `affresco di «${w}»` }] })
+    }
+    const senza = cs.filter(c => c.tipo === 'intervento' && c.nome === 'suolo' && c.stato !== 'tolto' && !(c.dati as { immagine?: string })?.immagine)
+    const da = [...senza.filter(c => (c.dati as { affresco?: string })?.affresco), ...senza.filter(c => c.giorno === gc && !(c.dati as { affresco?: string })?.affresco), ...senza.filter(c => c.giorno !== gc && !(c.dati as { affresco?: string })?.affresco).reverse()].slice(0, 16)
+    // quale strumento vero per ogni gesto: quello che ha in mano, poi uno che lo rifinisce (come in una tavola)
+    const CREA: Record<string, string[]> = { materia: ['materia', 'acqua', 'colata'], pattern: ['pattern', 'ripeti'], albero: ['semina', 'traccia'], semina: ['semina'], cristallo: ['geometria', 'mosaico'], universo: ['universo'], fotocosmo: ['fotocosmo', 'universo'], shader: ['shader'], traccia: ['traccia', 'flusso'], luce: ['luce', 'luce3d'], grana: ['grana', 'materia'], taglia: ['taglia', 'geometria'], togli: ['togli', 'geometria'], schiaccia: ['schiaccia', 'materia'], scrivi: ['scrivi', 'tipografia'], flusso: ['flusso'], geometria: ['geometria'] }
+    const RIFINISCE = ['ornato', 'retino', 'duotono', 'caleido', 'sfasa', 'grana', 'dither', 'deforma', 'ombra']
+    for (const c of da) {
+      const d = c.dati ?? {}, aff = !!d.affresco, strum = String(d.strumento ?? '').replace(/^motivo:.*/, 'pattern'), parola = String(d.parola ?? 'città')
+      const col = (S.citta.sale?.[String(c.q ?? 0)]?.suolo?.colori ?? [d.colore ?? '#ebe6dc', '#121212', '#e3361b']) as string[]
+      const tone = { id: 't', label: '', bg: aff ? col[0] : '#ebe6dc', ink: col[1] ?? '#121212', acc: String(d.colore ?? col[2] ?? '#e3361b'), dark: false }
+      const ctx = { r, tone, intention: { word: parola, register: 'poetico', targets: {}, tools: [], why: '' }, mood: st.mood, say: () => parola, shaders: st.shaders, quality: 0.6, tipoOk: true } as unknown as import('./hands/tools').ToolCtx
+      // come una tavola: un fondo tessuto da un generatore vero (spesso uno di quelli tenuti in officina), poi alcuni passi
+      // scelti tra i suoi strumenti, le rifiniture, l'ornato e la parola; ogni passo resta solo se l'occhio lo giudica meglio
+      const { tessi } = await import('./mind/officinaCitta'), { ricetteTenute } = await import('./mind/ricette'), { fullLayer } = await import('./hands/sheet')
+      const lato = 640, base = await tessi(st, r, ctx, ricetteTenute(), lato)
+      let sh = { ...emptySheet(lato, lato, tone.bg) }; sh = { ...sh, layers: [fullLayer(sh, 'fondo' + c.id, 'tessuto', base.canvas)] }
+      const fatti: string[] = [base.come]
+      const pool = [...(CREA[strum] ?? ['materia', 'pattern', 'semina', 'geometria']), ...RIFINISCE, 'ornato', 'ornato', ...(aff ? ['tipografia', 'tipografia', 'scrivi'] : ['tipografia'])]
+      let cur = look(st, sh, ctx.intention).score
+      for (let k = 0; k < (aff ? 6 : 4); k++) {
+        const t = TOOLS.find(x => x.id === pick2(r, pool)); if (!t) continue
+        try { if (!t.available(sh, ctx)) continue } catch { continue }
+        try { const L = look(st, sh, ctx.intention), sc = scegli(st, t, sh, ctx, L.f, r, 6), nuovo = await Promise.race([applicaDove(t, sh, sc.p, ctx, sc.dove), new Promise<never>((_, no) => setTimeout(() => no(new Error('lento')), 9000))]), v2 = look(st, nuovo, ctx.intention).score
+          if (v2 >= cur - 0.01 || (aff && t.id === 'tipografia' && !fatti.includes('tipografia'))) { sh = nuovo; cur = v2; fatti.push(t.id) } } catch { /* il prossimo */ }
+      }
+      const id = `g${c.id.replace(/[^\w]/g, '')}`
+      gestiDaSalvare.push({ id, url: flatten(sh).toDataURL('image/jpeg', 0.82) })
+      Object.assign(d, { immagine: id, come: fatti.join(' › ') }); c.dati = d
+      if (aff) v.push({ fase: 'bottega', chi: c.chi, tipo: 'affresco', testo: `Ho affrescato «${parola}» per terra con ${fatti.join(', ')}.` })
+    }
+  } catch (e) { o.log(`gesti per terra saltati: ${e instanceof Error ? e.message : e}`) }
   compatta(S.citta)
   S.diarioCitta = [...(S.diarioCitta ?? []), { giorno: st.day, quando: new Date().toISOString(), cittaGiorno: S.citta.giorno, verbale: v }].slice(-60)
   S.territorio = { quartieri: Tt.quartieri, piazza: Tt.piazza, insiemi: Tt.insiemi.map(i => ({ id: i.abitante.id, nome: i.abitante.nome, tipo: i.abitante.tipo, casa: i.casa, raggio: i.raggio, n: i.n })), punti: Tt.punti.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.q]), fili: (() => { const per = new Map<number, [number, number, number][]>(); for (const f of Tt.fili) { for (const k of [f[0], f[1]]) { const l = per.get(k) ?? []; l.push(f); per.set(k, l) } } const tieni = new Set<string>(); for (const l of per.values()) for (const f of l.sort((x, y) => y[2] - x[2]).slice(0, 4)) tieni.add(f[0] + '|' + f[1]); return Tt.fili.filter(f => tieni.has(f[0] + '|' + f[1])).map(f => [f[0], f[1], +f[2].toFixed(3)]) })() }
@@ -526,6 +573,10 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
   return v
 }
 
+/** i gesti per terra resi in questo giro (gesti/<id>.jpg) */
+const gestiDaSalvare: { id: string; url: string }[] = []
+export function gestiNuovi() { return gestiDaSalvare.splice(0) }
+const pick2 = <T,>(r: () => number, l: T[]) => l[Math.floor(r() * l.length)]
 /** i tessuti fatti in questo giro, da scrivere nel sito (tessuti/<id>.jpg) */
 const tessutiDaSalvare: { id: string; url: string }[] = []
 export function tessutiNuovi() { return tessutiDaSalvare.splice(0) }

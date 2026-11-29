@@ -279,6 +279,8 @@ const ornato: Tool = {
     sistema: pick(c.r, ['quadrato', 'mezzosalto', 'mattone', 'diamante', 'triangolo', 'squame', 'ogiva', 'spolvero', 'fregio']),
     op: pick(c.r, ['nessuna', 'ribalta', 'gira']), passo: range(c.r, 0.12, 0.3), scala: range(c.r, 0.55, 0.95),
     traliccio: chance(c.r, 0.35), colore: pick(c.r, colori(c)), alpha: range(c.r, 0.6, 1), sostituisci: chance(c.r, 0.3),
+    // il fregio: dove sta (sempre a filo dei margini) e con quale dei sette gruppi si ripete
+    posto: pick(c.r, ['testa', 'piede', 'testa+piede', 'sinistra', 'destra', 'ai lati', 'cornice', 'fascia']), gruppo: pick(c.r, ['p111', 'p1m1', 'pm11', 'p112', 'p1a1', 'pma2', 'pmm2']), filetti: chance(c.r, 0.65), alto: range(c.r, 0.05, 0.11),
   }),
   apply: async (s, p, c) => {
     const T = tempoDi(c)
@@ -303,8 +305,35 @@ const ornato: Tool = {
     g.globalAlpha = p.alpha as number
     const nx = Math.ceil(s.W / P) + 2, ny = Math.ceil(s.H / P) + 2
     if (sis === 'fregio') {
-      const n = Math.ceil(s.W / P) + 1
-      for (let i = 0; i < n; i++) { cella(i * P, P * 0.6, i, 0); cella(i * P + P / 2, s.H - P * 0.6, i, 1) }
+      // il fregio come una fascia vera: corre da un margine all'altro (le celle si contano perché finisca a filo), ha uno
+      // dei sette gruppi del fregio (traslazione, specchi, mezzo giro, glissoriflessione) e i suoi filetti. Il posto lo
+      // sceglie chi impagina: in testa, al piede, ai lati, tutt'attorno come cornice, o una fascia alla sezione aurea.
+      const M = Math.min(s.W, s.H) * 0.06, h = Math.min(s.W, s.H) * ((p.alto as number) ?? 0.07), gr = (p.gruppo as string) ?? 'p111', posto = (p.posto as string) ?? 'testa+piede'
+      let nC = 0
+      const fascia = (x0: number, y0: number, L: number, vert: boolean) => {
+        const n = Math.max(2, Math.round(L / (h * 1.1))), passo = L / n
+        g.save(); g.translate(x0, y0); if (vert) g.rotate(Math.PI / 2)
+        for (let i = 0; i < n; i++) {
+          const f = finestra(T.crescita, nC++, totCelle, 0.3); if (f <= 0) continue
+          const pari = i % 2 === 0, met = gr === 'p1m1' || gr === 'pmm2'
+          const disegna = (sx: number, sy: number, rot: number, cy: number, hh: number) => { g.save(); g.translate(i * passo + passo / 2, cy); g.rotate(rot + Math.sin(T.fase * 6.283 + i * 0.7) * 0.04 * T.a); g.scale(sx * f, sy * f); const k2 = Math.min(passo * 0.92, hh / asp) ; g.drawImage(l.canvas, -k2 / 2, -(k2 * asp) / 2, k2, k2 * asp); g.restore() }
+          let sx = 1, sy = 1, rot = 0
+          if (gr === 'pm11' || gr === 'pma2' || gr === 'pmm2') sx = pari ? 1 : -1
+          if (gr === 'p112') rot = pari ? 0 : Math.PI
+          if (gr === 'p1a1' || gr === 'pma2') sy = pari ? 1 : -1
+          if (met) { disegna(sx, 1, rot, h * 0.25, h * 0.46); disegna(sx, -1, rot, h * 0.75, h * 0.46) } else disegna(sx, sy, rot, h / 2, h * 0.9)
+        }
+        if (p.traliccio) { g.globalAlpha = 0.35; g.strokeStyle = p.colore as string; g.lineWidth = 1; for (let i = 1; i < n; i++) { g.beginPath(); g.moveTo(i * passo, 0); g.lineTo(i * passo, h); g.stroke() } g.globalAlpha = p.alpha as number }
+        if (p.filetti) { g.fillStyle = p.colore as string; const t = Math.max(1, h * 0.04); g.fillRect(0, -t * 2.5, L, t); g.fillRect(0, h + t * 1.5, L, t) }
+        g.restore()
+      }
+      const lw = s.W - M * 2, lh = s.H - M * 2, auree = s.H * 0.618 - h / 2
+      if (posto === 'testa' || posto === 'testa+piede') fascia(M, M, lw, false)
+      if (posto === 'piede' || posto === 'testa+piede') fascia(M, s.H - M - h, lw, false)
+      if (posto === 'sinistra' || posto === 'ai lati') fascia(M + h, M, lh, true)
+      if (posto === 'destra' || posto === 'ai lati') fascia(s.W - M, M, lh, true)
+      if (posto === 'cornice') { fascia(M + h, M, lw - h * 2, false); fascia(M + h, s.H - M - h, lw - h * 2, false); fascia(M + h, M, lh, true); fascia(s.W - M, M, lh, true) }
+      if (posto === 'fascia') fascia(M, auree, lw, false)
     } else {
       let a = 7
       const rnd = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296)
