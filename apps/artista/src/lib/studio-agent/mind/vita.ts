@@ -495,7 +495,8 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       }
       const ogg = b.ogg && oggettiIn(V, b.luogo, h, gs, v).includes(b.ogg) ? b.ogg : sceglie(V, a, v, b.luogo, h, gs, r, b.perche === 'lavora')
       if (!qui.has(b.luogo)) qui.set(b.luogo, []); qui.get(b.luogo)!.push({ a, ogg, b })
-      const L = luogoDi(V, b.luogo)!, prima = v.oggi!.at(-1)
+      if (!luogoDi(V, b.luogo)) b.luogo = 'piazza' // un luogo che non c'è più (il territorio è cambiato): si va in piazza
+      const L = luogoDi(V, b.luogo) ?? V.luoghi[0], prima = v.oggi!.at(-1)
       if (prima && prima.luogo !== b.luogo) { const k = [prima.luogo, b.luogo].sort().join('>'); V.vie[k] = (V.vie[k] ?? 0) + 1 } // il cammino consuma la strada
       v.oggi!.push({ h, luogo: b.luogo, x: L.x, y: L.y, fa: ogg ? OGG[ogg].fa : b.perche })
       if (ogg) usa(V, a, v, ogg, prima?.luogo === b.luogo && prima.fa === OGG[ogg].fa)
