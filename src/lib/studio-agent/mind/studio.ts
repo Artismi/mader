@@ -6,6 +6,7 @@
  * (ricottura simulata: all'inizio accetta anche peggioramenti, poi si fa
  * esigente). La temperatura scende man mano che l'opera si assesta.
  */
+import { M, attiva, segna } from './palestra'
 import type { AgentState, Features, Gesture, Intention, ToolSense } from '../core/types'
 import { weighted, type Rnd } from '../core/rng'
 import { flatten, rettangoloVuoto, type Sheet } from '../hands/sheet'
@@ -57,7 +58,7 @@ export function look(st: AgentState, s: Sheet, intention: Intention): Look {
   // la materia (il suo gusto, che impara): bordi, tinte, poco vuoto. Prima mancava: l'interesse premiava solo novità e progresso
   const materia = gusto(st, f) * Math.min(1.5, st.voices.materia ?? 1)
   // la materia non è più un premio: spingeva verso tavole affollate (bordi, tinte, poco vuoto), il contrario delle tavole migliori
-  const base = 0.25 * fit + 0.12 * crit + 0.14 * won + 0.12 * prog + 0.37 * struct
+  const base = M(st, 'occhio.intenzione') * fit + M(st, 'occhio.criteri') * crit + M(st, 'occhio.wundt') * won + M(st, 'occhio.progresso') * prog + M(st, 'occhio.struttura') * struct // i pesi li tara la palestra sulle risposte del pubblico
   // difetti che chiunque vedrebbe (vuota, illeggibile, pattern a caso…): pesano quanto la voce "pubblico"
   const read = readability(s)
   const fl = flawsOf(f, read, fit, s.layers.map(l => l.kind))
@@ -119,7 +120,9 @@ export async function runStudio(
   const gestures: Gesture[] = []
   const effects: StudioResult['effects'] = []
   const genome: StudioResult['genome'] = []
-  const T0 = st.temperature
+  attiva(st)
+  const T0 = st.temperature * M(st, 'studio.temperatura'), TOL = M(st, 'studio.tolleranza'), BASTA = M(st, 'studio.basta')
+  steps = Math.max(2, Math.round(steps * M(st, 'studio.passi')))
   for (let i = 0; i < steps; i++) {
     const T = T0 * (1 - i / steps) + 0.1
     // con la regia lo studio lavora la materia, non aggiunge cose a caso
@@ -139,7 +142,8 @@ export async function runStudio(
     const ms = performance.now() - t0
     const nl = look(st, next, intention)
     const delta = nl.score - cur.score
-    let keep = delta >= 0 || r() < Math.exp(delta / (0.04 * T))
+    if (tool.id === 'fotocosmo') segna(st, 'fotocosmo', delta) // la palestra: quanto ha migliorato la tavola il fotografo, con queste manopole
+    let keep = delta >= 0 || r() < Math.exp(delta / (TOL * T))
     // la direzione: un gesto che la tradisce non si tiene, anche se allo sguardo piace
     const tradito = keep && dir ? tradisce(dir, sheet, next, genome.map(x => x.tool), tool.id, nl.f.vuoto ?? 0.5) : null
     if (tradito) keep = false
@@ -150,8 +154,9 @@ export async function runStudio(
     if (keep) { genome.push({ tool: tool.id, params: encode(params, sheet) }); sheet = next; cur = nl }
     onStep?.(sheet, g, cur)
     // l'opera si assesta: la temperatura cala più in fretta se l'interesse è alto
-    if (cur.score > 0.75 && i > steps / 2) break
+    if (cur.score > BASTA && i > steps / 2) break
   }
+  segna(st, 'studio', cur.score)
   return { sheet, gestures, last: cur, effects, genome }
 }
 

@@ -178,7 +178,9 @@ export async function perIlSito() {
   const tono = TONES.find(t => t.id === F?.tone) ?? TONES[1]
   const R = getRetorica(st)
   const quando = (e: Ep) => e.instagram?.quando ?? byId.get(e.schede[0])?.createdAt ?? null
+  const { quadroPalestra } = await import('./mind/palestra')
   return {
+    palestra: quadroPalestra(st), // come migliora da solo: le manopole e la storia delle prove
     nome: st.name, giorno: st.day, profilo: getProfilo(st) ?? null,
     umore: st.mood, temperatura: st.temperature, giri: (S.attesa as { giri?: number } | undefined)?.giri ?? 0,
     toni: [...new Set(((S as { toniRecenti?: string[] }).toniRecenti ?? []).slice(-4))].map(id => TONES.find(t => t.id === id)).filter(Boolean).map(t => ({ bg: t!.bg, ink: t!.ink, acc: t!.acc, scuro: t!.dark })),
@@ -565,6 +567,18 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
       if (aff) v.push({ fase: 'bottega', chi: c.chi, tipo: 'affresco', testo: `Ho affrescato «${parola}» per terra con ${fatti.join(', ')}.` })
     }
   } catch (e) { o.log(`gesti per terra saltati: ${e instanceof Error ? e.message : e}`) }
+  // la palestra: chiude le prove sul campo mature, ne apre di nuove, prova l'officina al banco, ritara l'occhio sul pubblico
+  try {
+    const { allena } = await import('./mind/palestra'), { scriviGeneratore } = await import('./mind/officina')
+    const rP = rng(st.day * 977 + (S.citta?.giorno ?? 0)), perW = new Map(works.map(w => [w.id, w]))
+    const pubblico = getAgenda(st).pubblicati.filter(p => p.forma !== 'reel' && p.voto !== undefined && ore(p.quando) >= 8).map(p => {
+      const ps = p.works.map(id => (perW.get(id) as Work | undefined)?.parti).filter(Boolean) as Record<string, number>[]
+      if (!ps.length) return null
+      const parts: Record<string, number> = {}; for (const q of ps) for (const [k, x] of Object.entries(q)) parts[k] = (parts[k] ?? 0) + x / ps.length
+      return { parts, voto: p.voto! } }).filter(Boolean) as { parts: Record<string, number>; voto: number }[]
+    const banco = { officina: (val: (k: string) => number, seme: number) => { const g = scriviGeneratore(st, rng(seme), 'prova', { complessita: 0.4, densita: 0.3 }, seme % 2 ? 'tartaruga' : 'campo', val, true), NP = Math.round(val('officina.popolazione')), NE = Math.round(val('officina.elite')), NG = Math.round(val('officina.generazioni')); return g.punteggio - 0.0004 * (NP + NG * Math.max(1, NP - NE)) } }
+    for (const n of await allena(st, rP, banco, pubblico)) { o.log('palestra: ' + n); v.push({ fase: 'bottega', chi: 'redattore', tipo: 'palestra', testo: n } as never) }
+  } catch (e) { o.log(`palestra saltata: ${e instanceof Error ? e.message : e}`) }
   compatta(S.citta)
   S.diarioCitta = [...(S.diarioCitta ?? []), { giorno: st.day, quando: new Date().toISOString(), cittaGiorno: S.citta.giorno, verbale: v }].slice(-60)
   S.territorio = { quartieri: Tt.quartieri, piazza: Tt.piazza, insiemi: Tt.insiemi.map(i => ({ id: i.abitante.id, nome: i.abitante.nome, tipo: i.abitante.tipo, casa: i.casa, raggio: i.raggio, n: i.n })), punti: Tt.punti.map(p => [p.id, Math.round(p.x), Math.round(p.y), p.q]), fili: (() => { const per = new Map<number, [number, number, number][]>(); for (const f of Tt.fili) { for (const k of [f[0], f[1]]) { const l = per.get(k) ?? []; l.push(f); per.set(k, l) } } const tieni = new Set<string>(); for (const l of per.values()) for (const f of l.sort((x, y) => y[2] - x[2]).slice(0, 4)) tieni.add(f[0] + '|' + f[1]); return Tt.fili.filter(f => tieni.has(f[0] + '|' + f[1])).map(f => [f[0], f[1], +f[2].toFixed(3)]) })() }

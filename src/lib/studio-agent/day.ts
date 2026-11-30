@@ -47,6 +47,7 @@ import { grounded, verdict, wireAttacks } from './mind/argue'
 import { DEFAULT_SITES, chooseName, newQuestion, rewritePoetics } from './mind/poetics'
 import { inscription, reflection, title as makeTitle, workText, type VoiceCtx } from './voice/writer'
 import { ensureVetrina, predict, publish } from './mind/vetrina'
+import { M as Mpal, segna as segnaPal } from './mind/palestra'
 import { applicaEsercizio, autocritica, ensureScuola, esitoSferzata, evolviFirma, getScuola, redazione, registraStudio, sferzata } from './mind/scuola'
 import { loadGeneri } from './voice/lingua'
 import { schedeDaPalinsesto, type Palinsesto } from './mind/redazione'
@@ -704,7 +705,7 @@ async function tavola(
     readings: readings.map(x => ({ title: x.title, url: x.url, source: x.source })),
     gestures, visual: vis,
     debate: { args, accepted: [...acc], verdict: kept ? 'tiene' : 'butta', verbale: verb },
-    interest: intr, progress, novelty: nov, kept, image: '', tavola: n, ragione,
+    interest: intr, progress, novelty: nov, kept, image: '', tavola: n, ragione, parti: res.last.parts,
   }
   const saved = await T.saveWork(work, final.toDataURL('image/png'))
   hooks.onWork?.(saved)
@@ -927,7 +928,8 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   const forte = forte0
   // la domanda si legge sulla prima ripresa, la conclusione sulla penultima: le loro tavole devono restare abbastanza
   const lett2 = lettura.slice()
-  let ev = evolviCoreografia(scena, brano, forte, info.map(x => x.rel), Math.floor(r() * 1e9), M.memoria, M.rel, lett2)
+  const knR = (k: string) => Mpal(st0, k)
+  let ev = evolviCoreografia(scena, brano, forte, info.map(x => x.rel), Math.floor(r() * 1e9), M.memoria, M.rel, lett2, knR)
   // più tentativi: altre due versioni (altra partitura, altra costruzione); di ognuna dieci provini, giudicati dal suo occhio:
   // la materia di ogni fotogramma, quanto cambia da un momento all'altro, quante volte torna la stessa tavola. Si gira la migliore.
   {
@@ -954,7 +956,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     const versioni = [{ scena, ev, ...(await giudica(scena, ev)) }]
     for (let k = 1; k < 3; k++) {
       const sc = smonta(fogli, r)
-      const e = evolviCoreografia(sc, brano, forte, info.map(x => x.rel), Math.floor(r() * 1e9), M.memoria, M.rel, sc.parole.map(legge))
+      const e = evolviCoreografia(sc, brano, forte, info.map(x => x.rel), Math.floor(r() * 1e9), M.memoria, M.rel, sc.parole.map(legge), knR)
       versioni.push({ scena: sc, ev: e, ...(await giudica(sc, e)) })
     }
     // l'occhio di Copibolo dà il voto; il giudice (se sa qualcosa, e non in un reel su cinque) aggiunge la sua voce, pesata per quanto sa
@@ -968,6 +970,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     const occhio0 = vv.indexOf(Math.max(...vv)), scelta = voti.indexOf(Math.max(...voti))
     log(G ? `Giudice: ${G.n.toFixed(0)} reel misurati, fiducia ${(c * 100).toFixed(0)}%${libero ? ', questa volta sto fuori (esplorazione)' : scelta !== occhio0 ? ', ha spostato la scelta' : ', d\'accordo con l\'occhio'}.` : 'Giudice: non ha ancora dati, sceglie l\'occhio.')
     const meglio = versioni[scelta]
+    segnaPal(st0, 'reel', Math.max(...vv)) // la palestra: quanto bene è riuscito il montaggio con queste manopole
     ;(st0 as AgentState & { ultimoReelTratti?: Tratti; ultimoReelDurata?: number }).ultimoReelTratti = meglio.tratti ?? undefined
     ;(st0 as AgentState & { ultimoReelDurata?: number }).ultimoReelDurata = brano.durata
     scena = meglio.scena; ev = meglio.ev

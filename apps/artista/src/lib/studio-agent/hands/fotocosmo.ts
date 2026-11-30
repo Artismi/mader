@@ -7,6 +7,7 @@
  */
 import { fullLayer, newCanvas, withLayer, type Sheet } from './sheet'
 import type { Tool } from './tools'
+import { Mg } from '../mind/palestra'
 
 export type Foto = { n: number; nome: string; mappa: HTMLCanvasElement; disco: HTMLCanvasElement; sistema?: HTMLCanvasElement; mare: boolean; T: number }
 const rullino: Foto[] = []
@@ -39,7 +40,7 @@ export async function fotografa(n: number, attesa = 45000): Promise<Foto | null>
       const u = (x + 0.5) / N * 2 - 1, q = (y + 0.5) / N * 2 - 1, r2 = u * u + q * q; if (r2 > 1) continue
       const zz = Math.sqrt(1 - r2), lat = Math.asin(-q), lon = Math.atan2(u, zz)
       const i = Math.floor(((lon + Math.PI) / (2 * Math.PI)) * W) % W, j = Math.min(H - 1, Math.floor(((Math.PI / 2 - lat) / Math.PI) * H)), s = (j * W + i) * 4
-      const ill = Math.max(0.08, 0.2 + 0.8 * (u * lx + q * ly + 0.3 * zz)), o = (y * N + x) * 4
+      const amb = Mg('fotocosmo.luce'), ill = Math.max(0.08, amb + (1 - amb) * (u * lx + q * ly + 0.3 * zz)), o = (y * N + x) * 4
       im.data[o] = px[s] * ill; im.data[o + 1] = px[s + 1] * ill; im.data[o + 2] = px[s + 2] * ill; im.data[o + 3] = 255
     }
     g.putImageData(im, 0, 0)
@@ -63,11 +64,11 @@ export const fotoCosmo: Tool = {
   pushes: { superfici: 0.3, complessita: 0.15, rumore: 0.1 },
   available: () => rullino.length > 0,
   propose: (_s, c) => {
-    const f = rullino[Math.floor(c.r() * rullino.length)], x0 = c.r(), intero = x0 < 0.3, sistema = !!f.sistema && x0 >= 0.3 && x0 < 0.45
+    const f = rullino[Math.floor(c.r() * rullino.length)], x0 = c.r(), pI = Mg('fotocosmo.intero'), pS = Mg('fotocosmo.sistema'), intero = x0 < pI, sistema = !!f.sistema && x0 >= pI && x0 < pI + pS
     // il dettaglio: una finestra dove c'è più varietà (si prova qualche posto e si tiene quello col contrasto maggiore)
-    const W = f.mappa.width, H = f.mappa.height, g = f.mappa.getContext('2d')!, lato = Math.round(Math.min(W, H) * (0.25 + c.r() * 0.35))
+    const W = f.mappa.width, H = f.mappa.height, g = f.mappa.getContext('2d')!, lato = Math.round(Math.min(W, H) * Math.min(0.9, Mg('fotocosmo.lato') + c.r() * Mg('fotocosmo.ampiezza')))
     let meglio = [0, 0], vmax = -1
-    for (let k = 0; k < 12; k++) {
+    for (let k = 0, nk = Math.round(Mg('fotocosmo.cerca')); k < nk; k++) {
       const x = Math.floor(c.r() * (W - lato)), y = Math.floor(H * 0.15 + c.r() * (H * 0.7 - lato)), d = g.getImageData(x, Math.max(0, y), lato, lato).data
       let m = 0, m2 = 0, n = 0; for (let i = 0; i < d.length; i += 16) { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; m += l; m2 += l * l; n++ }
       const v = m2 / n - (m / n) ** 2; if (v > vmax) { vmax = v; meglio = [x, Math.max(0, y)] }

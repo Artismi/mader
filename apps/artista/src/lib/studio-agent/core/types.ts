@@ -114,6 +114,8 @@ export interface Work {
   ragione?: 'prima' | 'serie' | 'ritenta'
   /** se fa parte di un episodio: quale, e in che posizione */
   episodio?: { id: string; n: number; i: number; N: number; ruolo: string; titolo: string }
+  /** le voci dello sguardo sulla tavola finita (per tarare l'occhio sulle risposte del pubblico) */
+  parti?: Record<string, number>
 }
 
 export type Mood = 'curioso' | 'annoiato' | 'inquieto' | 'giocoso' | 'cupo' | 'calmo'

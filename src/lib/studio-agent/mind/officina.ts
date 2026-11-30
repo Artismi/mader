@@ -17,6 +17,7 @@
  * Guarda con occhio critico: niente rumore, una forma che regge, densità sensata,
  * diverso da ciò che ha già (novità), vicino a quello che il concetto chiede.
  */
+import { M } from './palestra'
 import type { AgentState, Features } from '../core/types'
 import { pick, range, type Rnd } from '../core/rng'
 import { measure, rasterize, featureDistance } from '../eyes/measure'
@@ -222,8 +223,9 @@ function critica(f: Features, vuole: Features, archivio: Features[]): { score: n
 const guarda = (cv: HTMLCanvasElement) => measure(rasterize(cv, 64))
 
 /** scrive e fa evolvere un generatore per un concetto; restituisce il migliore, con la sua critica */
-export function scriviGeneratore(st: AgentState, r: Rnd, concetto: string, vuole: Features, tipo?: 'tartaruga' | 'campo'): Generatore {
-  const O = ensureOfficina(st)
+export function scriviGeneratore(st: AgentState, r: Rnd, concetto: string, vuole: Features, tipo?: 'tartaruga' | 'campo', kn?: (k: string) => number, soloProva = false): Generatore {
+  const O = ensureOfficina(st), K = (k: string) => (kn ? kn(k) : M(st, k))
+  const NP = Math.round(K('officina.popolazione')), NG = Math.round(K('officina.generazioni')), NE = Math.max(2, Math.min(NP - 1, Math.round(K('officina.elite')))), PX = K('officina.incrocio')
   const t = tipo ?? (r() < 0.6 ? 'tartaruga' : 'campo')
   const lib = Object.keys(O.libreria)
   const arch = O.gen.filter(g => g.tipo === t).map(g => g.f)
@@ -236,15 +238,15 @@ export function scriviGeneratore(st: AgentState, r: Rnd, concetto: string, vuole
     const lungo = t === 'tartaruga' ? sizeT(p as TNode[]) : sizeE(p as ENode)
     return { p, f, s: c.score - Math.max(0, lungo - 30) * 0.004, g: c.giudizio }
   }
-  let pop: Ind[] = Array.from({ length: 10 }, () => val(t === 'tartaruga' ? rndT(r, lib, 2) : rndE(r, 4)))
-  for (let gen = 0; gen < 4; gen++) {
+  let pop: Ind[] = Array.from({ length: NP }, () => val(t === 'tartaruga' ? rndT(r, lib, 2) : rndE(r, 4)))
+  for (let gen = 0; gen < NG; gen++) {
     pop.sort((a, b) => b.s - a.s)
-    const elite = pop.slice(0, 4)
+    const elite = pop.slice(0, NE)
     const figli: Ind[] = []
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < NP - NE; i++) {
       const a = pick(r, elite), b = pick(r, elite)
       const p = t === 'tartaruga'
-        ? mutaT(r() < 0.4 ? incrociaT(a.p as TNode[], b.p as TNode[], r) : (a.p as TNode[]), r, lib)
+        ? mutaT(r() < PX ? incrociaT(a.p as TNode[], b.p as TNode[], r) : (a.p as TNode[]), r, lib)
         : mutaE(r() < 0.3 ? ([pick(r, ['add', 'mul', 'max', 'min'] as EOp2[]), a.p as ENode, b.p as ENode] as ENode) : (a.p as ENode), r)
       figli.push(val(p))
     }
@@ -259,6 +261,7 @@ export function scriviGeneratore(st: AgentState, r: Rnd, concetto: string, vuole
     testo: t === 'tartaruga' ? testoT(best.p as TNode[]) : `f(x, y) = ${testoE(best.p as ENode)}`,
     nato: st.day, concetto, critica: best.g, punteggio: +best.s.toFixed(3), usi: 0, f: best.f,
   }
+  if (soloProva) return gen // la palestra prova l'officina: il generatore non entra nella collezione
   // il tetto dei generatori non cancella quelli che un segno dell'atlante usa ancora (prima si cancellavano: due segni su tre restavano orfani, vuoti)
   {
     const usati = new Set(Object.values((st as AgentState & { atlante?: { concetti?: Record<string, { motivo?: { forma?: string; gen?: string } }> } }).atlante?.concetti ?? {}).map(c => c.motivo?.forma === 'codice' ? c.motivo.gen : undefined).filter(Boolean) as string[])

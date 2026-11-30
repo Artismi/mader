@@ -851,16 +851,17 @@ function misura(c: Coreografia, scena: Scena, br: Brano, rp: Ripresa[], memoria:
   return v
 }
 
-export function evolviCoreografia(scena: Scena, br: Brano, forte: number, rels: (string | undefined)[], seme: number, memoria: Coreografia[] = [], pesiRel?: Record<string, Partial<Record<Accoppiamento, number>>>, lettura: number[] = []) {
+export function evolviCoreografia(scena: Scena, br: Brano, forte: number, rels: (string | undefined)[], seme: number, memoria: Coreografia[] = [], pesiRel?: Record<string, Partial<Record<Accoppiamento, number>>>, lettura: number[] = [], kn?: (k: string) => number) {
   const r = rng(seme)
-  let pop = Array.from({ length: 24 }, () => (memoria.length && r() < 0.3 ? mutaC(uno(r, memoria), r) : coreografiaACaso(r, pesiRel)))
+  const K = (k: string, d: number) => { const v = kn?.(k); return v === undefined || !isFinite(v) ? d : v }, NP = Math.round(K('reel.popolazione', 24)), NG = Math.round(K('reel.generazioni', 12)), NE = Math.max(2, Math.min(NP - 2, Math.round(K('reel.elite', 6)))), PM = K('reel.memoria', 0.3) // le manopole della palestra
+  let pop = Array.from({ length: NP }, () => (memoria.length && r() < PM ? mutaC(uno(r, memoria), r) : coreografiaACaso(r, pesiRel)))
   const valuta = (c: Coreografia) => ({ c, f: misura(c, scena, br, riprese(c, br, scena.tavole, forte, rels, lettura), memoria) })
   let es = pop.map(valuta)
-  for (let g = 0; g < 12; g++) {
+  for (let g = 0; g < NG; g++) {
     es.sort((a, b) => b.f - a.f)
-    const elite = es.slice(0, 6).map(x => x.c)
-    pop = [...elite]; while (pop.length < 24) pop.push(mutaC(uno(r, elite), r))
-    es = [...es.slice(0, 6), ...pop.slice(6).map(valuta)]
+    const elite = es.slice(0, NE).map(x => x.c)
+    pop = [...elite]; while (pop.length < NP) pop.push(mutaC(uno(r, elite), r))
+    es = [...es.slice(0, NE), ...pop.slice(NE).map(valuta)]
   }
   es.sort((a, b) => b.f - a.f)
   return { coreografia: es[0].c, voto: es[0].f, riprese: riprese(es[0].c, br, scena.tavole, forte, rels, lettura) }
