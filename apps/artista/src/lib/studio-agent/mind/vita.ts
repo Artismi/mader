@@ -9,6 +9,7 @@
 
 import { vestitoDi, type Citta, type Abitante, type Battuta, type Cella } from './citta'
 import { radice, type Territorio } from './territorio'
+import { conversa, dopo, type Conversazione } from './conversa'
 
 export type Bisogno = 'fame' | 'sonno' | 'cura' | 'compagnia' | 'svago' | 'rabbia' | 'paura' | 'ispirazione' | 'materiali'
 const BISOGNI: Bisogno[] = ['fame', 'sonno', 'cura', 'compagnia', 'svago', 'rabbia', 'paura', 'ispirazione', 'materiali']
@@ -68,7 +69,7 @@ export type VitaAb = {
   fatte: Partial<Record<string, number>> // quante volte ha usato ogni oggetto: la ripetizione fa il mestiere
 }
 export type TracciaSpazio = { id: string; tipo: Traccia; luogo: string; x: number; y: number; chi: string[]; dal: number; ultimo: number; volte: number; int?: Interesse; colore?: string; parola?: string; nome?: string }
-export type Vita = { popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[] }
+export type Vita = { conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[] }
 
 const su = (x: string) => x.replace(/^il /, 'sul ').replace(/^lo /, 'sullo ').replace(/^la /, 'sulla ').replace(/^l'/, "sull'").replace(/^i /, 'sui ').replace(/^gli /, 'sugli ').replace(/^le /, 'sulle ')
 const IN: Record<string, string> = { 'la piazza': 'in piazza', 'la biblioteca': 'in biblioteca', 'la bottega': 'in bottega', "l'officina": 'in officina', "l'archivio": 'in archivio', "l'assemblea": "all'assemblea", 'il guardaroba': 'in guardaroba' }
@@ -257,7 +258,7 @@ function gesto(V: Vita, C: Citta, T: Territorio, a: Abitante, L: Luogo, h: numbe
 const NOMI_M = ['Antonio', 'Giovanni', 'Salvatore', 'Efisio', 'Gavino', 'Bachisio', 'Mario', 'Nino', 'Tore', 'Piero', 'Lino', 'Aldo', 'Ettore', 'Gino', 'Renzo', 'Ugo', 'Dario', 'Elio', 'Sandro', 'Bruno', 'Ivo', 'Marco', 'Tito', 'Oreste']
 const NOMI_F = ['Maria', 'Giovanna', 'Anna', 'Rosaria', 'Tina', 'Lella', 'Pina', 'Bonaria', 'Grazia', 'Ada', 'Iris', 'Nora', 'Elsa', 'Luce', 'Marta', 'Rosa', 'Vera', 'Bice', 'Zita', 'Olga', 'Irene', 'Lia', 'Teresa', 'Dora']
 const SOPRANNOMI = ['il Rosso', 'Mezzalingua', 'Zampa', 'il Muto', 'Tredici', 'Gattone', 'Lampo', 'la Gazza', 'Matita', 'Pennino', 'Retino', 'Fumo', 'Spago', 'Colla', 'Bussola', 'Lente', 'Inchiostro', 'Cometa', 'Ruggine', 'Vetro']
-export function popola(V: Vita, C: Citta, T: Territorio, r: () => number, quanti = 100) {
+export function popola(V: Vita, C: Citta, T: Territorio, r: () => number, quanti = 200) {
   V.popolo ??= []
   const manca = quanti - C.abitanti.length - V.popolo.length; if (manca <= 0) return
   for (let i = 0; i < manca; i++) {
@@ -478,7 +479,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
   const gestiQui = new Map<string, number>()
   const piani = new Map(C.abitanti.map(a => [a.id, pianifica(V, C, a, r)]))
   for (const a of C.abitanti) V.ab[a.id].oggi = []
-  V.atti = []; V.gesti = []
+  V.atti = []; V.gesti = []; let oggiConv = 0; const temiOggi: Record<string, number> = {}
   for (let h = 0; h < 24; h++) {
     const qui = new Map<string, { a: Abitante; ogg?: string; b: Blocco }[]>() // chi c'è, dove, quest'ora
     for (const a of C.abitanti) {
@@ -549,6 +550,27 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         }
       }
     }
+    // le conversazioni: chi si trova nello stesso posto (non in casa, di giorno) a volte parla davvero, in due, tre o quattro.
+    // Più facile dove ci sono panchine e banconi, e per chi ha voglia di compagnia; ogni conversazione ha turni, un tema, un esito
+    if (h >= 8 && h <= 23) for (const [luogo, gente] of qui) {
+      if (gente.length < 2 || luogo.startsWith('casa:') || oggiConv >= 160) continue
+      const occupati = new Set<string>()
+      for (let gi = 0; gi < Math.min(3, Math.floor(gente.length / 3) + 1); gi++) {
+      const chiacchiera = gente.some(x => x.ogg && OGG[x.ogg].int === 'chiacchiere'), voglia = gente.reduce((a2, x) => a2 + V.ab[x.a.id].bisogni.compagnia, 0) / gente.length
+      if (r() > (chiacchiera ? 0.8 : 0.4) * (0.5 + voglia)) continue
+      const L = luogoDi(V, luogo)!, gruppo = gente.filter(x => !occupati.has(x.a.id)).sort(() => r() - 0.5).slice(0, 2 + (r() < 0.35 ? 1 : 0) + (r() < 0.12 ? 1 : 0)).map(x => x.a)
+      const tav = T.punti.filter(p => L.q === undefined || p.q === L.q).slice(-40).map(p => p.titolo).filter(Boolean)
+      const KP = (C as Citta & { costruito?: { parole?: Record<string, { vicini?: string[] }> } }).costruito?.parole ?? {}
+      const cv = conversa({ gente: gruppo, luogo: L, h, giorno: V.giorno, r, argomenti: id => V.ab[id].argomenti, saperi: id => V.ab[id].saperi, ricordi: id => V.ab[id].diario,
+        rel: (a2, b2) => relDi(V.ab[a2], b2), vicine: w => KP[w]?.vicini ?? Object.entries(KP).find(([k]) => k.startsWith(w.slice(0, 5)))?.[1].vicini ?? [], tavole: tav, fuori: V.fuori ?? [], gesti: (V.gesti ?? []).map(g => ({ chi: g.chi, testo: g.testo })), detti: temiOggi,
+        tavoleCon: w => T.punti.filter(p => p.titolo && p.titolo.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 1)))).slice(-12).map(p => p.titolo!), progetti: id => V.ab[id].progetti, nome: nomeDi })
+      if (!cv) continue
+      for (const id of cv.chi) occupati.add(id)
+      oggiConv++; dopo(cv, id => V.ab[id].argomenti, (a2, b2) => relDi(V.ab[a2], b2))
+      ;(V.conversazioni ??= []).push(cv)
+      for (const id of cv.chi) nota(V.ab[id], V.giorno, `ho parlato di ${cv.tema} con ${cv.chi.filter(x => x !== id).map(nomeDi).join(' e ')}: ${cv.esito}`, 'conversazione', 0.3, cv.chi.find(x => x !== id), luogo)
+      if (cv.esito !== 'un accordo' && r() < 0.25) verbale.push({ fase: faseDi(L), chi: cv.chi[0], a: cv.chi[1], tipo: 'conversazione', testo: cv.turni.map(t => `${nomeDi(t.chi)}: ${t.testo}`).join(' — ') })
+    } }
     // i passi dei progetti: fatti se all'ora giusta erano nel posto giusto (e, per gli appuntamenti, se è venuto anche l'altro)
     for (const a of C.abitanti) for (const p of V.ab[a.id].progetti.filter(p => p.stato === 'in corso')) {
       const s = p.passi.find(x => !x.fatto); if (!s || h !== s.h + 1 || s.oggi !== V.giorno) continue
@@ -566,6 +588,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     const v = V.ab[a.id]; for (const [w, x] of Object.entries(v.argomenti)) { v.argomenti[w] = x * 0.85; if (Math.abs(v.argomenti[w]) < 0.05) { delete v.argomenti[w]; continue } const k = radice(w); if (k && x > 0.6) a.interessi[k] = Math.min(1.5, (a.interessi[k] ?? 0) * 0.9 + x * 0.15) } }
   consolida(V, C, parla, r)
   V.cronaca.push(...detti.slice(0, 6).map(t => ({ g: C.giorno, testo: t }))); V.cronaca = V.cronaca.slice(-60)
+  V.conversazioni = (V.conversazioni ?? []).slice(-300)
   return detti
   } finally { C.abitanti = veri }
 }
@@ -662,6 +685,7 @@ export function vitaPerIlSito(C: Citta & { vita?: Vita }) {
   const V = C.vita; if (!V) return null
   return {
     popolo: (V.popolo ?? []).map(a => ({ id: a.id, nome: a.nome, tipo: a.tipo, carica: a.carica, carattere: a.carattere, vesti: a.vesti, fem: a.fem, casa: a.casa })),
+    conversazioni: (V.conversazioni ?? []).filter(c => c.g >= (V.giorno ?? 0) - 1).slice(-160),
     luoghi: V.luoghi, tracce: V.tracce, gesti: (V.gesti ?? []).map(g => ({ chi: g.chi, testo: g.testo, luogo: g.luogo })), vie: Object.entries(V.vie).filter(([, n]) => n >= 1).map(([k, n]) => [...k.split('>'), +n.toFixed(1)]), cronaca: V.cronaca.slice(-20),
     ab: Object.fromEntries(Object.entries(V.ab).map(([id, v]) => [id, {
       bisogni: Object.fromEntries(Object.entries(v.bisogni).map(([k, x]) => [k, +x.toFixed(2)])), saperi: Object.fromEntries(Object.entries(v.saperi ?? {}).sort((x, y) => y[1] - x[1]).map(([k, x]) => [k, +x.toFixed(2)])), interessi: Object.keys(v.interessi).map(k => INTERESSI[k as Interesse]),
