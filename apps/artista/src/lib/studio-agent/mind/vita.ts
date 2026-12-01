@@ -9,7 +9,9 @@
 
 import { vestitoDi, type Citta, type Abitante, type Battuta, type Cella } from './citta'
 import { radice, type Territorio } from './territorio'
-import { conversa, dopo, type Conversazione } from './conversa'
+import { conversa, dopo, type Conversazione, type Spunto } from './conversa'
+import { nasce, rifletti as ripensa, guarda, type Mente } from './mente'
+import { STOP } from '../reader/tokenize'
 
 export type Bisogno = 'fame' | 'sonno' | 'cura' | 'compagnia' | 'svago' | 'rabbia' | 'paura' | 'ispirazione' | 'materiali'
 const BISOGNI: Bisogno[] = ['fame', 'sonno', 'cura', 'compagnia', 'svago', 'rabbia', 'paura', 'ispirazione', 'materiali']
@@ -67,6 +69,7 @@ export type VitaAb = {
   letti?: string[] // i motivi di cui ha letto e che non ha ancora provato a fare
   costruiti?: string[] // i motivi che ha in mano (costruiti in officina)
   fatte: Partial<Record<string, number>> // quante volte ha usato ogni oggetto: la ripetizione fa il mestiere
+  mente?: Mente // le credenze e il modo di ragionare (mente.ts): cresce con quello che vede, sente e pensa
 }
 export type TracciaSpazio = { id: string; tipo: Traccia; luogo: string; x: number; y: number; chi: string[]; dal: number; ultimo: number; volte: number; int?: Interesse; colore?: string; parola?: string; nome?: string }
 export type Vita = { conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[] }
@@ -258,6 +261,17 @@ function gesto(V: Vita, C: Citta, T: Territorio, a: Abitante, L: Luogo, h: numbe
 const NOMI_M = ['Antonio', 'Giovanni', 'Salvatore', 'Efisio', 'Gavino', 'Bachisio', 'Mario', 'Nino', 'Tore', 'Piero', 'Lino', 'Aldo', 'Ettore', 'Gino', 'Renzo', 'Ugo', 'Dario', 'Elio', 'Sandro', 'Bruno', 'Ivo', 'Marco', 'Tito', 'Oreste']
 const NOMI_F = ['Maria', 'Giovanna', 'Anna', 'Rosaria', 'Tina', 'Lella', 'Pina', 'Bonaria', 'Grazia', 'Ada', 'Iris', 'Nora', 'Elsa', 'Luce', 'Marta', 'Rosa', 'Vera', 'Bice', 'Zita', 'Olga', 'Irene', 'Lia', 'Teresa', 'Dora']
 const SOPRANNOMI = ['il Rosso', 'Mezzalingua', 'Zampa', 'il Muto', 'Tredici', 'Gattone', 'Lampo', 'la Gazza', 'Matita', 'Pennino', 'Retino', 'Fumo', 'Spago', 'Colla', 'Bussola', 'Lente', 'Inchiostro', 'Cometa', 'Ruggine', 'Vetro']
+// le parole di un titolo che la città conosce (quelle della rete dei concetti, poi le parole lunghe)
+function paroleDi(t: string, KP: Record<string, unknown>) {
+  const ws = t.toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 3 && !STOP.has(w))
+  const nome = (w: string) => /[aeiouàèéìòù]$/.test(w) && !/(are|ere|ire|ava|eva|iva|ano|ono|ando|endo|mente|ove|uove|isce|asce)$/.test(w)
+  const note = ws.filter(w => KP[w] && nome(w)); return [...new Set(note.length ? note : ws.filter(w => w.length > 5 && /[aeo]$/.test(w) && !/(are|ere|ire|ando|endo|mente)$/.test(w)))].slice(0, 3)
+}
+function menteDi(V: Vita, id: string, C: Citta, KP: Record<string, { vicini?: string[] }>, r: () => number): Mente {
+  const v = V.ab[id]; if (v.mente) return v.mente
+  const a = C.abitanti.find(x => x.id === id)!
+  return (v.mente = nasce(a, v.saperi ?? {}, v.argomenti ?? {}, w => KP[w]?.vicini ?? [], r, V.giorno ?? 0))
+}
 export function popola(V: Vita, C: Citta, T: Territorio, r: () => number, quanti = 200) {
   V.popolo ??= []
   const manca = quanti - C.abitanti.length - V.popolo.length; if (manca <= 0) return
@@ -558,12 +572,14 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       for (let gi = 0; gi < Math.min(3, Math.floor(gente.length / 3) + 1); gi++) {
       const chiacchiera = gente.some(x => x.ogg && OGG[x.ogg].int === 'chiacchiere'), voglia = gente.reduce((a2, x) => a2 + V.ab[x.a.id].bisogni.compagnia, 0) / gente.length
       if (r() > (chiacchiera ? 0.8 : 0.4) * (0.5 + voglia)) continue
-      const L = luogoDi(V, luogo)!, gruppo = gente.filter(x => !occupati.has(x.a.id)).sort(() => r() - 0.5).slice(0, 2 + (r() < 0.35 ? 1 : 0) + (r() < 0.12 ? 1 : 0)).map(x => x.a)
-      const tav = T.punti.filter(p => L.q === undefined || p.q === L.q).slice(-40).map(p => p.titolo).filter(Boolean)
       const KP = (C as Citta & { costruito?: { parole?: Record<string, { vicini?: string[] }> } }).costruito?.parole ?? {}
-      const cv = conversa({ gente: gruppo, luogo: L, h, giorno: V.giorno, r, argomenti: id => V.ab[id].argomenti, saperi: id => V.ab[id].saperi, ricordi: id => V.ab[id].diario,
-        rel: (a2, b2) => relDi(V.ab[a2], b2), vicine: w => KP[w]?.vicini ?? Object.entries(KP).find(([k]) => k.startsWith(w.slice(0, 5)))?.[1].vicini ?? [], tavole: tav, fuori: V.fuori ?? [], gesti: (V.gesti ?? []).map(g => ({ chi: g.chi, testo: g.testo })), detti: temiOggi,
-        tavoleCon: w => T.punti.filter(p => p.titolo && p.titolo.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 1)))).slice(-12).map(p => p.titolo!), progetti: id => V.ab[id].progetti, nome: nomeDi })
+      const L = luogoDi(V, luogo)!, gruppo = gente.filter(x => !occupati.has(x.a.id)).sort(() => r() - 0.5).slice(0, 2 + (r() < 0.35 ? 1 : 0) + (r() < 0.12 ? 1 : 0)).map(x => x.a)
+      // gli spunti: le tavole di quella parte di città, le notizie di fuori, i gesti fatti oggi da altri
+      const spunti: Spunto[] = []
+      const tv = T.punti.filter(p => p.titolo && (L.q === undefined || p.q === L.q)).slice(-60); for (let k = 0; k < 2 && tv.length; k++) { const t = tv[Math.floor(r() * tv.length)]; spunti.push({ tipo: 'tavola', testo: t.titolo, parole: paroleDi(t.titolo, KP) }) }
+      const fu = (V.fuori ?? []).slice(-12); if (fu.length && r() < 0.4) { const f = fu[Math.floor(r() * fu.length)]; spunti.push({ tipo: 'fuori', testo: f.t, parole: paroleDi(f.t, KP) }) }
+      const ge = (V.gesti ?? []).filter(g => !gruppo.some(x => x.id === g.chi) && /«([^»]+)»/.test(g.testo)); if (ge.length && r() < 0.4) { const g = ge[Math.floor(r() * ge.length)], w = g.testo.match(/«([^»]+)»/)![1]; spunti.push({ tipo: 'gesto', testo: `cosa ha fatto ${nomeDi(g.chi)} con «${w}»`, parole: paroleDi(w, KP) }) }
+      const cv = conversa({ gente: gruppo, luogo: L, h, giorno: V.giorno, r, mente: id => menteDi(V, id, C, KP, r), rel: (a2, b2) => relDi(V.ab[a2], b2), nome: nomeDi, spunti, detti: temiOggi })
       if (!cv) continue
       for (const id of cv.chi) occupati.add(id)
       oggiConv++; dopo(cv, id => V.ab[id].argomenti, (a2, b2) => relDi(V.ab[a2], b2))
@@ -589,6 +605,11 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
   consolida(V, C, parla, r)
   V.cronaca.push(...detti.slice(0, 6).map(t => ({ g: C.giorno, testo: t }))); V.cronaca = V.cronaca.slice(-60)
   V.conversazioni = (V.conversazioni ?? []).slice(-300)
+  // la notte si pensa: ognuno guarda un paio di tavole della sua parte di città e compone due credenze in una conclusione nuova
+  { const KP = (C as Citta & { costruito?: { parole?: Record<string, { vicini?: string[] }> } }).costruito?.parole ?? {}
+    for (const a of C.abitanti) { const Mn = menteDi(V, a.id, C, KP, r), tv = T.punti.filter(p => p.titolo).slice(-200)
+      for (let k = 0; k < 2 && tv.length; k++) { const t = tv[Math.floor(r() * tv.length)]; guarda(Mn, t.titolo, paroleDi(t.titolo, KP), V.giorno, r, a.id) }
+      ripensa(Mn, r, V.giorno, 2) } }
   return detti
   } finally { C.abitanti = veri }
 }

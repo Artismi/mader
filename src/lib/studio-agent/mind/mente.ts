@@ -1,0 +1,207 @@
+// Il pensiero degli abitanti. Ognuno ha una mente fatta di credenze (proposizioni su concetti, tavole, mestieri: «x porta
+// a y», «x è un y», «x vale/non vale», «x va con y», «x è il contrario di y»), ciascuna con un segno, una fiducia e una
+// provenienza (l'ha visto, l'ha letto, gliel'ha detto qualcuno, ci è arrivato da solo). Ragionare è cercare nella propria
+// mente le catene che sostengono o smentiscono una proposizione: per causa, per categoria, per analogia, per esempio, per
+// opposto. Ognuno ragiona a modo suo (lo stile pesa i tipi di ragionamento; la profondità cresce con l'esperienza) e impara:
+// le credenze cambiano con quello che sente e vede, e i modi di ragionare che convincono gli altri vengono usati di più.
+// Le frasi non sono scritte: sono la proposizione che la persona sta pensando, resa in italiano da una piccola grammatica.
+// Puro: niente DOM, niente rete.
+
+import type { Abitante } from './citta'
+
+export type Rel = 'è' | 'porta' | 'serve' | 'con' | 'contro' | 'vale'
+export type Prop = { s: string; r: Rel; o: string }
+export type Credenza = { w: number; c: number; da: string; g: number }
+export type Mossa = 'diretto' | 'causa' | 'categoria' | 'analogia' | 'esempio' | 'opposto' | 'fiducia'
+export type Mente = { cr: Record<string, Credenza>; stile: Record<Mossa, number>; esp: number; convinti: number; convinto: number }
+export type Ragione = { tipo: Mossa; via: Prop[]; forza: number; da?: string }
+
+export const chiave = (p: Prop) => `${p.s}|${p.r}|${p.o}`
+export const daChiave = (k: string): Prop => { const [s, r, o] = k.split('|'); return { s, r: r as Rel, o } }
+const clamp = (x: number, a = -1, b = 1) => Math.max(a, Math.min(b, x))
+const r2 = (x: number) => Math.round(x * 100) / 100
+const pick = <T>(r: () => number, l: T[]) => l[Math.floor(r() * l.length)]
+
+// ── quello che ogni sapere sa: frammenti di conoscenza di mestiere (non battute: proposizioni su cui ragionare).
+// Alcuni saperi si contraddicono tra loro: da lì nascono le discussioni vere ─────────────────────────────────────
+type K = [string, Rel, string, number]
+const SA: Record<string, K[]> = {
+  grafica: [['contrasto', 'porta', 'leggibilità', 0.8], ['leggibilità', 'vale', 'bene', 0.7], ['gerarchia', 'porta', 'leggibilità', 0.7], ['bianco', 'serve', 'gerarchia', 0.6], ['rumore', 'contro', 'leggibilità', 0.7], ['ornamento', 'porta', 'rumore', 0.4], ['carattere', 'è', 'voce', 0.5]],
+  design: [['funzione', 'vale', 'bene', 0.8], ['superfluo', 'vale', 'bene', -0.8], ['ornamento', 'è', 'superfluo', 0.6], ['semplicità', 'porta', 'chiarezza', 0.7], ['proporzione', 'porta', 'equilibrio', 0.6], ['chiarezza', 'vale', 'bene', 0.6]],
+  architettura: [['struttura', 'porta', 'durata', 0.7], ['soglia', 'serve', 'passaggio', 0.6], ['vuoto', 'è', 'spazio', 0.6], ['misura', 'porta', 'abitare', 0.6], ['durata', 'vale', 'bene', 0.6]],
+  pittura: [['colore', 'porta', 'emozione', 0.7], ['materia', 'vale', 'bene', 0.7], ['emozione', 'vale', 'bene', 0.6], ['luce', 'è', 'colore', 0.5], ['regola', 'contro', 'gesto', 0.4], ['gesto', 'vale', 'bene', 0.6]],
+  scrittura: [['parola', 'porta', 'senso', 0.7], ['ritmo', 'serve', 'parola', 0.6], ['silenzio', 'è', 'parola', 0.4], ['spiegazione', 'contro', 'mistero', 0.5], ['mistero', 'vale', 'bene', 0.5]],
+  filosofia: [['domanda', 'vale', 'bene', 0.8], ['risposta', 'contro', 'domanda', 0.5], ['contraddizione', 'porta', 'pensiero', 0.7], ['pensiero', 'vale', 'bene', 0.7], ['certezza', 'vale', 'bene', -0.5], ['concetto', 'serve', 'pensiero', 0.6]],
+  storia: [['memoria', 'vale', 'bene', 0.8], ['oblio', 'contro', 'memoria', 0.8], ['tradizione', 'porta', 'memoria', 0.6], ['novità', 'vale', 'bene', -0.3], ['archivio', 'serve', 'memoria', 0.7]],
+  politica: [['potere', 'porta', 'esclusione', 0.5], ['comune', 'vale', 'bene', 0.8], ['esclusione', 'vale', 'bene', -0.8], ['parola', 'serve', 'comune', 0.5], ['bellezza', 'vale', 'bene', -0.2]],
+  attivismo: [['rabbia', 'porta', 'cambiamento', 0.6], ['cambiamento', 'vale', 'bene', 0.9], ['ordine', 'contro', 'cambiamento', 0.6], ['urgenza', 'vale', 'bene', 0.7], ['contemplazione', 'vale', 'bene', -0.4]],
+  lotta: [['conflitto', 'porta', 'cambiamento', 0.6], ['cambiamento', 'vale', 'bene', 0.8], ['potere', 'vale', 'bene', -0.6], ['comune', 'vale', 'bene', 0.7]],
+  editoria: [['sequenza', 'porta', 'racconto', 0.7], ['pagina', 'serve', 'lettura', 0.7], ['lettura', 'vale', 'bene', 0.6], ['racconto', 'vale', 'bene', 0.6]],
+  curatela: [['accostamento', 'porta', 'senso', 0.7], ['scelta', 'vale', 'bene', 0.6], ['accumulo', 'contro', 'scelta', 0.6], ['senso', 'vale', 'bene', 0.6]],
+  illuminotecnica: [['luce', 'porta', 'forma', 0.7], ['ombra', 'serve', 'forma', 0.7], ['bagliore', 'contro', 'forma', 0.5], ['forma', 'vale', 'bene', 0.5]],
+  'musica e sound design': [['ripetizione', 'porta', 'ritmo', 0.7], ['ritmo', 'vale', 'bene', 0.7], ['pausa', 'serve', 'ritmo', 0.7], ['rumore', 'vale', 'bene', 0.3]],
+  'illustrazione e stampa': [['segno', 'vale', 'bene', 0.7], ['stampa', 'porta', 'materia', 0.6], ['errore', 'porta', 'carattere', 0.5], ['materia', 'vale', 'bene', 0.6]],
+  'texture e digitale': [['grana', 'porta', 'materia', 0.6], ['pulizia', 'contro', 'materia', 0.5], ['materia', 'vale', 'bene', 0.6]],
+  'codice e script': [['regola', 'porta', 'variazione', 0.7], ['variazione', 'vale', 'bene', 0.6], ['errore', 'serve', 'scoperta', 0.5], ['scoperta', 'vale', 'bene', 0.7]],
+  generatori: [['regola', 'porta', 'crescita', 0.8], ['crescita', 'vale', 'bene', 0.7], ['controllo', 'contro', 'crescita', 0.5], ['caso', 'serve', 'crescita', 0.6]],
+  astrologia: [['cielo', 'porta', 'destino', 0.6], ['segno', 'è', 'destino', 0.4], ['simbolo', 'vale', 'bene', 0.6]],
+  astronomia: [['scala', 'porta', 'stupore', 0.7], ['vuoto', 'è', 'spazio', 0.7], ['stupore', 'vale', 'bene', 0.6], ['destino', 'vale', 'bene', -0.4]],
+  'matematica e fisica': [['simmetria', 'porta', 'equilibrio', 0.7], ['rottura', 'porta', 'forma', 0.6], ['proporzione', 'vale', 'bene', 0.6], ['caso', 'contro', 'regola', 0.4]],
+  letteratura: [['personaggio', 'porta', 'racconto', 0.7], ['racconto', 'vale', 'bene', 0.7], ['spiegazione', 'vale', 'bene', -0.5], ['memoria', 'serve', 'racconto', 0.6]],
+  incisione: [['segno', 'porta', 'durata', 0.5], ['togliere', 'porta', 'forma', 0.6], ['pazienza', 'vale', 'bene', 0.6]],
+  'plastica ornamentale': [['ornamento', 'vale', 'bene', 0.7], ['ripetizione', 'porta', 'ornamento', 0.7], ['superfluo', 'vale', 'bene', 0.3]],
+  decorazione: [['ornamento', 'vale', 'bene', 0.8], ['motivo', 'porta', 'ornamento', 0.7], ['ornamento', 'è', 'superfluo', -0.6], ['bordo', 'serve', 'motivo', 0.5]],
+  "storia dell'arte": [['tradizione', 'vale', 'bene', 0.5], ['citazione', 'contro', 'novità', 0.5], ['rottura', 'vale', 'bene', 0.6], ['novità', 'vale', 'bene', 0.5]],
+  controculture: [['urgenza', 'vale', 'bene', 0.8], ['ordine', 'vale', 'bene', -0.6], ['fotocopia', 'porta', 'urgenza', 0.6], ['pulizia', 'vale', 'bene', -0.5], ['regola', 'contro', 'urgenza', 0.5]],
+}
+// articoli per i concetti di mestiere (le parole della rete vanno tra «»)
+const ART: Record<string, string> = {}
+const MASCHILI = /^(ritmo|vuoto|bianco|colore|segno|motivo|bordo|gesto|caso|pensiero|potere|senso|carattere|racconto|personaggio|archivio|destino|cielo|simbolo|controllo|errore|rumore|ordine|conflitto|concetto|comune|cambiamento|accumulo|accostamento|ornamento|superfluo|stupore|spazio|equilibrio|bagliore|passaggio|silenzio|mistero|abitare|togliere|oblio|contrasto|potere|stile|tempo|mondo|corpo|limite|nome|fine|mare|fiume|ponte|confine|paesaggio|lavoro)$/
+const MASCH_A = /(ema|amma|ima|oma|igma|eta|ista)$/
+const art = (w: string) => MASCH_A.test(w) && !/^[aeiouàèéìòù]/i.test(w) ? (/^(s[^aeiou]|z|gn|ps|x|y)/i.test(w) ? 'lo ' : 'il ') : /^[aeiouàèéìòù]/i.test(w) ? "l'" : /^(s[^aeiou]|z|gn|ps|x|y)/i.test(w) ? (MASCHILI.test(w) || !/[aà]$|ione$|tà$/.test(w) ? 'lo ' : 'la ') : MASCHILI.test(w) ? 'il ' : /([aà]|ione|ice|ie|tù|tà|ità)$/.test(w) ? 'la ' : 'il '
+for (const l of Object.values(SA)) for (const [s, , o] of l) for (const w of [s, o]) if (w !== 'bene' && ART[w] === undefined) ART[w] = art(w)
+
+// ── la mente: nasce dai saperi, dagli argomenti, dal carattere; cresce con quello che vive ─────────────────────
+const STILE0: Record<Mossa, number> = { diretto: 1, causa: 1, categoria: 1, analogia: 1, esempio: 1, opposto: 1, fiducia: 0.6 }
+export function nasce(a: Abitante, saperi: Record<string, number>, argomenti: Record<string, number>, vicine: (w: string) => string[], r: () => number, g: number): Mente {
+  const M: Mente = { cr: {}, stile: { ...STILE0 }, esp: 0, convinti: 0, convinto: 0 }, c = a.carattere
+  // lo stile viene dal carattere: il visionario ragiona per analogia, il prudente per esempi, il testardo per principio
+  M.stile.analogia += c.visionario * 1.2 + c.malinconico * 0.4; M.stile.esempio += c.prudente * 1.2; M.stile.diretto += c.testardo * 1.2
+  M.stile.opposto += c.contrario * 1.2 + c.ironico * 0.5; M.stile.fiducia += c.credulone * 1.4; M.stile.causa += c.trascinatore * 0.6 + c.prudente * 0.4
+  for (const [k, v] of Object.entries(saperi)) for (const [s, rr, o, w] of SA[k] ?? []) {
+    // non tutti sanno tutto del proprio mestiere, e il bastian contrario capovolge qualche giudizio
+    if (r() > 0.45 + v * 0.25) continue
+    const ww = rr === 'vale' && r() < c.contrario * 0.35 ? -w : w
+    impara(M, { s, r: rr, o }, ww * (0.7 + r() * 0.3), 0.35 + v * 0.2 + c.testardo * 0.15, 'mestiere:' + k, g)
+  }
+  for (const [w, x] of Object.entries(argomenti).sort((p, q) => q[1] - p[1]).slice(0, 6)) {
+    impara(M, { s: w, r: 'vale', o: 'bene' }, clamp(0.3 + x * 0.2), 0.4, 'a cuore', g); interpreta(M, w, a.id, g)
+    const v = vicine(w); if (v.length) impara(M, { s: w, r: r() < 0.7 ? 'con' : 'porta', o: pick(r, v) }, 0.5, 0.35, 'letto', g)
+  }
+  return M
+}
+
+/** interpretare: una parola che uno non ha mai pensato la legge con il suo mestiere — la collega a uno dei concetti che
+ * conosce (sempre lo stesso per la stessa persona e la stessa parola: è il suo modo di vederla). Per questo due persone
+ * davanti alla stessa parola pensano cose diverse, e hanno qualcosa da dirsi */
+const hash = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296 }
+export function interpreta(M: Mente, w: string, chi: string, g: number) {
+  if (w.startsWith('tavola:') || Object.keys(M.cr).some(k => k.startsWith(w + '|') && !k.endsWith('|bene') || k.startsWith(w + '|vale|'))) return null
+  const noti = [...new Set(Object.entries(M.cr).filter(([k, x]) => x.da.startsWith('mestiere:') && !k.startsWith('tavola:')).flatMap(([k]) => [k.split('|')[0], k.split('|')[2]]).filter(x => x !== 'bene' && x !== w))]
+  if (!noti.length) return null
+  const cari = noti.filter(x => Math.abs(M.cr[x + '|vale|bene']?.w ?? 0) > 0.3), h = hash(chi + '/' + w)
+  const c = cari.length && h * 13 % 1 < 0.75 ? cari[Math.floor(h * cari.length)] : noti[Math.floor(h * noti.length)], rr: Rel = h * 7 % 1 < 0.6 ? 'porta' : h * 7 % 1 < 0.85 ? 'è' : 'contro'
+  const p: Prop = { s: w, r: rr, o: c }; impara(M, p, 0.65, 0.4, 'pensato', g); return p
+}
+
+/** imparare: una credenza nuova entra; una vecchia si sposta verso quella sentita, tanto più quanto chi la porta è creduto */
+export function impara(M: Mente, p: Prop, w: number, c: number, da: string, g: number) {
+  if (p.s === p.o) return
+  const k = chiave(p), x = M.cr[k]
+  if (!x) { M.cr[k] = { w: r2(clamp(w)), c: r2(clamp(c, 0.05, 1)), da, g }; pota(M); return }
+  const a = c / (x.c + c), w2 = x.w * (1 - a) + w * a
+  x.w = r2(clamp(w2)); x.c = r2(clamp(Math.max(x.c, c) * (Math.sign(w) === Math.sign(x.w) ? 1.05 : 0.9), 0.05, 1)); x.g = g; if (a > 0.5) x.da = da
+}
+function pota(M: Mente) {
+  const ks = Object.keys(M.cr); if (ks.length <= 64) return
+  ks.sort((a, b) => M.cr[a].c * (0.5 + Math.abs(M.cr[a].w)) - M.cr[b].c * (0.5 + Math.abs(M.cr[b].w)))
+  for (const k of ks.slice(0, ks.length - 64)) delete M.cr[k]
+}
+
+// ── ragionare: il sostegno a una proposizione e le ragioni che lo danno ─────────────────────────────────────
+const lista = (M: Mente) => Object.entries(M.cr).map(([k, x]) => ({ p: daChiave(k), x }))
+export function ragioni(M: Mente, p: Prop, prof = 2, evita = new Set<string>()): Ragione[] {
+  const out: Ragione[] = [], k = chiave(p), L = lista(M); evita = new Set(evita); evita.add(k)
+  const d = M.cr[k]; if (d) { const persona = !/^(mestiere:|a cuore|letto|pensato|tavola|dubbio)/.test(d.da); out.push({ tipo: persona ? 'fiducia' : 'diretto', via: [p], forza: d.w * Math.sqrt(d.c), da: persona || d.da.startsWith('mestiere:') ? d.da : undefined }) }
+  // il contrario detto all'incontrario: «x vale» ↔ «x contro y» e «y vale»
+  const k2 = chiave({ s: p.o, r: p.r, o: p.s }); if ((p.r === 'con' || p.r === 'contro') && M.cr[k2]) out.push({ tipo: 'diretto', via: [{ s: p.o, r: p.r, o: p.s }], forza: M.cr[k2].w * Math.sqrt(M.cr[k2].c) })
+  if (prof <= 0) return out
+  if (p.r === 'vale') {
+    for (const { p: q, x } of L) {
+      if (q.s !== p.s || evita.has(chiave(q))) continue
+      if (q.r === 'porta' || q.r === 'serve') { for (const s of ragioni(M, { s: q.o, r: 'vale', o: 'bene' }, prof - 1, evita)) out.push({ tipo: 'causa', via: [q, ...s.via], forza: x.w * Math.sqrt(x.c) * s.forza * 0.9 }) }
+      if (q.r === 'è') { for (const s of ragioni(M, { s: q.o, r: 'vale', o: 'bene' }, prof - 1, evita)) out.push({ tipo: 'categoria', via: [q, ...s.via], forza: x.w * Math.sqrt(x.c) * s.forza * 0.85 }) }
+      if (q.r === 'contro') { for (const s of ragioni(M, { s: q.o, r: 'vale', o: 'bene' }, prof - 1, evita)) out.push({ tipo: 'opposto', via: [q, ...s.via], forza: -x.w * Math.sqrt(x.c) * s.forza * 0.8 }) }
+      if (q.r === 'con') { const y = M.cr[chiave({ s: q.o, r: 'vale', o: 'bene' })]; if (y) out.push({ tipo: 'analogia', via: [q, { s: q.o, r: 'vale', o: 'bene' }], forza: x.w * Math.sqrt(x.c) * y.w * Math.sqrt(y.c) * 0.6 }) }
+    }
+    // gli esempi: le tavole che sono «x» e che uno ha giudicato
+    for (const { p: q, x } of L) if (q.r === 'è' && q.o === p.s && q.s.startsWith('tavola:') && !evita.has(chiave({ s: q.s, r: 'vale', o: 'bene' }))) { const y = M.cr[chiave({ s: q.s, r: 'vale', o: 'bene' })]; if (y) out.push({ tipo: 'esempio', via: [{ s: q.s, r: 'vale', o: 'bene' }, q], forza: Math.sqrt(x.c) * y.w * Math.sqrt(y.c) * 0.7 }) }
+  } else if (p.r === 'porta') {
+    for (const { p: q, x } of L) if (q.s === p.s && q.r === 'porta' && !evita.has(chiave(q))) { const y = M.cr[chiave({ s: q.o, r: 'porta', o: p.o })]; if (y) out.push({ tipo: 'causa', via: [q, { s: q.o, r: 'porta', o: p.o }], forza: x.w * Math.sqrt(x.c) * y.w * Math.sqrt(y.c) * 0.8 }) }
+    for (const { p: q, x } of L) if (q.s === p.s && q.r === 'contro' && q.o === p.o) out.push({ tipo: 'opposto', via: [q], forza: -Math.abs(x.w) * x.c })
+  } else if (p.r === 'è' || p.r === 'con') {
+    for (const { p: q, x } of L) if (q.s === p.s && (q.r === 'è' || q.r === 'con') && !evita.has(chiave(q))) { const y = M.cr[chiave({ s: q.o, r: q.r, o: p.o })]; if (y) out.push({ tipo: 'analogia', via: [q, { s: q.o, r: q.r, o: p.o }], forza: x.w * Math.sqrt(x.c) * y.w * Math.sqrt(y.c) * 0.6 }) }
+  }
+  return out
+}
+export const profondita = (M: Mente) => 1 + Math.min(2, Math.floor(M.esp / 25))
+/** quanto uno crede a p, e la ragione migliore secondo il suo stile */
+export function pesa(M: Mente, p: Prop, r: () => number) {
+  const R = ragioni(M, p, profondita(M)); if (!R.length) return { s: 0, migliore: null as Ragione | null }
+  let s = 0; for (const x of R) s += x.forza; s = clamp(s * 1.5 / Math.max(1, Math.sqrt(R.length) * 0.8))
+  const giuste = R.filter(x => Math.sign(x.forza) === Math.sign(s) && Math.abs(x.forza) > 0.02)
+  const migliore = giuste.sort((a, b) => Math.abs(b.forza) * M.stile[b.tipo] * (0.8 + r() * 0.4) * (b.via.length > 1 ? 1.15 : 1) - Math.abs(a.forza) * M.stile[a.tipo] * (0.8 + r() * 0.4) * (a.via.length > 1 ? 1.15 : 1))[0] ?? null
+  return { s, migliore }
+}
+
+/** pensare da soli: arrivare a una conclusione nuova componendo due credenze (la notte, camminando, dopo una conversazione) */
+export function rifletti(M: Mente, r: () => number, g: number, quante = 2) {
+  const L = lista(M).filter(x => Math.abs(x.x.w) > 0.25), nuove: Prop[] = []
+  for (let t = 0; t < 24 && nuove.length < quante; t++) {
+    const a = pick(r, L); if (!a) break
+    const b = L.find(x => x.p.s === a.p.o && x.p !== a.p && (x.p.r === 'vale' || x.p.r === a.p.r)); if (!b) continue
+    const p: Prop = b.p.r === 'vale' ? { s: a.p.s, r: 'vale', o: 'bene' } : { s: a.p.s, r: a.p.r, o: b.p.o }
+    if (p.s === p.o || M.cr[chiave(p)] || (a.p.r !== 'porta' && a.p.r !== 'è' && a.p.r !== 'serve' && a.p.r !== 'contro')) continue
+    const w = (a.p.r === 'contro' ? -1 : 1) * a.x.w * b.x.w
+    impara(M, p, w, a.x.c * b.x.c * 0.8, 'pensato', g); nuove.push(p)
+  }
+  return nuove
+}
+
+/** guardare una tavola: la giudica con quello che crede delle sue parole (e se ne ricorda come esempio) */
+export function guarda(M: Mente, titolo: string, parole: string[], g: number, r: () => number, chi = '') {
+  const t = 'tavola:' + titolo; let v = 0, n = 0
+  for (const w of parole) { if (chi) interpreta(M, w, chi, g); const { s } = pesa(M, { s: w, r: 'vale', o: 'bene' }, r); impara(M, { s: t, r: 'è', o: w }, 0.8, 0.6, 'tavola', g); if (s) { v += s; n++ } }
+  if (n) impara(M, { s: t, r: 'vale', o: 'bene' }, clamp(v / n * 1.3), 0.5, 'tavola', g)
+  return n ? v / n : 0
+}
+
+// ── dirlo: una piccola grammatica che rende la proposizione che si pensa ─────────────────────────────────────
+export const breve = (t: string) => { const x = t.replace(/^\d+\/\d+\s*·\s*/, ''); const ws = x.split(' '); return ws.length > 7 ? ws.slice(0, 6).join(' ').replace(/[,;:]$/, '') + '…' : x }
+export const aNp = (x: string) => prep(A_, '', x).trim()
+export function np(x: string) {
+  if (x.startsWith('tavola:')) return `la tavola «${breve(x.slice(7))}»`
+  if (ART[x] !== undefined) return ART[x] + x
+  return /^[a-zàèéìòù]+$/.test(x) ? art(x) + x : `«${x}»`
+}
+const A_: Record<string, string> = { 'il ': 'al ', 'lo ': 'allo ', 'la ': 'alla ', "l'": "all'" }
+const IN_: Record<string, string> = { 'il ': 'nel ', 'lo ': 'nello ', 'la ': 'nella ', "l'": "nell'" }
+const DI_: Record<string, string> = { 'il ': 'del ', 'lo ': 'dello ', 'la ': 'della ', "l'": "dell'" }
+const prep = (P: Record<string, string>, base: string, x: string) => { const n = np(x), pr = P === A_ ? 'a' : P === IN_ ? 'in' : 'di'; for (const [a, b] of Object.entries(P)) if (n.startsWith(a)) return `${base} ${b}${n.slice(a.length)}`; return `${base} ${pr} ${n}` }
+const VERBI: Record<Rel, [string[], string[]]> = {
+  porta: [['porta a', 'fa nascere', 'apre a', 'produce'], ['non porta a', 'non produce', 'non dà']],
+  serve: [['serve a', 'è lo strumento per', 'lavora per'], ['non serve a', 'non aiuta']],
+  è: [['è', 'in fondo è', 'è una forma di'], ['non è', 'non c\'entra con']],
+  con: [['va con', 'chiama', 'sta accanto a', 'si specchia in'], ['non va con', 'non c\'entra con']],
+  contro: [['è il contrario di', 'combatte', 'si mangia'], ['non è il contrario di', 'convive con']],
+  vale: [['conta', 'funziona', 'è necessario', 'vale'], ['non regge', 'è un problema', 'non serve a niente', 'è debole']],
+}
+export function frase(p: Prop, w: number, r: () => number): string {
+  const [si, no] = VERBI[p.r], v = pick(r, w >= 0 ? si : no), sog = np(p.s)
+  if (p.r === 'vale') { const v2 = v === 'è necessario' && /^(la |l'«?[a-zàèéìòù]+[aà]\b)/.test(sog) ? 'è necessaria' : v; return `${sog} ${v2}` }
+  const ogg = v.endsWith(' a') ? prep(A_, v.slice(0, -2), p.o) : v.endsWith(' in') ? prep(IN_, v.slice(0, -3), p.o) : v.endsWith(' per') || v.endsWith(' con') ? `${v} ${np(p.o)}` : v.endsWith(' di') ? prep(DI_, v.slice(0, -3), p.o) : `${v} ${np(p.o)}`
+  return `${sog} ${ogg}`
+}
+const CONN: Record<Mossa, string[]> = { causa: ['perché', 'visto che', 'dato che'], categoria: ['perché', 'visto che'], analogia: ['come', 'un po\' come'], esempio: ['guarda:', 'pensa a', 'basta vedere che'], opposto: ['mentre', 'e invece'], diretto: ['', ''], fiducia: ['me l\'ha detto', 'l\'ho sentito da'] }
+/** rendere una ragione: la catena, da quello che si dice al suo perché */
+export function spiega(R: Ragione, r: () => number, nome: (id: string) => string, M?: Mente): string {
+  const sg = (q: Prop) => (M?.cr[chiave(q)]?.w ?? 1) >= 0 ? 1 : -1
+  if (R.tipo === 'fiducia') return R.da ? `${pick(r, CONN.fiducia)} ${nome(R.da)}` : ''
+  if (R.tipo === 'diretto' && R.da?.startsWith('mestiere:')) return pick(r, [`lo sa chiunque fa ${R.da.slice(9)}`, `chi fa ${R.da.slice(9)} lo vede tutti i giorni`, `è il mestiere: ${R.da.slice(9)}`])
+  if (R.tipo === 'diretto' || R.via.length < 2) return ''
+  const [q, ...resto] = R.via, c = pick(r, CONN[R.tipo])
+  const coda = resto.map(x => frase(x, sg(x), r)).join(', e ')
+  if (R.tipo === 'esempio') return `${c} ${frase(R.via[0], sg(R.via[0]), r)}, ed è ${np(R.via[1].o)}`
+  return `${c} ${frase(q, sg(q), r)}, e ${coda}`
+}
+export const fiduciaA = (c: number) => (c < 0.3 ? 'forse ' : c < 0.5 ? 'mi sa che ' : c > 0.8 ? '' : '')
