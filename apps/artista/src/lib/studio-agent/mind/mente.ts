@@ -52,6 +52,7 @@ const SA: Record<string, K[]> = {
   'plastica ornamentale': [['ornamento', 'vale', 'bene', 0.7], ['ripetizione', 'porta', 'ornamento', 0.7], ['superfluo', 'vale', 'bene', 0.3]],
   decorazione: [['ornamento', 'vale', 'bene', 0.8], ['motivo', 'porta', 'ornamento', 0.7], ['ornamento', 'è', 'superfluo', -0.6], ['bordo', 'serve', 'motivo', 0.5]],
   "storia dell'arte": [['tradizione', 'vale', 'bene', 0.5], ['citazione', 'contro', 'novità', 0.5], ['rottura', 'vale', 'bene', 0.6], ['novità', 'vale', 'bene', 0.5]],
+  disobbedienza: [['strumento', 'serve', 'lotta', 0.6], ['scatola', 'contro', 'libertà', 0.7], ['risata', 'serve', 'lotta', 0.6], ['decorazione', 'vale', 'bene', -0.6], ['inchiesta', 'porta', 'verità', 0.7], ['assemblea', 'serve', 'comune', 0.7], ['gesto', 'porta', 'cambiamento', 0.5], ['obbedienza', 'vale', 'bene', -0.7], ['potere', 'porta', 'esclusione', 0.6], ['mercato', 'contro', 'lotta', 0.5]],
   controculture: [['urgenza', 'vale', 'bene', 0.8], ['ordine', 'vale', 'bene', -0.6], ['fotocopia', 'porta', 'urgenza', 0.6], ['pulizia', 'vale', 'bene', -0.5], ['regola', 'contro', 'urgenza', 0.5]],
 }
 // articoli per i concetti di mestiere (le parole della rete vanno tra «»)
@@ -68,7 +69,9 @@ export function nasce(a: Abitante, saperi: Record<string, number>, argomenti: Re
   // lo stile viene dal carattere: il visionario ragiona per analogia, il prudente per esempi, il testardo per principio
   M.stile.analogia += c.visionario * 1.2 + c.malinconico * 0.4; M.stile.esempio += c.prudente * 1.2; M.stile.diretto += c.testardo * 1.2
   M.stile.opposto += c.contrario * 1.2 + c.ironico * 0.5; M.stile.fiducia += c.credulone * 1.4; M.stile.causa += c.trascinatore * 0.6 + c.prudente * 0.4
-  for (const [k, v] of Object.entries(saperi)) for (const [s, rr, o, w] of SA[k] ?? []) {
+  // chi fa politica, attivismo o lotta ha letto il manuale della residenza («Strumenti disobbedienti»)
+  const sap = { ...saperi }; if (sap.politica || sap.attivismo || sap.lotta || sap.controculture) sap.disobbedienza = Math.max(sap.politica ?? 0, sap.attivismo ?? 0, sap.lotta ?? 0, sap.controculture ?? 0)
+  for (const [k, v] of Object.entries(sap)) for (const [s, rr, o, w] of SA[k] ?? []) {
     // non tutti sanno tutto del proprio mestiere, e il bastian contrario capovolge qualche giudizio
     if (r() > 0.45 + v * 0.25) continue
     const ww = rr === 'vale' && r() < c.contrario * 0.35 ? -w : w

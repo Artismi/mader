@@ -72,6 +72,7 @@ import { costruisci, impagina, progetta, scenaFeatures, toneFor, type Forma } fr
 import { flaws, readability } from './eyes/judgement'
 import { conceptsReady, describe, loadConcepts, loadInglese } from './reader/concepts'
 import { aggiornaProfilo, battezza, didascaliaIT } from './mind/profilo'
+import { scegliProposito, segnaProposito } from './mind/proposito'
 import { esitoVisivo, osservaRetorica, ricorda } from './mind/retorica'
 
 
@@ -403,6 +404,18 @@ async function episodio(st: AgentState, r: () => number, hooks: DayHooks, intent
   // titolo e corpo di una scheda non dicono due volte la stessa cosa (sulla tavola si leggevano due righe uguali, una sull'altra)
   { const n = (t: string) => t.toLowerCase().replace(/[^a-zàèéìòù0-9]+/g, ' ').trim()
     for (const x of plan.schede as { titolo: string; corpo: string }[]) { const a = n(x.titolo ?? ''), b = n(x.corpo ?? ''); if (a.length > 12 && b.includes(a.slice(0, Math.min(a.length, 60)))) x.corpo = '' } }
+  // il proposito: perché questo post esce e cosa chiede a chi lo guarda (dal manuale «Strumenti disobbedienti»). Dà la
+  // domanda (seconda tavola e didascalia), il gesto (in testa alla didascalia) e la chiamata (l'ultima tavola)
+  const argomento = plan.schede.find(x => x.ruolo === 'copertina')?.a ?? plan.d?.a ?? intention.word
+  const prop = scegliProposito(st, r, [...new Set(plan.schede.flatMap(x => [x.a ?? '', x.b ?? '', ...String(x.titolo ?? '').toLowerCase().split(/[^a-zàèéìòù]+/)]).filter(w => w.length > 3))], argomento)
+  { const S = plan.schede as { ruolo: string; titolo: string; corpo: string; a?: string }[]
+    const i = S.findIndex((x, k) => k > 0 && ['domanda', 'parola', 'silenzio'].includes(x.ruolo))
+    const dom = { ruolo: 'domanda', titolo: prop.domanda, corpo: '', a: argomento }
+    if (i > 0) S[i] = dom; else if (S.length > 2) S.splice(1, 0, dom)
+    const j = S.length - 1; const chi = { ruolo: 'conclusione', titolo: prop.chiamata, corpo: '', a: argomento }
+    if (S[j] && S[j].ruolo !== 'conclusione' && S[j].ruolo !== 'copertina') S[j] = chi; else S.push(chi)
+    plan.domanda = prop.domanda
+    log(`Proposito: ${prop.nome} (${prop.perche}). La domanda: «${prop.domanda}» La chiamata: «${prop.chiamata}»`) }
   const nEp = ((st as AgentState & { episodi?: unknown[] }).episodi?.length ?? 0) + 1
   // il linguaggio: lo sceglie (o lo inventa) per quello che sta dicendo
   const parole = [...new Set(plan.schede.flatMap(x => [x.a, x.b]).filter(Boolean) as string[])]
@@ -550,9 +563,10 @@ async function episodio(st: AgentState, r: () => number, hooks: DayHooks, intent
   const descrMusica = `${GENERE_NOME[partitura.genere]}, ${partitura.bpm} bpm, ${partitura.risolve ? 'chiude risolta' : 'resta sospesa'}`
   log(`Musica: ${descrMusica}. Le tavole durano da ${Math.min(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} a ${Math.max(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} secondi, quanto serve per leggerle.${partitura.grooveCodice ? ` Il groove me lo scrivo: ${partitura.grooveCodice}.` : ''}`)
   const prec = getEpisodi(st).slice(-1)[0] as ({ conclusione?: string; domanda?: string } | undefined)
-  const caption = didascaliaIT(st, { prima: prec ? { conclusione: prec.conclusione, domanda: prec.domanda } : undefined, n: getEpisodi(st).length + 1, titolo: plan.titolo, schede: plan.schede.slice(0, works.length), d: plan.d, domanda: plan.domanda, lettura: plan.lettura, forma: plan.forma, L, partitura })
+  const caption = didascaliaIT(st, { proposito: prop, prima: prec ? { conclusione: prec.conclusione, domanda: prec.domanda } : undefined, n: getEpisodi(st).length + 1, titolo: plan.titolo, schede: plan.schede.slice(0, works.length), d: plan.d, domanda: plan.domanda, lettura: plan.lettura, forma: plan.forma, L, partitura })
   esitoLinguaggio(st, L.id, works.reduce((a, w) => a + w.interest, 0) / Math.max(1, works.length))
   const ep = chiudiEpisodio(st, r, { musica: { partitura, descr: descrMusica }, lettura: plan.lettura, coppia: plan.d ? `${plan.d.a}|${plan.d.b}` : undefined, titolo: plan.titolo, day: st.day, schede: works.map(w => w.id), conclusione: plan.d?.testo ?? plan.titolo, domanda: plan.domanda, caption }, plan.d)
+  segnaProposito(st, prop, ep.id, st.day)
   if (video) await T.salvaReel(ep.id, video).catch(() => {})
   if (audioReel) await T.salvaReel(`${ep.id}:audio`, audioReel).catch(() => {})
   // che forma dare a quello che è nato: la sceglie lui
