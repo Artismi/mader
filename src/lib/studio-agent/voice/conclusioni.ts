@@ -20,7 +20,12 @@ export type TipoD = 'catena' | 'lunga' | 'dipendenza' | 'contesa' | 'disaccordo'
 interface Modello { tpl: string; tipo: TipoD; peso: number; usi: number; nato: number; da?: string }
 interface Repertorio { modelli: Modello[]; usiPezzi: Record<string, number> }
 type WithR = AgentState & { conclusioni?: Repertorio }
-const rep = (st: AgentState): Repertorio => ((st as WithR).conclusioni ??= { modelli: [], usiPezzi: {} })
+const rep = (st: AgentState): Repertorio => {
+  const R = ((st as WithR).conclusioni ??= { modelli: [], usiPezzi: {} })
+  // il nome di una mossa retorica («mossa:ANCB») non è un modello di frase: finiva scritto tale e quale nelle tavole
+  if (R.modelli.some(m => /mossa:/i.test(m.tpl))) R.modelli = R.modelli.filter(m => !/mossa:/i.test(m.tpl))
+  return R
+}
 export const getRepertorio = (st: AgentState) => (st as WithR).conclusioni
 
 // pezzi: {a} {b} {x} {y} {z} sono i concetti; {det:a}, {di:b}, … come in lingua.realizza
@@ -91,10 +96,12 @@ const G: Record<TipoD, { apre: string[]; corpo: string[]; coda: string[] }> = {
 /** la conclusione di una deduzione: modello suo (se ne ha di buoni) o grammatica, evitando le ripetizioni */
 export function concludi(st: AgentState, r: Rnd, tipo: TipoD, v: Record<string, string>): { testo: string; modello: string } {
   const R = rep(st)
-  const miei = libere(R.modelli.filter(m => m.tipo === tipo && m.peso > 0.3), m => m.tpl)
+  // i modelli usati di recente riposano: lo stesso aggancio in tre reel di fila diventa un tic
+  const recenti = new Set(((R as Repertorio & { recenti?: string[] }).recenti ?? []).slice(-24))
+  const miei = libere(R.modelli.filter(m => m.tipo === tipo && m.peso > 0.3 && !recenti.has(m.tpl)), m => m.tpl)
   if (miei.length && r() < Math.min(0.6, 0.15 + miei.length * 0.08)) {
     const m = weighted(r, miei, x => x.peso / (1 + x.usi * 0.3), 0.8)
-    m.usi++
+    m.usi++; (R as Repertorio & { recenti?: string[] }).recenti = [...((R as Repertorio & { recenti?: string[] }).recenti ?? []), m.tpl].slice(-40)
     return { testo: realizza(m.tpl, v), modello: m.tpl }
   }
   const g = G[tipo]
@@ -110,6 +117,7 @@ export function concludi(st: AgentState, r: Rnd, tipo: TipoD, v: Record<string, 
 /** la conclusione ha funzionato (o no): il modello nasce, si rafforza, si indebolisce; a volte due si incrociano */
 export function esito(st: AgentState, r: Rnd, tipo: TipoD, modello: string, buono: boolean) {
   const R = rep(st)
+  if (/mossa:/i.test(modello)) return
   let m = R.modelli.find(x => x.tpl === modello)
   if (!m && buono) { m = { tpl: modello, tipo, peso: 0.6, usi: 1, nato: st.day, da: 'una conclusione che ha funzionato' }; R.modelli.push(m) }
   if (m) m.peso = Math.max(0, Math.min(2, m.peso + (buono ? 0.2 : -0.25)))

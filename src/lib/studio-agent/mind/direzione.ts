@@ -6,6 +6,7 @@
  * Quale registro scegliere lo impara: ognuno ha la sua media di esiti (interesse della tavola), e si campiona (Thompson).
  */
 import type { AgentState } from '../core/types'
+import { normaLing } from './linguaggi'
 import type { Rnd } from '../core/rng'
 import type { Sheet } from '../hands/sheet'
 import type { Linguaggio } from './linguaggi'
@@ -22,7 +23,13 @@ export const REGISTRI: Registro[] = [
 export const TRATTAMENTI = new Set(['duotono', 'caleido', 'ondine', 'mosaico', 'dither', 'colata', 'memoria', 'affettatore', 'filtro', 'vetro', 'luce3d', 'stiro', 'sciame', 'particelle', 'acqua', 'shader', 'sfasa'])
 
 type Memo = Record<string, { n: number; m: number; s2: number }>
-const memo = (st: AgentState): Memo => ((st as AgentState & { registri?: Memo }).registri ??= {})
+const memo = (st: AgentState): Memo => {
+  const S = st as AgentState & { registri?: Memo }, M = (S.registri ??= {})
+  if (Object.keys(M).some(k => k.length > 80)) { // chiavi esplose dai nomi dei linguaggi incrociati: si riportano alle radici
+    const N: Memo = {}; for (const [k, x] of Object.entries(M)) { const k2 = normaLing(k), y = N[k2]; if (!y) N[k2] = { ...x }; else { const n = y.n + x.n || 1; N[k2] = { n: y.n + x.n, m: (y.m * y.n + x.m * x.n) / n, s2: (y.s2 * y.n + x.s2 * x.n) / n } } }
+    S.registri = N; return N }
+  return M
+}
 
 export function scegliRegistro(st: AgentState, r: Rnd): Registro {
   const M = memo(st)

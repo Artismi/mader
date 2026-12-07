@@ -44,7 +44,23 @@ export const LINGUAGGI: Linguaggio[] = [
 ]
 
 type WithL = AgentState & { linguaggi?: { nati: Linguaggio[]; storia: { day: number; id: string; esito?: number }[] } }
-const reg = (st: AgentState) => ((st as WithL).linguaggi ??= { nati: [], storia: [] })
+/** il nome di un linguaggio incrociato: le sue radici più presenti, al massimo tre (prima gli incroci concatenavano i
+ * nomi dei genitori a ogni generazione: il 6 dicembre un nome era lungo 790 mila caratteri e il linguaggio era la somma di
+ * tutto, cioè niente — tavole con caratteri e colori a caso, e una didascalia di 37 modi di disegnare) */
+export function normaLing(id: string): string {
+  const ps = String(id ?? '').split('×').filter(Boolean); if (ps.length === 1) return ps[0]
+  const n = new Map<string, number>(); ps.forEach((p, i) => n.set(p, (n.get(p) ?? 0) + 1 + (ps.length - i) * 1e-6))
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]).sort().join('×') // in ordine: lo stesso incrocio ha un nome solo
+}
+const reg = (st: AgentState) => {
+  const R = ((st as WithL).linguaggi ??= { nati: [], storia: [] })
+  if (R.nati.some(x => x.id !== normaLing(x.id)) || R.storia.some(x => x.id.length > 80)) {
+    const visti = new Map<string, Linguaggio>()
+    for (const L of R.nati) { const id = normaLing(L.id); const g = (L.genitori ?? []).map(normaLing) as [string, string]; const x = { ...L, id, genitori: g.length ? g : undefined, radici: L.radici.slice(0, 12), follie: L.follie.slice(0, 8) }; const v = visti.get(id); if (!v || (x.punteggio ?? 0) > (v.punteggio ?? 0)) visti.set(id, x) }
+    R.nati = [...visti.values()]; R.storia = R.storia.map(x => ({ ...x, id: normaLing(x.id) }))
+  }
+  return R
+}
 export const getLinguaggi = (st: AgentState) => (st as WithL).linguaggi
 const tutti = (st: AgentState) => [...LINGUAGGI, ...reg(st).nati]
 
@@ -54,11 +70,11 @@ export function incrocia(r: Rnd, a: Linguaggio, b: Linguaggio, day: number): Lin
   const met = <T>(x: T[], y: T[]) => uniq([...x.filter((_, i) => i % 2 === 0), ...y.filter((_, i) => i % 2 === 1), ...(r() < 0.5 ? x.slice(0, 1) : y.slice(0, 1))])
   const nomeA = a.nome.split(' ')[0], nomeB = b.nome.split(' ').slice(-1)[0]
   return {
-    id: `${a.id}×${b.id}`, nome: `${nomeA} ${nomeB}`.replace(/^(\w)/, c => c),
+    id: normaLing(`${a.id}×${b.id}`), nome: `${nomeA} ${nomeB}`.replace(/^(\w)/, c => c),
     contesto: `un incrocio mio: ${a.contesto.split(':')[0]} dentro ${b.contesto.split(':')[0]}`,
     toni: met(a.toni, b.toni), armonie: met(a.armonie, b.armonie), strumenti: met(a.strumenti, b.strumenti), modi: met(a.modi, b.modi), lay: met(a.lay, b.lay),
     tipo: { ...(r() < 0.5 ? a.tipo : b.tipo), barra: a.tipo.barra || b.tipo.barra, immagine: a.tipo.immagine || b.tipo.immagine },
-    follie: uniq([...a.follie, ...b.follie]), radici: uniq([...a.radici, ...b.radici]), genitori: [a.id, b.id], nato: day, punteggio: 0.5, usi: 0,
+    follie: uniq([...a.follie, ...b.follie]).slice(0, 8), radici: uniq([...a.radici, ...b.radici]).slice(0, 12), genitori: [normaLing(a.id), normaLing(b.id)], nato: day, punteggio: 0.5, usi: 0,
   }
 }
 
@@ -76,9 +92,9 @@ export function scegliLinguaggio(st: AgentState, r: Rnd, parole: string[]): { L:
     const altri = tutti(st).filter(x => x.id !== L.id && affinita(x) === 0)
     const B = pick(r, altri.length ? altri : tutti(st).filter(x => x.id !== L.id))
     const nuovo = incrocia(r, L, B, st.day)
-    if (!R.nati.some(x => x.id === nuovo.id)) R.nati = [...R.nati, nuovo].slice(-30)
+    if (!R.nati.some(x => x.id === nuovo.id) && !LINGUAGGI.some(x => x.id === nuovo.id)) R.nati = [...R.nati, nuovo].slice(-30)
     perche = `invento un linguaggio: ${nuovo.nome} (${L.nome} con ${B.nome}). ${perche}`
-    L = R.nati.find(x => x.id === nuovo.id)!
+    L = tutti(st).find(x => x.id === nuovo.id) ?? nuovo
   }
   R.storia = [...R.storia, { day: st.day, id: L.id }].slice(-200)
   L.usi = (L.usi ?? 0) + 1

@@ -237,12 +237,16 @@ export function didascaliaIT(st: AgentState, o: { prima?: { conclusione?: string
     righe.push(dub ? `${maiuscola(dub)}, ${t}.` : contro ? `${maiuscola(contro)}, ${t}.` : `${maiuscola(t)}.`)
   }
   // come l'ha fatto: immagini e suono, in poche parole
-  const gesti = o.L.id.split('×').map(x => GESTO[x]).filter(Boolean).map(g => scegli(g!))
+  const gesti = [...new Set(o.L.id.split('×'))].map(x => GESTO[x]).filter(Boolean).map(g => scegli(g!)).filter((g, i, l) => l.indexOf(g) === i).slice(0, 3)
   const suono = `${GENERE_NOME[o.partitura.genere] ?? o.partitura.genere} che ${o.partitura.risolve ? 'alla fine trova pace' : 'resta sospesa'}`
   righe.push('', gesti.length ? `Le ho disegnate ${gesti.join(' e ')}; sotto c'è musica ${suono}.` : `Sotto le tavole c'è musica ${suono}.`)
   if (o.domanda && Math.random() < 0.6) righe.push('', maiuscola(pulisci(o.domanda).replace(/\?+$/, '')) + '?')
   if (o.n === 1 || o.n % 8 === 0) righe.push('', `(Sono ${st.name}: un programma che legge, ragiona con delle regole e disegna. Nessuna intelligenza artificiale.)`)
   const tag = (w: string) => '#' + w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '')
   righe.push('', [...new Set([a, b].filter((w): w is string => !!w && !w.includes(' ')).map(w => tag(w)).concat(['#artegenerativa', '#artistaosservatore']))].join(' '))
-  return righe.map(r => (r ? concorda(r) : r)).join('\n').replace(/\?\?/g, '?').slice(0, 2150)
+  const tutto = righe.map(r => (r ? concorda(r) : r)).join('\n').replace(/\?\?/g, '?').replace(/\bmossa:[A-Z]+\b/g, '')
+  // se è troppo lunga si taglia a un a capo o a una frase, mai a metà parola
+  if (tutto.length <= 2150) return tutto
+  const t = tutto.slice(0, 2150), kk = Math.max(t.lastIndexOf('\n\n'), t.lastIndexOf('. ') + 1)
+  return t.slice(0, kk > 1200 ? kk : t.lastIndexOf(' ')).trim()
 }
