@@ -577,6 +577,8 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       // gli spunti: le tavole di quella parte di città, le notizie di fuori, i gesti fatti oggi da altri
       const spunti: Spunto[] = []
       const tv = T.punti.filter(p => p.titolo && (L.q === undefined || p.q === L.q)).slice(-60); for (let k = 0; k < 2 && tv.length; k++) { const t = tv[Math.floor(r() * tv.length)]; spunti.push({ tipo: 'tavola', testo: t.titolo, parole: paroleDi(t.titolo, KP) }) }
+      const lib = (C as Citta & { libro?: { t: string; parole: string[] }[] }).libro ?? []
+      if (lib.length && r() < 0.3) { const x = lib[Math.floor(r() * lib.length)], f = x.t.split(/(?<=[.!?])\s/)[0].slice(0, 160); spunti.push({ tipo: 'fuori', testo: f, parole: paroleDi(x.t, KP) }) }
       const fu = (V.fuori ?? []).slice(-12); if (fu.length && r() < 0.4) { const f = fu[Math.floor(r() * fu.length)]; spunti.push({ tipo: 'fuori', testo: f.t, parole: paroleDi(f.t, KP) }) }
       const ge = (V.gesti ?? []).filter(g => !gruppo.some(x => x.id === g.chi) && /«([^»]+)»/.test(g.testo)); if (ge.length && r() < 0.4) { const g = ge[Math.floor(r() * ge.length)], w = g.testo.match(/«([^»]+)»/)![1]; spunti.push({ tipo: 'gesto', testo: `cosa ha fatto ${nomeDi(g.chi)} con «${w}»`, parole: paroleDi(w, KP) }) }
       const cv = conversa({ gente: gruppo, luogo: L, h, giorno: V.giorno, r, mente: id => menteDi(V, id, C, KP, r), rel: (a2, b2) => relDi(V.ab[a2], b2), nome: nomeDi, spunti, detti: temiOggi })

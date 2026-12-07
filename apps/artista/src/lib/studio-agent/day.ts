@@ -73,6 +73,7 @@ import { flaws, readability } from './eyes/judgement'
 import { conceptsReady, describe, loadConcepts, loadInglese } from './reader/concepts'
 import { aggiornaProfilo, battezza, didascaliaIT } from './mind/profilo'
 import { scegliProposito, segnaProposito } from './mind/proposito'
+import { studia as studiaMaestro, prossimoPasso, storiaPer, vicinanza, type Maestro } from './mind/maestro'
 import { esitoVisivo, osservaRetorica, ricorda } from './mind/retorica'
 
 
@@ -141,7 +142,13 @@ async function gather(st: AgentState, r: () => number, thread: string | null, E:
   const fresh0 = got.filter(x => x && x.text && x.text.length > 120 && !seen.has(x.url))
   if (r() < 0.5 || fresh0.length < 2) {
     const lib = await T.library()
-    if (lib.length) {
+    // il maestro (il manuale della residenza): si studia la sua forma e, una volta su due, se ne legge il passo successivo
+    const man = lib.find(x => /^Strumenti disobbedienti/i.test(x.name))
+    if (man) { const M = studiaMaestro(st, man.name, man.text); (st as AgentState & { citta?: { libro?: unknown } }).citta && (((st as AgentState & { citta: { libro?: unknown } }).citta).libro = M.racconti) }
+    if (man && r() < 0.5) {
+      const { start, testo } = prossimoPasso(st, man.text)
+      fresh0.push({ url: `biblioteca/${man.name}#${start}`, source: 'biblioteca', title: 'Strumenti disobbedienti', text: testo, kind: 'biblioteca' })
+    } else if (lib.length) {
       const b = thread ? (lib.find(x => x.text.toLowerCase().includes(thread)) ?? pick(r, lib)) : pick(r, lib)
       const paras = b.text.split(/\n\s*\n/).filter(p => p.length > 200)
       const hit = thread ? paras.findIndex(p => p.toLowerCase().includes(thread)) : -1
@@ -412,10 +419,8 @@ async function episodio(st: AgentState, r: () => number, hooks: DayHooks, intent
     const i = S.findIndex((x, k) => k > 0 && ['domanda', 'parola', 'silenzio'].includes(x.ruolo))
     const dom = { ruolo: 'domanda', titolo: prop.domanda, corpo: '', a: argomento }
     if (i > 0) S[i] = dom; else if (S.length > 2) S.splice(1, 0, dom)
-    const j = S.length - 1; const chi = { ruolo: 'conclusione', titolo: prop.chiamata, corpo: '', a: argomento }
-    if (S[j] && S[j].ruolo !== 'conclusione' && S[j].ruolo !== 'copertina') S[j] = chi; else S.push(chi)
     plan.domanda = prop.domanda
-    log(`Proposito: ${prop.nome} (${prop.perche}). La domanda: «${prop.domanda}» La chiamata: «${prop.chiamata}»`) }
+    log(`Proposito: ${prop.nome} (${prop.perche}). La domanda: «${prop.domanda}»`) }
   const nEp = ((st as AgentState & { episodi?: unknown[] }).episodi?.length ?? 0) + 1
   // il linguaggio: lo sceglie (o lo inventa) per quello che sta dicendo
   const parole = [...new Set(plan.schede.flatMap(x => [x.a, x.b]).filter(Boolean) as string[])]
@@ -563,7 +568,13 @@ async function episodio(st: AgentState, r: () => number, hooks: DayHooks, intent
   const descrMusica = `${GENERE_NOME[partitura.genere]}, ${partitura.bpm} bpm, ${partitura.risolve ? 'chiude risolta' : 'resta sospesa'}`
   log(`Musica: ${descrMusica}. Le tavole durano da ${Math.min(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} a ${Math.max(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} secondi, quanto serve per leggerle.${partitura.grooveCodice ? ` Il groove me lo scrivo: ${partitura.grooveCodice}.` : ''}`)
   const prec = getEpisodi(st).slice(-1)[0] as ({ conclusione?: string; domanda?: string } | undefined)
-  const caption = didascaliaIT(st, { proposito: prop, prima: prec ? { conclusione: prec.conclusione, domanda: prec.domanda } : undefined, n: getEpisodi(st).length + 1, titolo: plan.titolo, schede: plan.schede.slice(0, works.length), d: plan.d, domanda: plan.domanda, lettura: plan.lettura, forma: plan.forma, L, partitura })
+  // la didascalia: ne scrive alcune (con e senza una storia del maestro che tocca le stesse parole) e tiene quella la cui
+  // voce è più vicina a quella del manuale — frasi corte, cose concrete, domande vere, «noi», poche parole astratte
+  const Mm = (st as AgentState & { maestro?: Maestro }).maestro, usateM = ((st as AgentState & { storieUsate?: string[] }).storieUsate ??= [])
+  const storia = storiaPer(st, parole, r, usateM)
+  const varianti = Array.from({ length: Mm ? 6 : 1 }, (_, k) => didascaliaIT(st, { proposito: prop, racconto: k % 2 === 0 ? storia?.t : undefined, prima: prec ? { conclusione: prec.conclusione, domanda: prec.domanda } : undefined, n: getEpisodi(st).length + 1, titolo: plan.titolo, schede: plan.schede.slice(0, works.length), d: plan.d, domanda: plan.domanda, lettura: plan.lettura, forma: plan.forma, L, partitura }))
+  const caption = Mm ? varianti.map(c => ({ c, v: vicinanza(Mm.profilo, c) })).sort((a, b) => b.v - a.v)[0].c : varianti[0]
+  if (storia && caption.includes(storia.t.slice(0, 40))) { usateM.push(storia.t); if (usateM.length > 60) usateM.splice(0, usateM.length - 60); log(`In didascalia una storia dal manuale (${storia.cap}).`) }
   esitoLinguaggio(st, L.id, works.reduce((a, w) => a + w.interest, 0) / Math.max(1, works.length))
   const ep = chiudiEpisodio(st, r, { musica: { partitura, descr: descrMusica }, lettura: plan.lettura, coppia: plan.d ? `${plan.d.a}|${plan.d.b}` : undefined, titolo: plan.titolo, day: st.day, schede: works.map(w => w.id), conclusione: plan.d?.testo ?? plan.titolo, domanda: plan.domanda, caption }, plan.d)
   segnaProposito(st, prop, ep.id, st.day)
