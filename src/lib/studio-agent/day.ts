@@ -74,6 +74,7 @@ import { FACES, loadLabFonts, type FaceId } from '@/components/studio/genera/fon
 import { tavolozza, diversifica, aggiornaAtlante, enunciato, ensureAtlante, mettiInScena, registraTesi, scriviEnunciato, type Enunciato, type ModoTesto } from './mind/atlante'
 import { costruisci, impagina, progetta, scenaFeatures, toneFor, type Forma } from './mind/scena'
 import { progettaTavola, eseguiProgetto, imparaProgetto, type Progetto } from './mind/progetto'
+import { progettaReel, ricordaReel, type ModoReel } from './mind/regista'
 import { flaws, readability } from './eyes/judgement'
 import { conceptsReady, describe, loadConcepts, loadInglese } from './reader/concepts'
 import { aggiornaProfilo, battezza, didascaliaIT } from './mind/profilo'
@@ -534,7 +535,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
         }
       }
     }
-    try { sheet = await rendiScheda(st, r, sc, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { studio: sc.ruolo === 'parola' && r() < 0.5 ? undefined : studio, colori: coloriCur, L: Lcur }) } catch (e) { log(`Tavola ${i + 1} saltata: ${e instanceof Error ? e.message : e}`); continue }
+    try { sheet = await rendiScheda(st, r, sc, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { studio: sc.ruolo === 'parola' && r() < 0.5 ? undefined : studio, colori: coloriCur, L: Lcur, chi: (schedaAperta as Turno | null)?.chi ?? tReg?.chi ?? null, log }) } catch (e) { log(`Tavola ${i + 1} saltata: ${e instanceof Error ? e.message : e}`); continue }
     // il mestiere: a volte la tavola la impagina il motore del software (stile e impaginazione dal linguaggio), con dentro la sua arte
     let impaginata = false
     if (motoreSeq) {
@@ -562,6 +563,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R) },
       debate: { args: [], accepted: [], verdict: 'tiene', verbale: [] }, interest: interestOf(st, nov, progress), progress, novelty: nov, kept: true, image: '',
       tavola: i + 1, ragione: i ? 'serie' : 'prima', episodio: { id: epId, n: nEp, i: i + 1, N: plan.schede.length, ruolo: sc.ruolo, titolo: plan.titolo },
+      ...((sheet as Sheet & { progetto?: object }).progetto ? { progetto: (sheet as Sheet & { progetto?: object }).progetto } : {}),
     }
     st.recentVisual = [...st.recentVisual, { id, features: f, words: work.visual.words }].slice(-40)
     const saved = await T.saveWork(work, final.toDataURL('image/png'))
@@ -1043,23 +1045,61 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   const { audio, brano, stile, orecchio } = migliore!
   ;(st as ConMovimento & { ultimoReelStile?: string }).ultimoReelStile = stile.id
   gusto.pattern = [...gusto.pattern, brano.pattern].slice(-24)
-  // il reel di tavole animate: le tavole restano intere (come nel post) e prendono vita al loro posto, a tempo di musica.
-  // Quanto spesso lo sceglie rispetto al coreografo (che smonta le tavole) è un suo tratto, che si sposta con gli esiti.
-  {
-    const RT = st0 as AgentState & { reelTavole?: { p: number } }
-    const pT = (RT.reelTavole ??= { p: 0.6 }).p
-    if ((typeof window !== 'undefined' && (window as unknown as { __tavole?: boolean }).__tavole) || r() < pT) {
-      const { giraTavole, animazioneACaso } = await import('./hands/animata')
-      const opN = r() < 0.5 ? raccoltaACaso(r) : undefined
-      const anim = fogli.map(() => animazioneACaso(r, opN))
-      // la tavola più forte apre (aggancio), le altre seguono nell'ordine della sequenza
-      log(`Reel: tavole animate, intere (${fogli.length} tavole; ${anim.map(a => `${a.ordine}${a.costruzione ? '' : ' ferma'}/${a.passaggio}`).join(', ')}).`)
-      ;(st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = 'tavole'
-      const video = await giraTavole({ fogli, anim, brano }).catch(e => { log(`Reel di tavole: ${e instanceof Error ? e.message : e}`); return null })
-      if (video instanceof Blob) return { video, audio: wav(audio) }
-    }
-    ;(st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = 'coreografo'
+  // la regia del reel (mind/regista): chi cura guarda di che cosa sono fatte le tavole e decide il modo — tavole animate
+  // intere, coreografo che le smonta, montaggio a inquadrature, regia di carte su un campo a passi — e lo comanda nei dettagli
+  const chiR = alLavoro()
+  const corpoR = chiR ? vitaDi(st0)?.ab[chiR.id]?.corpo : undefined
+  const geniR = corpoR ? manoGeni(corpoR) : null
+  const W_ = typeof window !== 'undefined' ? (window as unknown as { __tavole?: boolean; __reelModo?: ModoReel }) : {}
+  const nuvolaR = (geniR?.curiosita ?? 0.5) > 0.4 && r() < 0.5 ? raccoltaACaso(r) : undefined
+  const pianoR = progettaReel(st0, r, fogli, { rels: info.map(x => x.rel), geni: geniR, chi: chiR?.nome, nuvola: nuvolaR, forza: W_.__tavole ? 'tavole' : W_.__reelModo })
+  for (const p of pianoR.perche) log(`Regia del reel: ${p}.`)
+  ricordaReel(st0, pianoR.modo)
+  ;(st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = pianoR.modo
+  if (pianoR.modo === 'tavole' && pianoR.anim) {
+    const { giraTavole } = await import('./hands/animata')
+    log(`Reel: tavole animate, intere (${fogli.length} tavole; ${pianoR.anim.map(a => `${a.ordine}${a.costruzione ? '' : ' ferma'}/${a.passaggio}`).join(', ')}).`)
+    const video = await giraTavole({ fogli, anim: pianoR.anim, brano }).catch(e => { log(`Reel di tavole: ${e instanceof Error ? e.message : e}`); return null })
+    if (video instanceof Blob) return { video, audio: wav(audio) }
+    pianoR.modo = 'coreografo'
   }
+  if (pianoR.modo === 'montaggio' && pianoR.genoma) {
+    const { evolviMontaggio, rendiReel } = await import('./hands/montaggio')
+    const MG = st0 as AgentState & { montaggi?: import('./hands/montaggio').Genoma[] }
+    const tav = fogli.map((f, i) => ({ img: flatten(f, 1080 / f.W), titolo: '', testo: '', parola: t.parola, interesse: info[i]?.interesse ?? 0.5 }))
+    const seme = Math.floor(r() * 1e9)
+    const ev = evolviMontaggio(brano, tav, {}, seme, MG.montaggi ?? [], pianoR.genoma)
+    const conta: Record<string, number> = {}; for (const x of ev.s) conta[x.inq] = (conta[x.inq] ?? 0) + 1
+    log(`Reel: montaggio a inquadrature (${ev.s.length} riprese: ${Object.entries(conta).map(([k, n]) => `${k} ${n}`).join(', ')}; cassa ${ev.g.cassa}, rullante ${ev.g.rullante}, charleston ${ev.g.hat}).`)
+    const video = await rendiReel({ brano, tavole: tav, riprese: ev.s, genoma: ev.g, nome: 'copibolo', carattere: t.face, seme }).catch(e => { log(`Montaggio: ${e instanceof Error ? e.message : e}`); return null })
+    if (video) { MG.montaggi = [...(MG.montaggi ?? []), ev.g].slice(-12); return { video, audio: wav(audio) } }
+    pianoR.modo = 'coreografo'
+  }
+  if (pianoR.modo === 'regia') {
+    const { nuovaRegia } = await import('./hands/regia')
+    const n = fogli.length, bar = brano.beat * 4, battute = Math.max(n, Math.round(brano.durata / bar))
+    const quote = fogli.map((_, i) => Math.floor(battute / n) + (i < battute % n ? 1 : 0))
+    const reg = await nuovaRegia({ linguaggio: '', nome: 'copibolo', N: n, seme: Math.floor(r() * 1e9), bpm: brano.bpm, carattere: t.face, campo: pianoR.campo })
+    if (reg) {
+      log(`Reel: regia di carte su un campo di ${pianoR.campo} (${quote.join('+')} battute).`)
+      let t0 = 0
+      try {
+        for (let i = 0; i < n; i++) {
+          const t1 = i === n - 1 ? brano.durata : t0 + quote[i] * bar, dentro = (x: number) => x >= t0 - 1e-6 && x < t1 - 1e-6
+          const evI = { beat: brano.beat, battute: quote[i], cassa: brano.cassa.filter(dentro).map(x => x - t0), rullante: brano.rullante.filter(dentro).map(x => x - t0), basso: [], accordi: [], stab: [], crash: [], durata: t1 - t0, energia: brano.energia((t0 + t1) / 2) }
+          const frase = fogli[i].layers.filter(l => l.meta?.text).map(l => String(l.meta!.text)).sort((a, b) => b.length - a.length)[0]
+          await reg.tavola(fogli[i], evI, { frase: frase && frase.split(/\s+/).length >= 3 ? frase : undefined, rel: info[i]?.rel, ultima: i === n - 1 })
+          t0 = t1
+        }
+        const video = await reg.fine()
+        if (video) return { video, audio: wav(audio) }
+      } catch (e) { log(`Regia: ${e instanceof Error ? e.message : e}`) }
+    }
+    pianoR.modo = 'coreografo'
+  }
+  // il coreografo: la partitura è quella del piano (se il piano era un altro modo e non si è potuto girare, la sua)
+  const partR = pianoR.partitura
+  if (partR) scena = smonta(fogli, r, partR, true)
   const forte = forte0
   // la domanda si legge sulla prima ripresa, la conclusione sulla penultima: le loro tavole devono restare abbastanza
   const lett2 = lettura.slice()
@@ -1090,7 +1130,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     }
     const versioni = [{ scena, ev, ...(await giudica(scena, ev)) }]
     for (let k = 1; k < 3; k++) {
-      const sc = smonta(fogli, r)
+      const sc = partR ? smonta(fogli, r, partR, true) : smonta(fogli, r)
       const e = evolviCoreografia(sc, brano, forte, info.map(x => x.rel), Math.floor(r() * 1e9), M.memoria, M.rel, sc.parole.map(legge), knR)
       versioni.push({ scena: sc, ev: e, ...(await giudica(sc, e)) })
     }

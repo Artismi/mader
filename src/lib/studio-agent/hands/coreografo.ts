@@ -133,10 +133,11 @@ function righeDi(src: HTMLCanvasElement): [number, number][] {
 
 /** smonta le tavole in una scena di oggetti */
 let PARTITURA_CORRENTE: Partitura | undefined
-export function smonta(fogli: Sheet[], r: () => number, part?: Partitura): Scena {
-  // dall'ultima partitura riuscita, con una variazione (le vecchie, senza costruzione, prendono quella nuova a caso)
+export function smonta(fogli: Sheet[], r: () => number, part?: Partitura, fissa = false): Scena {
+  // dall'ultima partitura riuscita, con una variazione (le vecchie, senza costruzione, prendono quella nuova a caso);
+  // con `fissa` la partitura è un piano di regia (mind/regista): vale com'è, il caso riempie solo quello che manca
   const base = partituraACaso(r)
-  PARTITURA_CORRENTE = partitura(part ? { ...base, ...part, ...(!part.costruzione ? { lettere: base.lettere } : {}), ...(r() < 0.5 ? { lettere: base.lettere, costruzione: base.costruzione } : { figure: base.figure, dir: base.dir, passo: base.passo }) } : base)
+  PARTITURA_CORRENTE = partitura(part && fissa ? { ...base, ...part } : part ? { ...base, ...part, ...(!part.costruzione ? { lettere: base.lettere } : {}), ...(r() < 0.5 ? { lettere: base.lettere, costruzione: base.costruzione } : { figure: base.figure, dir: base.dir, passo: base.passo }) } : base)
   const P0 = PARTITURA_CORRENTE
   const nodi: Nodo[] = []
   let id = 0

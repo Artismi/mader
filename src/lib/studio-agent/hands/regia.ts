@@ -95,11 +95,11 @@ export async function puoRegia(): Promise<boolean> {
   return !!v.supported
 }
 
-export async function nuovaRegia(o: { linguaggio: string; nome: string; N: number; seme: number; bpm: number; carattere?: string }): Promise<Regia | null> {
+export async function nuovaRegia(o: { linguaggio: string; nome: string; N: number; seme: number; bpm: number; carattere?: string; campo?: Campo }): Promise<Regia | null> {
   if (!(await puoRegia())) return null
   const r = rng(o.seme)
   const pref = o.linguaggio.split('×').flatMap(x => PREFERITO[x] ?? [])
-  const campo: Campo = pref.length && r() < 0.75 ? pref[Math.floor(r() * pref.length)] : CAMPI[Math.floor(r() * CAMPI.length)]
+  const campo: Campo = o.campo && CAMPI.includes(o.campo) ? o.campo : pref.length && r() < 0.75 ? pref[Math.floor(r() * pref.length)] : CAMPI[Math.floor(r() * CAMPI.length)]
   const carattere = o.carattere ?? 'Georgia'
   const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' })
   let errore: unknown = null

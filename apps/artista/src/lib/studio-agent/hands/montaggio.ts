@@ -137,9 +137,10 @@ export function misura(s: Ripresa[], g: Genoma, br: Brano, memoria: Genoma[]): n
 }
 
 /** l'evoluzione: tiene lo storyboard migliore */
-export function evolviMontaggio(br: Brano, tav: Tavola[], testi: { domanda?: string; conclusione?: string }, seme: number, memoria: Genoma[] = []) {
+export function evolviMontaggio(br: Brano, tav: Tavola[], testi: { domanda?: string; conclusione?: string }, seme: number, memoria: Genoma[] = [], piano?: Genoma) {
   const r = rng(seme)
-  let pop = Array.from({ length: 30 }, () => (memoria.length && r() < 0.3 ? muta(uno(r, memoria), r) : genomaACaso(r)))
+  // con un piano di regia (mind/regista) la popolazione parte da lì: il piano e le sue varianti vicine, un po' di caso
+  let pop = Array.from({ length: 30 }, (_, i) => (piano && i === 0 ? piano : piano && r() < 0.7 ? muta(piano, r) : memoria.length && r() < 0.3 ? muta(uno(r, memoria), r) : genomaACaso(r)))
   const valuta = (g: Genoma) => { const rr = rng(seme ^ 0x9e3779b9); const s = storyboard(g, br, tav, testi, rr); return { g, s, f: misura(s, g, br, memoria) } }
   let migliori = pop.map(valuta)
   for (let gen = 0; gen < 30; gen++) {
