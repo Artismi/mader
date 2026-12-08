@@ -11,6 +11,8 @@ import { motivoCamera, gruppoPer, SENSO } from './motivi'
 import { RECIPES, RIPOSO } from '@/components/studio/genera/recipes'
 import { regolaRicetta } from './progetto'
 import type { Ordine } from './iconografia'
+import { FX_DEFS, LOOKS } from '@/components/studio/fx/catalog'
+import { FACES } from '@/components/studio/genera/fonts'
 
 type G = Record<string, number>
 const c01 = (x: number) => Math.max(0, Math.min(1, x))
@@ -38,7 +40,122 @@ const AFFINE: Record<string, (g: G) => number> = {
   'Leggeri': g => v(g, 'vuoto') * 0.8 + v(g, 'punti') * 0.5,
 }
 
+// che cosa chiede al gusto ogni famiglia di effetti e di look
+const AFFINE_FX: Record<string, (g: G) => number> = {
+  '3D': g => v(g, 'superfici') * 0.7 + v(g, 'contrasto') * 0.4, 'Generativo': g => v(g, 'complessita', 0.5) * 0.8,
+  'Stile': g => v(g, 'bordi', 0.4) * 0.6 + v(g, 'contrasto') * 0.3, 'Testo': g => v(g, 'contrasto') * 0.4,
+  'Stampa': g => v(g, 'rumore', 0.2) * 0.7 + v(g, 'punti') * 0.5, 'Ottica': g => v(g, 'simmetria') * 0.7 + v(g, 'complessita', 0.5) * 0.3,
+  'Luce': g => v(g, 'saturazione', 0.4) * 0.5 + (1 - v(g, 'contrasto')) * 0.3 + v(g, 'curve') * 0.2,
+  'Schermo': g => v(g, 'rumore', 0.2) * 0.5 + v(g, 'orizzontali') * 0.5, 'Colore': g => v(g, 'saturazione', 0.4) * 0.6 + v(g, 'contrasto') * 0.4,
+  'Foto': g => v(g, 'profondita', 0.4) * 0.6 + (1 - v(g, 'densita')) * 0.3, 'Distorsione': g => v(g, 'curve') * 0.5 + v(g, 'diagonali') * 0.4 + (1 - v(g, 'simmetria')) * 0.2,
+}
+const AFFINE_LOOK: Record<string, (g: G) => number> = {
+  'Bianco e nero': g => (1 - v(g, 'saturazione', 0.4)) * 0.9 + v(g, 'contrasto') * 0.3, 'Cinema': g => v(g, 'contrasto') * 0.6 + v(g, 'profondita', 0.4) * 0.4,
+  'Pellicola': g => v(g, 'rumore', 0.2) * 0.8 + (1 - v(g, 'contrasto')) * 0.2, 'Creativi': g => v(g, 'saturazione', 0.4) * 0.7 + v(g, 'complessita', 0.5) * 0.3,
+  'Naturali': g => (1 - v(g, 'contrasto')) * 0.4 + (1 - v(g, 'rumore', 0.2)) * 0.3,
+}
+const f2y = (g: G) => r2(v(g, 'terzi', 0.5) > 0.5 ? 2 / 3 : 0.5)
+const BLOCCATI = new Set(['testo', 'firma', 'piastra', 'mappa', 'etichette'])
+/** il livello su cui lavora: l'ultimo che ha messo (il soggetto), non uno a caso */
+const ultimo = (s: Sheet) => [...s.layers].reverse().find(l => !BLOCCATI.has(l.kind)) ?? s.layers[s.layers.length - 1]
+/** il punto della sua firma: sui terzi verso il suo angolo, al centro se ama la simmetria */
+const puntoFirma = (g: G, angolo: string) => v(g, 'simmetria') > 0.6 ? [0.5, 0.5] : [angolo.endsWith('r') ? 2 / 3 : 1 / 3, angolo.startsWith('b') ? 2 / 3 : 1 / 3]
+
+// la messa in scena dei mondi (cristallo, camera): il motivo lo sceglie già motivi.ts; qui il resto, che era a caso
+const mondoInScena: Comando = (p, g, c, _s, f) => {
+  const pieno = v(g, 'ripetizione', 0.5) * 0.6 + v(g, 'superfici') * 0.4 > 0.55 && v(g, 'vuoto') < 0.5
+  const [x, y] = puntoFirma(g, f.angolo), luce = c.tone.dark ? lerp(0.3, 1, v(g, 'saturazione', 0.4)) : lerp(0, 0.6, v(g, 'saturazione', 0.4))
+  const veste = { luce: v(g, 'saturazione', 0.4) < 0.3 ? 'mono' : luce > 0.66 ? 'radiale' : 'lineare', colori: v(g, 'saturazione', 0.4) < 0.3 ? [c.tone.ink] : [c.tone.ink, c.tone.acc], angolo: v(g, 'diagonali') > 0.5 ? Math.PI / 4 : Math.PI / 2, bagliore: c.tone.dark ? r2(lerp(0, 0.9, luce)) : 0, grana: r2(lerp(0, 0.14, v(g, 'rumore', 0.2))) }
+  return { p: { ...p, pieno, scala: r2(pieno ? lerp(1.25, 1.5, v(g, 'densita')) : lerp(0.85, 0.35, v(g, 'vuoto'))), x: pieno ? 0.5 : x, y: pieno ? 0.5 : y, rot: pieno ? 0 : r2(v(g, 'diagonali') > 0.5 ? (f.angolo.endsWith('r') ? 0.3 : -0.3) : 0), alpha: 1, spessore: r2(lerp(1.2, 4, v(g, 'contrasto') * 0.5 + v(g, 'densita') * 0.5)), colore: v(g, 'contrasto') > 0.6 ? c.tone.acc : c.tone.ink, veste, blend: c.tone.dark ? 'screen' : 'source-over' },
+    perche: `${(p as { perche?: string }).perche ? (p as { perche?: string }).perche + '; ' : ''}${pieno ? 'a tutta tavola, come una trama' : 'come figura, sul terzo della sua firma'}` }
+}
+
 const COMANDI: Record<string, Comando> = {
+  cristallo: mondoInScena, camera: mondoInScena,
+  // il duotono: carta e inchiostro del suo tono, o l'accento se ama il contrasto; la soglia netta se ama il contrasto forte
+  duotono: (p, g, c) => ({ p: { ...p, a: c.tone.bg, b: v(g, 'contrasto') > 0.6 || v(g, 'saturazione', 0.4) > 0.55 ? c.tone.acc : c.tone.ink, soglia: v(g, 'contrasto') > 0.75 }, perche: 'duotono nei colori del suo tono' }),
+  // la deformazione: onda se ama le curve, scorrimento se le orizzontali, torsione se le diagonali; forza dalla complessità
+  deforma: (p, g, c, s) => { const l = ultimo(s); if (!l) return null; const modo = scegli(c.r, [['onda', v(g, 'curve')], ['scorri', v(g, 'orizzontali') * 0.9], ['torci', v(g, 'diagonali')], ['scala', v(g, 'profondita', 0.4) * 0.6]]); return { p: { ...p, layer: l.id, modo, forza: r2(lerp(0.02, 0.12, v(g, 'complessita', 0.5))), freq: Math.round(lerp(2, 12, v(g, 'densita'))) }, perche: `deformo il ${l.kind}: ${modo}, come le sue linee` } },
+  // la parola come immagine: il modo dalla sua composizione, il carattere suo, la barra nell'accento se ama il contrasto
+  tipografia: (p, g, c) => {
+    const chi = alLavoro(), modo = scegli(c.r, [['gigante', v(g, 'contrasto') * 0.6 + (1 - v(g, 'densita')) * 0.4], ['tessitura', v(g, 'densita') * 0.6 + v(g, 'ripetizione', 0.5) * 0.4], ['barra', v(g, 'orizzontali') * 0.9], ['colonna', v(g, 'verticali') * 0.9]])
+    const face = chi && chi.mano.firma.face in FACES ? chi.mano.firma.face : p.face
+    return { p: { ...p, modo, face, colore: v(g, 'contrasto') > 0.6 ? c.tone.acc : c.tone.ink, barra: v(g, 'contrasto') > 0.6 ? c.tone.ink : c.tone.acc, y: f2y(g), blend: c.tone.dark ? 'source-over' : v(g, 'rumore', 0.2) > 0.5 ? 'multiply' : 'source-over' }, perche: `la parola come immagine (${modo}), nel suo carattere` }
+  },
+  // il grafico: radiale se ama la simmetria, barre se le verticali, punti altrimenti; sul suo terzo
+  grafico: (p, g, c) => { const tipo = (c.dati?.length ?? 0) >= 8 && v(g, 'verticali') > 0.5 ? 'barre' : v(g, 'simmetria') > 0.5 ? 'radiale' : 'punti'; return { p: { ...p, tipo, colore: v(g, 'contrasto') > 0.6 ? c.tone.acc : c.tone.ink }, perche: `i dati come ${tipo}` } },
+  // l'ombra: lunga quanto la sua profondità, verso il basso dalla parte opposta alla firma
+  ombra: (p, g, _c, s, f) => { const l = ultimo(s); if (!l) return null; return { p: { ...p, layer: l.id, passi: Math.round(lerp(1, 8, v(g, 'profondita', 0.4))), dx: r2((f.angolo.endsWith('r') ? -1 : 1) * lerp(0.002, 0.01, v(g, 'diagonali'))), dy: r2(lerp(0.003, 0.012, v(g, 'profondita', 0.4))) }, perche: 'un\'ombra lunga quanto la sua profondità' } },
+  // fuori registro: di quanto lo dice l'amore per il rumore, verso il suo angolo
+  sfasa: (p, g, _c, _s, f) => ({ p: { ...p, dx: Math.round(lerp(4, 22, v(g, 'rumore', 0.2))) * (f.angolo.endsWith('r') ? 1 : -1), dy: Math.round(lerp(-8, 8, v(g, 'diagonali'))) }, perche: 'fuori registro quanto ama il rumore' }),
+  // la grana: quanta e quanto grossa la dice l'amore per il rumore; come si fonde, il tono
+  grana: (p, g, c) => ({ p: { ...p, amount: r2(lerp(0.04, 0.42, v(g, 'rumore', 0.2))), size: 1 + Math.round(3 * v(g, 'rumore', 0.2) * v(g, 'superfici')), blend: c.tone.dark ? 'screen' : v(g, 'contrasto') > 0.55 ? 'multiply' : 'soft-light' }, perche: 'grana quanta ne chiede il suo amore per il rumore' }),
+  // il taglio: dove il soggetto non c'è (l'angolo opposto alla firma), la forma dalle sue linee, grande quanto il vuoto che vuole
+  taglia: (p, g, c, s, f) => {
+    const shape = scegli(c.r, [['rettangolo', v(g, 'verticali') * 0.5 + v(g, 'superfici') * 0.5], ['cerchio', v(g, 'curve')], ['fascia', v(g, 'orizzontali') * 0.9], ['strappo', v(g, 'rumore', 0.2) * 1.2 + v(g, 'diagonali') * 0.3]])
+    const [x, y] = puntoFirma(g, f.angolo), l = ultimo(s)
+    return { p: { ...p, layer: v(g, 'vuoto') > 0.55 || !l ? 'tutti' : l.id, shape, x: r2(1 - x), y: r2(1 - y), size: r2(lerp(0.12, 0.45, v(g, 'vuoto'))), rot: v(g, 'diagonali') > 0.5 ? r2(Math.PI / 4) : 0 }, perche: `un taglio a ${shape} dove il soggetto non sta, per fare il vuoto che ama` }
+  },
+  // la ripetizione: quante copie dalla densità, il passo lungo la diagonale della sua firma, le copie che girano con le curve
+  ripeti: (p, g, _c, s, f) => {
+    const l = [...s.layers].reverse().find(x => x.kind !== 'grana' && x.kind !== 'pattern' && !BLOCCATI.has(x.kind)); if (!l) return null
+    const sx = f.angolo.endsWith('r') ? -1 : 1, sy = f.angolo.startsWith('b') ? -1 : 1, passo = lerp(0.18, 0.05, v(g, 'densita'))
+    return { p: { ...p, layer: l.id, n: Math.round(lerp(2, 8, v(g, 'ripetizione', 0.5) * 0.6 + v(g, 'densita') * 0.4)), dx: r2(sx * passo * (v(g, 'verticali') > 0.6 ? 0 : 1)), dy: r2(sy * passo * (v(g, 'orizzontali') > 0.6 ? 0 : 0.7)), dscale: r2(lerp(1, 0.82, v(g, 'profondita', 0.4))), drot: r2(lerp(0, 0.35, v(g, 'curve') - 0.3)), fade: v(g, 'vuoto') > 0.4 }, perche: 'copie che si allontanano dal suo angolo, tante quante la sua densità' }
+  },
+  // la disposizione: quello che la sua composizione chiede (terzi, centro, specchio, bordo, scala, rotazione, fusione)
+  disponi: (p, g, c, s, f) => {
+    const l = ultimo(s); if (!l) return null
+    const mode = scegli(c.r, [['terzi', v(g, 'terzi', 0.5) * 1.2], ['centra', v(g, 'simmetria')], ['specchia', v(g, 'simmetria') * 0.7], ['ruota', v(g, 'diagonali') * 0.9], ['bordo', v(g, 'squilibrio', 0.3) * 1.1], ['scala', Math.abs(v(g, 'densita') - v(g, 'vuoto')) + 0.1], ['fondi', v(g, 'complessita', 0.5) * 0.6], ['sposta', 0.15]])
+    const [tx, ty] = puntoFirma(g, f.angolo)
+    return { p: { ...p, layer: l.id, mode, tx: tx === 0.5 ? 1 / 3 : tx, ty: ty === 0.5 ? 1 / 3 : ty, k: r2(v(g, 'densita') > v(g, 'vuoto') ? lerp(1.1, 1.6, v(g, 'densita')) : lerp(0.9, 0.6, v(g, 'vuoto'))), drot: r2((f.angolo.endsWith('r') ? 1 : -1) * lerp(0.1, 0.8, v(g, 'diagonali'))), edge: f.angolo.endsWith('r') ? 'r' : 'l', dx: r2((tx - l.x) * 0.5), dy: r2((ty - l.y) * 0.5), blend: c.tone.dark ? 'screen' : v(g, 'contrasto') > 0.6 ? 'difference' : 'multiply' }, perche: `${mode} il ${l.kind}, come vuole la sua composizione` }
+  },
+  // togliere: quello che c'era prima di lui e meno gli somiglia (il livello più vecchio, mai il soggetto appena messo)
+  togli: (p, _g, _c, s) => { const xs = s.layers.filter(l => !BLOCCATI.has(l.kind) && l.kind !== 'motivo'); if (xs.length < 2) return null; return { p: { ...p, layer: xs[0].id }, perche: `tolgo il ${xs[0].kind}, il più vecchio: il soggetto resta` } },
+  // il fondo: il suo tono, la carta di solito; l'accento pieno solo se ama le superfici forti
+  fondo: (p, g) => { const chi = alLavoro(), tone = chi?.mano.firma.tone ?? p.tone, use = v(g, 'superfici') > 0.7 && v(g, 'contrasto') > 0.6 ? 'acc' : 'bg'; return { p: { ...p, tone, use }, perche: `il fondo nel suo tono (${tone})${use === 'acc' ? ', l\'accento pieno' : ''}` } },
+  // lo shader raccolto: come si fonde e quanto lo dice il gusto; il tempo (il fotogramma) una volta sola
+  shader: (p, g, c) => ({ p: { ...p, blend: c.tone.dark ? (v(g, 'contrasto') > 0.6 ? 'source-over' : 'screen') : v(g, 'saturazione', 0.4) > 0.5 ? 'overlay' : 'multiply', alpha: r2(lerp(0.4, 1, v(g, 'densita') * 0.5 + v(g, 'complessita', 0.5) * 0.5)) }, perche: 'lo shader fuso come chiede il suo gusto' }),
+  // gli effetti: la famiglia dal suo gusto, la variante una volta sola, sull'ultimo livello che ha messo, dose dal contrasto
+  materia: (p, g, c, s) => {
+    const pool = FX_DEFS.filter(d => d.cat !== 'Testo' || d.id === 'glitch' || d.id === 'echo')
+    const id = scegli(c.r, pool.map(d => [d.id, AFFINE_FX[d.cat]?.(g) ?? 0.3] as [string, number]))
+    const d = pool.find(x => x.id === id)!, l = ultimo(s); if (!l) return null
+    const variant = d.variants.length ? d.variants[Math.floor(c.r() * d.variants.length)].id : undefined
+    return { p: { ...p, layer: l.id, fx: d.id, variant, amount: Math.round(lerp(45, 100, v(g, 'contrasto') * 0.6 + v(g, 'complessita', 0.5) * 0.4)) }, perche: `${d.label.toLowerCase()} sul ${l.kind}, l'effetto che somiglia al suo gusto (${d.cat.toLowerCase()})` }
+  },
+  // la luce: la famiglia di look dal gusto (bianco e nero, cinema, pellicola…), su tutto quello che ha messo
+  luce: (p, g, c, s) => {
+    const id = scegli(c.r, LOOKS.map(L => [L.id, AFFINE_LOOK[L.family]?.(g) ?? 0.3] as [string, number]))
+    const L = LOOKS.find(x => x.id === id)!, l = ultimo(s); if (!l) return null
+    return { p: { ...p, layer: l.id, look: L.id, amount: Math.round(lerp(40, 100, v(g, 'contrasto'))) }, perche: `luce «${L.label}» (${L.family.toLowerCase()}), dosata dal suo contrasto` }
+  },
+  // la forma geometrica: quale la dicono le sue linee, dove la sua firma, quanto grande il suo vuoto
+  geometria: (p, g, c, _s, f) => {
+    const shape = scegli(c.r, [['cerchio', v(g, 'curve') * 1.1], ['arco', v(g, 'curve') * v(g, 'diagonali') * 1.6], ['linea', v(g, 'orizzontali') * 0.7 + v(g, 'linee') * 0.5], ['rettangolo', v(g, 'superfici') * 0.6 + v(g, 'verticali') * 0.5], ['croce', v(g, 'simmetria') * v(g, 'verticali') * 1.5], ['triangolo', v(g, 'diagonali') * 0.9]])
+    const [x, y] = puntoFirma(g, f.angolo), pieno = v(g, 'superfici') > 0.55 && v(g, 'contrasto') > 0.5
+    return { p: { ...p, shape, x, y, size: r2(lerp(0.4, 0.12, v(g, 'vuoto'))), rot: v(g, 'diagonali') > 0.55 ? Math.PI / 4 : 0, fill: pieno, stroke: r2(lerp(1, 4, v(g, 'contrasto'))), color: v(g, 'contrasto') > 0.6 ? c.tone.acc : c.tone.ink, alpha: r2(lerp(0.6, 1, v(g, 'contrasto'))), blend: c.tone.dark && v(g, 'rumore', 0.2) > 0.5 ? 'difference' : 'source-over' },
+      perche: `un ${shape}${pieno ? ' pieno' : ''} sul ${v(g, 'simmetria') > 0.6 ? 'centro' : 'terzo della sua firma'}, grande quanto il vuoto gli lascia` }
+  },
+  // il pennello: il gesto parte dal suo angolo, gira quanto le sue curve, lungo quanto le sue linee, secco se ama la grana
+  traccia: (p, g, c, _s, f) => {
+    const n = v(g, 'complessita', 0.5) > 0.65 ? 2 : 1, curl = lerp(0.02, 0.3, v(g, 'curve')), len = Math.round(lerp(22, 70, v(g, 'linee')))
+    const [x0, y0] = puntoFirma(g, f.angolo)
+    const strokes = Array.from({ length: n }, (_, k) => {
+      const pts: [number, number][] = []
+      let x = x0 + (k ? 0.12 : 0) - 0.15, y = y0 + (k ? 0.1 : 0), a = v(g, 'diagonali') > 0.5 ? (f.angolo.endsWith('r') ? -0.8 : 0.8) : v(g, 'verticali') > v(g, 'orizzontali') ? Math.PI / 2 : 0
+      for (let i = 0; i < len; i++) { pts.push([r2(x), r2(y)]); a += (c.r() - 0.5) * curl; x += Math.cos(a) * 0.022; y += Math.sin(a) * 0.022 }
+      return pts
+    })
+    return { p: { ...p, strokes, width: r2(lerp(1.2, 7, v(g, 'contrasto') * 0.6 + v(g, 'superfici') * 0.4)), taper: true, color: v(g, 'contrasto') > 0.65 ? c.tone.acc : c.tone.ink, alpha: r2(lerp(0.6, 1, v(g, 'contrasto'))), dry: v(g, 'rumore', 0.2) > 0.45 },
+      perche: `${n === 1 ? 'un gesto' : 'due gesti'} dal suo angolo, che girano quanto le sue curve${v(g, 'rumore', 0.2) > 0.45 ? ', a pennello secco' : ''}` }
+  },
+  // le parole: il suo carattere, sul suo margine e nel suo angolo, grandi quanto il suo contrasto
+  scrivi: (p, g, c, _s, f) => {
+    const chi = alLavoro(), face = chi && chi.mano.firma.face in FACES ? chi.mano.firma.face : p.face
+    const m = chi?.mano.firma.margine ?? 0.06, destra = f.angolo.endsWith('r'), basso = f.angolo.startsWith('b')
+    return { p: { ...p, face, size: r2(lerp(0.03, 0.16, v(g, 'contrasto') * 0.7 + (1 - v(g, 'vuoto')) * 0.3)), x: 0.5, y: r2(basso ? 1 - m - 0.1 : m + 0.1), rot: v(g, 'verticali') > 0.65 ? -Math.PI / 2 : 0, align: destra ? 'right' : 'left', color: v(g, 'contrasto') > 0.7 ? c.tone.acc : c.tone.ink },
+      perche: `le parole nel suo carattere (${face}), sul suo margine, in ${basso ? 'basso' : 'alto'}, allineate a ${destra ? 'destra' : 'sinistra'}` }
+  },
   // le ricette del laboratorio: quale lo dice il suo gusto (la famiglia che gli somiglia), le manopole le regola come nel
   // progetto (la densità, il dettaglio, la grana, il tratto), il posto e la grandezza li dicono la firma e il vuoto
   semina: (p, g, c, s, f) => {
