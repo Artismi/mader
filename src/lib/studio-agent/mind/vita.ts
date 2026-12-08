@@ -12,11 +12,11 @@ import { radice, type Territorio } from './territorio'
 import { conversa, dopo, type Conversazione, type Spunto } from './conversa'
 import { nasce, rifletti as ripensa, guarda, type Mente } from './mente'
 import { STOP } from '../reader/tokenize'
+import { PULSIONI, STADI, registraAzioni, genesi, nasceDa, carattereDaGeni, fenotipoDi, tratti, percepisci, decidi, cultura, inizioOra, fineOra, cresce, inietta, contagio, sogno, ariaOra, versa, corpoPerIlSito, type Pulsione, type Corpo, type Candidato, type Scelta } from './cervello'
 
-export type Bisogno = 'fame' | 'sonno' | 'cura' | 'compagnia' | 'svago' | 'rabbia' | 'paura' | 'ispirazione' | 'materiali'
-const BISOGNI: Bisogno[] = ['fame', 'sonno', 'cura', 'compagnia', 'svago', 'rabbia', 'paura', 'ispirazione', 'materiali']
-// quanto cresce ogni bisogno in un'ora (materiali cala con l'uso, non col tempo)
-const CRESCE: Partial<Record<Bisogno, number>> = { fame: 0.045, sonno: 0.045, cura: 0.02, compagnia: 0.02, svago: 0.035, ispirazione: 0.02, rabbia: -0.02, paura: -0.015 }
+// i bisogni sono le pulsioni del corpo (cervello.ts): quanto crescono lo dice il genoma di ciascuno, non una tabella
+export type Bisogno = Pulsione
+const BISOGNI: Bisogno[] = [...PULSIONI]
 
 export const INTERESSI = {
   carta: 'la carta e i ritagli', stampa: 'la stampa e il retino', colore: 'il colore', luce: 'la luce e il vetro', crescita: 'le cose che crescono',
@@ -26,39 +26,44 @@ export const INTERESSI = {
 export type Interesse = keyof typeof INTERESSI
 
 export type Traccia = 'sentiero' | 'parola' | 'stampa' | 'macchia' | 'ologramma' | 'pianta' | 'capo' | 'scritta' | 'restauro' | 'misura' | 'cosmo' | 'scavo' | 'festa' | 'incontro' | 'opera'
-type Ogg = { label: string; dove: string[]; h?: [number, number]; once?: Partial<Record<Bisogno, number>>; perH?: Partial<Record<Bisogno, number>>; costo?: number; int?: Interesse; traccia?: Traccia; fa: string; giorni?: number[] }
+type Ogg = { label: string; dove: string[]; h?: [number, number]; once?: Partial<Record<Bisogno, number>>; perH?: Partial<Record<Bisogno, number>>; costo?: number; int?: Interesse; traccia?: Traccia; fa: string; giorni?: number[]; sost?: Partial<Record<string, number>> }
 // gli oggetti intelligenti della città. Basta aggiungere una riga perché tutti trovino da soli il nuovo comportamento.
 export const OGG: Record<string, Ogg> = {
   letto:     { label: 'il letto', dove: ['casa'], perH: { sonno: -0.17, rabbia: -0.03, paura: -0.02 }, fa: 'dorme' },
   cucina:    { label: 'la cucina di casa', dove: ['casa'], once: { fame: -0.7 }, int: 'cucina', fa: 'cucina a casa' },
   catino:    { label: 'il catino', dove: ['casa'], once: { cura: -0.9 }, fa: 'si lava' },
   tavolata:  { label: 'la tavolata della mensa', dove: ['mensa'], h: [12, 23], once: { fame: -0.75, compagnia: -0.2 }, costo: 1, traccia: 'incontro', fa: 'mangia alla mensa' },
-  bancone:   { label: 'il bancone della mensa', dove: ['mensa'], h: [17, 25], perH: { compagnia: -0.08, svago: -0.06, rabbia: -0.03 }, int: 'chiacchiere', traccia: 'incontro', fa: 'beve qualcosa al bancone' },
+  bancone:   { label: 'il bancone della mensa', dove: ['mensa'], h: [17, 25], perH: { compagnia: -0.08, svago: -0.06, rabbia: -0.03 }, sost: { vino: 0.35 }, int: 'chiacchiere', traccia: 'incontro', fa: 'beve qualcosa al bancone' },
   panchina:  { label: 'una panchina', dove: ['piazza', 'fontana', 'confine'], h: [7, 23], perH: { svago: -0.06, compagnia: -0.07 }, int: 'chiacchiere', traccia: 'incontro', fa: 'fa due chiacchiere' },
   fontana:   { label: 'la fontana', dove: ['fontana'], h: [6, 22], once: { cura: -0.3 }, perH: { paura: -0.04 }, fa: 'si rinfresca alla fontana' },
   leggio:    { label: 'gli scaffali della biblioteca', dove: ['biblioteca'], h: [8, 20], perH: { ispirazione: -0.12, svago: -0.04 }, int: 'parola', traccia: 'parola', fa: 'legge in biblioteca' },
-  torchio:   { label: 'il torchio', dove: ['bottega'], h: [8, 20], perH: { ispirazione: -0.06, svago: -0.05 }, costo: 1, int: 'stampa', traccia: 'stampa', fa: 'stampa al torchio' },
-  cavalletto:{ label: 'il cavalletto', dove: ['sala', 'confine', 'piazza'], h: [7, 20], perH: { ispirazione: -0.08, rabbia: -0.04 }, costo: 0.5, int: 'colore', traccia: 'macchia', fa: 'dipinge' },
-  forbici:   { label: 'il tavolo dei ritagli', dove: ['bottega', 'sala'], h: [8, 21], perH: { ispirazione: -0.07, svago: -0.04 }, costo: 0.3, int: 'carta', traccia: 'opera', fa: 'ritaglia e incolla' },
-  vetri:     { label: 'il banco dei vetri', dove: ['officina'], h: [9, 20], perH: { ispirazione: -0.08 }, costo: 0.5, int: 'luce', traccia: 'ologramma', fa: 'lavora i vetri' },
-  telescopio:{ label: 'il telescopio', dove: ['osservatorio'], h: [19, 27], perH: { ispirazione: -0.14, paura: -0.03 }, int: 'cosmo', traccia: 'cosmo', fa: 'guarda il cielo' },
+  torchio:   { label: 'il torchio', dove: ['bottega'], h: [8, 20], perH: { ispirazione: -0.06, svago: -0.05, bellezza: -0.05 }, costo: 1, int: 'stampa', traccia: 'stampa', fa: 'stampa al torchio' },
+  cavalletto:{ label: 'il cavalletto', dove: ['sala', 'confine', 'piazza'], h: [7, 20], perH: { ispirazione: -0.08, rabbia: -0.04, bellezza: -0.08 }, costo: 0.5, int: 'colore', traccia: 'macchia', fa: 'dipinge' },
+  forbici:   { label: 'il tavolo dei ritagli', dove: ['bottega', 'sala'], h: [8, 21], perH: { ispirazione: -0.07, svago: -0.04, bellezza: -0.06 }, costo: 0.3, int: 'carta', traccia: 'opera', fa: 'ritaglia e incolla' },
+  vetri:     { label: 'il banco dei vetri', dove: ['officina'], h: [9, 20], perH: { ispirazione: -0.08, bellezza: -0.06 }, costo: 0.5, int: 'luce', traccia: 'ologramma', fa: 'lavora i vetri' },
+  telescopio:{ label: 'il telescopio', dove: ['osservatorio'], h: [19, 27], perH: { ispirazione: -0.14, paura: -0.03, bellezza: -0.03 }, int: 'cosmo', traccia: 'cosmo', fa: 'guarda il cielo' },
   simulatore:{ label: 'il simulatore degli universi', dove: ['osservatorio'], h: [8, 19], perH: { ispirazione: -0.1 }, int: 'cosmo', traccia: 'cosmo', fa: 'misura i mondi col simulatore' },
-  orto:      { label: "un pezzo d'orto", dove: ['giardino', 'confine'], h: [6, 20], perH: { svago: -0.06, rabbia: -0.05 }, int: 'crescita', traccia: 'pianta', fa: "cura l'orto" },
-  telaio:    { label: 'il telaio del guardaroba', dove: ['guardaroba'], h: [8, 20], perH: { svago: -0.05 }, costo: 1, int: 'tessuto', traccia: 'capo', fa: 'tesse' },
-  muro:      { label: 'un muro lungo la strada', dove: ['strada'], h: [6, 27], once: { rabbia: -0.3 }, costo: 0.3, int: 'parola', traccia: 'scritta', fa: 'lascia un verso su un muro' },
-  scaffali:  { label: "gli scaffali dell'archivio", dove: ['archivio'], h: [8, 19], perH: { ispirazione: -0.05, paura: -0.03 }, int: 'memoria', traccia: 'restauro', fa: 'restaura le cose vecchie' },
-  banco:     { label: "il banco dell'officina", dove: ['officina'], h: [8, 21], perH: { ispirazione: -0.06 }, costo: 0.5, int: 'misura', traccia: 'misura', fa: 'costruisce in officina' },
+  orto:      { label: "un pezzo d'orto", dove: ['giardino', 'confine'], h: [6, 20], perH: { svago: -0.06, rabbia: -0.05, bellezza: -0.04 }, int: 'crescita', traccia: 'pianta', fa: "cura l'orto" },
+  telaio:    { label: 'il telaio del guardaroba', dove: ['guardaroba'], h: [8, 20], perH: { svago: -0.05, bellezza: -0.04 }, costo: 1, int: 'tessuto', traccia: 'capo', fa: 'tesse' },
+  muro:      { label: 'un muro lungo la strada', dove: ['strada'], h: [6, 27], once: { rabbia: -0.3, bellezza: -0.1 }, costo: 0.3, int: 'parola', traccia: 'scritta', fa: 'lascia un verso su un muro' },
+  scaffali:  { label: "gli scaffali dell'archivio", dove: ['archivio'], h: [8, 19], perH: { ispirazione: -0.05, paura: -0.03, bellezza: -0.03 }, int: 'memoria', traccia: 'restauro', fa: 'restaura le cose vecchie' },
+  banco:     { label: "il banco dell'officina", dove: ['officina'], h: [8, 21], perH: { ispirazione: -0.06, bellezza: -0.04 }, costo: 0.5, int: 'misura', traccia: 'misura', fa: 'costruisce in officina' },
   scavo:     { label: 'il punto di scavo', dove: ['confine', 'giardino'], h: [7, 18], perH: { rabbia: -0.06, svago: -0.04 }, int: 'terra', traccia: 'scavo', fa: 'scava e raccoglie pietre' },
   sentiero:  { label: 'il sentiero', dove: ['strada', 'confine'], h: [6, 22], perH: { ispirazione: -0.07, svago: -0.05, rabbia: -0.03 }, int: 'cammino', traccia: 'sentiero', fa: 'cammina' },
   mercato:   { label: 'il mercato dei materiali', dove: ['piazza'], h: [8, 13], once: { materiali: -0.6, compagnia: -0.1 }, int: 'chiacchiere', fa: 'scambia materiali al mercato', giorni: [1, 4] },
   palco:     { label: "il palco dell'assemblea", dove: ['assemblea'], h: [19, 25], perH: { compagnia: -0.1, svago: -0.1 }, int: 'rito', traccia: 'festa', fa: 'sta sotto il palco' },
+  // i farmaci della città: quello che fanno lo dicono i canali del genoma di ciascuno (tolleranza e astinenza comprese)
+  caffe:     { label: 'il caffè della mensa', dove: ['mensa'], h: [6, 12], once: { compagnia: -0.04 }, sost: { caffe: 0.6 }, costo: 0.2, int: 'chiacchiere', fa: 'prende un caffè' },
+  erbe:      { label: "le erbe dell'orto comune", dove: ['giardino'], h: [16, 23], sost: { tisana: 0.6 }, int: 'crescita', fa: 'si fa una tisana di erbe' },
 }
+// ogni oggetto è un'azione che il cervello può imparare (un oggetto nuovo: un neurone di decisione nuovo)
+registraAzioni(Object.keys(OGG))
 
 export type Luogo = { id: string; tipo: string; nome: string; x: number; y: number; q?: number; nato?: number; chi?: string }
 export type Ricordo = { g: number; testo: string; peso: number; tag: string; chi?: string; dove?: string }
 export type Passo = { k: 'go' | 'meet'; luogo: string; h: number; ogg?: string; chi?: string; label: string; fatto?: boolean; oggi?: number }
 export type Progetto = { id: string; tipo: string; label: string; passi: Passo[]; dal: number; con?: string; stato: 'in corso' | 'riuscito' | 'fallito' | 'scaduto'; int?: Interesse }
-export type Blocco = { h0: number; h1: number; luogo: string; ogg?: string; perche: string; con?: string; progetto?: boolean }
+export type Blocco = { h0: number; h1: number; luogo: string; ogg?: string; perche: string; con?: string; progetto?: boolean; cervello?: boolean; motivo?: string }
 export type Rel = { aff: number; stima: number; ore: number; ultimo: number; litigi: number }
 export type VitaAb = {
   bisogni: Record<Bisogno, number>; interessi: Partial<Record<Interesse, number>>; voglia: Partial<Record<Interesse, number>>
@@ -70,9 +75,10 @@ export type VitaAb = {
   costruiti?: string[] // i motivi che ha in mano (costruiti in officina)
   fatte: Partial<Record<string, number>> // quante volte ha usato ogni oggetto: la ripetizione fa il mestiere
   mente?: Mente // le credenze e il modo di ragionare (mente.ts): cresce con quello che vede, sente e pensa
+  corpo?: Corpo // il genoma, la chimica, il cervello che impara (cervello.ts)
 }
 export type TracciaSpazio = { id: string; tipo: Traccia; luogo: string; x: number; y: number; chi: string[]; dal: number; ultimo: number; volte: number; int?: Interesse; colore?: string; parola?: string; nome?: string }
-export type Vita = { conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[] }
+export type Vita = { conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number }
 
 const su = (x: string) => x.replace(/^il /, 'sul ').replace(/^lo /, 'sullo ').replace(/^la /, 'sulla ').replace(/^l'/, "sull'").replace(/^i /, 'sui ').replace(/^gli /, 'sugli ').replace(/^le /, 'sulle ')
 const IN: Record<string, string> = { 'la piazza': 'in piazza', 'la biblioteca': 'in biblioteca', 'la bottega': 'in bottega', "l'officina": 'in officina', "l'archivio": 'in archivio', "l'assemblea": "all'assemblea", 'il guardaroba': 'in guardaroba' }
@@ -275,15 +281,44 @@ function menteDi(V: Vita, id: string, C: Citta, KP: Record<string, { vicini?: st
 export function popola(V: Vita, C: Citta, T: Territorio, r: () => number, quanti = 200) {
   V.popolo ??= []
   const manca = quanti - C.abitanti.length - V.popolo.length; if (manca <= 0) return
+  V.nati ??= Math.max(-1, ...V.popolo.map(p => +(p.id.match(/^c(\d+)-/)?.[1] ?? -1))) + 1
+  // le coppie: due adulti che si vogliono bene tutti e due, e che non hanno avuto un figlio da poco
+  const adulti = V.popolo.filter(a => V.ab[a.id]?.corpo?.st === 2), coppie: [Abitante, Abitante, number][] = []
+  for (const x of adulti) for (const y of adulti) if (x.id < y.id) { const m = Math.min(V.ab[x.id].rel[y.id]?.aff ?? 0, V.ab[y.id].rel[x.id]?.aff ?? 0); if (m > 0.3) coppie.push([x, y, m]) }
+  coppie.sort((p, q) => q[2] - p[2]); const usati = new Set<string>()
   for (let i = 0; i < manca; i++) {
-    const fem = r() < 0.5, nome = pick(r, fem ? NOMI_F : NOMI_M), sop = r() < 0.35 ? ' ' + pick(r, SOPRANNOMI) : '', id = `c${V.popolo.length}-${nome.toLowerCase()}`
-    const Q = pick(r, T.quartieri), c = () => r() * 0.9, car = { credulone: c(), testardo: c(), contrario: c() * 0.8, prudente: c(), trascinatore: c(), ironico: c(), malinconico: c(), visionario: c() }
-    const a: Abitante = { id, nome: nome + sop, tipo: 'cittadino' as Abitante['tipo'], carica: 'cittadino', carattere: car, interessi: Object.fromEntries((Q?.concetti ?? []).slice(0, 2).map(w => [radice(w) ?? w, 0.6])), casa: { x: (Q?.x ?? T.piazza.x) + (r() - 0.5) * 60, y: (Q?.y ?? T.piazza.y) + (r() - 0.5) * 60 }, raggio: 80, cella: 'casa', tensione: 0, peso: {}, storia: [], visti: [] }
-    const vs = vestitoDi({ id, nome: a.nome, tipo: 'mestiere', carattere: car as unknown as Record<string, number>, fem }, r); a.vesti = vs.vesti; a.fem = fem
-    V.popolo.push(a); adotta(V, a, r)
-    const sp = Object.entries(V.ab[id].saperi).sort((x, y) => y[1] - x[1])[0]?.[0]; if (sp) a.carica = `${fem ? 'apprendista' : 'apprendista'} di ${sp}`
+    const cp = coppie.find(([x, y]) => !usati.has(x.id) && !usati.has(y.id) && [x, y].every(z => V.giorno - (V.ab[z.id].corpo!.uf ?? -99) > 20))
+    const fem = r() < 0.5, nome = pick(r, fem ? NOMI_F : NOMI_M), sop = r() < 0.35 ? ' ' + pick(r, SOPRANNOMI) : '', id = `c${V.nati++}-${nome.toLowerCase()}`
+    let a: Abitante, corpo: Corpo | undefined
+    if (cp) {
+      const [x, y] = cp; usati.add(x.id); usati.add(y.id)
+      corpo = nasceDa(V.ab[x.id].corpo!, V.ab[y.id].corpo!, id, V.giorno, [x.id, y.id])
+      const car = carattereDaGeni(corpo), base = x.casa ?? T.piazza
+      const interessi = Object.fromEntries([...Object.entries(x.interessi), ...Object.entries(y.interessi)].sort(() => r() - 0.5).slice(0, 3).map(([k, w]) => [k, Math.min(1, w * (0.8 + r() * 0.3))]))
+      a = { id, nome: nome + sop, tipo: 'cittadino' as Abitante['tipo'], carica: `${fem ? 'figlia' : 'figlio'} di ${x.nome} e ${y.nome}`, carattere: car, interessi, casa: { x: base.x + (r() - 0.5) * 30, y: base.y + (r() - 0.5) * 30 }, raggio: 80, cella: 'casa', tensione: 0, peso: {}, storia: [], visti: [] }
+      for (const z of [x, y]) { const vz = V.ab[z.id]; nota(vz, V.giorno, `è nat${fem ? 'a' : 'o'} ${a.nome}, ${fem ? 'nostra figlia' : 'nostro figlio'}`, 'nascita', 0.9, id); if (vz.corpo) inietta(vz.corpo, { premio: 0.6, legame: 0.5 }) }
+      V.cronaca.push({ g: V.giorno, testo: `È nat${fem ? 'a' : 'o'} ${a.nome}, ${fem ? 'figlia' : 'figlio'} di ${x.nome} e ${y.nome} (generazione ${corpo.gn}).` })
+    } else { // nessuna coppia: arriva qualcuno da fuori
+      const Q = pick(r, T.quartieri), c = () => r() * 0.9, car = { credulone: c(), testardo: c(), contrario: c() * 0.8, prudente: c(), trascinatore: c(), ironico: c(), malinconico: c(), visionario: c() }
+      a = { id, nome: nome + sop, tipo: 'cittadino' as Abitante['tipo'], carica: 'cittadino', carattere: car, interessi: Object.fromEntries((Q?.concetti ?? []).slice(0, 2).map(w => [radice(w) ?? w, 0.6])), casa: { x: (Q?.x ?? T.piazza.x) + (r() - 0.5) * 60, y: (Q?.y ?? T.piazza.y) + (r() - 0.5) * 60 }, raggio: 80, cella: 'casa', tensione: 0, peso: {}, storia: [], visti: [] }
+    }
+    const vs = vestitoDi({ id, nome: a.nome, tipo: 'mestiere', carattere: a.carattere as unknown as Record<string, number>, fem }, r); a.vesti = vs.vesti; a.fem = fem
+    V.popolo.push(a); adotta(V, a, r, false); if (corpo) V.ab[id].corpo = corpo
+    const sp = Object.entries(V.ab[id].saperi).sort((x, y) => y[1] - x[1])[0]?.[0]; if (sp && a.carica === 'cittadino') a.carica = `apprendista di ${sp}`
     V.luoghi.push({ id: 'casa:' + id, tipo: 'casa', nome: `la casa di ${a.nome}`, x: a.casa.x, y: a.casa.y, chi: id })
   }
+}
+// la morte: chi le voleva bene ne porta il lutto; la casa si svuota
+function muore(V: Vita, a: Abitante, parla: (chi: string, t: string, f?: Cella) => void) {
+  const i = (V.popolo ?? []).indexOf(a); if (i < 0) return
+  V.popolo!.splice(i, 1); const v = V.ab[a.id], cari: string[] = []
+  for (const [id, x] of Object.entries(V.ab)) { const R = x.rel[a.id]; if (!R) continue
+    if (R.aff > 0.3) { cari.push(id); if (x.corpo) inietta(x.corpo, { punizione: 0.5 * R.aff, adrenalina: 0.2 * R.aff }); x.bisogni.compagnia = clamp(x.bisogni.compagnia + 0.3 * R.aff); nota(x, V.giorno, `è mort${a.fem ? 'a' : 'o'} ${a.nome}`, 'lutto', -0.9, a.id) }
+    delete x.rel[a.id] }
+  delete V.ab[a.id]
+  V.luoghi = V.luoghi.filter(l => l.id !== 'casa:' + a.id); V.tracce = V.tracce.filter(t => t.luogo !== 'casa:' + a.id)
+  const testo = `È mort${a.fem ? 'a' : 'o'} ${a.nome}, a ${V.giorno - (v?.corpo?.nato ?? 0)} giorni${v?.corpo?.gn ? `, della generazione ${v.corpo.gn}` : ''}${cari.length ? `; l${a.fem ? 'a' : 'o'} piangono in ${cari.length}` : ''}.`
+  V.cronaca.push({ g: V.giorno, testo }); if (cari[0]) parla(cari[0], testo, 'piazza')
 }
 
 // ── fondazione: i luoghi comuni attorno alla piazza, le case, le sale, i confini, le strade ──────────────────
@@ -323,14 +358,14 @@ function interessiDi(a: Abitante, r: () => number): Partial<Record<Interesse, nu
 
 export function fondaVita(C: Citta, T: Territorio, r: () => number): Vita {
   const V: Vita = { luoghi: fondaLuoghi(C, T, r), ab: {}, tracce: [], vie: {}, giorno: C.giorno, cronaca: [] }
-  for (const a of C.abitanti) adotta(V, a, r)
+  for (const a of C.abitanti) adotta(V, a, r, true)
   return V
 }
-function adotta(V: Vita, a: Abitante, r: () => number) {
-  if (V.ab[a.id]) { V.ab[a.id].argomenti ??= {}; if (!V.ab[a.id].saperi) seminaSaperi(V.ab[a.id], a, r); return }
+function adotta(V: Vita, a: Abitante, r: () => number, fond = true) {
+  if (V.ab[a.id]) { const v = V.ab[a.id]; v.argomenti ??= {}; if (!v.saperi) seminaSaperi(v, a, r); v.bisogni.bellezza ??= 0.2; v.corpo ??= genesi(a, V.giorno ?? 0, fond); return }
   const bis = Object.fromEntries(BISOGNI.map(b => [b, b === 'materiali' ? 0.3 : r() * 0.4])) as Record<Bisogno, number>
   const interessi = interessiDi(a, r)
-  V.ab[a.id] = { bisogni: bis, interessi, voglia: Object.fromEntries(Object.keys(interessi).map(k => [k, r() * 0.5])), rel: {}, diario: [], progetti: [], evita: {}, fatte: {}, argomenti: {}, saperi: {} }
+  V.ab[a.id] = { bisogni: bis, interessi, voglia: Object.fromEntries(Object.keys(interessi).map(k => [k, r() * 0.5])), rel: {}, diario: [], progetti: [], evita: {}, fatte: {}, argomenti: {}, saperi: {}, corpo: genesi(a, V.giorno ?? 0, fond) }
   seminaSaperi(V.ab[a.id], a, r)
 }
 
@@ -406,8 +441,32 @@ function inserisci(B: Blocco[], n: Blocco) {
 }
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 
-// ── l'urgenza (urge): un bisogno che scavalca il programma ──────────────────────────────────────────────────
-const URGE: [Bisogno, number, string[]][] = [['sonno', 0.92, ['letto']], ['fame', 0.85, ['tavolata', 'cucina']], ['cura', 0.9, ['catino', 'fontana']], ['compagnia', 0.88, ['panchina', 'bancone']], ['rabbia', 0.8, ['muro', 'scavo', 'sentiero']], ['paura', 0.75, ['fontana', 'scaffali']], ['ispirazione', 0.9, ['leggio', 'sentiero', 'telescopio']], ['materiali', 0.9, ['mercato']]]
+// ── il cervello sceglie: tra la giornata in serbo («programma») e quello che la città offre adesso ─────────────────
+// (prima qui c'erano le soglie di URGE: ora sono istinti nel genoma, e l'esperienza le sposta)
+let luoghiPer = new Map<string, Luogo[]>(), dispOra = new Map<string, Luogo[]>()
+const vicino = (l: Luogo[], q: Luogo) => { let b: Luogo | undefined, m = 1e9; for (const x of l) { const d = dist(x, q); if (d < m) { m = d; b = x } } return b }
+function doveFare(V: Vita, a: Abitante, v: VitaAb, k: string, h: number, qua: Luogo): Luogo | undefined {
+  if (k.startsWith('motivo:')) return h >= 8 && h <= 20 && (v.costruiti ?? []).includes(k.slice(7)) ? vicino(V.luoghi.filter(l => ['sala', 'confine', 'strada', 'piazza'].includes(l.tipo) && !v.evita[l.id]), qua) : undefined
+  const o = OGG[k]; if (!o || (o.costo && v.bisogni.materiali >= 0.95)) return undefined
+  if (o.dove.includes('casa')) return luogoDi(V, 'casa:' + a.id)
+  return vicino((dispOra.get(k) ?? []).filter(l => !v.evita[l.id]), qua)
+}
+function candidati(V: Vita, a: Abitante, v: VitaAb, h: number, qua: Luogo): Candidato[] {
+  const out: Candidato[] = [{ a: 'programma', dist: 0 }]
+  for (const k of [...Object.keys(OGG), ...(v.costruiti ?? []).map(m => 'motivo:' + m)]) { const L = doveFare(V, a, v, k, h, qua); if (L) out.push({ a: k, dist: dist(L, qua) / 400 }) }
+  return out
+}
+const TOLTO: Record<Pulsione, string> = { fame: 'la fame', sonno: 'il sonno', cura: 'la sporcizia di dosso', compagnia: 'la solitudine', svago: 'la noia', rabbia: 'la rabbia', paura: 'la paura', ispirazione: 'il vuoto', materiali: 'la penuria', bellezza: 'la fame di bellezza' }
+const NON_PERSONE = /^(corpo|mestiere:|a cuore|letto|pensato|tavola|dubbio)/
+// il perché di una scelta, detto da chi la fa: è il motivo vero (quello che ha pesato di più nel cervello), non una battuta
+function perche(S: Scelta, nome: (id: string) => string): string {
+  const fa = S.a.startsWith('motivo:') ? `stende il motivo «${S.a.slice(7)}»` : OGG[S.a]?.fa ?? S.a, tolto = S.p ? TOLTO[S.p] : ''
+  if (S.tipo === 'corpo') return tolto ? `${fa}: l'ultima volta mi ha tolto ${tolto}` : `${fa}: mi ha fatto bene`
+  if (S.tipo === 'detto') return S.chi && !NON_PERSONE.test(S.chi) ? `${fa}: ${nome(S.chi)} dice che ${tolto ? 'toglie ' + tolto : 'fa bene'}` : `${fa}: ${tolto ? 'dicono che toglie ' + tolto : 'dicono che fa bene'}`
+  if (S.tipo === 'curiosita') return `${fa}: non l'ho mai provato`
+  if (S.tipo === 'istinto') return `${fa}: mi viene così`
+  return fa
+}
 
 // ── la mente (reflect, di notte): dal diario, dai bisogni e dalle voglie nascono i progetti ─────────────────
 type DefProg = { quando: (v: VitaAb, a: Abitante, V: Vita) => unknown; fa: (V: Vita, C: Citta, a: Abitante, v: VitaAb, r: () => number, arg: any) => Omit<Progetto, 'id' | 'dal' | 'stato'> | null }
@@ -477,7 +536,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
   const veri = C.abitanti; C.abitanti = [...veri, ...(V.popolo ?? [])]
   try {
   // chi è nato nel frattempo entra nella vita; i luoghi mancanti (quartieri nuovi) si aggiungono
-  for (const a of C.abitanti) adotta(V, a, r)
+  for (const a of C.abitanti) adotta(V, a, r, !(V.popolo ?? []).includes(a))
   for (const Q of T.quartieri) if (!V.luoghi.some(l => l.id === 'sala:' + Q.id)) V.luoghi.push({ id: 'sala:' + Q.id, tipo: 'sala', nome: `la sala «${Q.nome}»`, x: Q.x, y: Q.y, q: Q.id })
   V.giorno = C.giorno
   const gs = C.giorno % 7, detti: string[] = [], nomeDi = (id: string) => C.abitanti.find(a => a.id === id)?.nome ?? id
@@ -491,35 +550,61 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
   // quello che ha letto, cercato e detto oggi diventa argomento suo (le parole tra «»)
   for (const b of verbale) { const v = V.ab[b.chi]; if (!v) continue; for (const m of b.testo.matchAll(/«([^»]{3,40})»/g)) { const w = m[1].toLowerCase().split(/\s+/).find(x => x.length > 4) ?? m[1].toLowerCase(); if (w.length > 24) continue; v.argomenti[w] = Math.min(3, (v.argomenti[w] ?? 0) + (b.tipo === 'legge' || b.tipo === 'risposta' ? 0.5 : 0.3)) } }
   const gestiQui = new Map<string, number>()
+  // dove si trova ogni oggetto (fuori dalle case), e il fondo dell'aria di ogni luogo: la bellezza delle tavole di una sala
+  // (come le ha giudicate l'occhio), la calma dei sentieri battuti e degli orti, l'euforia di una festa appena fatta
+  luoghiPer = new Map(Object.entries(OGG).map(([k, o]) => [k, V.luoghi.filter(l => l.tipo !== 'casa' && o.dove.includes(l.tipo))]))
+  V.aria ??= {}
+  const fondo: Record<string, number[]> = {}
+  for (const Q of T.quartieri) { const tv = T.punti.filter(p => p.q === Q.id); if (tv.length) fondo['sala:' + Q.id] = [0, 0, 0, clamp(tv.reduce((s2, p) => s2 + p.peso, 0) / tv.length)] }
+  for (const t of V.tracce) { const f = (fondo[t.luogo] ??= [0, 0, 0, 0])
+    if (t.tipo === 'sentiero' || t.tipo === 'pianta') f[0] = Math.max(f[0], Math.min(0.6, 0.1 * Math.log2(1 + t.volte)))
+    if (t.tipo === 'festa' && V.giorno - t.ultimo <= 1) f[2] = Math.max(f[2], 0.5)
+    if (t.tipo === 'opera' || t.tipo === 'restauro') f[3] = Math.max(f[3], Math.min(0.5, 0.08 * t.volte)) }
+  const oraDi = new Map<string, { azione: string; usato?: string; nuovo: boolean }>()
   const piani = new Map(C.abitanti.map(a => [a.id, pianifica(V, C, a, r)]))
   for (const a of C.abitanti) V.ab[a.id].oggi = []
   V.atti = []; V.gesti = []; let oggiConv = 0; const temiOggi: Record<string, number> = {}
   for (let h = 0; h < 24; h++) {
     const qui = new Map<string, { a: Abitante; ogg?: string; b: Blocco }[]>() // chi c'è, dove, quest'ora
+    dispOra = new Map([...luoghiPer].map(([k, l]) => { const o = OGG[k]; return [k, (o.h && !(h >= o.h[0] && h < o.h[1])) || (o.giorni && !o.giorni.includes(gs)) ? [] : l] }))
     for (const a of C.abitanti) {
       const v = V.ab[a.id]
-      for (const [b, x] of Object.entries(CRESCE) as [Bisogno, number][]) v.bisogni[b] = clamp(v.bisogni[b] + x * (b === 'compagnia' ? 1 + a.carattere.trascinatore : 1))
+      const corpo = v.corpo!
+      for (const p of PULSIONI) v.bisogni[p] = clamp((v.bisogni[p] ?? 0) + cresce(corpo, p)) // quanto crescono, lo dice il genoma
       for (const k of Object.keys(v.voglia) as Interesse[]) v.voglia[k] = clamp((v.voglia[k] ?? 0) + 0.15 / 24)
       let b = piani.get(a.id)!.find(x => h >= x.h0 && h < x.h1) ?? { h0: h, h1: h + 1, luogo: 'casa:' + a.id, perche: 'riposa' }
-      // l'urgenza scavalca il programma, ma chi dorme non si alza per un capriccio
-      if (b.ogg !== 'letto' || h >= 6) for (const [n, soglia, oggs] of URGE) if (v.bisogni[n] > (b.progetto ? 0.98 : soglia)) {
-        const dove = V.luoghi.filter(l => (l.tipo !== 'casa' || l.chi === a.id) && !v.evita[l.id]).flatMap(l => oggettiIn(V, l.id, h, gs, v).filter(o => oggs.includes(o)).map(o => [l, o] as const))
-        if (!dove.length) continue
-        const L0 = luogoDi(V, b.luogo) ?? luogoDi(V, 'piazza')!, [L, o] = dove.sort((x, y) => dist(x[0], L0) - dist(y[0], L0))[0]
-        b = { h0: h, h1: h + 1, luogo: L.id, ogg: o, perche: `${OGG[o].fa}: non ce la fa più (${n})` }; break
+      // il cervello: guarda dove è, come sta, con chi era, che aria tira, a cosa pensa; poi sceglie tra la giornata che
+      // aveva in serbo e quello che la città offre adesso. Chi dorme non si alza per un capriccio: solo un bisogno forte lo sveglia
+      inizioOra(corpo, v.bisogni)
+      const ieri = v.oggi!.at(-1), qua = luogoDi(V, ieri?.luogo ?? '') ?? luogoDi(V, 'casa:' + a.id) ?? V.luoghi[0]
+      const parola = qua.q != null ? T.quartieri.find(q => q.id === qua.q)?.concetti[0]?.toLowerCase() : undefined, chiodo = Object.entries(v.argomenti).sort((x, y) => y[1] - x[1])[0]?.[0]
+      percepisci(corpo, tratti(corpo, { bis: v.bisogni, h, luogo: qua.tipo, vicini: (ieri?.con ?? []).map(id => relDi(v, id).aff), aria: V.aria[qua.id], progetto: !!b.progetto, fase: Object.values(PERCHE_FASE).includes(b.perche), lavoro: b.perche === 'lavora', parole: [parola, chiodo].filter(Boolean) as string[] }))
+      let azione = 'programma'
+      if (b.ogg !== 'letto' || h >= 6 || PULSIONI.some(p => p !== 'sonno' && v.bisogni[p] > 0.8)) {
+        const S = decidi(corpo, candidati(V, a, v, h, qua), k => cultura(v.mente, k, v.bisogni), v.bisogni), dove = S.a === 'programma' ? undefined : doveFare(V, a, v, S.a, h, qua)
+        if (dove) { azione = S.a
+          b = { h0: h, h1: h + 1, luogo: dove.id, ogg: OGG[S.a] ? S.a : undefined, perche: perche(S, nomeDi), cervello: true, motivo: S.a.startsWith('motivo:') ? S.a.slice(7) : undefined }
+          if ((S.tipo === 'corpo' || S.tipo === 'detto') && r() < 0.006) parla(a.id, cap(b.perche) + '.', faseDi(dove)) }
       }
       const ogg = b.ogg && oggettiIn(V, b.luogo, h, gs, v).includes(b.ogg) ? b.ogg : sceglie(V, a, v, b.luogo, h, gs, r, b.perche === 'lavora')
       if (!qui.has(b.luogo)) qui.set(b.luogo, []); qui.get(b.luogo)!.push({ a, ogg, b })
       if (!luogoDi(V, b.luogo)) b.luogo = 'piazza' // un luogo che non c'è più (il territorio è cambiato): si va in piazza
       const L = luogoDi(V, b.luogo) ?? V.luoghi[0], prima = v.oggi!.at(-1)
       if (prima && prima.luogo !== b.luogo) { const k = [prima.luogo, b.luogo].sort().join('>'); V.vie[k] = (V.vie[k] ?? 0) + 1 } // il cammino consuma la strada
-      v.oggi!.push({ h, luogo: b.luogo, x: L.x, y: L.y, fa: ogg ? OGG[ogg].fa : b.perche })
+      v.oggi!.push({ h, luogo: b.luogo, x: L.x, y: L.y, fa: b.cervello ? b.perche : ogg ? OGG[ogg].fa : b.perche })
+      const nuovo = !!ogg && !v.fatte[ogg]
       if (ogg) usa(V, a, v, ogg, prima?.luogo === b.luogo && prima.fa === OGG[ogg].fa)
+      // un motivo costruito in officina, rifatto perché è piaciuto: è un'azione che prima la città non aveva
+      if (b.motivo && L.tipo !== 'casa' && V.gesti!.length < 40) {
+        const G: Gesto = { chi: a.id, verbo: 'stende', strumento: 'motivo:' + b.motivo, supporto: L.tipo === 'sala' ? 'aria' : 'suolo', luogo: L.id, q: L.q, x: L.x, y: L.y, parola: b.motivo, colore: pick(r, tavolozzaDi(a.id)), testo: `Ho steso di nuovo il motivo «${b.motivo}» ${L.tipo === 'sala' ? 'su un piano sospeso' : 'per terra'}, ${a_(L.nome)}`, h }
+        V.gesti!.push(G); verbale.push({ fase: faseDi(L), chi: a.id, tipo: 'gesto', testo: G.testo })
+        v.bisogni.bellezza = clamp(v.bisogni.bellezza - 0.3); v.bisogni.ispirazione = clamp(v.bisogni.ispirazione - 0.15); versa(V.aria, L.id, 'bellezza', 0.15) }
+      oraDi.set(a.id, { azione, usato: b.motivo ? 'motivo:' + b.motivo : ogg, nuovo: nuovo || (!!b.motivo && !corpo.ogg['motivo:' + b.motivo]) })
       // il gesto: libero, quando ne ha voglia, dove si trova
       if (L.tipo !== 'casa' && h >= 8 && h <= 22 && !/dorme/.test(b.perche) && V.gesti!.length < 40 && V.gesti!.filter(g => g.chi === a.id).length < (a.tipo === ('cittadino' as Abitante['tipo']) ? 1 : 2)) {
         const spinta = 0.04 + a.carattere.visionario * 0.05 + (1 - v.bisogni.ispirazione) * 0.04 + (b.perche === 'lavora' ? 0.05 : 0) + (b.perche.startsWith('segue') ? 0.25 : 0)
         if (r() < spinta) { const aff = V.tracce.filter(t => t.luogo === L.id).length + (gestiQui.get(L.id) ?? 0); const G = gesto(V, C, T, a, L, h, r, aff)
-          if (G) { V.gesti!.push(G); gestiQui.set(L.id, (gestiQui.get(L.id) ?? 0) + 1); verbale.push({ fase: faseDi(L), chi: a.id, tipo: 'gesto', testo: G.testo }); nota(v, C.giorno, G.testo, 'gesto', 0.4, undefined, L.id); v.bisogni.ispirazione = clamp(v.bisogni.ispirazione - 0.2) } }
+          if (G) { V.gesti!.push(G); gestiQui.set(L.id, (gestiQui.get(L.id) ?? 0) + 1); verbale.push({ fase: faseDi(L), chi: a.id, tipo: 'gesto', testo: G.testo }); nota(v, C.giorno, G.testo, 'gesto', 0.4, undefined, L.id); v.bisogni.ispirazione = clamp(v.bisogni.ispirazione - 0.2); v.bisogni.bellezza = clamp(v.bisogni.bellezza - 0.25); versa(V.aria!, L.id, 'bellezza', 0.12) } }
       }
       // l'atto: quello che domani si vedrà nella città (un graffito, un ritaglio, un velario, una tavola spostata…)
       if (ogg && OGG[ogg].traccia && OGG[ogg].traccia !== 'incontro' && !V.atti.some(x => x.chi === a.id && x.ogg === ogg)) V.atti.push({ chi: a.id, ogg, luogo: b.luogo, q: L.q ?? qDi(C, T, a, b.luogo), h })
@@ -532,7 +617,9 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         const comune = (Object.keys(va.interessi) as Interesse[]).filter(k => vb.interessi[k]), stessoOgg = A.ogg && A.ogg === B.ogg
         va.bisogni.compagnia = clamp(va.bisogni.compagnia - 0.03); vb.bisogni.compagnia = clamp(vb.bisogni.compagnia - 0.03)
         ra.ore++; rb.ore++; ra.ultimo = rb.ultimo = V.giorno
-        const dAff = 0.02 + (stessoOgg ? 0.03 : 0) + comune.length * 0.01; ra.aff = clamp(ra.aff + dAff, -1, 1); rb.aff = clamp(rb.aff + dAff, -1, 1)
+        // qui solo la familiarità: il legame vero si impara a fine ora, da come si è stati insieme
+        const dAff = 0.004 + (stessoOgg ? 0.006 : 0); ra.aff = clamp(ra.aff + dAff, -1, 1); rb.aff = clamp(rb.aff + dAff, -1, 1)
+        if (ra.aff > 0.3 && rb.aff > 0.3 && va.corpo && vb.corpo) contagio(va.corpo, vb.corpo, Math.min(ra.aff, rb.aff))
         if (comune.length && stessoOgg) { ra.stima = clamp(ra.stima + 0.04, -1, 1); rb.stima = clamp(rb.stima + 0.04, -1, 1) }
         for (const x of [A, B]) V.ab[x.a.id].oggi!.at(-1)!.con = [...(V.ab[x.a.id].oggi!.at(-1)!.con ?? []), (x === A ? B : A).a.id]
         // le idee girano (come a Porto Vecchio): chi parla passa il suo argomento; il credulone lo prende, il testardo no,
@@ -553,7 +640,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
             parla(A.a.id, dice(A.a, 'fuori', { t: nf.t, s: nf.s }, r), 'piazza'); const w = nf.t.toLowerCase().split(/\s+/).find((y: string) => y.length > 5); if (w) for (const z of [va, vb]) z.argomenti[w] = Math.min(3, (z.argomenti[w] ?? 0) + 0.4) } }
         // il litigio: due bastian contrari arrabbiati nello stesso posto
         const scintilla = (va.bisogni.rabbia + vb.bisogni.rabbia) / 2 * (A.a.carattere.contrario + B.a.carattere.contrario) / 2
-        if (va.bisogni.rabbia + vb.bisogni.rabbia > 0.9 && r() < scintilla * 0.06) { ra.aff -= 0.3; rb.aff -= 0.3; ra.litigi++; rb.litigi++; va.bisogni.rabbia = clamp(va.bisogni.rabbia + 0.2); vb.bisogni.rabbia = clamp(vb.bisogni.rabbia + 0.2)
+        if (va.bisogni.rabbia + vb.bisogni.rabbia > 0.9 && r() < scintilla * 0.06) { versa(V.aria!, luogo, 'tensione', 0.3); ra.aff -= 0.3; rb.aff -= 0.3; ra.litigi++; rb.litigi++; va.bisogni.rabbia = clamp(va.bisogni.rabbia + 0.2); vb.bisogni.rabbia = clamp(vb.bisogni.rabbia + 0.2)
           nota(va, V.giorno, `ho litigato con ${B.a.nome}, ${a_(luogoDi(V, luogo)?.nome ?? '')}`, 'litigio', -0.6, B.a.id, luogo); nota(vb, V.giorno, `ho litigato con ${A.a.nome}`, 'litigio', -0.6, A.a.id, luogo)
           parla(A.a.id, dice(A.a, 'litigio', { b: B.a.nome, dove: a_(luogoDi(V, luogo)?.nome ?? '') }, r)) }
         // l'opera a più mani: stesso oggetto, un interesse in comune, abbastanza stima
@@ -585,6 +672,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       if (!cv) continue
       for (const id of cv.chi) occupati.add(id)
       oggiConv++; dopo(cv, id => V.ab[id].argomenti, (a2, b2) => relDi(V.ab[a2], b2))
+      { const scontro = cv.esito.startsWith('ognuno'); versa(V.aria!, luogo, scontro ? 'tensione' : 'calma', scontro ? 0.12 : 0.08) } // una discussione lascia l'aria tesa, un accordo la scioglie
       ;(V.conversazioni ??= []).push(cv)
       for (const id of cv.chi) nota(V.ab[id], V.giorno, `ho parlato di ${cv.tema} con ${cv.chi.filter(x => x !== id).map(nomeDi).join(' e ')}: ${cv.esito}`, 'conversazione', 0.3, cv.chi.find(x => x !== id), luogo)
       if (cv.esito !== 'un accordo' && r() < 0.25) verbale.push({ fase: faseDi(L), chi: cv.chi[0], a: cv.chi[1], tipo: 'conversazione', testo: cv.turni.map(t => `${nomeDi(t.chi)}: ${t.testo}`).join(' — ') })
@@ -600,6 +688,12 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       if (s.fatto && p.tipo === 'ricreare') passoRicreare(V, C, a, p, s, parla)
       if (p.stato === 'in corso' && p.passi.every(x => x.fatto)) { p.stato = 'riuscito'; compi(V, C, a, p, r, tavolozzaDi, parla) }
     }
+    // il corpo fa i conti dell'ora: la chimica, il premio, quello che si impara; e chi c'era diventa più (o meno) caro
+    for (const a of C.abitanti) { const v = V.ab[a.id], x = oraDi.get(a.id), io = v?.oggi?.at(-1); if (!x || !io || !v.corpo) continue
+      const aria = (V.aria![io.luogo] ??= [0, 0, 0, 0])
+      const R = fineOra(v.corpo, v.bisogni, { aria, emetti: (k, q) => { aria[k] = clamp(aria[k] + q) }, azione: x.azione, usato: x.usato, nuovo: x.nuovo })
+      if (Math.abs(R) > 0.02 && io.con?.length) { const k = 0.25 * fenotipoDi(v.corpo).cer.legame; for (const id of io.con) { const Rl = relDi(v, id); Rl.aff = clamp(Rl.aff + k * R, -1, 1) } } }
+    ariaOra(V.aria!, fondo); oraDi.clear()
   }
   // la notte: la mente rilegge il diario e decide
   for (const a of C.abitanti) { rifletti(V, C, a, r, verbale)
@@ -612,6 +706,15 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     for (const a of C.abitanti) { const Mn = menteDi(V, a.id, C, KP, r), tv = T.punti.filter(p => p.titolo).slice(-200)
       for (let k = 0; k < 2 && tv.length; k++) { const t = tv[Math.floor(r() * tv.length)]; guarda(Mn, t.titolo, paroleDi(t.titolo, KP), V.giorno, r, a.id) }
       ripensa(Mn, r, V.giorno, 2) } }
+  // e si sogna: la giornata rivissuta col premio arrivato dopo, gli istinti dello stadio nuovo, e quello che il corpo ha
+  // provato passa alla mente (dove si verifica quello che avevano detto gli altri). Poi, a chi tocca, la morte
+  { const KP = (C as Citta & { costruito?: { parole?: Record<string, { vicini?: string[] }> } }).costruito?.parole ?? {}, morti: Abitante[] = []
+    for (const a of C.abitanti) { const v = V.ab[a.id]; if (!v?.corpo) continue
+      const S = sogno(v.corpo, { g: V.giorno, mente: menteDi(V, a.id, C, KP, r), stima: (id, d) => { const R = relDi(v, id); R.stima = clamp(R.stima + d, -1, 1) }, persona: id => id !== a.id && !!V.ab[id] })
+      if (S.stadio != null) nota(v, V.giorno, `sono diventat${a.fem ? 'a' : 'o'} ${STADI[S.stadio].replace(/o$/, a.fem ? 'a' : 'o')}`, 'stadio', 0.5)
+      if (S.smentiti.length) nota(v, V.giorno, `${nomeDi(S.smentiti[0])} mi aveva detto una cosa che non è vera`, 'smentita', -0.3, S.smentiti[0])
+      if (S.muore) morti.push(a) }
+    for (const a of morti) muore(V, a, parla) }
   return detti
   } finally { C.abitanti = veri }
 }
@@ -642,6 +745,7 @@ function usa(V: Vita, a: Abitante, v: VitaAb, k: string, continua: boolean) {
   for (const [b, x] of Object.entries(o.once ?? {}) as [Bisogno, number][]) v.bisogni[b] = clamp(v.bisogni[b] + x)
   for (const [b, x] of Object.entries(o.perH ?? {}) as [Bisogno, number][]) v.bisogni[b] = clamp(v.bisogni[b] + x)
   if (o.costo) v.bisogni.materiali = clamp(v.bisogni.materiali + o.costo * 0.03)
+  if (o.sost && v.corpo) inietta(v.corpo, o.sost) // il caffè, il vino, le erbe: cosa fanno lo decide il genoma di chi li prende
   if (o.int && v.voglia[o.int] != null) v.voglia[o.int] = clamp(v.voglia[o.int]! - 0.12)
   v.fatte[k] = (v.fatte[k] ?? 0) + 1
   const L = luogoDi(V, v.oggi!.at(-1)!.luogo)
@@ -706,6 +810,7 @@ function consolida(V: Vita, C: Citta, parla: (chi: string, t: string, f?: Cella)
 /** per il sito: quello che serve a disegnare la vita (luoghi, tracce, vie, e la giornata di ciascuno) */
 export function vitaPerIlSito(C: Citta & { vita?: Vita }) {
   const V = C.vita; if (!V) return null
+  const nomeDi = (id: string) => C.abitanti.find(a => a.id === id)?.nome ?? V.popolo?.find(a => a.id === id)?.nome ?? id
   return {
     popolo: (V.popolo ?? []).map(a => ({ id: a.id, nome: a.nome, tipo: a.tipo, carica: a.carica, carattere: a.carattere, vesti: a.vesti, fem: a.fem, casa: a.casa })),
     conversazioni: (V.conversazioni ?? []).filter(c => c.g >= (V.giorno ?? 0) - 1).slice(-160),
@@ -715,6 +820,8 @@ export function vitaPerIlSito(C: Citta & { vita?: Vita }) {
       amici: Object.entries(v.rel).filter(([, x]) => x.aff > 0.35).sort((a, b) => b[1].aff - a[1].aff).slice(0, 5).map(([k]) => k),
       rivali: Object.entries(v.rel).filter(([, x]) => x.aff < -0.1).map(([k]) => k), progetti: v.progetti.slice(-4).map(p => ({ label: p.label, stato: p.stato, passo: p.passi.filter(x => x.fatto).length + '/' + p.passi.length })),
       pensiero: v.pensiero, diario: v.diario.slice(-5).map(d => `giorno ${d.g} · ${d.testo}`), oggi: v.oggi,
+      corpo: corpoPerIlSito(v.corpo, nomeDi, k => (k === 'programma' ? 'seguire la giornata' : k.startsWith('motivo:') ? `stendere il motivo «${k.slice(7)}»` : OGG[k]?.fa ?? k)),
     }])),
+    aria: Object.fromEntries(Object.entries(V.aria ?? {}).filter(([, a]) => a.some(x => x > 0.05)).map(([k, a]) => [k, Object.fromEntries(['calma', 'tensione', 'euforia', 'bellezza'].map((n, i) => [n, +a[i].toFixed(2)]))])),
   }
 }

@@ -115,7 +115,7 @@ function pota(M: Mente) {
 const lista = (M: Mente) => Object.entries(M.cr).map(([k, x]) => ({ p: daChiave(k), x }))
 export function ragioni(M: Mente, p: Prop, prof = 2, evita = new Set<string>()): Ragione[] {
   const out: Ragione[] = [], k = chiave(p), L = lista(M); evita = new Set(evita); evita.add(k)
-  const d = M.cr[k]; if (d) { const persona = !/^(mestiere:|a cuore|letto|pensato|tavola|dubbio)/.test(d.da); out.push({ tipo: persona ? 'fiducia' : 'diretto', via: [p], forza: d.w * Math.sqrt(d.c), da: persona || d.da.startsWith('mestiere:') ? d.da : undefined }) }
+  const d = M.cr[k]; if (d) { const persona = !/^(mestiere:|a cuore|letto|pensato|tavola|dubbio|corpo)/.test(d.da); out.push({ tipo: persona ? 'fiducia' : 'diretto', via: [p], forza: d.w * Math.sqrt(d.c), da: persona || d.da.startsWith('mestiere:') || d.da === 'corpo' ? d.da : undefined }) }
   // il contrario detto all'incontrario: «x vale» ↔ «x contro y» e «y vale»
   const k2 = chiave({ s: p.o, r: p.r, o: p.s }); if ((p.r === 'con' || p.r === 'contro') && M.cr[k2]) out.push({ tipo: 'diretto', via: [{ s: p.o, r: p.r, o: p.s }], forza: M.cr[k2].w * Math.sqrt(M.cr[k2].c) })
   if (prof <= 0) return out
@@ -201,6 +201,7 @@ export function spiega(R: Ragione, r: () => number, nome: (id: string) => string
   const sg = (q: Prop) => (M?.cr[chiave(q)]?.w ?? 1) >= 0 ? 1 : -1
   if (R.tipo === 'fiducia') return R.da ? `${pick(r, CONN.fiducia)} ${nome(R.da)}` : ''
   if (R.tipo === 'diretto' && R.da?.startsWith('mestiere:')) return pick(r, [`lo sa chiunque fa ${R.da.slice(9)}`, `chi fa ${R.da.slice(9)} lo vede tutti i giorni`, `è il mestiere: ${R.da.slice(9)}`])
+  if (R.tipo === 'diretto' && R.da === 'corpo') return pick(r, ['l\'ho provato io', 'l\'ho sentito addosso', 'ci sono passato', 'lo so per esperienza'])
   if (R.tipo === 'diretto' || R.via.length < 2) return ''
   const [q, ...resto] = R.via, c = pick(r, CONN[R.tipo])
   const coda = resto.map(x => frase(x, sg(x), r)).join(', e ')
