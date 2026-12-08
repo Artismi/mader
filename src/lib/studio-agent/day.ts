@@ -548,7 +548,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
           faceCur = (Object.keys(FACES).includes(sa.chi.mano.firma.face) ? sa.chi.mano.firma.face : F.face) as typeof F.face
           // a modo suo vuol dire anche l'immagine: progetta lui soggetto e metodo, a volte partendo da una parola sua
           proprio = true; parolaMia = parolaSua(st, sa.chi.id, r)
-          log(`La tavola la fa ${sa.chi.nome}, a modo suo: tono ${t2.label}, carattere ${faceCur}${Lcur !== L ? `, linguaggio «${Lcur.nome}»` : ''}; il soggetto lo progetta lui${parolaMia ? `, pensando a «${parolaMia}»` : ''}.`)
+          log(`La tavola la fa ${sa.chi.nome}, a modo suo: tono ${t2.label}, carattere ${faceCur}${Lcur !== L ? `, linguaggio «${Lcur.nome}»` : ''}; progetta da sé il soggetto${parolaMia ? `, pensando a «${parolaMia}»` : ''}.`)
         }
       }
     }
@@ -584,7 +584,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       // il discernimento: chi l'ha fatta la guarda. Se non è come la vuole lui, o somiglia troppo a una tavola già fatta
       // nella sequenza, la rifà (a modo suo) e tiene quella che gli piace di più. Chi cerca il nuovo è più severo
       const cS = saL ? Vs?.ab[saL.chi.id]?.corpo : undefined
-      if (saL && cS && !hooks.fast) {
+      if (saL && cS) {
         const gN = manoGeni(cS), gu = saL.chi.mano.gusto as Record<string, number>
         const giudica = (x: Sheet) => {
           const f = measure(rasterize(flatten(x, 1))) as unknown as Record<string, number>
@@ -596,15 +596,15 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
         }
         const g1 = giudica(sheet), soglia = 0.04 + 0.08 * gN.novita, esigente = 0.45 + 0.3 * gN.ostinazione
         if (g1.d < soglia || g1.piace < esigente) {
-          log(`${saL.chi.nome} la guarda: gli piace al ${Math.round(g1.piace * 100)}%${g1.d < soglia ? `, somiglia troppo a quella di ${g1.come} (distanza ${g1.d.toFixed(3)})` : ''}. La rifà a modo suo.`)
+          log(`${saL.chi.nome} la guarda: la trova riuscita al ${Math.round(g1.piace * 100)}%${g1.d < soglia ? `, somiglia troppo a quella di ${g1.come} (distanza ${g1.d.toFixed(3)})` : ''}. La rifà a modo suo.`)
           try {
             const pm = parolaMia; parolaMia = parolaMia ?? parolaSua(st, saL.chi.id, r)
             const s2 = await fa(true), g2 = giudica(s2)
             parolaMia = pm
-            if (g2.voto > g1.voto) { sheet = s2; log(`Tiene la seconda (gli piace al ${Math.round(g2.piace * 100)}%, distanza ${g2.d.toFixed(3)}).`) }
-            else log(`Tiene la prima: la seconda gli piace meno (${Math.round(g2.piace * 100)}%).`)
+            if (g2.voto > g1.voto) { sheet = s2; log(`Tiene la seconda (riuscita al ${Math.round(g2.piace * 100)}%, distanza ${g2.d.toFixed(3)}).`) }
+            else log(`Tiene la prima: la seconda è meno riuscita (${Math.round(g2.piace * 100)}%).`)
           } catch { /* resta la prima */ }
-        } else log(`${saL.chi.nome} la guarda e la tiene: gli piace al ${Math.round(g1.piace * 100)}%, distanza dalle altre ${g1.d === 1 ? '—' : g1.d.toFixed(3)}.`)
+        } else log(`${saL.chi.nome} la guarda e la tiene: riuscita al ${Math.round(g1.piace * 100)}%, distanza dalle altre ${g1.d === 1 ? '—' : g1.d.toFixed(3)}.`)
       }
     }
     // stratificare: dentro la tavola i pezzi degli altri, sotto i testi, con la trasparenza e il modo di fondersi del suo gusto
@@ -619,7 +619,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
           const g = saL.chi.mano.gusto, k = sheet.layers.findIndex(TXT0), at = k < 0 ? sheet.layers.length : k
           const blend = ((g.contrasto ?? 0.5) > 0.6 ? (tone.dark ? 'screen' : 'multiply') : (g.superfici ?? 0.5) > 0.6 ? 'overlay' : 'source-over') as Sheet['layers'][number]['blend']
           sheet.layers.splice(at, 0, ...cand.map(l => ({ ...l, id: uid(), alpha: Math.min(1, l.alpha) * (0.45 + 0.5 * (g.densita ?? 0.5)), blend, x: l.x + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)), y: l.y + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)) })))
-          genitori.push(p.workId); usatiSeq.add(p.workId); presi.push(`${p.tipo} di ${p.nome}`)
+          genitori.push(p.workId); usatiSeq.add(p.workId); usatiSeq.add(`a:${p.autore}`); presi.push(`${p.tipo} di ${p.nome}`)
         } catch { /* pezzo illeggibile */ }
       }
       if (presi.length) { gestiCur.push({ tool: 'stratifica', params: { pezzi: presi.join('; ') }, kept: true, delta: 0 }); log(`${saL.chi.nome} stratifica: ${presi.join(', ')}.`) }

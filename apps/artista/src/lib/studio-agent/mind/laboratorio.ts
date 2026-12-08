@@ -117,6 +117,6 @@ export function deposita(B: Banco, p: Pezzo): void {
 export function pezziDaStratificare(B: Banco, chi: AlLavoro, r: () => number, quanti: number, evita?: Set<string>): Pezzo[] {
   const mia = cerchiaDi(chi)
   // un pezzo già messo dentro un'altra tavola di questa sequenza non si rimette: la sequenza diventerebbe una tavola sola
-  const c = B.pezzi.filter(p => p.autore !== chi.id && !evita?.has(p.workId)).slice(-30).map(p => ({ p, w: (p.tipo === 'elemento' || p.tipo === 'simbolo' ? 2 : 1) * (p.credito?.some(x => x !== mia) ? 1.5 : 1) * r() }))
+  const c = B.pezzi.filter(p => p.autore !== chi.id && !evita?.has(p.workId) && !evita?.has(`a:${p.autore}`)).slice(-30).map(p => ({ p, w: (p.tipo === 'elemento' || p.tipo === 'simbolo' ? 2 : 1) * (p.credito?.some(x => x !== mia) ? 1.5 : 1) * r() }))
   return c.sort((a, b) => b.w - a.w).slice(0, quanti).map(x => x.p)
 }
