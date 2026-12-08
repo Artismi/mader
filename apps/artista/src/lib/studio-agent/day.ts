@@ -689,7 +689,7 @@ async function tavola(
   if (n === 1) paginaOggi = null
   const en = rottura || pag || (metodo && metodo !== 'enunciato') ? null : enunciato(st, r, intention.word, ragione === 'serie' ? enDelGiorno : null)
   if (en) { enDelGiorno = en; intention.word = en.a; intention.why += `; enunciato: «${en.frase}» (${en.perche})`; log(`Enunciato: «${en.frase}». Da «${en.citazione}» (${en.fonte}). ${en.perche}.`) }
-  const scena = rottura || en || pag || (metodo && metodo !== 'scena' && metodo !== 'libero') ? null : progetta(st, r, intention, near, ragione === 'serie' ? (parent as Genome & { forma?: Forma } | null)?.forma : undefined)
+  const scena = rottura || en || pag || (metodo && metodo !== 'scena' && metodo !== 'libero' && metodo !== 'linguaggio') ? null : progetta(st, r, intention, near, ragione === 'serie' ? (parent as Genome & { forma?: Forma } | null)?.forma : undefined)
   const tone = scena ? toneFor(scena, r, TONES, F.tone) : weighted(r, TONES, t => (t.id === F.tone ? (alLavoro() ? 4 : 1.6) : 1) * ((st.mood === 'cupo' || st.mood === 'inquieto') === t.dark ? 2 : 1), st.temperature)
   const vctx: VoiceCtx = { r, register: intention.register, word: intention.word, near, readings: readings.length ? readings : st.readings.slice(-4), ownTexts, day: st.day, beliefs: st.beliefs.slice(-400) }
   // le parole sulla tavola: chi la fa decide se scrivere una cosa sua (quello che pensa, quello che gli è successo) o
@@ -736,7 +736,8 @@ async function tavola(
         if (ep.dichiara.length) scena.didascalia = `${scena.didascalia} (${ep.dichiara.join('; ')})`
         // la rifinitura: pochi gesti, solo con gli strumenti di finitura che conosce
         const sa = alLavoro()?.mano.tools ?? st.tools
-        tctx.solo = ['grana', 'luce', 'retino', 'duotono', 'dither', 'sfasa', 'ombra', 'togli'].filter(t => (sa[t]?.uses ?? 0) > 0)
+        // (col metodo del linguaggio, anche gli strumenti del linguaggio che conosce: il soggetto è suo, la maniera del linguaggio)
+        tctx.solo = [...new Set(['grana', 'luce', 'retino', 'duotono', 'dither', 'sfasa', 'ombra', 'togli', ...(metodo === 'linguaggio' && Lt ? strumentiDi(Lt) : [])])].filter(t => (sa[t]?.uses ?? 0) > 0)
         if (!tctx.solo.length) tctx.solo = ['togli']
       } catch (e) { log(`Il progetto non ha funzionato: ${e instanceof Error ? e.message : e}`); prog = null }
     }
