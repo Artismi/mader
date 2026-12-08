@@ -55,6 +55,7 @@ const AFFINE_LOOK: Record<string, (g: G) => number> = {
   'Naturali': g => (1 - v(g, 'contrasto')) * 0.4 + (1 - v(g, 'rumore', 0.2)) * 0.3,
 }
 const f2y = (g: G) => r2(v(g, 'terzi', 0.5) > 0.5 ? 2 / 3 : 0.5)
+const f2x = (g: G) => (v(g, 'terzi', 0.5) > 0.5 ? 0.33 : 0) * (v(g, 'diagonali') > 0.5 ? 1 : -1)
 const BLOCCATI = new Set(['testo', 'firma', 'piastra', 'mappa', 'etichette'])
 /** il livello su cui lavora: l'ultimo che ha messo (il soggetto), non uno a caso */
 const ultimo = (s: Sheet) => [...s.layers].reverse().find(l => !BLOCCATI.has(l.kind)) ?? s.layers[s.layers.length - 1]
@@ -72,6 +73,26 @@ const mondoInScena: Comando = (p, g, c, _s, f) => {
 
 const COMANDI: Record<string, Comando> = {
   cristallo: mondoInScena, camera: mondoInScena,
+  // l'acqua: gocce grosse se ama le superfici, rugiada fitta se la densità, brina e gelo se il rumore; sul soggetto se ama il vuoto
+  acqua: (p, g, c, s) => { const modo = scegli(c.r, [['goccioloni', v(g, 'superfici') * 0.8 + v(g, 'contrasto') * 0.3], ['gocce', 0.5], ['rugiada', v(g, 'densita') * 0.9], ['brina', v(g, 'rumore', 0.2) * 0.9], ['gelo', v(g, 'rumore', 0.2) * v(g, 'complessita', 0.5) * 1.5]]); const fig = [...s.layers].reverse().find(l => l.scale < 0.99); return { p: { ...p, modo, livello: v(g, 'vuoto') > 0.45 && fig ? fig.id : '' }, perche: `acqua a ${modo}${v(g, 'vuoto') > 0.45 && fig ? ' solo sul soggetto' : ''}` } },
+  // la luce di scena: da dove viene la dice la sua firma (l'angolo), quanto è radente la profondità, il rilievo le superfici
+  luce3d: (p, g, _c, _s, f) => ({ p: { ...p, angolo: r2(-Math.PI / 2 + (f.angolo.endsWith('r') ? 0.5 : -0.5)), quota: r2(lerp(0.035, 0.01, v(g, 'profondita', 0.4))), morbidezza: r2(lerp(0.017, 0.005, v(g, 'contrasto'))), rilievo: r2(v(g, 'superfici') > 0.35 ? lerp(0.4, 1, v(g, 'superfici')) : 0), nebbia: v(g, 'profondita', 0.4) > 0.55 ? 0.2 : 0 }, perche: 'la luce di scena dal suo lato, radente quanto la sua profondità' }),
+  // il vetro: il disegno dalle sue linee (canne verticali, orizzontali, diagonali, vetrata se ama la complessità, martellato se il rumore)
+  vetro: (p, g, c, s) => {
+    const disegno = scegli(c.r, [['verticale', v(g, 'verticali')], ['orizzontale', v(g, 'orizzontali')], ['diagonale', v(g, 'diagonali')], ['tasselli', v(g, 'ripetizione', 0.5) * 0.7], ['croce', v(g, 'simmetria') * 0.7], ['fasce', v(g, 'orizzontali') * 0.5 + v(g, 'vuoto') * 0.3], ['riquadri', v(g, 'superfici') * 0.6], ['vetrata', v(g, 'complessita', 0.5) * 0.9 + v(g, 'saturazione', 0.4) * 0.3], ['martellato', v(g, 'rumore', 0.2) * 1.1]])
+    const fig = [...s.layers].reverse().find(l => l.scale < 0.99)
+    return { p: { ...p, disegno, canna: r2(lerp(0.12, 0.025, v(g, 'densita'))), curva: r2(lerp(0.5, 1.7, v(g, 'curve'))), ombra: r2(lerp(0.15, 0.5, v(g, 'contrasto'))), aria: r2(lerp(0.2, 1, v(g, 'vuoto'))), indice: r2(lerp(0.3, 1.1, v(g, 'complessita', 0.5))), sabbia: r2(v(g, 'rumore', 0.2) > 0.4 ? lerp(0, 0.8, v(g, 'rumore', 0.2)) : 0), tinta: r2(lerp(0.05, 0.35, v(g, 'saturazione', 0.4))), bolle: r2(v(g, 'punti') > 0.5 ? lerp(0, 0.6, v(g, 'punti')) : 0), lucido: r2(lerp(0.3, 0.9, v(g, 'contrasto'))), layer: v(g, 'vuoto') > 0.5 && fig ? fig.id : '' }, perche: `vetro ${disegno}, canne fitte quanto la sua densità` }
+  },
+  stiro: (p, g) => ({ p: { ...p, verticale: v(g, 'verticali') >= v(g, 'orizzontali'), n: 1 + Math.round(2 * v(g, 'complessita', 0.5)) }, perche: `pixel stirati in ${v(g, 'verticali') >= v(g, 'orizzontali') ? 'verticale' : 'orizzontale'}, come le sue linee` }),
+  tasselli: (p, g) => { const n = Math.round(lerp(2, 5, v(g, 'densita'))); return { p: { ...p, nx: n, ny: n + (v(g, 'verticali') > v(g, 'orizzontali') ? 1 : 0) }, perche: `un provino ${n}×${n}, fitto quanto la sua densità` } },
+  // l'affettatore: colonne e righe dalla densità e dalle sue linee, la curva dalle curve, il fondo dal contrasto, il retino dai punti
+  affettatore: (p, g, c) => {
+    const verso = v(g, 'verticali') >= v(g, 'orizzontali')
+    return { p: { ...p, colonne: Math.round(lerp(3, 14, v(g, 'densita'))), righe: v(g, 'orizzontali') > 0.65 ? 1 : Math.round(lerp(2, 9, v(g, 'densita') * v(g, 'ripetizione', 0.5) * 1.5)), centro: verso ? 3 : 1, bordo: verso ? 0.6 : 3, curva: r2(lerp(0.6, 2.6, v(g, 'curve'))), spazio: v(g, 'vuoto') > 0.4 ? r2(lerp(0.004, 0.024, v(g, 'vuoto'))) : 0, ingrandimento: r2(lerp(0.8, 2.8, v(g, 'profondita', 0.4))), scostaX: r2(f2x(g)), scostaY: 0, stiro: v(g, 'diagonali') > 0.5 ? r2(lerp(0, 1.5, v(g, 'diagonali'))) : 0, apertura: r2(lerp(0, 0.8, v(g, 'complessita', 0.5))), fondo: v(g, 'contrasto') > 0.6 ? c.tone.acc : c.tone.bg, retino: v(g, 'punti') > 0.55 ? 'punti' : v(g, 'rumore', 0.2) > 0.4 ? 'misto' : 'no', quota: r2(lerp(0.2, 0.8, v(g, 'profondita', 0.4))) }, perche: `affettato in ${verso ? 'colonne' : 'righe'}, fitte quanto la sua densità` }
+  },
+  // particelle e sciame: sempre sul soggetto appena messo, la grana del passo dalla densità, la dispersione dal rumore
+  particelle: (p, g, _c, s) => { const l = [...s.layers].reverse().find(x => x.scale < 0.99 && !/testo|tipografia|etichette|firma/.test(x.kind)); if (!l) return null; return { p: { ...p, layer: l.id, passo: Math.round(lerp(6, 3, v(g, 'densita'))), incl: r2(lerp(0.2, 1, v(g, 'profondita', 0.4))) }, perche: `il ${l.kind} sciolto in particelle` } },
+  sciame: (p, g, _c, s) => { const l = [...s.layers].reverse().find(x => x.scale < 0.99 && !/testo|tipografia|etichette|firma/.test(x.kind)); if (!l) return null; return { p: { ...p, layer: l.id, blocco: Math.round(lerp(14, 5, v(g, 'densita'))), disp: r2(lerp(0.3, 0.9, v(g, 'rumore', 0.2))) }, perche: `il ${l.kind} che si sbriciola in uno sciame, quanto ama il rumore` } },
   // il duotono: carta e inchiostro del suo tono, o l'accento se ama il contrasto; la soglia netta se ama il contrasto forte
   duotono: (p, g, c) => ({ p: { ...p, a: c.tone.bg, b: v(g, 'contrasto') > 0.6 || v(g, 'saturazione', 0.4) > 0.55 ? c.tone.acc : c.tone.ink, soglia: v(g, 'contrasto') > 0.75 }, perche: 'duotono nei colori del suo tono' }),
   // la deformazione: onda se ama le curve, scorrimento se le orizzontali, torsione se le diagonali; forza dalla complessità
