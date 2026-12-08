@@ -30,6 +30,7 @@ import { runShader } from './shader'
 import { NUOVI } from './tools2'
 import { codiceVivo } from './codiceVivo'
 import { MONDI } from './tools3'
+import { comanda, COMANDATI } from '../mind/comandi'
 import { cosmoTool } from './cosmo'
 import { atomiTool } from './atomi'
 import { rocciaTool } from './roccia'
@@ -540,4 +541,6 @@ const ricettaTool: Tool = {
 TOOLS.push(ricettaTool)
 TOOLS.push(codiceVivo) // il codice che scrive chi lavora (meta-generatore), se ne sa
 TOOLS.push(fotoCosmo) // il fotografo del cosmo: pianeti veri di stateyour (disponibile solo se il giro ha scattato)
+// il comando (mind/comandi): con qualcuno al lavoro, le proposte degli strumenti di pattern passano dal suo gusto
+for (const t of TOOLS) if (COMANDATI.includes(t.id)) { const p0 = t.propose; t.propose = (s, c) => comanda(t.id, p0(s, c), s, c) }
 export const toolById = (id: string) => TOOLS.find(t => t.id === id)

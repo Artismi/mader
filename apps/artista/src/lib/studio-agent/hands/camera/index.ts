@@ -272,6 +272,23 @@ export function cercaCamere(seme: string, n: number, budgetMs = 3000): { indiriz
   return scelti.map(x => ({ indirizzo: scriviIndirizzo(x.a), voto: x.voto }))
 }
 
+/** la misura dichiarata di un indirizzo (la stessa della ricerca): per comandare un motivo e verificarlo */
+export function votaCamera(indirizzo: string): number {
+  const a = leggiIndirizzo(indirizzo), { tracce, tMax } = simulato(a.numero)
+  if (!tracce.length) return 0
+  const fine = Math.max(0.05, a.fetta[0]) * tMax
+  const seg = segmentiSezione(tracce, a.finestra, { fine, durata: Math.max(0.05, a.fetta[1]) * fine }, a.vista)
+  if (seg.length < 30) return 0
+  return bellezzaFinestra(seg, a.ripeti, a.finestra.lato).totale
+}
+/** i luoghi dove succede qualcosa in un universo: i punti delle tracce lunghe (per puntarci la finestra) */
+export function centriCamera(numero: number, quanti = 6, seme = 1): [number, number][] {
+  const { tracce } = simulato(numero), c = generatore(seme), out: [number, number][] = []
+  const lunghe = tracce.filter(t => t.punti.length > 20)
+  for (let i = 0; i < quanti && lunghe.length; i++) { const t = lunghe[Math.floor(c() * lunghe.length)], q = t.punti[Math.floor(c() * t.punti.length)]; out.push([q[0], q[1]]) }
+  return out
+}
+
 /** le famiglie che la camera sa fare (per una collezione a nicchie) */
 export function famiglieCamera(): string[] { return ['tracce', 'tracce-inclinate', ...CARTE.map(g => `carta-${g}`), ...FREGI.map(g => `fregio-${g}`)] }
 /** pochi numeri che descrivono un segno della camera: modo, ordine di simmetria, inclinazione, pieno, celle, curve.

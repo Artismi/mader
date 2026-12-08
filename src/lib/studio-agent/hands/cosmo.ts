@@ -160,7 +160,18 @@ async function galassia(W: number, H: number, p: PCosmo, campo: boolean) {
   const M = Math.min(W, H), k = p.scala * M / 2 / R
   const cs = Math.cos(p.rot), sn = Math.sin(p.rot), schiaccia = 1 - Math.min(0.92, p.incl)
   // il centro: la galassia nel suo punto (ritratto), oppure un punto dentro di lei portato al centro (campo di stelle)
-  const ox = campo ? (p.px - 0.5) * 2 * R : 0, oy = campo ? (p.py - 0.5) * 2 * R : 0
+  // per il campo la finestra si punta dove le stelle ci sono (si cambia l'inquadratura, non i dati): le celle della
+  // galassia più fitte (dal 70° percentile in su), e tra queste quella che px sceglie
+  let ox = 0, oy = 0
+  if (campo) {
+    const N = 20, conta = new Float32Array(N * N), cella = (x: number) => Math.max(0, Math.min(N - 1, Math.floor((x / R + 1) / 2 * N)))
+    for (const s of stelle) conta[cella(s.pos[1]) * N + cella(s.pos[0])]++
+    const soglia = [...conta].filter(x => x > 0).sort((a, b) => a - b)
+    const s70 = soglia[Math.floor(soglia.length * 0.7)] ?? 1
+    const fitte = [...conta.keys()].filter(i => conta[i] >= s70)
+    const i = fitte[Math.min(fitte.length - 1, Math.floor(p.px * fitte.length))] ?? 0
+    ox = ((i % N + 0.5) / N * 2 - 1) * R; oy = ((Math.floor(i / N) + 0.5) / N * 2 - 1) * R
+  }
   const CX = p.cx * W, CY = p.cy * H
   const ink = hex(p.colore), acc = hex(p.accento)
   const luci = newCanvas(W, H), g = luci.getContext('2d')!

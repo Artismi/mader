@@ -13,6 +13,8 @@ const lumH = (h: string) => { const m = (h ?? '').replace('#', ''); if (m.length
 import { withLayer, type Sheet, type Layer, type Blend } from './sheet'
 import type { Tool, ToolCtx } from './tools'
 import * as C from './cristallo'
+import { alLavoro } from '../mind/mani'
+import { motivoCamera, motivoCristallo, gruppoPer } from '../mind/motivi'
 import * as K from './camera'
 const { disegnaCristallo, cercaCristalli } = C
 const { disegnaCamera, cercaCamere } = K
@@ -73,6 +75,9 @@ export function imparaCollezione(st: object, sheet: { layers: { genera?: { tool:
   COLLEZIONE = { cristallo: S.collezione.cristallo ?? {}, camera: S.collezione.camera ?? {} }
 }
 
+/** la collezione com'è adesso (per chi comanda un motivo: mind/motivi) */
+export const collezione = (): Collezione => COLLEZIONE
+
 /** la riserva (se la collezione è ancora vuota): una ricerca breve, una volta per giornata */
 const RISERVA: Record<'cristallo' | 'camera', { giorno: string; indirizzi: string[] }> = { cristallo: { giorno: '', indirizzi: [] }, camera: { giorno: '', indirizzi: [] } }
 export function riserva(tipo: 'cristallo' | 'camera', giorno: string): string[] {
@@ -111,8 +116,19 @@ function mondo(tipo: 'cristallo' | 'camera'): Tool {
     available: () => true,
     propose: (_s, c) => {
       const pieno = c.r() < 0.45
+      // l'indirizzo lo comanda il gusto di chi lavora (mind/motivi): la forma e il gruppo per la camera, la famiglia per il
+      // cristallo, verificati con la misura del mondo; senza una mano al lavoro, dalla collezione come prima
+      const g = alLavoro()?.mano.gusto, seme = Math.floor(c.r() * 1e9)
+      let comandato: { indirizzo: string; perche: string } | null = null
+      try {
+        if (g && tipo === 'camera') {
+          const forma = (g.simmetria ?? 0.4) > 0.55 ? 'carta' : (g.orizzontali ?? 0) > 0.5 || (g.ripetizione ?? 0.5) > 0.65 ? 'fregio' : 'tracce'
+          comandato = motivoCamera({ forma, gruppo: gruppoPer(forma, g, seme), incl: g.diagonali ?? 0.3, vicino: g.densita ?? 0.4, tempo: g.complessita ?? 0.5, cosmico: (g.curve ?? 0.4) > 0.5 }, seme, 6)
+        } else if (g) comandato = motivoCristallo((g.simmetria ?? 0.4) > 0.6 ? 'sorgente' : (g.curve ?? 0.4) > 0.6 ? 'viaggio' : (g.diagonali ?? 0.3) > 0.5 ? 'corridoio' : (g.ripetizione ?? 0.5) > 0.6 ? 'lastra' : (g.superfici ?? 0) > 0.5 ? 'onde' : (g.linee ?? 0.4) > 0.55 ? 'canale' : 'orbite', g.densita ?? 0.4, g.simmetria ?? 0.4, seme)
+      } catch { comandato = null }
       return {
-        indirizzo: indirizzoPer(tipo, c.r, String((c as ToolCtx & { giorno?: number }).giorno ?? new Date().toISOString().slice(0, 10))),
+        ...(comandato ? { perche: comandato.perche } : {}),
+        indirizzo: comandato?.indirizzo ?? indirizzoPer(tipo, c.r, String((c as ToolCtx & { giorno?: number }).giorno ?? new Date().toISOString().slice(0, 10))),
         colore: pick(c.r, colori(c)),
         // a tutta tavola (una materia, una trama) o come figura (un segno con il suo posto)
         pieno,

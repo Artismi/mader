@@ -55,6 +55,7 @@ export interface Soggetto {
   regola: (o: Ordine) => Record<string, unknown>
 }
 
+import { motivoCamera, motivoCristallo, gruppoPer, type FormaCamera, type FamigliaCristallo, type Motivo } from './motivi'
 const c01 = (x: number) => Math.max(0, Math.min(1, x))
 const lerp = (a: number, b: number, t: number) => a + (b - a) * c01(t)
 const sceltaDi = <T,>(xs: readonly T[], x: number) => xs[Math.min(xs.length - 1, Math.max(0, Math.floor(c01(x) * xs.length)))]
@@ -75,12 +76,27 @@ const atomi = (scena: string, minerale = 'salgemma') => (o: Ordine) => ({
   colori: o.colori === 'veri' ? 'elementi' : o.colori, profondita: lerp(0.2, 0.9, o.profondita), luce: lerp(0.2, 1, o.luce),
   fondo: o.pieno, colore: o.tono.ink, accento: o.tono.acc, fondoColore: o.tono.bg, alpha: 1, blend: 'source-over', seme: 0,
 })
-// ── la camera dei pattern e il cristallo (hands/tools3.ts): indirizzi della biblioteca ─────────────────────────────────
-const mondo = (o: Ordine) => ({
-  indirizzo: String(1e6 + (o.seme % 9e7)), colore: o.colori === 'uno' ? o.tono.ink : o.luce > 0.6 ? o.tono.acc : o.tono.ink,
+// ── la camera dei pattern e il cristallo (hands/tools3.ts): indirizzi comandati (mind/motivi), non pescati ────────────
+// la veste: il colore come luce, dalla luce della parola e dal tono (mai a caso)
+const vesteDi = (o: Ordine) => ({
+  luce: o.colori === 'uno' ? 'mono' : o.luce > 0.66 ? 'radiale' : o.luce > 0.4 ? 'lineare' : 'mono',
+  colori: o.colori === 'uno' ? [o.tono.ink] : [o.tono.ink, o.tono.acc], angolo: o.rot,
+  bagliore: o.tono.dark ? lerp(0, 0.9, o.luce) : 0, grana: lerp(0, 0.14, o.gusto.rumore ?? 0),
+})
+const posa = (o: Ordine, m: Motivo) => ({
+  indirizzo: m.indirizzo, perche: m.perche, misura: Math.round(m.voto * 100) / 100,
+  colore: o.colori === 'uno' ? o.tono.ink : o.luce > 0.6 ? o.tono.acc : o.tono.ink, veste: vesteDi(o),
   pieno: o.grandezza >= 1.15, scala: o.grandezza >= 1.15 ? Math.min(1.5, o.grandezza) : o.grandezza,
   x: o.cx, y: o.cy, rot: o.rot * 0.3, alpha: 1, spessore: lerp(1.2, 4, o.densita), blend: 'source-over',
 })
+const vicinoDi = (o: Ordine) => c01((o.grandezza - 0.3) / 2.5)
+const camera = (forma: FormaCamera, cosmico?: boolean) => (o: Ordine) => posa(o, motivoCamera({
+  forma, gruppo: gruppoPer(forma, o.gusto, o.seme), incl: forma === 'tracce' ? o.incl : o.incl * 0.6, vicino: vicinoDi(o), tempo: o.dettaglio,
+  cosmico: cosmico ?? o.profondita > 0.45,
+}, o.seme))
+const cristallo = (fam?: FamigliaCristallo) => (o: Ordine) => posa(o, motivoCristallo(
+  fam ?? ((o.gusto.simmetria ?? 0.4) > 0.5 ? 'orbite' : (o.gusto.diagonali ?? 0.3) > 0.45 ? 'corridoio' : 'canale'), o.densita, o.gusto.simmetria ?? 0.4, o.seme))
+const mondo = (o: Ordine) => camera('tracce')(o)
 // ── le ricette del laboratorio: si comandano per quello che le loro manopole dicono di essere (l'etichetta) ────────────
 const ricetta = (id: string, scelte: (o: Ordine) => Record<string, number | string | boolean> = () => ({})) => (o: Ordine) => ({
   recipe: id, seed: o.seme, values: { ...(o.ricetta ?? {}), ...scelte(o) }, piece: !o.pieno,
@@ -104,7 +120,7 @@ export const SOGGETTI: Soggetto[] = [
   { id: 'campo di stelle', nome: 'un campo di stelle', famiglia: 'cosmo', scala: 'stellare', tool: 'cosmo', fondo: 'suo',
     radici: ['stell', 'stellat', 'cielo', 'firmament', 'nott'],
     temi: ['foll', 'popol', 'moltitud', 'masse', 'dispers', 'nostalg', 'sogn', 'silenz', 'desider', 'speranz', 'ricord', 'lontan', 'assenz', 'migliai', 'anonim', 'cittadin'],
-    q: { punti: 0.9, luminosita: -0.6, densita: 0.3, complessita: 0.4 }, regola: cosmo('stelle', o => ({ scala: lerp(3, 12, o.densita) })) },
+    q: { punti: 0.9, luminosita: -0.6, densita: 0.3, complessita: 0.4 }, regola: cosmo('stelle', o => ({ scala: lerp(2.2, 5, o.densita), densita: lerp(0.7, 1, o.densita) })) },
   { id: 'sistema', nome: 'un sistema planetario', famiglia: 'cosmo', scala: 'stellare', tool: 'cosmo', fondo: 'suo',
     radici: ['sistema solar', 'orbit', 'pianet', 'sole'],
     temi: ['ordin', 'orbit', 'famigl', 'cicl', 'ritorn', 'calendar', 'ritm', 'abitudin', 'gerarch', 'dipend', 'potere', 'centr', 'organizz', 'govern', 'istituz', 'economi', 'mercat', 'stato', 'regol', 'anno', 'stagion'],
@@ -138,7 +154,39 @@ export const SOGGETTI: Soggetto[] = [
   { id: 'reticolo', nome: 'una pallina nel reticolo', famiglia: 'particelle', scala: 'minuta', tool: 'cristallo', fondo: 'tavola',
     radici: ['reticol', 'cristall', 'griglia', 'labirint'],
     temi: ['regol', 'legge', 'norm', 'ordin', 'disciplin', 'burocra', 'logic', 'calcol', 'algoritm', 'macchin', 'prigion', 'gabbia', 'percors', 'fuga', 'ripetiz'],
-    q: { linee: 0.7, simmetria: 0.4, ripetizione: 0.6 }, regola: mondo },
+    q: { linee: 0.7, simmetria: 0.4, ripetizione: 0.6 }, regola: cristallo() },
+  { id: 'rosone', nome: 'un rosone dal cristallo', famiglia: 'ornamento', scala: 'nessuna', tool: 'cristallo', fondo: 'tavola',
+    radici: ['roson', 'mandal', 'fior', 'stella', 'simmetr', 'centro', 'cattedral'],
+    temi: ['centro', 'sacro', 'perfez', 'armonia', 'equilibr', 'unit', 'comunit', 'insieme', 'cerchio', 'rito', 'preghier', 'medit'],
+    q: { simmetria: 0.9, curve: 0.6, ripetizione: 0.6 }, regola: cristallo('sorgente') },
+  { id: 'corridoio', nome: 'un corridoio nel cristallo', famiglia: 'ornamento', scala: 'nessuna', tool: 'cristallo', fondo: 'tavola',
+    radici: ['corridoi', 'tunnel', 'prospett', 'galleri', 'fuga', 'profond'],
+    temi: ['futur', 'destin', 'attesa', 'infinit', 'burocra', 'istituz', 'potere', 'vertigin', 'viaggi', 'uscit', 'speranz', 'prigion'],
+    q: { linee: 0.8, profondita: 0.8, simmetria: 0.5 }, regola: cristallo('corridoio') },
+  { id: 'tessuto', nome: 'il tessuto di una lastra di cristallo', famiglia: 'ornamento', scala: 'minuta', tool: 'cristallo', fondo: 'tavola',
+    radici: ['tessut', 'stoff', 'trama', 'ordito', 'tela', 'maglia', 'lana', 'filo'],
+    temi: ['lavoro', 'mestier', 'cura', 'pazienz', 'legam', 'societ', 'comunit', 'rete', 'relazion', 'intreccio', 'tradizion', 'mano'],
+    q: { linee: 0.7, ripetizione: 0.8, complessita: 0.6 }, regola: cristallo('lastra') },
+  { id: 'deriva', nome: 'la deriva di una pallina nel magnete', famiglia: 'moto', scala: 'nessuna', tool: 'cristallo', fondo: 'tavola',
+    radici: ['deriv', 'anell', 'spiral', 'cicloid', 'vortic', 'gir'],
+    temi: ['tempo', 'ritorn', 'cicl', 'stagion', 'abitudin', 'ossess', 'memor', 'nostalg', 'danza', 'ritmo', 'vita'],
+    q: { curve: 0.9, linee: 0.7, ripetizione: 0.5 }, regola: cristallo('viaggio') },
+  { id: 'campitura', nome: 'le onde campite del reticolo', famiglia: 'ornamento', scala: 'nessuna', tool: 'cristallo', fondo: 'tavola',
+    radici: ['onda', 'campit', 'superfic', 'mare', 'dun'],
+    temi: ['calma', 'silenz', 'pace', 'respir', 'sonn', 'vuoto', 'paesaggi', 'lontan', 'orizzont'],
+    q: { superfici: 0.7, curve: 0.6, ripetizione: 0.7 }, regola: cristallo('onde') },
+  { id: 'carta da parati', nome: 'una carta da parati della camera', famiglia: 'ornamento', scala: 'nessuna', tool: 'camera', fondo: 'tavola',
+    radici: ['carta da parati', 'tappezz', 'piastrell', 'mosaic', 'decor', 'ornament', 'pattern', 'motivo'],
+    temi: ['casa', 'domestic', 'interno', 'famigl', 'abitudin', 'regol', 'ordin', 'quotidian', 'tradizion', 'borghes', 'ripeti'],
+    q: { ripetizione: 0.9, simmetria: 0.8, linee: 0.6 }, regola: o => camera('carta', false)({ ...o, grandezza: Math.max(1.2, o.grandezza) }) },
+  { id: 'fregio', nome: 'un fregio della camera', famiglia: 'ornamento', scala: 'nessuna', tool: 'camera', fondo: 'tavola',
+    radici: ['fregio', 'cornic', 'bordo', 'nastro', 'fascia', 'greca', 'meandr'],
+    temi: ['confin', 'margin', 'limit', 'sequenz', 'storia', 'cronolog', 'marcia', 'processione', 'fila', 'coda', 'tempo', 'cammin'],
+    q: { ripetizione: 0.9, linee: 0.7, orizzontali: 0.6 }, regola: camera('fregio', false) },
+  { id: 'tracce del cosmo', nome: 'le tracce di un luogo vero del cosmo', famiglia: 'particelle', scala: 'cosmica', tool: 'camera', fondo: 'tavola',
+    radici: ['cosm', 'univers', 'stell', 'materia oscura', 'gravit'],
+    temi: ['origin', 'nascit', 'creaz', 'infinit', 'mistero', 'caso', 'destin', 'tempo', 'energi', 'event'],
+    q: { linee: 0.8, curve: 0.7, complessita: 0.6 }, regola: camera('tracce', true) },
   { id: 'acqua molecolare', nome: 'l\'acqua alla scala delle molecole', famiglia: 'atomi', scala: 'atomica', tool: 'atomi', fondo: 'suo',
     radici: ['molecol', 'acqu', 'idrogen', 'ossigen', 'liquid'],
     temi: ['sete', 'vita', 'piogg', 'lacrim', 'piant', 'fluid', 'sciogl', 'solidar', 'insiem', 'mescol', 'integr', 'divers', 'folla', 'calca', 'agitaz', 'caos'],
@@ -187,7 +235,7 @@ export const SOGGETTI: Soggetto[] = [
     radici: ['decor', 'ornament', 'tappezz', 'carta da parati', 'motivo'],
     temi: ['ripeti', 'routin', 'abitudin', 'domestic', 'casa', 'monoton', 'noia', 'tradizion', 'ritorn', 'sempre', 'quotidian', 'infinit'],
     q: { ripetizione: 0.9, simmetria: 0.7, complessita: 0.5 },
-    regola: o => ({ indirizzo: String(1e6 + (o.seme % 9e7)), colore: o.luce > 0.6 ? o.tono.acc : o.tono.ink, caleido: sceltaDi(['', 'sei', 'quattro', 'specchio', 'giro', 'affiancata'] as const, o.gusto.simmetria ?? 0.5), fino: lerp(0.55, 1, o.densita), zoom: lerp(0.25, 1.3, 1 - o.densita), rot: o.rot * 0.2, alpha: lerp(0.5, 1, o.densita) }) },
+    regola: o => { const m = motivoCamera({ forma: 'carta', gruppo: gruppoPer('carta', o.gusto, o.seme), incl: o.incl * 0.6, vicino: 0.4, tempo: o.dettaglio, cosmico: true }, o.seme); return { indirizzo: m.indirizzo, perche: m.perche, misura: Math.round(m.voto * 100) / 100, colore: o.luce > 0.6 ? o.tono.acc : o.tono.ink, caleido: '', fino: lerp(0.55, 1, o.densita), zoom: lerp(0.25, 1.3, 1 - o.densita), rot: o.rot * 0.2, alpha: lerp(0.5, 1, o.densita) } } },
   // le ricette: la vita, l'inchiostro, il segno
   { id: 'rametto', nome: 'un rametto a tratto fine', famiglia: 'vita', scala: 'umana', tool: 'semina', fondo: 'tavola',
     radici: ['ram', 'fogli', 'fior', 'piant', 'albero', 'bacc', 'felc', 'erba', 'botanic', 'giardin'],

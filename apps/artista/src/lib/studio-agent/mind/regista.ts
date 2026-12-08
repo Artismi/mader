@@ -37,6 +37,7 @@ export interface Profilo {
 const TESTO = (l: Layer) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
 const IMMAGINE = new Set(['cosmo', 'fotocosmo', 'universo', 'atomi', 'roccia', 'cristallo', 'camera', 'muffa', 'mondo', 'fondo'])
 const TRAMA = new Set(['pattern', 'retino', 'ornato', 'caleido', 'flusso', 'sfasa', 'onde', 'ondine', 'punti', 'pannelli', 'orizzonte', 'mappa', 'trama', 'griglia', 'tessuto'])
+const ATMO = new Set(['campo', 'colore', 'color', 'grana', 'duotono', 'luce', 'materia', 'inverso'])
 const lum = (h: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(h); if (!m) return 0.5; const n = parseInt(m[1], 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 }
 
 export function profilo(s: Sheet): Profilo {
@@ -46,7 +47,7 @@ export function profilo(s: Sheet): Profilo {
     if (TESTO(l)) { parole += String(l.meta?.text ?? '').split(/\s+/).filter(Boolean).length; continue }
     strati++
     const chi = l.genera?.tool ?? l.kind, a = Math.min(1.6, l.scale) ** 2 * l.alpha
-    tot += a; peso[chi] = (peso[chi] ?? 0) + a
+    tot += a; if (!ATMO.has(chi) && !ATMO.has(l.kind)) peso[chi] = (peso[chi] ?? 0) + a // la famiglia la dice la materia, non il fondo
     if (IMMAGINE.has(chi) || IMMAGINE.has(l.kind)) imm += a
     else if (TRAMA.has(chi) || TRAMA.has(l.kind)) tra += a
     else if (l.scale < 1.1) figure++

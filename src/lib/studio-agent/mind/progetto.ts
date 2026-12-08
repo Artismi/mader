@@ -76,7 +76,7 @@ export function progettaTavola(st: AgentState, r: Rnd, sc: Scena, ctx: ToolCtx, 
   const vicino = c01(0.45 + 0.5 * ((g.densita ?? 0.4) - (g.vuoto ?? 0.4)) + (modo === 'astratto' ? 0.3 : modo === 'illustrativo' ? -0.15 : 0))
   const iPiano = Math.max(0, Math.min(PIANI.length - 1, Math.round(vicino * (PIANI.length - 1) + (r() - 0.5) * 2)))
   let piano = PIANI[iPiano]
-  if (soggetto.id === 'campo di stelle') piano = 'dettaglio'
+  if (soggetto.id === 'campo di stelle') piano = 'campo lungo' // le stelle si guardano da lontano: vicino restano poche
   if (soggetto.famiglia === 'moto' || soggetto.famiglia === 'ornamento' || soggetto.famiglia === 'codice') piano = 'totale'
   const [gmin, gmax] = GRANDEZZA[piano]
   const grandezza = gmin + (gmax - gmin) * c01(r() * 0.5 + (g.densita ?? 0.4) * 0.5)
@@ -217,7 +217,8 @@ export async function eseguiProgetto(st: AgentState, r: Rnd, pr: Progetto, start
       if (sk === s) continue
       let pres = presenza(sk), sv = sk, oo = ov
       // il vuoto: se il soggetto quasi non si vede, ci si avvicina (si cambia l'inquadratura, non i dati)
-      for (let t = 0; t < 2 && pres < 0.03; t++) { oo = { ...oo, grandezza: oo.grandezza * 1.8 }; passi.splice(prima); sv = await usa(s, pr.soggetto.tool, pr.soggetto.regola(oo), 'soggetto più vicino'); pres = presenza(sv) }
+      // (per il cosmo prima si espone di più — la lastra raccoglie più luce — e solo dopo ci si avvicina)
+      for (let t = 0; t < 2 && pres < 0.03; t++) { const esponi = t === 0 && pr.soggetto.tool === 'cosmo'; oo = esponi ? { ...oo, densita: c01(oo.densita + 0.35), luce: c01(oo.luce + 0.25) } : { ...oo, grandezza: oo.grandezza * 1.8 }; passi.splice(prima); sv = await usa(s, pr.soggetto.tool, pr.soggetto.regola(oo), esponi ? 'soggetto più esposto' : 'soggetto più vicino'); pres = presenza(sv) }
       const v = (await bellezza(sv)) * (pres < 0.03 ? 0.2 : 1)
       if (!meglio || v > meglio.v) { meglio = { s: sv, v, k } } else passi.splice(prima)
       if (varianti.length > 1 && passi.length > prima) passi[passi.length - 1].params = { ...passi[passi.length - 1].params, variante: k, misura: r2(v) }

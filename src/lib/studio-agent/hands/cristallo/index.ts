@@ -636,6 +636,12 @@ function voto(sim: Simulato, chiave?: string): number {
   return Math.max(0, pieno * celle * nitido * pulito * groviglio * ordine * gerarchia * spigoli * chiusura)
 }
 
+/** la misura dichiarata, la famiglia di sguardo e lo stile di un indirizzo (per comandare un motivo e verificarlo) */
+export function votaCristallo(indirizzo: string): { voto: number; famiglia: string; stile: string } {
+  const sim = simulato(indirizzo)
+  return { voto: voto(sim, indirizzo), famiglia: sim.famiglia, stile: sim.stile }
+}
+
 /** le famiglie di sguardo raggiungibili dagli indirizzi */
 export function famiglieCristallo(): string[] { return ['orbite', 'orbite/sorgente', 'canale', 'lastra', 'viaggio', 'onde'] }
 
