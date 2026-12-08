@@ -52,11 +52,27 @@ export function gustoInIntenzione(it: Intention, M: Mano, con?: Mano) {
   it.tools = [...new Set([...amati, ...it.tools])]
 }
 
-/** l'argomento suo: a volte chi lavora porta la parola che gli sta a cuore invece di quella del giorno */
+/** la parola la sceglie chi lavora: quella che Copibolo ha letto oggi (chi studia la prende di più), quella che gli sta a
+ * cuore (dai suoi argomenti), o quella su cui sta già lavorando (chi insiste ci torna). Ritorna null se tiene quella del giorno */
 export function parolaSua(st: AgentState, id: string, r: () => number): string | null {
-  const a = vitaDi(st)?.ab[id]?.argomenti; if (!a) return null
-  const top = Object.entries(a).filter(([k]) => k.length > 3 && !k.includes(' ')).sort((x, y) => y[1] - x[1]).slice(0, 3)
-  return top.length && r() < 0.35 ? top[Math.floor(r() * top.length)][0] : null
+  const v = vitaDi(st)?.ab[id]; if (!v?.corpo) return null
+  const g = manoGeni(v.corpo), ok = (k: string) => k.length > 3 && !k.includes(' ') && /^[a-zàèéìòù]+$/.test(k)
+  const sue = Object.entries(v.argomenti ?? {}).filter(([k]) => ok(k)).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k]) => k)
+  const ancora = (v.mano?.opere ?? []).filter(o => o.k && ok(o.w)).slice(-1)[0]?.w
+  const W = { giorno: 0.4 + g.studio, sua: sue.length ? 0.3 + g.curiosita * 0.8 : 0, ancora: ancora ? 0.2 + g.ostinazione * 1.2 : 0 }
+  let u = r() * (W.giorno + W.sua + W.ancora)
+  if ((u -= W.giorno) <= 0) return null
+  if ((u -= W.sua) <= 0) return sue[Math.floor(r() * sue.length)]
+  return ancora ?? null
+}
+/** una frase sua da scrivere sulla tavola: quello che pensa, o una cosa forte che gli è successa (dal suo diario) */
+export function fraseSua(st: AgentState, id: string, r: () => number): string | null {
+  const v = vitaDi(st)?.ab[id] as (AbV & { pensiero?: string }) | undefined; if (!v) return null
+  const forti = (v.diario ?? []).filter(d => Math.abs(d.peso) >= 0.4 && d.testo.length > 12 && d.testo.length < 140 && !['bisogno', 'nome'].includes(d.tag)).slice(-12)
+  const cand = [...(v.pensiero && v.pensiero.length < 160 ? [v.pensiero] : []), ...forti.map(d => d.testo)]
+  if (!cand.length) return null
+  const t = cand[Math.floor(r() * cand.length)].trim()
+  return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
 /** riprendere: una tavola sua, o di chi ammira, tra quelle di cui c'è il genoma */

@@ -51,7 +51,7 @@ import { M as Mpal, segna as segnaPal } from './mind/palestra'
 import { applicaEsercizio, autocritica, ensureScuola, esitoSferzata, esercizioScelto, evolviFirma, getScuola, redazione, registraStudio, rottura as rotturaScelta, sferzata } from './mind/scuola'
 import { scegliAutore, coautore, scegliRegista, alLavoro, type Metodo } from './mind/mani'
 import { manoGeni } from './mind/cervello'
-import { preparaMani, prendiMano, gustoInIntenzione, parolaSua, ripresaDi, restituisci, DESCRIVI, vitaDi, type Turno } from './mind/maniDay'
+import { preparaMani, prendiMano, gustoInIntenzione, parolaSua, fraseSua, ripresaDi, restituisci, DESCRIVI, vitaDi, type Turno } from './mind/maniDay'
 import { codiceVivo } from './hands/codiceVivo'
 import { loadGeneri } from './voice/lingua'
 import { schedeDaPalinsesto, type Palinsesto } from './mind/redazione'
@@ -289,13 +289,13 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   const metodo = turno?.chi.metodo
   if (turno) {
     const sua = commissione || lavoro ? null : parolaSua(st, turno.chi.id, r)
-    if (sua) { intention.word = sua; intention.why += `; ${turno.chi.nome} porta una parola sua: ${sua}` }
+    if (sua) { intention.word = sua; intention.why += `; ${turno.chi.nome} sceglie la parola: ${sua}`; log(`${turno.chi.nome} lascia la parola del giorno e sceglie «${sua}».`) }
     gustoInIntenzione(intention, turno.chi.mano, turno.chi.con ? Vm?.ab[turno.chi.con]?.mano : undefined)
     intention.why += `; la fa ${turno.chi.nome}${turno.chi.conNome ? ` con ${turno.chi.conNome}` : ''}${metodo ? `, ${DESCRIVI[metodo]}` : ''}`
     log(`La tavola la fa ${turno.chi.nome}${turno.chi.conNome ? ` a quattro mani con ${turno.chi.conNome}` : ''}${metodo ? `: lavora ${DESCRIVI[metodo]}` : ''} (umore ${st.mood}, carattere ${turno.chi.mano.firma.face}, tono ${turno.chi.mano.firma.tone}).`)
   }
   // sferzata (rompe apposta la firma) oppure l'esercizio: se lavora un abitante, solo se l'ha scelto lui
-  const sf = commissione ? null : turno ? (metodo === 'sferzata' ? rotturaScelta(r) : null) : sferzata(st, r)
+  const sf = commissione || hooks.episodio ? null : turno ? (metodo === 'sferzata' ? rotturaScelta(r) : null) : sferzata(st, r)
   if (sf) { Object.assign(intention.targets, sf.intention.targets); intention.tools = sf.intention.tools ?? intention.tools; intention.why += `; sferzata: ${sf.rottura}`; log(`Oggi una sferzata: ${sf.rottura}.`) }
   else if (!turno) { const ex = applicaEsercizio(st, intention); if (ex) log(`Esercizio di oggi: ${ex}.`) }
   else if (metodo === 'esercizio') log(`Esercizio scelto: ${esercizioScelto(st, intention, r)}.`)
@@ -434,7 +434,10 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   const F = getScuola(st)!.firma
   const cambiati = diversifica(st, r)
   if (cambiati.length) log(`Alcuni segni si somigliavano troppo: ${cambiati.join(', ')} ne hanno uno nuovo.`)
-  const plan = pianifica(st, r, N, thread ?? intention.word, fraseDi, readings)
+  // il tema della sequenza lo sceglie il regista: quello che Copibolo ha letto, o una cosa sua
+  const temaReg = tReg ? parolaSua(st, tReg.chi.id, r) : null
+  if (temaReg) log(`${tReg!.chi.nome} sceglie il tema: «${temaReg}».`)
+  const plan = pianifica(st, r, N, temaReg ?? thread ?? intention.word, fraseDi, readings)
   // la redazione della città: se gli abitanti hanno deciso cosa dire fuori, la sequenza prende la forma del loro percorso
   // (una tappa per territorio, le strade tra l'uno e l'altro, la decisione dell'assemblea in fondo), con le loro voci
   { const P = (st as AgentState & { citta?: { palinsesto?: Palinsesto } }).citta?.palinsesto
@@ -464,7 +467,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   const { L, perche: perL } = scegliLinguaggio(st, r, parole)
   // il tono: dal linguaggio, diverso dalle ultime sequenze
   const W = st as AgentState & { toniRecenti?: string[] }
-  const tone = weighted(r, TONES, t => ((W.toniRecenti ?? []).slice(-3).includes(t.id) ? 0.15 : 1) * (L.toni.includes(t.id) ? 3 : 0.5), 1)
+  const tone = weighted(r, TONES, t => ((W.toniRecenti ?? []).slice(-3).includes(t.id) ? 0.15 : 1) * (L.toni.includes(t.id) ? 3 : 0.5) * (tReg && t.id === F.tone ? 5 : 1), 1) // il tono suo, il regista lo propone di più
   W.toniRecenti = [...(W.toniRecenti ?? []), tone.id].slice(-10)
   const { colori, armonia } = tavolozza(tone, r, L.armonie)
   // i suoi numeri, per i grafici: quanto crede alle premesse, quanto ha letto dei concetti
@@ -486,12 +489,13 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < (MO.motore ??= { p: 0 }).p) ? (() => { const sp = sceltePer(L); return { stile: sp.stili[Math.floor(r() * sp.stili.length)], lay: sp.lay.slice().sort(() => r() - 0.5), k: 0 } })() : null
   if (motoreSeq) log(`Sequenza impaginata dal motore: stile ${motoreSeq.stile}, impaginazioni ${motoreSeq.lay.join(', ')}.`)
   const Vs = vitaDi(st)
+  // quello che vale per la tavola di adesso: il regista propone, chi la fa decide se seguirlo
+  let Lcur = L, dirCur = dirS, tctxCur = tctx, coloriCur = colori
   const studio = async (s0: Sheet) => {
-    const it: Intention = { ...intention, targets: {}, tools: [...strumentiDi(L), 'materia', 'luce', 'shader', 'traccia', 'taglia'] }
-    // la tavola la fa una mano della cerchia del regista (amici, chi stima), con il suo gusto e i suoi strumenti
-    if (tReg && Vs && !schedaAperta) { const aId = scegliAutore(Vs as never, r, { giornoAgente: st.day, cerchia: tReg.chi.id }); schedaAperta = aId ? prendiMano(st, aId, r) : null; if (schedaAperta) { gustoInIntenzione(it, schedaAperta.chi.mano); log(`La tavola la fa ${schedaAperta.chi.nome}.`) } }
-    const passi = dirS.passi[0] + Math.floor(r() * (dirS.passi[1] - dirS.passi[0] + 1))
-    const res = await runStudio(st, r, s0, it, { ...tctx }, passi, undefined, dirS)
+    const it: Intention = { ...intention, targets: {}, tools: [...strumentiDi(Lcur), 'materia', 'luce', 'shader', 'traccia', 'taglia'] }
+    if (schedaAperta) gustoInIntenzione(it, schedaAperta.chi.mano)
+    const passi = dirCur.passi[0] + Math.floor(r() * (dirCur.passi[1] - dirCur.passi[0] + 1))
+    const res = await runStudio(st, r, s0, it, { ...tctxCur }, passi, undefined, dirCur)
     learnTools(st, res.effects)
     return res.sheet
   }
@@ -507,7 +511,29 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     if (schedaAperta) { schedaAperta.togli(); schedaAperta = null } // una tavola saltata a metà: la mano si posa
     const sc = plan.schede[i]
     let sheet
-    try { sheet = await rendiScheda(st, r, sc, i + 1, plan.schede.length, nEp, tctx, F.face, { studio: sc.ruolo === 'parola' && r() < 0.5 ? undefined : studio, colori, L }) } catch (e) { log(`Tavola ${i + 1} saltata: ${e instanceof Error ? e.message : e}`); continue }
+    // chi fa questa tavola: una mano della cerchia del regista (amici, chi stima). Sceglie lei se stare nel tono, nel
+    // carattere e nel linguaggio che il regista ha proposto, o se fare a modo suo (chi imita e chi vuole bene al regista lo
+    // segue di più; chi insiste e chi ha un tono suo forte, meno)
+    Lcur = L; dirCur = dirS; tctxCur = tctx; coloriCur = colori; let faceCur = F.face
+    if (tReg && Vs) {
+      const aId = scegliAutore(Vs as never, r, { giornoAgente: st.day, cerchia: tReg.chi.id })
+      schedaAperta = aId ? prendiMano(st, aId, r) : null
+      const sa = schedaAperta as Turno | null
+      if (sa) {
+        const c = Vs.ab[sa.chi.id]?.corpo, g = c ? manoGeni(c) : null, aff = Vs.ab[sa.chi.id]?.rel?.[tReg.chi.id]?.aff ?? 0
+        const segue = r() < 0.2 + (g?.imitazione ?? 0.5) * 0.4 + Math.max(0, aff) * 0.4 - (g?.ostinazione ?? 0.5) * 0.3
+        if (segue) log(`La tavola la fa ${sa.chi.nome}, nel tono del regista.`)
+        else {
+          const t2 = TONES.find(t => t.id === sa.chi.mano.firma.tone) ?? tone
+          if (r() < 0.3 + (sa.chi.mano.sa.linguaggi ?? 0) * 0.5) { Lcur = scegliLinguaggio(st, r, [sc.a ?? intention.word].filter(Boolean) as string[]).L; dirCur = direzioneDi(Lcur) }
+          coloriCur = tavolozza(t2, r, Lcur.armonie).colori
+          tctxCur = { ...tctx, tone: t2, colori: coloriCur, tipoOk: Lcur.tipo.immagine, preferiti: Lcur.strumenti }
+          faceCur = (Object.keys(FACES).includes(sa.chi.mano.firma.face) ? sa.chi.mano.firma.face : F.face) as typeof F.face
+          log(`La tavola la fa ${sa.chi.nome}, a modo suo: tono ${t2.label}, carattere ${faceCur}${Lcur !== L ? `, linguaggio «${Lcur.nome}»` : ''}.`)
+        }
+      }
+    }
+    try { sheet = await rendiScheda(st, r, sc, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { studio: sc.ruolo === 'parola' && r() < 0.5 ? undefined : studio, colori: coloriCur, L: Lcur }) } catch (e) { log(`Tavola ${i + 1} saltata: ${e instanceof Error ? e.message : e}`); continue }
     // il mestiere: a volte la tavola la impagina il motore del software (stile e impaginazione dal linguaggio), con dentro la sua arte
     let impaginata = false
     if (motoreSeq) {
@@ -615,7 +641,9 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   const Mm = (st as AgentState & { maestro?: Maestro }).maestro, usateM = ((st as AgentState & { storieUsate?: string[] }).storieUsate ??= [])
   const storia = storiaPer(st, parole, r, usateM)
   const varianti = Array.from({ length: Mm ? 6 : 1 }, (_, k) => didascaliaIT(st, { proposito: prop, racconto: k % 2 === 0 ? storia?.t : undefined, prima: prec ? { conclusione: prec.conclusione, domanda: prec.domanda } : undefined, n: getEpisodi(st).length + 1, titolo: plan.titolo, schede: plan.schede.slice(0, works.length), d: plan.d, domanda: plan.domanda, lettura: plan.lettura, forma: plan.forma, L, partitura }))
-  const caption0 = Mm ? varianti.map(c => ({ c, v: vicinanza(Mm.profilo, c) })).sort((a, b) => b.v - a.v)[0].c : varianti[0]
+  // la didascalia la sceglie il regista tra le varianti: chi ama il vuoto la più asciutta, chi ama la densità la più piena
+  const caption0 = tReg && varianti.length > 1 ? varianti.slice().sort((a, b) => a.length - b.length)[Math.min(varianti.length - 1, Math.floor((1 - (tReg.chi.mano.gusto.vuoto ?? 0.5)) * varianti.length))]
+    : Mm ? varianti.map(c => ({ c, v: vicinanza(Mm.profilo, c) })).sort((a, b) => b.v - a.v)[0].c : varianti[0]
   // in fondo, le mani: chi ha fatto le tavole e chi ha curato la sequenza (Copibolo è tutti, ma ognuno ha il suo nome)
   const mani = [...new Set(works.map(w => (w as Work & { autore?: { nome: string } }).autore?.nome).filter(Boolean) as string[])]
   const caption = mani.length ? `${caption0}\n\nMani: ${mani.join(', ')}${tReg ? `. Cura: ${tReg.chi.nome}` : ''}.` : caption0
@@ -659,9 +687,12 @@ async function tavola(
   const en = rottura || pag || (metodo && metodo !== 'enunciato') ? null : enunciato(st, r, intention.word, ragione === 'serie' ? enDelGiorno : null)
   if (en) { enDelGiorno = en; intention.word = en.a; intention.why += `; enunciato: «${en.frase}» (${en.perche})`; log(`Enunciato: «${en.frase}». Da «${en.citazione}» (${en.fonte}). ${en.perche}.`) }
   const scena = rottura || en || pag || (metodo && metodo !== 'scena') ? null : progetta(st, r, intention, near, ragione === 'serie' ? (parent as Genome & { forma?: Forma } | null)?.forma : undefined)
-  const tone = scena ? toneFor(scena, r, TONES, F.tone) : weighted(r, TONES, t => (t.id === F.tone ? 1.6 : 1) * ((st.mood === 'cupo' || st.mood === 'inquieto') === t.dark ? 2 : 1), st.temperature)
+  const tone = scena ? toneFor(scena, r, TONES, F.tone) : weighted(r, TONES, t => (t.id === F.tone ? (alLavoro() ? 4 : 1.6) : 1) * ((st.mood === 'cupo' || st.mood === 'inquieto') === t.dark ? 2 : 1), st.temperature)
   const vctx: VoiceCtx = { r, register: intention.register, word: intention.word, near, readings: readings.length ? readings : st.readings.slice(-4), ownTexts, day: st.day, beliefs: st.beliefs.slice(-400) }
-  const tctx: ToolCtx = { r, tone, intention, mood: st.mood, say: () => inscription(vctx), shaders: st.shaders, quality: fast ? 0.35 : 0.5, noText: !!(scena || en || pag) }
+  // le parole sulla tavola: chi la fa decide se scrivere una cosa sua (quello che pensa, quello che gli è successo) o
+  // prendere la voce di Copibolo, cioè le letture (chi studia di più la prende di più)
+  const al = alLavoro(), pSua = al ? 0.65 - (al.mano.sa.atlante ?? 0) * 0.4 : 0
+  const tctx: ToolCtx = { r, tone, intention, mood: st.mood, say: () => (al && r() < pSua ? fraseSua(st, al.id, r) : null) ?? inscription(vctx), shaders: st.shaders, quality: fast ? 0.35 : 0.5, noText: !!(scena || en || pag) }
   const base = { curioso: 22, annoiato: 26, inquieto: 30, giocoso: 24, cupo: 16, calmo: 18 }[st.mood]
   // la direzione: che tavola è, e la sua economia (le sferzate e le pagine del cantiere no)
   const Lt = rottura || pag || (metodo && !['linguaggio', 'enunciato', 'scena'].includes(metodo)) ? null : scegliLinguaggio(st, r, [intention.word]).L
