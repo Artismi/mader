@@ -146,9 +146,11 @@ export async function runStudio(
     let keep = delta >= 0 || r() < Math.exp(delta / (TOL * T))
     // la direzione: un gesto che la tradisce non si tiene, anche se allo sguardo piace
     const tradito = keep && dir ? tradisce(dir, sheet, next, genome.map(x => x.tool), tool.id, nl.f.vuoto ?? 0.5) : null
-    if (tradito) keep = false
+    // chi è libero la infrange quando gli pare, per sperimentare: il gesto resta, segnato
+    const infrange = !!tradito && r() < (ctx.liberta ?? 0) * 0.8
+    if (tradito && !infrange) keep = false
     if (sc.x.length) annota(st, tool.id, { x: sc.x, w: parola, vis: visibile(sheet, next), cambio: Object.keys(nl.f).reduce((a, k) => a + Math.abs((nl.f[k] ?? 0) - (cur.f[k] ?? 0)), 0) / Math.max(1, Object.keys(nl.f).length), delta, tenuto: keep, ms, quando: Date.now() }, ms)
-    const g: Gesture = { tool: tradito ? `${tool.id} (no: ${tradito})` : tool.id, params: summarize(params), kept: keep, delta: Math.round(delta * 1000) / 1000 }
+    const g: Gesture = { tool: tradito ? `${tool.id} (${infrange ? 'infrange' : 'no'}: ${tradito})` : tool.id, params: summarize(params), kept: keep, delta: Math.round(delta * 1000) / 1000 }
     gestures.push(g)
     effects.push({ tool: tool.id, before: cur.f, after: nl.f, delta })
     if (keep) { genome.push({ tool: tool.id, params: encode(params, sheet) }); sheet = next; cur = nl }

@@ -59,6 +59,8 @@ export interface ToolCtx {
   tempo?: { crescita: number; fase: number }
   /** il progetto ha deciso con che cosa si rifinisce: lo studio usa solo questi */
   solo?: string[]
+  /** quanto chi lavora esce dalla via maestra (mind/mani: liberta) */
+  liberta?: number
 }
 
 export type Params = Record<string, unknown>

@@ -59,6 +59,9 @@ const f2x = (g: G) => (v(g, 'terzi', 0.5) > 0.5 ? 0.33 : 0) * (v(g, 'diagonali')
 const BLOCCATI = new Set(['testo', 'firma', 'piastra', 'mappa', 'etichette'])
 /** il livello su cui lavora: l'ultimo che ha messo (il soggetto), non uno a caso */
 const ultimo = (s: Sheet) => [...s.layers].reverse().find(l => !BLOCCATI.has(l.kind)) ?? s.layers[s.layers.length - 1]
+/** il livello su cui mette un effetto: di solito il soggetto, ma chi è libero lo mette dove vuole (il fondo, una figura,
+ *  un'ombra), così sulla tavola ci sono effetti diversi su livelli diversi */
+const livelloPer = (s: Sheet, c: ToolCtx) => { const xs = s.layers.filter(l => !BLOCCATI.has(l.kind)); return xs.length > 1 && c.r() < 0.25 + 0.6 * (c.liberta ?? 0.3) ? xs[Math.floor(c.r() * xs.length)] : ultimo(s) }
 /** il punto della sua firma: sui terzi verso il suo angolo, al centro se ama la simmetria */
 const puntoFirma = (g: G, angolo: string) => v(g, 'simmetria') > 0.6 ? [0.5, 0.5] : [angolo.endsWith('r') ? 2 / 3 : 1 / 3, angolo.startsWith('b') ? 2 / 3 : 1 / 3]
 
@@ -96,7 +99,7 @@ const COMANDI: Record<string, Comando> = {
   // il duotono: carta e inchiostro del suo tono, o l'accento se ama il contrasto; la soglia netta se ama il contrasto forte
   duotono: (p, g, c) => ({ p: { ...p, a: c.tone.bg, b: v(g, 'contrasto') > 0.6 || v(g, 'saturazione', 0.4) > 0.55 ? c.tone.acc : c.tone.ink, soglia: v(g, 'contrasto') > 0.75 }, perche: 'duotono nei colori del suo tono' }),
   // la deformazione: onda se ama le curve, scorrimento se le orizzontali, torsione se le diagonali; forza dalla complessità
-  deforma: (p, g, c, s) => { const l = ultimo(s); if (!l) return null; const modo = scegli(c.r, [['onda', v(g, 'curve')], ['scorri', v(g, 'orizzontali') * 0.9], ['torci', v(g, 'diagonali')], ['scala', v(g, 'profondita', 0.4) * 0.6]]); return { p: { ...p, layer: l.id, modo, forza: r2(lerp(0.02, 0.12, v(g, 'complessita', 0.5))), freq: Math.round(lerp(2, 12, v(g, 'densita'))) }, perche: `deformo il ${l.kind}: ${modo}, come le sue linee` } },
+  deforma: (p, g, c, s) => { const l = livelloPer(s, c); if (!l) return null; const modo = scegli(c.r, [['onda', v(g, 'curve')], ['scorri', v(g, 'orizzontali') * 0.9], ['torci', v(g, 'diagonali')], ['scala', v(g, 'profondita', 0.4) * 0.6]]); return { p: { ...p, layer: l.id, modo, forza: r2(lerp(0.02, 0.12, v(g, 'complessita', 0.5))), freq: Math.round(lerp(2, 12, v(g, 'densita'))) }, perche: `deformo il ${l.kind}: ${modo}, come le sue linee` } },
   // la parola come immagine: il modo dalla sua composizione, il carattere suo, la barra nell'accento se ama il contrasto
   tipografia: (p, g, c) => {
     const chi = alLavoro(), modo = scegli(c.r, [['gigante', v(g, 'contrasto') * 0.6 + (1 - v(g, 'densita')) * 0.4], ['tessitura', v(g, 'densita') * 0.6 + v(g, 'ripetizione', 0.5) * 0.4], ['barra', v(g, 'orizzontali') * 0.9], ['colonna', v(g, 'verticali') * 0.9]])
@@ -140,14 +143,14 @@ const COMANDI: Record<string, Comando> = {
   materia: (p, g, c, s) => {
     const pool = FX_DEFS.filter(d => d.cat !== 'Testo' || d.id === 'glitch' || d.id === 'echo')
     const id = scegli(c.r, pool.map(d => [d.id, AFFINE_FX[d.cat]?.(g) ?? 0.3] as [string, number]))
-    const d = pool.find(x => x.id === id)!, l = ultimo(s); if (!l) return null
+    const d = pool.find(x => x.id === id)!, l = livelloPer(s, c); if (!l) return null
     const variant = d.variants.length ? d.variants[Math.floor(c.r() * d.variants.length)].id : undefined
     return { p: { ...p, layer: l.id, fx: d.id, variant, amount: Math.round(lerp(45, 100, v(g, 'contrasto') * 0.6 + v(g, 'complessita', 0.5) * 0.4)) }, perche: `${d.label.toLowerCase()} sul ${l.kind}, l'effetto che somiglia al suo gusto (${d.cat.toLowerCase()})` }
   },
   // la luce: la famiglia di look dal gusto (bianco e nero, cinema, pellicola…), su tutto quello che ha messo
   luce: (p, g, c, s) => {
     const id = scegli(c.r, LOOKS.map(L => [L.id, AFFINE_LOOK[L.family]?.(g) ?? 0.3] as [string, number]))
-    const L = LOOKS.find(x => x.id === id)!, l = ultimo(s); if (!l) return null
+    const L = LOOKS.find(x => x.id === id)!, l = livelloPer(s, c); if (!l) return null
     return { p: { ...p, layer: l.id, look: L.id, amount: Math.round(lerp(40, 100, v(g, 'contrasto'))) }, perche: `luce «${L.label}» (${L.family.toLowerCase()}), dosata dal suo contrasto` }
   },
   // la forma geometrica: quale la dicono le sue linee, dove la sua firma, quanto grande il suo vuoto

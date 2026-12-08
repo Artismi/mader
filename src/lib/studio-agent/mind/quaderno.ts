@@ -66,11 +66,17 @@ function vettore(sc: Scheda, p: Params, d: Dove, f: Features, nLiv: number): num
 }
 
 /** prende la proposta dello strumento (per le cose che le regolazioni non coprono: colori, semi, testi) e ci mette le sue regolazioni */
-function campiona(sc: Scheda, base: Params, r: Rnd): Params {
+// la proposta dello strumento (comandata dal gusto di chi lavora) è il consiglio: si esplora intorno a lei, e chi è
+// libero a volte salta dove gli pare, su qualunque manopola
+function campiona(sc: Scheda, base: Params, r: Rnd, L = 0.3): Params {
   const p: Params = { ...base }
   for (const g of sc.regole) {
-    if (g.tipo === 'num') { const v = g.min + r() * (g.max - g.min); p[g.k] = g.intero ? Math.round(v) : v }
-    else p[g.k] = g.valori[Math.floor(r() * g.valori.length)]
+    const salta = r() < L * 0.5
+    if (g.tipo === 'num') {
+      const b = typeof base[g.k] === 'number' ? base[g.k] as number : NaN, span = g.max - g.min
+      const v = salta || !Number.isFinite(b) ? g.min + r() * span : Math.max(g.min, Math.min(g.max, b + (r() - 0.5) * span * (0.15 + 0.4 * L)))
+      p[g.k] = g.intero ? Math.round(v) : v
+    } else if (salta || base[g.k] === undefined) p[g.k] = g.valori[Math.floor(r() * g.valori.length)]
   }
   return p
 }
@@ -95,7 +101,8 @@ export function scegli(st: AgentState, tool: Tool, s: Sheet, c: ToolCtx, f: Feat
   for (let i = 0; i < quante; i++) {
     let base: Params; try { base = tool.propose(s, c) } catch { continue }
     // a volte tiene la proposta dello strumento com'è (la sua abitudine), di solito esplora tutto lo spazio
-    const p = r() < 0.2 ? base : campiona(sc, base, r), dove = r() < 0.35 ? { modo: 'tutta' as const } : doveACaso(s, r)
+    const L = c.liberta ?? 0.3
+    const p = r() < 0.55 - 0.45 * L ? base : campiona(sc, base, r, L), dove = r() < 0.35 ? { modo: 'tutta' as const } : doveACaso(s, r)
     const x = vettore(sc, p, dove, f, s.layers.length), e = stima(voci, x, w)
     const v = e.m + e.s * gauss(r) // Thompson: il campione dalla sua incertezza
     if (v > bv) { bv = v; best = { p, dove, x } }

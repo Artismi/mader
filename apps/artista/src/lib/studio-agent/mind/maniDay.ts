@@ -35,7 +35,7 @@ export function prendiMano(st: AgentState, id: string, r: () => number, possibil
   const v = V.ab[id]; const mano = v?.mano; if (!v?.corpo || !mano) return null
   const umore = umoreDi(v as never), g = manoGeni(v.corpo)
   const metodo = possibili?.length ? scegliMetodo(V as never, id, r, possibili) : undefined
-  const chi: AlLavoro = { id, nome: nomeDi(st, id), mano, con, conNome: con ? nomeDi(st, con) : undefined, metodo }
+  const chi: AlLavoro = { id, nome: nomeDi(st, id), mano, con, conNome: con ? nomeDi(st, con) : undefined, metodo, geni: g }
   const prima = { mood: st.mood }
   const togli = indossa(st, chi, umore, Math.round(MOOD_TEMPERATURE[umore] * (0.7 + 0.6 * g.temperamento) * 100) / 100)
   return { chi, togli, prima }

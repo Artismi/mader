@@ -49,7 +49,7 @@ import { inscription, reflection, title as makeTitle, workText, type VoiceCtx } 
 import { ensureVetrina, predict, publish } from './mind/vetrina'
 import { M as Mpal, segna as segnaPal } from './mind/palestra'
 import { applicaEsercizio, autocritica, ensureScuola, esitoSferzata, esercizioScelto, evolviFirma, getScuola, redazione, registraStudio, rottura as rotturaScelta, sferzata } from './mind/scuola'
-import { scegliAutore, coautore, scegliRegista, alLavoro, type Metodo } from './mind/mani'
+import { scegliAutore, coautore, scegliRegista, alLavoro, liberta, gestiDi, type Metodo } from './mind/mani'
 import { manoGeni } from './mind/cervello'
 import { preparaMani, prendiMano, gustoInIntenzione, parolaSua, fraseSua, ripresaDi, restituisci, DESCRIVI, vitaDi, type Turno } from './mind/maniDay'
 import { codiceVivo } from './hands/codiceVivo'
@@ -496,8 +496,11 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   const studio = async (s0: Sheet) => {
     const it: Intention = { ...intention, targets: {}, tools: [...strumentiDi(Lcur), 'materia', 'luce', 'shader', 'traccia', 'taglia'] }
     if (schedaAperta) gustoInIntenzione(it, schedaAperta.chi.mano)
-    const passi = dirCur.passi[0] + Math.floor(r() * (dirCur.passi[1] - dirCur.passi[0] + 1))
-    const res = await runStudio(st, r, s0, it, { ...tctxCur }, passi, undefined, dirCur)
+    // il copione del regista è un consiglio: chi fa la tavola lo segue o fa quanti gesti vuole lui
+    const chi = schedaAperta?.chi ?? null, lib = liberta(chi), rompe = !!chi && r() < lib
+    const passi = rompe ? gestiDi(chi, r) : dirCur.passi[0] + Math.floor(r() * (dirCur.passi[1] - dirCur.passi[0] + 1))
+    if (rompe) log(`${chi!.nome} non segue il copione del regista: ${passi} gesti.`)
+    const res = await runStudio(st, r, s0, it, { ...tctxCur, liberta: lib }, passi, undefined, dirCur)
     learnTools(st, res.effects)
     return res.sheet
   }
@@ -702,8 +705,14 @@ async function tavola(
   const dir = Lt ? direzioneDi(Lt) : undefined
   if (Lt) intention.tools = [...new Set([...intention.tools, ...strumentiDi(Lt)])]
   { const sp = spinta(st); if (sp) intention.tools = [...new Set([...sp, ...intention.tools])] } // la città ha deciso: oggi comincia quel mestiere
-  const steps0 = dir ? dir.passi[0] + Math.floor(r() * (dir.passi[1] - dir.passi[0] + 1)) : Math.round(base * (fast ? 0.6 : 1) * (scena ? 0.45 : en ? 0.8 : 1))
+  // quanti gesti: li decide chi lavora (il copione del linguaggio è un consiglio: chi è libero lo infrange)
+  const L = liberta(al), suoi = gestiDi(al, r)
+  tctx.liberta = L
+  const dalCopione = dir ? dir.passi[0] + Math.floor(r() * (dir.passi[1] - dir.passi[0] + 1)) : Math.round(base * (fast ? 0.6 : 1) * (scena ? 0.45 : en ? 0.8 : 1))
+  const infrangeCopione = !!al && (!dir || r() < L)
+  const steps0 = al ? (infrangeCopione ? Math.round(suoi * (fast ? 0.6 : 1) * (scena ? 0.6 : en ? 0.8 : 1)) || 1 : dalCopione) : dalCopione
   let steps = steps0
+  if (al && dir && infrangeCopione) log(`${al.nome} infrange il copione del linguaggio: ${steps} gesti invece di ${dir.passi[0]}-${dir.passi[1]}.`)
   if (dir) log(`Direzione, dal linguaggio: ${dir.nome} (fino a ${steps} gesti dopo la scena, ${dir.figure} figure, vuoto almeno ${Math.round(dir.vuoto * 100)}%${dir.trattamento ? ', un trattamento al massimo' : ', nessun trattamento'}).`)
   log(`— Tavola ${n} (${ragione}), tono ${tone.label}.`)
   let start = emptySheet(800, 1000, tone.bg)
@@ -737,8 +746,10 @@ async function tavola(
         // la rifinitura: pochi gesti, solo con gli strumenti di finitura che conosce
         const sa = alLavoro()?.mano.tools ?? st.tools
         // (col metodo del linguaggio, anche gli strumenti del linguaggio che conosce: il soggetto è suo, la maniera del linguaggio)
-        tctx.solo = [...new Set(['grana', 'luce', 'retino', 'duotono', 'dither', 'sfasa', 'ombra', 'togli', ...(metodo === 'linguaggio' && Lt ? strumentiDi(Lt) : [])])].filter(t => (sa[t]?.uses ?? 0) > 0)
-        if (!tctx.solo.length) tctx.solo = ['togli']
+        const finitura = [...new Set(['grana', 'luce', 'retino', 'duotono', 'dither', 'sfasa', 'ombra', 'togli', ...(metodo === 'linguaggio' && Lt ? strumentiDi(Lt) : [])])].filter(t => (sa[t]?.uses ?? 0) > 0)
+        // la via maestra: dopo il progetto, solo la finitura; chi è libero ci rimette le mani con tutto quello che vuole
+        if (r() < L) { tctx.preferiti = [...new Set([...(tctx.preferiti ?? []), ...finitura])]; tctx.solo = undefined; if (al) log(`${al.nome} non si ferma alla finitura: ci lavora sopra con quello che gli pare.`) }
+        else tctx.solo = finitura.length ? finitura : ['togli']
       } catch (e) { log(`Il progetto non ha funzionato: ${e instanceof Error ? e.message : e}`); prog = null }
     }
     if (!costr) costr = await costruisci(st, r, scena, start, tctx, F.face)
@@ -758,7 +769,7 @@ async function tavola(
       if (s2 !== start) { start = s2; pre = { ...pre, gestures: [...pre.gestures, { tool: 'codice', params: { generazioni: p.generazioni as number }, kept: true, delta: 0 }] }; log(`Scrive codice: uno shader cresciuto in ${p.generazioni} generazioni dai suoi alberi.`) }
     } catch (e) { log(`Il codice non ha girato: ${e instanceof Error ? e.message : e}`) }
   }
-  if (prog) steps = Math.min(steps, 2 + ((alLavoro()?.mano.gusto.complessita ?? 0.5) > 0.6 ? 1 : 0))
+  if (prog && tctx.solo) steps = Math.min(steps, 2 + ((alLavoro()?.mano.gusto.complessita ?? 0.5) > 0.6 ? 1 : 0))
   const res0 = pag ? { sheet: start, gestures: [] as Gesture[], last: look(st, start, intention), effects: [], genome: [] } : await runStudio(st, r, start, intention, tctx, parent && !scena && !en && !dir ? Math.ceil(steps * 0.5) : steps, (s, g) => {
     log(`${g.kept ? '✓' : '✗'} ${g.tool} (${g.delta >= 0 ? '+' : ''}${g.delta})`)
     if (!fast) hooks.preview?.(flatten(s, 0.5))

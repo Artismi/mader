@@ -94,7 +94,21 @@ export function umoreDi(v: AbM): Mood {
 
 // ── indossare la mano: per la durata di un lavoro lo stato di Copibolo ha la firma, gli strumenti, l'umore di chi lavora ─
 type Scuolabile = AgentState & { scuola?: { firma: unknown } }
-export type AlLavoro = { id: string; nome: string; mano: Mano; con?: string; conNome?: string; metodo?: Metodo }
+export type AlLavoro = { id: string; nome: string; mano: Mano; con?: string; conNome?: string; metodo?: Metodo; geni?: Partial<Record<string, number>> }
+/** quanto chi lavora esce dalla via maestra (il copione di Copibolo, il consiglio del linguaggio, la proposta comandata):
+ *  la voglia di novità, la curiosità, il temperamento e il disordine spingono fuori; l'imitazione tiene dentro. 0..1 */
+export function liberta(chi: AlLavoro | null = alLavoro()): number {
+  const g = chi?.geni; if (!g) return 0.3
+  const x = 0.1 + 0.25 * (g.novita ?? 0.5) + 0.2 * (g.curiosita ?? 0.5) + 0.2 * (g.temperamento ?? 0.5) + 0.2 * (1 - (g.ordine ?? 0.5)) - 0.15 * (g.imitazione ?? 0.5)
+  return Math.round(Math.max(0.02, Math.min(0.95, x)) * 100) / 100
+}
+/** quanti gesti vuole fare su una tavola: tanti se ama la complessità, se insiste, se è curioso; pochi se ama il vuoto */
+export function gestiDi(chi: AlLavoro | null, r: () => number): number {
+  if (!chi) return 0
+  const g = chi.geni ?? {}, G = chi.mano.gusto
+  const x = 0.3 * (G.complessita ?? 0.5) + 0.2 * (g.ostinazione ?? 0.5) + 0.2 * (g.curiosita ?? 0.5) + 0.15 * (G.densita ?? 0.4) + 0.15 * (1 - (G.vuoto ?? 0.4))
+  return Math.max(1, Math.round((2 + 40 * x * x) * (0.6 + 0.8 * r())))
+}
 const PILA: AlLavoro[] = []
 /** chi sta lavorando adesso (per gli strumenti che scrivono codice: tengono quello che hanno scritto nella sua mano) */
 export const alLavoro = (): AlLavoro | null => PILA[PILA.length - 1] ?? null
