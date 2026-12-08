@@ -8,6 +8,9 @@ import type { Params } from '../hands/tools'
 import type { ToolCtx } from '../hands/tools'
 import { alLavoro } from './mani'
 import { motivoCamera, gruppoPer, SENSO } from './motivi'
+import { RECIPES, RIPOSO } from '@/components/studio/genera/recipes'
+import { regolaRicetta } from './progetto'
+import type { Ordine } from './iconografia'
 
 type G = Record<string, number>
 const c01 = (x: number) => Math.max(0, Math.min(1, x))
@@ -24,7 +27,36 @@ function scegli<T extends string | number>(r: () => number, pesi: [T, number][])
 
 type Comando = (p: Params, g: G, c: ToolCtx, s: Sheet, firma: { angolo: string; griglia: number }) => { p: Params; perche: string } | null
 
+// che cosa chiede al gusto ogni famiglia di ricette del laboratorio
+const AFFINE: Record<string, (g: G) => number> = {
+  'Organici': g => v(g, 'curve') * 0.6 + v(g, 'complessita', 0.5) * 0.6,
+  'Sigilli': g => v(g, 'simmetria') * 0.8 + v(g, 'contrasto') * 0.5,
+  'Gotico': g => v(g, 'curve') * 0.5 + v(g, 'linee') * 0.4 + v(g, 'contrasto') * 0.4,
+  'Alieno & cromo': g => v(g, 'complessita', 0.5) * 0.7 + v(g, 'contrasto') * 0.4,
+  'Inchiostro': g => v(g, 'rumore', 0.2) * 0.6 + v(g, 'curve') * 0.4 + v(g, 'superfici') * 0.4,
+  'Distorsioni': g => v(g, 'rumore', 0.2) * 0.7 + v(g, 'diagonali') * 0.4 + (1 - v(g, 'simmetria')) * 0.3,
+  'Leggeri': g => v(g, 'vuoto') * 0.8 + v(g, 'punti') * 0.5,
+}
+
 const COMANDI: Record<string, Comando> = {
+  // le ricette del laboratorio: quale lo dice il suo gusto (la famiglia che gli somiglia), le manopole le regola come nel
+  // progetto (la densità, il dettaglio, la grana, il tratto), il posto e la grandezza li dicono la firma e il vuoto
+  semina: (p, g, c, s, f) => {
+    const testo = (rc: typeof RECIPES[number]) => rc.params.some(x => x.type === 'text')
+    const pool = RECIPES.filter(rc => !RIPOSO.has(rc.id) && !(c.noText && testo(rc)))
+    if (!pool.length) return null
+    const id = scegli(c.r, pool.map(rc => [rc.id, (AFFINE[rc.cat]?.(g) ?? 0.4) + (rc.id === p.recipe ? 0.05 : 0)] as [string, number]))
+    const rc = pool.find(x => x.id === id)!
+    const seme = Math.floor(c.r() * 1e9)
+    const o = { gusto: g, densita: v(g, 'densita'), dettaglio: v(g, 'complessita', 0.5), luce: c.tone.dark ? 0.7 : 0.4, profondita: v(g, 'contrasto') * 0.5, seme } as unknown as Ordine
+    const vuoto = v(g, 'vuoto'), pezzo = c.noText ? false : rc.piece || (s.layers.length > 0 && vuoto > 0.35) || vuoto > 0.6
+    // il posto: sui terzi verso l'angolo della sua firma, al centro se ama la simmetria
+    const sim = v(g, 'simmetria') > 0.6
+    const x = sim ? 0.5 : f.angolo.endsWith('r') ? 2 / 3 : 1 / 3, y = sim ? 0.48 : f.angolo.startsWith('b') ? 2 / 3 : 1 / 3
+    const blend = c.tone.dark ? (v(g, 'contrasto') > 0.6 ? 'source-over' : 'screen') : v(g, 'rumore', 0.2) > 0.5 ? 'multiply' : 'source-over'
+    return { p: { ...p, recipe: rc.id, seed: seme, values: regolaRicetta(rc.id, o, c.tone), piece: pezzo, x: r2(x), y: r2(y), scale: r2(lerp(1.1, 0.4, vuoto)), rot: v(g, 'diagonali') > 0.5 ? r2((f.angolo.endsWith('r') ? 1 : -1) * lerp(0.1, 0.5, v(g, 'diagonali'))) : 0, blend },
+      perche: `${rc.label.toLowerCase()}, la ricetta che somiglia al suo gusto; ${pezzo ? `un pezzo grande ${Math.round(lerp(110, 40, vuoto))}%, sul ${sim ? 'centro' : 'terzo della sua firma'}` : 'a tutta tavola'}` }
+  },
   pattern: (p, g, c, _s, f) => {
     const kind = scegli(c.r, [['righe', v(g, 'orizzontali') + v(g, 'linee') * 0.5], ['punti', v(g, 'punti') * 1.3], ['griglia', v(g, 'ripetizione') * 0.6 + v(g, 'verticali') * 0.5], ['onde', v(g, 'curve') * 1.2], ['tratteggio', v(g, 'diagonali') * 1.3], ['scacchi', v(g, 'superfici') * v(g, 'contrasto') * 1.6]])
     const angle = v(g, 'diagonali') > 0.45 ? Math.PI / 4 * (f.angolo.endsWith('r') ? 1 : 3) : v(g, 'verticali') > v(g, 'orizzontali') + 0.1 ? Math.PI / 2 : 0
