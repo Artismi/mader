@@ -151,6 +151,7 @@ export function discendi({ base, livello0, livello, I0 = 0, J0 = 0, K0 = 0, nI, 
 // il peso del discreto: rampa liscia (smoothstep) in log₂(grandezza/soglia), larga «larghezza» ottave, 1/2 sulla soglia
 export function pesoDiscreto(rapporto, larghezza = 1) {
   if (!(rapporto > 0)) return 0;
+  if (rapporto <= 2 ** (-larghezza / 2)) return 0; if (rapporto >= 2 ** (larghezza / 2)) return 1; // (gli estremi della rampa esatti: log2 non è esatto su ogni motore)
   const t = Math.log2(rapporto) / larghezza + 0.5; if (t <= 0) return 0; if (t >= 1) return 1;
   return t * t * (3 - 2 * t);
 }

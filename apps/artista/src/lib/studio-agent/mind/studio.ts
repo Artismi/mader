@@ -126,7 +126,7 @@ export async function runStudio(
   for (let i = 0; i < steps; i++) {
     const T = T0 * (1 - i / steps) + 0.1
     // con la regia lo studio lavora la materia, non aggiunge cose a caso
-    const avail = TOOLS.filter(t => t.available(sheet, ctx) && (!ctx.noText || !REGIA_NO.has(t.id)))
+    const avail = TOOLS.filter(t => t.available(sheet, ctx) && (!ctx.noText || !REGIA_NO.has(t.id)) && (!ctx.solo || ctx.solo.includes(t.id)))
     if (!avail.length) break
     // la scelta dello strumento: urgenza, più quello che ha imparato dal quaderno (com'è andato con questa parola),
     // più la curiosità per ciò che conosce poco; uno strumento che sa essere troppo lento per ora lo lascia

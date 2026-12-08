@@ -30,6 +30,9 @@ import { runShader } from './shader'
 import { NUOVI } from './tools2'
 import { codiceVivo } from './codiceVivo'
 import { MONDI } from './tools3'
+import { cosmoTool } from './cosmo'
+import { atomiTool } from './atomi'
+import { rocciaTool } from './roccia'
 
 export interface ToolCtx {
   r: Rnd
@@ -53,6 +56,8 @@ export interface ToolCtx {
   preferiti?: string[]
   /** il tempo del generatore: crescita (0 = niente, 1 = finito) e fase (la sua vita, ciclica). Senza: finito e fermo */
   tempo?: { crescita: number; fase: number }
+  /** il progetto ha deciso con che cosa si rifinisce: lo studio usa solo questi */
+  solo?: string[]
 }
 
 export type Params = Record<string, unknown>
@@ -518,7 +523,7 @@ export async function applica(tool: Tool, s: Sheet, p: Params, c: ToolCtx): Prom
 /** gli strumenti che sanno crescere e vivere */
 export const ANIMABILI = new Set(['universo', 'pattern', 'traccia', 'geometria', 'flusso', 'ornato', 'retino', 'caleido', 'grafico', 'cristallo', 'camera'])
 
-export const TOOLS: Tool[] = [semina, materia, luce, geometria, pattern, traccia, scrivi, grana, taglia, ripeti, disponi, togli, fondo, shader, schiaccia, ...NUOVI, ...MONDI, acqua, filtro, luce3d, vetroTool, stiroTool, particelleTool, sciameTool, affettatoreTool, ondineTool, mosaicoTool, colataTool, ditherTool, memoriaTool, universoTool]
+export const TOOLS: Tool[] = [semina, materia, luce, geometria, pattern, traccia, scrivi, grana, taglia, ripeti, disponi, togli, fondo, shader, schiaccia, ...NUOVI, ...MONDI, acqua, filtro, luce3d, vetroTool, stiroTool, particelleTool, sciameTool, affettatoreTool, ondineTool, mosaicoTool, colataTool, ditherTool, memoriaTool, universoTool, cosmoTool, atomiTool, rocciaTool]
 // la ricetta: un generatore scritto dalla città in officina (una catena di strumenti), usato come uno strumento
 const ricettaTool: Tool = {
   id: 'ricetta', label: 'ricetta della città', nature: 'trasformazione', pushes: {},

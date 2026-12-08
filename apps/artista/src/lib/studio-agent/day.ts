@@ -73,6 +73,7 @@ import { componi, durata, GENERE_NOME, wav } from './suono/musica'
 import { FACES, loadLabFonts, type FaceId } from '@/components/studio/genera/fonts'
 import { tavolozza, diversifica, aggiornaAtlante, enunciato, ensureAtlante, mettiInScena, registraTesi, scriviEnunciato, type Enunciato, type ModoTesto } from './mind/atlante'
 import { costruisci, impagina, progetta, scenaFeatures, toneFor, type Forma } from './mind/scena'
+import { progettaTavola, eseguiProgetto, imparaProgetto, type Progetto } from './mind/progetto'
 import { flaws, readability } from './eyes/judgement'
 import { conceptsReady, describe, loadConcepts, loadInglese } from './reader/concepts'
 import { aggiornaProfilo, battezza, didascaliaIT } from './mind/profilo'
@@ -686,7 +687,7 @@ async function tavola(
   if (n === 1) paginaOggi = null
   const en = rottura || pag || (metodo && metodo !== 'enunciato') ? null : enunciato(st, r, intention.word, ragione === 'serie' ? enDelGiorno : null)
   if (en) { enDelGiorno = en; intention.word = en.a; intention.why += `; enunciato: «${en.frase}» (${en.perche})`; log(`Enunciato: «${en.frase}». Da «${en.citazione}» (${en.fonte}). ${en.perche}.`) }
-  const scena = rottura || en || pag || (metodo && metodo !== 'scena') ? null : progetta(st, r, intention, near, ragione === 'serie' ? (parent as Genome & { forma?: Forma } | null)?.forma : undefined)
+  const scena = rottura || en || pag || (metodo && metodo !== 'scena' && metodo !== 'libero') ? null : progetta(st, r, intention, near, ragione === 'serie' ? (parent as Genome & { forma?: Forma } | null)?.forma : undefined)
   const tone = scena ? toneFor(scena, r, TONES, F.tone) : weighted(r, TONES, t => (t.id === F.tone ? (alLavoro() ? 4 : 1.6) : 1) * ((st.mood === 'cupo' || st.mood === 'inquieto') === t.dark ? 2 : 1), st.temperature)
   const vctx: VoiceCtx = { r, register: intention.register, word: intention.word, near, readings: readings.length ? readings : st.readings.slice(-4), ownTexts, day: st.day, beliefs: st.beliefs.slice(-400) }
   // le parole sulla tavola: chi la fa decide se scrivere una cosa sua (quello che pensa, quello che gli è successo) o
@@ -699,13 +700,19 @@ async function tavola(
   const dir = Lt ? direzioneDi(Lt) : undefined
   if (Lt) intention.tools = [...new Set([...intention.tools, ...strumentiDi(Lt)])]
   { const sp = spinta(st); if (sp) intention.tools = [...new Set([...sp, ...intention.tools])] } // la città ha deciso: oggi comincia quel mestiere
-  const steps = dir ? dir.passi[0] + Math.floor(r() * (dir.passi[1] - dir.passi[0] + 1)) : Math.round(base * (fast ? 0.6 : 1) * (scena ? 0.45 : en ? 0.8 : 1))
+  const steps0 = dir ? dir.passi[0] + Math.floor(r() * (dir.passi[1] - dir.passi[0] + 1)) : Math.round(base * (fast ? 0.6 : 1) * (scena ? 0.45 : en ? 0.8 : 1))
+  let steps = steps0
   if (dir) log(`Direzione, dal linguaggio: ${dir.nome} (fino a ${steps} gesti dopo la scena, ${dir.figure} figure, vuoto almeno ${Math.round(dir.vuoto * 100)}%${dir.trattamento ? ', un trattamento al massimo' : ', nessun trattamento'}).`)
   log(`— Tavola ${n} (${ragione}), tono ${tone.label}.`)
   let start = emptySheet(800, 1000, tone.bg)
   let pre: { gestures: Gesture[]; genome: { tool: string; params: Record<string, unknown> }[] } = { gestures: [], genome: [] }
   let costr: Awaited<ReturnType<typeof costruisci>> | null = null
   let messa: Awaited<ReturnType<typeof mettiInScena>> | null = null
+  // il progetto (mind/progetto.ts): chi lavora decide soggetto, metodo, inquadratura, colori e trattamenti nei dettagli
+  let prog: Progetto | null = null
+  if (scena) {
+    try { prog = progettaTavola(st, r, scena, tctx, start, alLavoro(), metodo) } catch (e) { log(`Il progetto non è riuscito: ${e instanceof Error ? e.message : e}`) }
+  }
   if (pag) {
     log(`Pagina del cantiere (${formatoDi(pag)}): «${pag.capitolo.titolo}».`)
     start = await rendiPagina(st, r, pag, start, tctx, F.face)
@@ -719,7 +726,19 @@ async function tavola(
     log(`Scena: ${scena.perche}. «${scena.didascalia}».`)
     intention.why += `; scena: ${scena.perche}`
     Object.assign(intention.targets, scenaFeatures(scena))
-    costr = await costruisci(st, r, scena, start, tctx, F.face)
+    if (prog) {
+      try {
+        const ep = await eseguiProgetto(st, r, prog, start, tctx, log)
+        costr = ep
+        // lo scatto dichiara quello che non è vero (i colori dell'abitante): nella didascalia
+        if (ep.dichiara.length) scena.didascalia = `${scena.didascalia} (${ep.dichiara.join('; ')})`
+        // la rifinitura: pochi gesti, solo con gli strumenti di finitura che conosce
+        const sa = alLavoro()?.mano.tools ?? st.tools
+        tctx.solo = ['grana', 'luce', 'retino', 'duotono', 'dither', 'sfasa', 'ombra', 'togli'].filter(t => (sa[t]?.uses ?? 0) > 0)
+        if (!tctx.solo.length) tctx.solo = ['togli']
+      } catch (e) { log(`Il progetto non ha funzionato: ${e instanceof Error ? e.message : e}`); prog = null }
+    }
+    if (!costr) costr = await costruisci(st, r, scena, start, tctx, F.face)
     start = costr.sheet
     pre = { gestures: costr.passi, genome: [] }
     if (!fast) hooks.preview?.(flatten(start, 0.5))
@@ -736,6 +755,7 @@ async function tavola(
       if (s2 !== start) { start = s2; pre = { ...pre, gestures: [...pre.gestures, { tool: 'codice', params: { generazioni: p.generazioni as number }, kept: true, delta: 0 }] }; log(`Scrive codice: uno shader cresciuto in ${p.generazioni} generazioni dai suoi alberi.`) }
     } catch (e) { log(`Il codice non ha girato: ${e instanceof Error ? e.message : e}`) }
   }
+  if (prog) steps = Math.min(steps, 2 + ((alLavoro()?.mano.gusto.complessita ?? 0.5) > 0.6 ? 1 : 0))
   const res0 = pag ? { sheet: start, gestures: [] as Gesture[], last: look(st, start, intention), effects: [], genome: [] } : await runStudio(st, r, start, intention, tctx, parent && !scena && !en && !dir ? Math.ceil(steps * 0.5) : steps, (s, g) => {
     log(`${g.kept ? '✓' : '✗'} ${g.tool} (${g.delta >= 0 ? '+' : ''}${g.delta})`)
     if (!fast) hooks.preview?.(flatten(s, 0.5))
@@ -795,6 +815,7 @@ async function tavola(
   const verb = verbaleOf(args, acc)
   // tiene se il fronte pro regge di più e la tavola gli ha insegnato almeno qualcosa
   const kept = v.keep && intr > 0.3
+  if (prog) imparaProgetto(alLavoro()?.mano, prog, intr, kept)
   log(`Dibattito: ${acc.size} argomenti reggono su ${args.length}. Pro ${v.pro.toFixed(2)}, contro ${v.contro.toFixed(2)} → ${kept ? 'la tengo' : 'la butto'}.`)
   const held = args.filter(a => acc.has(a.id)).sort((a, b) => b.weight - a.weight).map(a => a.claim)
   const fell = args.filter(a => !acc.has(a.id)).sort((a, b) => b.weight - a.weight).map(a => a.claim)
@@ -819,6 +840,7 @@ async function tavola(
     gestures, visual: vis,
     debate: { args, accepted: [...acc], verdict: kept ? 'tiene' : 'butta', verbale: verb },
     interest: intr, progress, novelty: nov, kept, image: '', tavola: n, ragione, parti: res.last.parts,
+    ...(prog ? { progetto: { modo: prog.modo, soggetto: prog.soggetto.id, piano: prog.piano, strumento: prog.soggetto.tool, dichiara: prog.dichiara } } : {}),
   }
   const saved = await T.saveWork(work, final.toDataURL('image/png'))
   hooks.onWork?.(saved)

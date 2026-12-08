@@ -1,7 +1,8 @@
 // laboratorio.js — la camera dell'universo: lo zoom continuo dal cosmo alla scala quantistica.
 //
 // Una scala sola, misurata in metri per pixel: lo spazio in tre dimensioni (src/tre) dal cosmo al suolo di un pianeta, la
-// roccia o l'acqua di quel punto con i suoi livelli uno dentro l'altro (mappa.js), gli atomi in tre dimensioni (atomi3d.js)
+// roccia o l'acqua di quel punto con i suoi livelli uno dentro l'altro (mappa.js), gli atomi in tre dimensioni (il bagno
+// molecolare pieno, molecole_pdb/vista_pieno.js)
 // e sotto la scala quantistica (src/tre/quanti.js): le particelle e i campi dentro l'atomo. Lì lo zoom finisce.
 // (Il generatore di pattern, che prima si apriva in fondo allo zoom, è un progetto a parte: pattern/LEGGIMI.md.)
 
@@ -13,7 +14,7 @@ import { convezione, celle } from './fluidi.js';
 import { immagineSuperficie } from './geologia.js';
 import { sistema as sistemaDi, galassia as galassiaDi } from './cosmo.js';
 import { Z5_ROCCIA, LATI_SUOLO, disegnaMappa, zoomMappa, colpisciMappa, camSuRegione, volaVerso, percorso, rocciaDi, superficieDi, preparaSuperficie, quandoSuperficiePronta, quandoFinestraPronta, preparaVolo, cercaFinestra, scenaAtomi, finestraDelPunto, campoDelPunto, popolazioneDelPunto, finestreDelPunto, disegnaFinestre } from './mappa.js';
-import { creaVista3D as creaVistaAtomi } from './atomi3d.js';
+import { creaVistaPieno } from '../molecole_pdb/vista_pieno.js';
 import { creaNucleo } from '../tre/nucleo.js';
 import { pesoDiscreto } from './eredita.js';
 import { creaUniverso } from '../tre/universo.js';
@@ -173,16 +174,21 @@ function montaAtomi() {
   let sc = null; try { sc = camMappa && !senzaAtomi3D ? scenaAtomi(camMappa, telaAtomi ? 0 : mm) : null; } catch (err) { console.warn(err); sc = null; }
   if (!sc) { if (telaAtomi) smontaAtomi(); return; }
   if (sc.chiave === chiaveAtomi) return; // stesso punto, stessa scala: la scena c'è già
-  const mppPrima = misura(); smontaAtomi();
+  montaBagno(sc.luogo(), sc.chiave, misura());
+}
+// IL BAGNO MOLECOLARE PIENO (molecole_pdb/vista_pieno.js) sulla sua tela: il luogo del padre (mappa.js scenaAtomi), la camera
+// alla grandezza a cui si era (mppPrima, metri per pixel della pagina). Anche window.__camera.montaBagno (le prove).
+function montaBagno(luogo, chiave, mppPrima, opz = {}) {
+  smontaAtomi();
   try {
     telaAtomi = document.createElement('canvas'); telaAtomi.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; tela.parentNode.insertBefore(telaAtomi, tela.nextSibling);
-    vistaAtomi = creaVistaAtomi(telaAtomi, { alFuori: () => esciDagliAtomi(), conserva: true });
-    vistaAtomi.suAtomo((a) => { if (!a) { dove(); return; } ultimoAtomo = a; $('dove').textContent = `${a.nome || a.simbolo || 'un atomo'}${a.simbolo && a.nome ? ` (${a.simbolo})` : ''}${a.parte ? ` · ${typeof a.parte === 'string' ? a.parte : a.parte.nome || ''}` : ''}${a.rappresenta > 1 ? ` · da qui questa sfera ne rappresenta ${a.rappresenta}: avvicinati e tornano gli atomi` : ''}`; });
-    scenaAtomiOra = sc.crea(); vistaAtomi.carica(scenaAtomiOra); vistaAtomi.avvia(); chiaveAtomi = sc.chiave;
-    // la camera degli atomi parte alla grandezza a cui si era (niente salto): lo schermo alto quanto era alto un attimo prima,
-    // e guarda come l'immagine piatta: dall'alto, il piano x–y della scena con la x a destra e la y in su (nessuna rotazione
-    // sua: la ruota solo chi trascina). La scena è periodica: le copie attorno a quella del punto riempiono lo schermo
-    { const c = vistaAtomi.camera; c.yaw = 0; c.pitch = 0; if (mppPrima > 0) c.dist = (mppPrima * tela.clientHeight) / (2 * Math.tan((c.fov || 0.6) / 2)) * 1e9; }
+    vistaAtomi = creaVistaPieno(telaAtomi, { conserva: true, ...opz });
+    vistaAtomi.carica(luogo); vistaAtomi.avvia(); chiaveAtomi = chiave; scenaAtomiOra = null;
+    $('dove').textContent = luogo.dove ? `il mezzo molecolare: ${luogo.dove}` : 'il mezzo molecolare';
+    // la camera parte alla grandezza a cui si era (niente salto): lo schermo alto quanto era alto un attimo prima, e guarda
+    // come l'immagine piatta: dall'alto, il piano x–y con la x a destra e la y in su (la ruota solo chi trascina). Il mezzo è
+    // pieno: niente copie periodiche, le celle si generano dove si guarda
+    { const c = vistaAtomi.camera; c.yaw = 0; c.pitch = 0; if (mppPrima > 0) c.dist = (mppPrima * tela.clientHeight) / (2 * Math.tan((c.fov || 0.6) / 2)) * 1e9; vistaAtomi.cambia(); }
     mppAtomi0 = mppPrima > 0 ? mppPrima : 0; telaAtomi.style.opacity = mppAtomi0 > 0 ? '0' : '1';
     // (la rotella la usa prima la vista; poi qui: la dissolvenza, e oltre la grandezza d'ingresso si torna all'immagine piatta)
     telaAtomi.addEventListener('wheel', (e) => { if (!vistaAtomi) return; if (e.deltaY > 0 && mppAtomi0 > 0 && misura() >= mppAtomi0 * 0.999) { esciDagliAtomi(true); return; } fondiAtomi(); requestAnimationFrame(guardaAtomo); });
@@ -191,7 +197,7 @@ function montaAtomi() {
       if (!(e.deltaY < 0 && vistaAtomi && vistaAtomi.camera.dist <= 0.1)) return;
       e.stopImmediatePropagation(); e.preventDefault(); montaQuanti();
     }, { capture: true, passive: false });
-  } catch (err) { console.warn('la vista degli atomi in 3D non si è potuta montare: resta l\'immagine piatta', err); smontaAtomi(); senzaAtomi3D = true; }
+  } catch (err) { console.warn('il bagno molecolare non si è potuto montare: resta l\'immagine piatta', err); smontaAtomi(); senzaAtomi3D = true; }
 }
 // ---------- SOTTO GLI ATOMI: LA SCALA QUANTISTICA (src/tre/quanti.js, creaQuanti(N, { atomo, luogo, scala }): un altro
 // modulo). Si monta sopra gli atomi, alla grandezza a cui si è arrivati (scala: l'altezza dello schermo, in metri), con
@@ -231,7 +237,7 @@ const FUSIONE_QUANTI = 10 ** 1.5;
 // densità deve avere (densitaQuanti, 3). (Dentro la sfera la vista degli atomi non la disegna più: si vede ciò che c'è dietro.)
 let coloreAtomoVisto = null;
 function guardaAtomo() {
-  const sc = scenaAtomiOra; if (!vistaAtomi || !sc || !telaAtomi || telaQuanti) return;
+  const sc = vistaAtomi?.scena?.(); if (!vistaAtomi || !sc || !telaAtomi || telaQuanti) return;
   const u = { m: 1, nm: 1e-9, A: 1e-10 }[sc.unita || 'nm'] || 1e-9, c = vistaAtomi.camera, b = c.bersaglio.map((x) => (x * 1e-9) / u), P = sc.atomi.pos; let i0 = -1, d0 = Infinity;
   for (let i = 0; i < P.length / 3; i++) { const d = (P[3 * i] - b[0]) ** 2 + (P[3 * i + 1] - b[1]) ** 2 + (P[3 * i + 2] - b[2]) ** 2; if (d < d0) { d0 = d; i0 = i; } }
   if (i0 < 0 || !((c.dist * 1e-9) / u > sc.atomi.raggio[i0] + Math.sqrt(d0))) return;
@@ -277,7 +283,7 @@ function densitaQuanti(Qc, atomo, alta, media0 = null) {
 }
 async function montaQuanti() {
   if (telaQuanti || quantiAssenti) { if (quantiAssenti) $('dove').textContent = 'Sotto gli atomi: la scala quantistica (src/tre/quanti.js) non si è potuta montare. Qui finisce, per ora, la scala.'; return; }
-  const alta = (misura() || 0) * tela.clientHeight, r = camMappa ? rocciaDi(camMappa) : null, sc = scenaAtomiOra; if (!sc || !(alta > 0)) return;
+  const alta = (misura() || 0) * tela.clientHeight, r = camMappa ? rocciaDi(camMappa) : null, sc = vistaAtomi?.scena?.(); if (!sc || !(alta > 0)) return;
   let media0 = coloreAtomoVisto; if (!media0) { try { media0 = mediaTela(istantanea()); } catch { media0 = null; } } // (il colore della sfera vista da fuori, o lo schermo entrando: quello della densità, vedi densitaQuanti)
   let mod, Qc; try { [mod, Qc] = await Promise.all([import('../tre/quanti.js'), import('./quanti.js')]); } catch { quantiAssenti = true; return montaQuanti(); }
   if (!vistaAtomi || telaQuanti || typeof mod.creaQuanti !== 'function') return;
@@ -771,5 +777,6 @@ requestAnimationFrame(disegnaSopra);
 window.__camera = {
   mpp: () => scalaASchermo(), roccia: (c) => rocciaDi(c), get passaggio() { return !!passaggio && passaggio.t0 == null; }, cosa: () => cosaSiGuarda(), get sopra() { return vociSopraOra.map((v) => ({ L: v.L, nome: v.nome, tracce: !!v.tracce })); }, get vistaAtomi() { return vistaAtomi; }, // (passaggio: in attesa della vista nuova; a vista pronta la dissolvenza è un quadro fermo per ogni scala)
   get camMappa() { return camMappa; }, get mondo3d() { return mondo3d; }, get universo3d() { return universo3d; }, get bolla() { return universo3d ? scriviBolla(universo3d.bolla()) : null; }, vaiAllaBolla(testo) { const b = leggiBolla(testo); if (b && universo3d) universo3d.vaiAllaBolla(b); return !!b; }, vaiA: (meta) => !!universo3d?.vaiA(meta), volaAlLivello,
-  aggiorna: () => aggiornaVista(), // (dopo aver cambiato camMappa da fuori: il visore torna così nello spazio)
+  aggiorna: () => aggiornaVista(),
+  montaBagno: (luogo, { distNm = 10, ...opz } = {}) => { smontaMondo(); montaBagno(luogo, `prova|${luogo.indirizzo}`, 0, opz); if (vistaAtomi) { vistaAtomi.camera.dist = distNm; vistaAtomi.cambia(); } return !!vistaAtomi; }, // (dopo aver cambiato camMappa da fuori: il visore torna così nello spazio)
 };

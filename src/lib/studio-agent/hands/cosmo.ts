@@ -97,11 +97,12 @@ async function ragnatela(W: number, H: number, p: PCosmo) {
     gl.beginPath(); gl.moveTo(P[a * 3], P[a * 3 + 1]); gl.lineTo(P[b * 3], P[b * 3 + 1]); gl.stroke()
   }
   // i nodi: dove i filamenti si incontrano stanno gli ammassi di galassie
-  const dens = Array.from(S.dens).filter((_, i) => S.classe[i] === 3).sort((a, b) => b - a), soglia = dens[Math.floor(dens.length * 0.25)] ?? Infinity
-  for (let i = 0; i < S.n; i++) if (S.classe[i] === 3 && S.dens[i] >= soglia) {
+  // (tutti i nodi: i dati passano interi; la loro luce è la loro densità, l'esposizione la sceglie chi riprende)
+  for (let i = 0; i < S.n; i++) if (S.classe[i] === 3) {
     const z = P[i * 3 + 2]; if (z < 0.1 || sfera[i] < 0.05) continue
-    const r = Math.max(0.8, M * 0.0018 * Math.sqrt(Math.min(40, S.dens[i])) * dist / z)
-    gl.fillStyle = css(mix(ink, [255, 255, 255], 0.3), 0.8 * sfera[i]); gl.beginPath(); gl.arc(P[i * 3], P[i * 3 + 1], r, 0, Math.PI * 2); gl.fill()
+    const ln = Math.min(1, Math.log10(1 + S.dens[i]) / 1.6)
+    const r = Math.max(0.6, M * 0.0016 * Math.sqrt(Math.min(40, S.dens[i])) * dist / z)
+    gl.fillStyle = css(mix(ink, [255, 255, 255], 0.3), Math.min(1, ln * ln * (0.5 + p.densita)) * sfera[i]); gl.beginPath(); gl.arc(P[i * 3], P[i * 3 + 1], r, 0, Math.PI * 2); gl.fill()
   }
   g.globalCompositeOperation = p.fondo && lum(hex(p.fondoColore)) > 0.5 ? 'multiply' : 'source-over'
   g.drawImage(bagliore(linee, p.bagliore, M), 0, 0)
@@ -166,11 +167,11 @@ async function galassia(W: number, H: number, p: PCosmo, campo: boolean) {
   // il chiarore diffuso del disco e del nucleo (la luce delle stelle che non si vedono una per una)
   const diff = newCanvas(W, H), gd = diff.getContext('2d')!
   const tinta = (s: { colore: RGB; T: number }): RGB => p.colori === 'veri' ? s.colore : p.colori === 'uno' ? ink : mix(acc, ink, Math.max(0, Math.min(1, (s.T - 3000) / 9000)))
-  const scelte = Math.max(0.05, Math.min(1, p.densita))
+  // l'esposizione: quanta luce raccoglie la lastra (tutte le stelle ci sono sempre: i dati non si sfoltiscono)
+  const espo = 0.35 + 0.65 * Math.max(0, Math.min(1, p.densita))
   let n = 0
   for (let i = 0; i < stelle.length; i++) {
     const s = stelle[i]
-    if (((i * 2654435761) >>> 0) / 4294967296 > scelte) continue
     const x0 = s.pos[0] - ox, y0 = s.pos[1] - oy
     const u = x0 * cs - y0 * sn, v = (x0 * sn + y0 * cs) * schiaccia
     const X = CX + u * k, Y = CY + v * k
@@ -178,9 +179,9 @@ async function galassia(W: number, H: number, p: PCosmo, campo: boolean) {
     const morta = /nana bianca|neutroni|buco/.test(s.stato)
     const r = Math.max(0.7, M * 0.0022 * Math.pow(Math.max(0.08, s.massa), 0.35) * Math.pow(Math.max(0.5, p.scala), 0.35) * (morta ? 0.6 : 1))
     const c = tinta(s)
-    g.fillStyle = css(c, morta ? 0.7 : 1); g.beginPath(); g.arc(X, Y, r, 0, Math.PI * 2); g.fill()
+    g.fillStyle = css(c, (morta ? 0.7 : 1) * espo); g.beginPath(); g.arc(X, Y, r, 0, Math.PI * 2); g.fill()
     // la luce diffusa: ogni stella vale per le tante che le stanno attorno e non si vedono
-    gd.fillStyle = css(c, campo ? 0.05 : 0.16); gd.beginPath(); gd.arc(X, Y, Math.max(r * 4, M * 0.012 * Math.sqrt(p.scala)), 0, Math.PI * 2); gd.fill()
+    gd.fillStyle = css(c, (campo ? 0.05 : 0.16) * espo); gd.beginPath(); gd.arc(X, Y, Math.max(r * 4, M * 0.012 * Math.sqrt(p.scala)), 0, Math.PI * 2); gd.fill()
     n++
   }
   const out = newCanvas(W, H), go = out.getContext('2d')!

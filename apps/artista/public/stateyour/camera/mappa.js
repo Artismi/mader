@@ -24,7 +24,9 @@ import { pesoDiscreto } from './eredita.js';
 import { cristallizza, cristallizzaChiusa, fioccoDiNeve, sedimento, immagine as immagineRoccia, GRANITO, BASALTO } from './rocce.js';
 import { superficiePianeta, immagineSuperficie, climaSuperficie, erosione, tessera, climaConIlMare } from './geologia.js';
 import { mare as mareDi, campioneAcqua, immagineAcqua, coloraMare, coloreMare, aspettoMare, luogo as luogoMare, scenaMolecolare } from './mare.js';
-import { conMoto, scenaDaElenco, periodica } from './atomi3d.js';
+import { luogoDelModello } from '../molecole_pdb/bagno_luogo.js';
+import { cellaDi } from '../molecole_pdb/minerali_celle.js';
+import { rocciaDelPianeta } from './suolo.js';
 import { finestraAcqua, immagineFinestra, scenaNano } from './finestra.js';
 import { chimicaDellaFinestra, luogoDellaCrosta, sistema as sistemaChimico, storia as storiaChimica, rileva } from './reazioni.js';
 import { finestraSuolo, immagineSuolo, scenaSuolo, tesseraNota, granoNelPunto } from './suolo.js';
@@ -828,7 +830,9 @@ export function rocciaDi(cam) { // → { cv, nome, larghezzaM, frase, … }: ci�
       A = { cv: cvA, camp, fin, acqua: true, liscio: true, N: NA, nome: `acqua (una finestra larga ${fmtLunghezza(lato)})`, larghezzaM: lato, frase: `${fin.descrizione || camp.descrizione}${lato <= 2e-9 ? " Avvicinati ancora: sotto le molecole c'è l'evento vero che le attraversa (un decadimento, un raggio cosmico), con la sua attesa." : ''}`, quante: camp.quanteDavvero, t0: performance.now() / 1000, ultimo: -1, punto: { u, v, profondo } };
       // LA CHIMICA CHE SI MUOVE LÌ (reazioni.js, lavoro 10): dal micron in giù, una riga — quante specie e reazioni le regole
       // permettono, quante si muovono nel bagno di quest'acqua, se c'è un RAF. Si calcola solo quando si guarda (decine di ms)
-      if (lato <= 1.0001e-6) { try { const ch = chimicaDellaFinestra(S.mare, { lon: u * 360 - 180, lat: 90 - v * 180, latoM: lato, fondoM: profondo, pianeta: S.P }); A.chimica = ch; A.frase += ` ${ch.riga} (calcolata in ${Math.round(ch.ms)} ms).`; } catch { /* la chimica non c'è: la finestra resta quella dell'acqua */ } }
+      if (lato <= 1.0001e-6) { try { const ch = chimicaDellaFinestra(S.mare, { lon: u * 360 - 180, lat: 90 - v * 180, latoM: lato, fondoM: profondo, pianeta: S.P }); A.chimica = ch; A.frase += ` ${ch.riga} (calcolata in ${Math.round(ch.ms)} ms).`;
+        // (le specie della rete qui, per l'Atlante molecolare: ognuna si apre in 3D; vedi molecole_pdb/universo.js)
+        if (typeof window !== 'undefined' && ch.sistema) window.__chimicaQui = { dove: `lon ${(u * 360 - 180).toFixed(2)}°, lat ${(90 - v * 180).toFixed(2)}°, finestra ${fmtLunghezza(lato)}`, chiavi: ch.sistema.chiavi.slice(0, ch.sistema.nRete), medie: ch.storia?.medieSpecie ? Array.from(ch.storia.medieSpecie.slice(0, ch.sistema.nRete)) : null, reazioni: ch.sistema.reazioni.length }; } catch { /* la chimica non c'è: la finestra resta quella dell'acqua */ } }
       rocceFatte.set(ka, A); if (rocceFatte.size > 48) rocceFatte.delete(rocceFatte.keys().next().value);
     }
     // il mare si muove nel tempo vero (le onde corrono con la loro ω); la finestra si ridisegna al più venti volte al secondo,
@@ -1335,34 +1339,38 @@ function molecoleInPiano(ctx, cam, r0, px, py, pxm, W, H) {
   }
   c.setTransform(1, 0, 0, 1, 0, 0); if (c !== ctx) { ctx.globalAlpha = a; ctx.drawImage(telaMolecole, 0, 0); ctx.globalAlpha = 1; }
 }
-// ---------- GLI ATOMI IN TRE DIMENSIONI (atomi3d.js). Ai livelli più profondi la materia non è più un'immagine: chi monta
-// la vista (laboratorio.js) chiede qui se dove si sta guardando c'è una scena di atomi, e quale. Nell'acqua, sotto i dieci
-// nanometri: le molecole e gli ioni veri di quel punto (mare.js, scenaMolecolare: gli stessi conteggi del campione).
-// Nella roccia, all'ultimo passo: tre nanometri del reticolo del minerale che si aveva sotto gli occhi, con l'agitazione
-// termica di Debye-Waller alla temperatura di lì. → null, oppure { chiave, crea() → scena, acqua, che }
-export function scenaAtomi(cam, m = 0) { // (m: il lato corto dello schermo, in pixel: gli atomi in 3D si montano quando il loro campione lo riempie)
+// ---------- IL BAGNO MOLECOLARE PIENO (molecole_pdb/vista_pieno.js). Ai livelli più profondi la materia non è più un'immagine:
+// chi monta la vista (laboratorio.js) chiede qui se dove si sta guardando c'è il mezzo molecolare, e quale. Il luogo è quello
+// del padre (molecole_pdb/bagno_luogo.js luogoDelModello): nell'acqua, sotto i dieci nanometri, il campione di quell'acqua
+// (mare.js campioneAcqua: acqua, ioni e gas sciolti, densità del modello); nella roccia, all'ultimo passo, il grano del
+// minerale che si aveva sotto gli occhi, con l'orientamento che il padre gli dà, la taglia dei grani della sua tessitura e i
+// pori della roccia (suolo.js rocciaDelPianeta: la porosità di Athy in superficie), bagnati se il pianeta ha acqua liquida.
+// Il colore di sopra (coloreSopra) è la media della finestra di sopra: la stessa da cui la vista fa partire l'ottica degli
+// atomi (bagno_pieno.js tavolozzaOttica). → null, oppure { chiave, luogo() → luogo, acqua, che }
+export function scenaAtomi(cam, m = 0) { // (m: il lato corto dello schermo, in pixel: si monta quando il campione lo riempie)
   if (cam.livello !== 5) return null; const r = rocciaDi(cam), S = superficieDi(cam.via); if (!r || !S) return null;
+  const sopraDi = (cv, riserva) => { try { if (cv) return mediaTela(cv); } catch { /* niente */ } return riserva; };
   if (cam.suAcqua) {
-    const lato = cam.latoAcqua ?? 1; if (cam.eventoAcqua || lato > 1.0001e-8 || !r.punto || cam.z < 0.85 * m) return null; const { u, v, profondo } = r.punto;
-    return { acqua: true, chiave: `${S.k}|${u.toFixed(7)}|${v.toFixed(7)}|acqua3d|${lato}`, che: `le molecole e gli ioni di quest'acqua in un cubetto di ${fmtLunghezza(lato)}`,
-      // (l'acqua attorno: le copie periodiche del cubetto, otto attorno a quello del punto, nel piano che si guarda)
-      // (finestra.js scenaNano: l'acqua liquida alla sua densità e con la sua struttura, ogni ione nel suo numero e nel suo guscio)
-      // (se finestre.worker.js l'ha già preparata, arrivando, è quella: gli stessi argomenti, gli stessi bit; si usa una volta)
-      crea: () => { const ch = `${S.k}|${u.toFixed(7)}|${v.toFixed(7)}|acqua3d|${lato}`, pronta = scenePronte.get(ch); if (pronta && !tessereNano.has(ch)) { try { tessereNano.set(ch, tesseraNano(pronta, r.cv ? mediaTela(r.cv) : null)); } catch { /* resta senza */ } } if (pronta) scenePronte.delete(ch);
-        const sc0 = pronta || scenaNano(S.mare, { lon: u * 360 - 180, lat: 90 - v * 180, profondita: 0, latoM: lato, fondoM: profondo }, sorgente(`${S.k}/acqua/${u.toFixed(6)}/${v.toFixed(6)}`)), T = tessereNano.get(ch);
-        if (T && sc0.atomi.colore) { const c = Uint8Array.from(sc0.atomi.colore); for (let i = 0; i < c.length; i++) c[i] = Math.min(255, c[i] * T.kc[i % 3]); sc0.atomi = { ...sc0.atomi, colore: c }; } // (i colori della tessera: la media è quella dell'acqua)
-        return periodica(conMoto(sc0), [3, 3, 1], null, { simmetria: (i, j) => simmetriaQuadrato(varianteCella(`${S.k}|${u.toFixed(7)}|${v.toFixed(7)}|acqua3d|${lato}`, i, j).simmetria) }); } };
+    const lato = cam.latoAcqua ?? 1; if (cam.eventoAcqua || lato > 1.0001e-8 || !r.punto || cam.z < 0.85 * m) return null; const { u, v, profondo } = r.punto, lon = u * 360 - 180, lat = 90 - v * 180;
+    return { acqua: true, chiave: `${S.k}|${u.toFixed(7)}|${v.toFixed(7)}|pieno|acqua`, che: `le molecole e gli ioni di quest'acqua, tutt'intorno`,
+      luogo: () => { let mare = null; try { mare = coloreMare(S.mare, lon, lat, { profonditaM: profondo, acqua: true, scalaM: lato }); } catch { mare = null; }
+        return luogoDelModello({ indirizzo: `${S.k}/acqua/${u.toFixed(6)}/${v.toFixed(6)}`, lato: 0, mezzo: 'acqua', pianeta: S.P, campione: campioneAcqua(S.mare, { lon, lat, latoM: 1e-8, acqua: true, fondoM: profondo }), coloreSopra: sopraDi(r.cv, mare || [40, 80, 120]) }); } };
   }
   if (cam.passoRoccia !== 3 || !r.minerale || !r.luogo || cam.z < 0.95 * m) return null;
-  // (sul suolo: la superficie del minerale con sopra l'acqua dei pori a metà del suolo, ogni ione nel suo numero: suolo.js)
-  const w = rocciaDi({ ...cam, passoRoccia: 0, latoSuolo: LATI_SUOLO[LATI_SUOLO.length - 1] });
-  if (w?.suolo && w.fin?.padre) { const pad = w.fin.padre; return { acqua: true, chiave: `${r.luogo.indirizzo}|pori3d|${r.minerale}|${pad.I},${pad.J}`, che: `la superficie ${del3(r.minerale)} e l'acqua dei pori sopra, in un cubetto di 6 nm`,
-    crea: () => { const sc = scenaSuolo(pad, { latoM: 6e-9, minerale: r.minerale }, sorgente(`${r.luogo.indirizzo}/pori`, ramiCosmo(cam.via.cosmo))); return periodica(conMoto(sc), sc.ripeti); } }; }
-  return { acqua: false, chiave: `${r.luogo.indirizzo}|atomi3d|${r.minerale}`, che: `tre nanometri di ${r.minerale.replace(" d'acqua", '')}`,
-    // (il reticolo continua oltre lo schermo: una fetta nove volte più larga dei tre nanometri che si guardano, atomi veri)
-    crea: () => { const a = atomiDelReticolo(r.minerale, { latoM: 9e-9, spessoreM: 3e-9, T: r.luogo.T ?? 288, massimo: 120000, fermi: true }, sorgente(r.luogo.indirizzo, ramiCosmo(cam.via.cosmo))), sc = scenaDaElenco(a.atomi, { unita: 'm', nome: r.nome });
-      // l'agitazione vera di ogni atomo (in metri, come le posizioni): la vista li fa tremare attorno al loro posto
-      sc.atomi.agitazione = Float32Array.from(a.atomi, (q) => (a.agitazione[q.el] || 0) * 1e-10); sc.descrizione = a.descrizione; return sc; } };
+  return { acqua: false, chiave: `${r.luogo.indirizzo}|pieno|${r.minerale}`, che: `il grano ${del3(r.minerale)}, tutt'intorno, con i suoi pori`, luogo: () => luogoBagnoRoccia(cam, S, r) };
+}
+// il luogo della roccia per il bagno: il minerale del grano, la porosità e la saturazione del padre, l'acqua del pianeta nei pori
+export function luogoBagnoRoccia(cam, S, r) {
+  const minerale = cellaDi(r.minerale) ? r.minerale : 'quarzo', base = r.base || r, P = S.P; let phi = 0.05;
+  try { phi = rocciaDelPianeta(P, { tipo: /basalto/.test(base.nome || '') ? 'basalto' : 'granito' }).phi0; } catch { /* resta la riserva */ }
+  const acqua = P.clima?.acqua === 'liquida', lon = r.luogo.lon ?? 0, lat = r.luogo.lat ?? 0; let campione = null;
+  if (acqua && S.mare?.esiste) { try { campione = campioneAcqua(S.mare, { lon, lat, latoM: 1e-8, acqua: true }); } catch { campione = null; } }
+  // (la saturazione: piena dove il pianeta ha acqua liquida; A MANO, dichiarato: 0,6 vicino alla superficie, la zona vadosa)
+  const l = luogoDelModello({ indirizzo: r.luogo.indirizzo, lato: 0, mezzo: 'roccia', pianeta: P, minerali: [{ nome: minerale, frazione: 1 }], porosita: Math.max(0, Math.min(0.45, phi)), saturazione: acqua ? 0.6 : 0, campione, coloreSopra: (() => { try { return r.cv ? mediaTela(r.cv) : null; } catch { return null; } })() || [150, 140, 128] });
+  // la tessitura del padre: la taglia dei grani (grani.js) e l'orientamento del grano del punto
+  const campo = base.campo, pr = cam.puntoRoccia || [0.5, 0.5]; if (campo?.granoIn && base.larghezzaM > 0) { try { const g = campo.granoIn(pr[0] * base.larghezzaM, pr[1] * base.larghezzaM); if (g) l.orientamento = g.orientamento; } catch { /* niente */ } }
+  if (base.specCampo?.granoM > 0) l.granoM = base.specCampo.granoM;
+  return l;
 }
 const del3 = (n) => (/^[aeiou]/.test(n) ? `dell'${n}` : n === 'zircone' ? `dello ${n}` : ['biotite', 'calcite', 'monazite', 'olivina'].includes(n) ? `della ${n}` : `del ${n}`);
 // che cosa si apre con un clic in fondo allo zoom: il luogo e il modo di guardarlo (laboratorio.js, entraMateria)

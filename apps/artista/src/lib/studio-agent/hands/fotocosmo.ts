@@ -58,6 +58,33 @@ export async function fotografa(n: number, attesa = 45000): Promise<Foto | null>
   } catch { return null }
 }
 
+/**
+ * La finestra della mappa che ha più di quello che si cerca, tra candidati presi in fila su una griglia (non scelti a mano):
+ * il mare (dove il blu domina), il ghiaccio (chiaro e poco saturo), la costa (mare e terra in parti simili, con molto bordo),
+ * i rilievi (terra con più variazione di luce). Lo zoom dice quanto è larga la finestra (1: poco più di metà mappa in altezza).
+ */
+export function finestraPer(f: Foto, cerca: string, zoom: number) {
+  const W = f.mappa.width, H = f.mappa.height, g = f.mappa.getContext('2d')!
+  const lato = Math.max(24, Math.round(Math.min(W, H) * Math.min(0.95, 0.55 / Math.max(0.3, zoom))))
+  let meglio = { x: 0, y: Math.round(H * 0.2), v: -Infinity }
+  const passo = Math.max(8, Math.round(lato / 2))
+  for (let y = Math.round(H * 0.12); y + lato <= H * 0.88; y += passo) for (let x = 0; x + lato <= W; x += passo) {
+    const d = g.getImageData(x, y, lato, lato).data
+    let mare = 0, gh = 0, n = 0, m = 0, m2 = 0, bordo = 0, prec = -1
+    for (let i = 0; i < d.length; i += 16) {
+      const r = d[i], gg = d[i + 1], b = d[i + 2], l = (0.3 * r + 0.59 * gg + 0.11 * b) / 255, sat = (Math.max(r, gg, b) - Math.min(r, gg, b)) / 255
+      const eMare = b > r + 15 && b >= gg ? 1 : 0
+      mare += eMare; gh += l > 0.78 && sat < 0.15 ? 1 : 0; m += l; m2 += l * l; n++
+      if (prec >= 0 && prec !== eMare) bordo++
+      prec = eMare
+    }
+    const fm = mare / n, va = m2 / n - (m / n) ** 2
+    const v = cerca === 'mare' ? fm + va * 2 : cerca === 'ghiaccio' ? gh / n + va : cerca === 'costa' ? (1 - Math.abs(fm - 0.5) * 2) + bordo / n * 4 : (1 - fm) * va * 10
+    if (v > meglio.v) meglio = { x, y, v }
+  }
+  return { x: meglio.x, y: meglio.y, lato }
+}
+
 /** lo strumento: un dettaglio di un pianeta vero (il mare se c'è, le coste, i rilievi) o il pianeta intero */
 export const fotoCosmo: Tool = {
   id: 'fotocosmo', label: 'Fotografia del cosmo', nature: 'materia',
@@ -75,7 +102,22 @@ export const fotoCosmo: Tool = {
     }
     return { foto: f.n, intero, sistema, x: meglio[0], y: meglio[1], lato, alpha: 0.7 + c.r() * 0.3 }
   },
-  apply: async (s: Sheet, p) => {
+  apply: async (s: Sheet, p0) => {
+    // il progetto comanda: { vista: 'disco', d, cx, cy } (il pianeta dove e quanto grande, anche tagliato dal bordo) oppure
+    // { vista: 'dettaglio', cerca: 'mare' | 'costa' | 'ghiaccio' | 'rilievi', zoom } (la finestra che ha più di quello)
+    let p = p0
+    if (p0.vista) {
+      const vuoleMare = p0.cerca === 'mare' || p0.cerca === 'costa'
+      const f0 = rullino.find(x => x.n === p0.foto) ?? (vuoleMare ? rullino.find(x => x.mare) : undefined) ?? rullino[rullino.length - 1]
+      if (!f0) return s
+      if (p0.vista === 'disco') {
+        const cv = newCanvas(s.W, s.H), g = cv.getContext('2d')!, M = Math.min(s.W, s.H), d = M * Number(p0.d ?? 0.62)
+        g.drawImage(f0.disco, Number(p0.cx ?? 0.5) * s.W - d / 2, Number(p0.cy ?? 0.5) * s.H - d / 2, d, d)
+        return withLayer(s, { ...fullLayer(s, `cosmo${f0.n}`, 'cosmo', cv, 'source-over', Number(p0.alpha ?? 1)), genera: { tool: 'fotocosmo', p: p0 } })
+      }
+      const fin = finestraPer(f0, String(p0.cerca ?? 'rilievi'), Number(p0.zoom ?? 1))
+      p = { foto: f0.n, intero: false, sistema: false, x: fin.x, y: fin.y, lato: fin.lato, alpha: p0.alpha ?? 1 }
+    }
     const f = rullino.find(x => x.n === p.foto); if (!f) return s
     const cv = newCanvas(s.W, s.H), g = cv.getContext('2d')!
     if (p.sistema && f.sistema) g.drawImage(f.sistema, 0, 0, s.W, s.H) // la scala del sistema: la stella, le orbite, i pianeti
