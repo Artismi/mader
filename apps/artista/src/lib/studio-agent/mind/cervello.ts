@@ -67,7 +67,9 @@ const hash = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; 
 
 // ── il genoma ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // un gene: [tipo, stadio in cui si accende, flag, generazione, ...dati]. Stadi: 0 bambino, 1 giovane, 2 adulto, 3 vecchio
-export const GT = { pul: 1, can: 2, rea: 3, mv: 4, ist: 5, car: 6, cer: 7, vita: 8 } as const
+export const GT = { pul: 1, can: 2, rea: 3, mv: 4, ist: 5, car: 6, cer: 7, vita: 8, mano: 9 } as const
+// la mano: il gusto e il modo di lavorare di ciascuno (mani.ts li legge). 22 byte, in quest'ordine:
+export const MANO = ['carattere', 'tono', 'margine', 'griglia', 'angolo', 'testi', 'forza', 'novita', 'temperamento', 'ordine', 'vuoto', 'densita', 'contrasto', 'saturazione', 'complessita', 'diagonali', 'curiosita', 'codice', 'studio', 'regia', 'ostinazione', 'imitazione'] as const
 const MUT = 1, DUP = 2, DEL = 4
 export type Gene = number[]
 export const leggiGenoma = (s: string): Gene[] => (s ? s.split('.').filter(Boolean).map(g => (g.match(/../g) ?? []).map(x => parseInt(x, 16))) : [])
@@ -136,6 +138,8 @@ export function genomaBase(car?: Partial<Carattere>): Gene[] {
   // la vita: [mezza vita dell'età (≈ 2.900 ore), soglie dei tre passaggi, soglia della morte]. Si diventa giovani a ~18
   // giorni, adulti a ~62, vecchi a ~210, si muore verso i 440 (meno con lo stress)
   add(GT.vita, 0, MUT, 216, by(0.9), by(0.7), by(0.3), by(0.08))
+  // la mano: di serie a metà; chi nasce dai fondatori la riceve da manoACaso (ognuno la sua), i figli dai genitori
+  add(GT.mano, 0, MUT, ...MANO.map(() => 128))
   return G
 }
 
@@ -145,11 +149,12 @@ type Fen = {
   cresce: number[]; gp: number[]; gn: number[]; can: number[][]; rea: number[][]; mv: number[]; ist: Ist[]; car: number[]
   cer: { n: number; lr: number; fTr: number; fRil: number; consol: number; curio: number; persist: number; ascolto: number; sogno: number; atrofia: number; legame: number }
   vita: { fEta: number; soglie: number[]; morte: number }
+  mano: number[]
 }
 function fenotipo(G: Gene[], st: number): Fen {
   const F: Fen = { cresce: PULSIONI.map(() => 0.02), gp: PULSIONI.map(() => 1), gn: PULSIONI.map(() => 1), can: [], rea: [], mv: SOST.map(() => 0.5), ist: [], car: CARATTERE.map(() => 128),
     cer: { n: 48, lr: 0.1, fTr: fattore(48), fRil: fattore(105), consol: 0.25, curio: 0.3, persist: 0.6, ascolto: 0.45, sogno: 0.5, atrofia: 1, legame: 0.5 },
-    vita: { fEta: fattore(216), soglie: [0.9, 0.7, 0.3], morte: 0.08 } }
+    vita: { fEta: fattore(216), soglie: [0.9, 0.7, 0.3], morte: 0.08 }, mano: MANO.map(() => 128) }
   for (const g of G) {
     const [t, gst, , , ...d] = g
     if (t === GT.ist) { if (d.length >= 6 && AZIONI[d[3]]) F.ist.push({ f: d.slice(0, 3).filter(x => x !== NO && TRATTI[x]).map(x => TRATTI[x]), a: AZIONI[d[3]], segno: d[4] ? 1 : -1, liv: d[5] / 255, st: gst }); continue }
@@ -160,6 +165,7 @@ function fenotipo(G: Gene[], st: number): Fen {
     else if (t === GT.mv && d.length >= 2 && d[0] >= S0 && d[0] - S0 < SOST.length) F.mv[d[0] - S0] = fattore(d[1])
     else if (t === GT.car && d.length >= 8) F.car = d.slice(0, 8)
     else if (t === GT.cer && d.length >= 11) F.cer = { n: Math.max(8, Math.min(96, d[0])), lr: d[1] / 255 * 0.2, fTr: fattore(d[2]), fRil: fattore(d[3]), consol: d[4] / 255, curio: d[5] / 255, persist: d[6] / 255, ascolto: d[7] / 255, sogno: d[8] / 255, atrofia: d[9] / 128, legame: d[10] / 255 }
+    else if (t === GT.mano && d.length >= MANO.length) F.mano = d.slice(0, MANO.length)
     else if (t === GT.vita && d.length >= 5) F.vita = { fEta: fattore(d[0]), soglie: [d[1] / 255, d[2] / 255, d[3] / 255], morte: d[4] / 255 }
   }
   return F
@@ -180,6 +186,8 @@ function oggi(c: Corpo): Oggi {
 }
 const vuoto = (): Conc => ({ f: [], s: 0, o: 0, w: {} })
 export const fenotipoDi = (c: Corpo) => oggi(c).fen
+/** la mano scritta nei geni, da 0 a 1 per ogni voce di MANO */
+export const manoGeni = (c: Corpo): Record<typeof MANO[number], number> => Object.fromEntries(MANO.map((k, i) => [k, (oggi(c).fen.mano[i] ?? 128) / 255])) as Record<typeof MANO[number], number>
 export const carattereDaGeni = (c: Corpo): Carattere => Object.fromEntries(CARATTERE.map((k, i) => [k, r3(oggi(c).fen.car[i] / 255 * 0.9)])) as Carattere
 const stadioDi = (F: Fen, eta: number) => F.vita.soglie.filter(s => eta < s).length
 
@@ -196,7 +204,27 @@ function nasce(gen: Gene[], seme: number, g: number, o: { fond?: boolean; eta?: 
 export function genesi(a: Abitante, g: number, fond: boolean): Corpo {
   const z = { z: hash(a.id) ^ 0x5bd1e995 }, r = () => rnd(z)
   const gen = muta(genomaBase(a.carattere), r, 1 / 120)
+  const im = gen.findIndex(x => x[0] === GT.mano); if (im >= 0) gen[im] = [GT.mano, 0, MUT, 0, ...manoACaso(a.carattere, r)]
   return nasce(gen, hash(a.id + ':' + g), g, { fond, eta: fond ? 0.6 : 0.25 + r() * 0.7 })
+}
+/** una mano per chi nasce dal nulla (i fondatori, chi arriva da fuori, chi c'era prima del gene): sparsa, perché ognuno
+ * abbia la sua; il carattere la piega (il visionario è curioso e scrive codice, il testardo insiste, il credulone imita,
+ * il malinconico ama il vuoto, il trascinatore il contrasto, il prudente l'ordine) */
+export function manoACaso(car: Partial<Carattere> | undefined, r: () => number): number[] {
+  const c = (k: keyof Carattere) => car?.[k] ?? 0.45
+  const spinta: Partial<Record<typeof MANO[number], number>> = {
+    curiosita: c('visionario') - 0.45, codice: (c('visionario') - 0.45) * 0.8, novita: (c('visionario') - c('prudente')) * 0.6,
+    ostinazione: c('testardo') - 0.45, imitazione: c('credulone') - 0.45, vuoto: (c('malinconico') - 0.45) * 0.8,
+    contrasto: (c('trascinatore') - 0.45) * 0.7, ordine: (c('prudente') - c('contrario')) * 0.8, regia: (c('trascinatore') - 0.45) * 0.5,
+    studio: (c('prudente') + c('visionario') - 0.9) * 0.5, saturazione: (c('ironico') - 0.45) * 0.6, temperamento: (c('contrario') - c('prudente')) * 0.6,
+  }
+  // tre dadi sommati: quasi tutti vicini al mezzo, qualcuno agli estremi
+  return MANO.map(k => Math.round(clamp((r() + r() + r()) / 3 + (spinta[k] ?? 0), 0, 1) * 255))
+}
+/** chi c'era prima del gene della mano lo riceve una volta: dal suo seme, quindi sempre lo stesso */
+export function assicuraMano(c: Corpo, car?: Partial<Carattere>) {
+  const G = leggiGenoma(c.gen); if (G.some(x => x[0] === GT.mano)) return false
+  const z = { z: (c.z ^ 0x2545f491) >>> 0 }; G.push([GT.mano, 0, MUT, 0, ...manoACaso(car, () => rnd(z))]); c.gen = scriviGenoma(G); OGGI.delete(c); return true
 }
 /** un figlio: il genoma dei due genitori incrociato a tratti, con errori di taglio e mutazioni */
 export function nasceDa(m: Corpo, p: Corpo, id: string, g: number, genitori: string[]): Corpo {
@@ -206,7 +234,7 @@ export function nasceDa(m: Corpo, p: Corpo, id: string, g: number, genitori: str
   return nasce(gen, hash(id + ':' + g), g, { gn: Math.max(m.gn, p.gn) + 1, genitori })
 }
 // l'identità di un gene, per allineare i due genitori: tipo e primi dati (quale pulsione, quale canale, quale istinto)
-const idGene = (g: Gene) => [g[0], ...(g[0] === GT.car || g[0] === GT.cer || g[0] === GT.vita ? [g[1]] : g[0] === GT.ist ? [g[4], g[5], g[7]] : [g[4], g[5]])].join(':')
+const idGene = (g: Gene) => [g[0], ...(g[0] === GT.car || g[0] === GT.cer || g[0] === GT.vita || g[0] === GT.mano ? [g[1]] : g[0] === GT.ist ? [g[4], g[5], g[7]] : [g[4], g[5]])].join(':')
 function incrocia(A: Gene[], B: Gene[], r: () => number): Gene[] {
   const out: Gene[] = [], P = [A, B]; let s = r() < 0.5 ? 0 : 1; const i = [0, 0]
   while (i[s] < P[s].length) {

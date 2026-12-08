@@ -4,6 +4,7 @@
  * suo transport.ts con l'archivio nel browser: il resto del codice è identico.
  */
 import type { AgentState, Visit, Work } from './core/types'
+import { alLavoro } from './mind/mani'
 
 const API = '/api/studio-agent'
 
@@ -19,7 +20,8 @@ export const getState = () => call<AgentState | null>('/state')
 export const putState = (st: AgentState) => call('/state', { method: 'PUT', body: JSON.stringify(st) })
 export const deleteState = () => call('/state', { method: 'DELETE' })
 export const listWorks = () => call<Work[]>('/works').catch(() => [] as Work[])
-export const saveWork = (work: Work, png: string) => call<Work>('/works', { method: 'POST', body: JSON.stringify({ work, png }) })
+// ogni opera porta la mano di chi l'ha fatta (se a lavorare è un abitante)
+export const saveWork = (work: Work, png: string) => { const a = alLavoro(); if (a && !(work as Work & { autore?: unknown }).autore) (work as Work & { autore?: unknown }).autore = { id: a.id, nome: a.nome, con: a.conNome, metodo: a.metodo }; return call<Work>('/works', { method: 'POST', body: JSON.stringify({ work, png }) }) }
 export const addVisit = (v: Omit<Visit, 'id' | 'date'>) => call('/visit', { method: 'POST', body: JSON.stringify(v) })
 export const library = () => call<{ name: string; text: string }[]>('/library').catch(() => [])
 export const posTags = (words: string[]) => call<Record<string, string>>('/pos', { method: 'POST', body: JSON.stringify({ words }) }).catch(() => ({}))

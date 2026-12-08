@@ -28,6 +28,7 @@ export { tempoDi, finestra }
 import { newCanvas, withLayer, replaceLayer, fullLayer, flatten, sfuma, type Sheet, type Layer, type Blend } from './sheet'
 import { runShader } from './shader'
 import { NUOVI } from './tools2'
+import { codiceVivo } from './codiceVivo'
 import { MONDI } from './tools3'
 
 export interface ToolCtx {
@@ -532,5 +533,6 @@ const ricettaTool: Tool = {
   },
 }
 TOOLS.push(ricettaTool)
+TOOLS.push(codiceVivo) // il codice che scrive chi lavora (meta-generatore), se ne sa
 TOOLS.push(fotoCosmo) // il fotografo del cosmo: pianeti veri di stateyour (disponibile solo se il giro ha scattato)
 export const toolById = (id: string) => TOOLS.find(t => t.id === id)

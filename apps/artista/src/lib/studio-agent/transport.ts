@@ -5,6 +5,7 @@
  * bloccato dai CORS. Stessa interfaccia del transport.ts di Creative OS.
  */
 import type { AgentState, Visit, Work } from './core/types'
+import { alLavoro } from './mind/mani'
 
 export type Raw = { url: string; source: string; title: string; text: string; kind: 'wiki' | 'rss' | 'pagina' | 'biblioteca' | 'rilettura'; links?: string[] }
 
@@ -57,6 +58,8 @@ export async function listWorks(): Promise<Work[]> {
 }
 
 export async function saveWork(work: Work, png: string): Promise<Work> {
+  // ogni opera porta la mano di chi l'ha fatta (se a lavorare è un abitante)
+  { const a = alLavoro(); if (a && !(work as Work & { autore?: unknown }).autore) (work as Work & { autore?: unknown }).autore = { id: a.id, nome: a.nome, con: a.conNome, metodo: a.metodo } }
   const blob = await (await fetch(png)).blob()
   await tx('images', 'readwrite', s => s.put(blob, work.id))
   await tx('works', 'readwrite', s => s.put({ ...work, image: '' }))

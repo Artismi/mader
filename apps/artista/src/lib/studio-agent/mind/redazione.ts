@@ -68,16 +68,26 @@ export function redigi(C: { vita?: { conversazioni?: { g: number; chi: string[];
   return { giorno: C.giorno, argomento, perche: `ne hanno parlato ${conta.get(argomento)?.chi.size ?? 0} persone oggi, in ${tappe.length} territori`, narratore: { id: nar, nome: nomeDi(nar) }, tappe, decisione: dec }
 }
 
+/** un titolo breve che non si spezza a metà parola: le frasi intere che ci stanno; se la prima è troppo lunga, fino a una
+ * pausa (due punti, punto e virgola, virgola); se no fino all'ultima parola intera, con i puntini */
+export function breve(t: string, n: number): string {
+  t = t.replace(/\s+/g, ' ').trim(); if (t.length <= n) return t
+  let out = ''; for (const f of t.split(/(?<=[.!?…])\s+/)) { if ((out ? out.length + 1 : 0) + f.length > n) break; out = out ? `${out} ${f}` : f }
+  if (out.length >= n * 0.4) return out
+  const testa = t.slice(0, n), p = Math.max(testa.lastIndexOf(':'), testa.lastIndexOf(';'), testa.lastIndexOf(','))
+  if (p >= n * 0.5) return testa.slice(0, p).trim() + '…'
+  return testa.replace(/\s+\S*$/, '').replace(/[\s,;:—–-]+$/, '') + '…'
+}
 /** il palinsesto diventa la sequenza: copertina, una tappa per territorio, un passaggio per ogni strada, la decisione in fondo */
 export function schedeDaPalinsesto(P: Palinsesto): { titolo: string; schede: { ruolo: string; titolo: string; corpo: string; a?: string; b?: string; fonte?: string }[] } {
   const schede: { ruolo: string; titolo: string; corpo: string; a?: string; b?: string; fonte?: string }[] = []
   schede.push({ ruolo: 'copertina', titolo: P.argomento, corpo: `La città oggi parla di ${P.argomento}: un giro per ${P.tappe.map(t => t.nome).join(', ')}. Racconta ${P.narratore.nome}.`, a: P.argomento, fonte: P.narratore.nome })
   P.tappe.forEach((t, i) => {
-    schede.push({ ruolo: i === 0 ? 'premessa' : 'passaggio', titolo: t.voce ? t.voce.testo.slice(0, 90) : `In «${t.nome}» si parla di ${t.parola}.`, corpo: t.voce ? `${t.voce.nome}, in «${t.nome}»: ${t.voce.testo}` : `«${t.nome}», curata ${t.curatore ?? 'da nessuno'}.`, a: t.parola, b: P.tappe[i + 1]?.parola, fonte: t.voce?.nome ?? t.nome })
+    schede.push({ ruolo: i === 0 ? 'premessa' : 'passaggio', titolo: t.voce ? breve(t.voce.testo, 90) : `In «${t.nome}» si parla di ${t.parola}.`, corpo: t.voce ? `${t.voce.nome}, in «${t.nome}»: ${t.voce.testo}` : `«${t.nome}», curata ${t.curatore ?? 'da nessuno'}.`, a: t.parola, b: P.tappe[i + 1]?.parola, fonte: t.voce?.nome ?? t.nome })
     if (t.via && i < P.tappe.length - 1) schede.push({ ruolo: 'immagine', titolo: t.via, corpo: `Da «${t.nome}» a «${P.tappe[i + 1].nome}», per ${t.via}.`, a: t.parola, b: P.tappe[i + 1].parola })
   })
   // in fondo la decisione dell'assemblea, se c'è; se no l'ultima voce resta l'ultima parola (niente chiusa di rito)
-  if (P.decisione) schede.push({ ruolo: 'conclusione', titolo: P.decisione.slice(0, 90), corpo: P.decisione, a: P.argomento })
+  if (P.decisione) schede.push({ ruolo: 'conclusione', titolo: breve(P.decisione, 90), corpo: P.decisione, a: P.argomento })
   return { titolo: `${P.argomento} — un giro della città`, schede }
 }
 

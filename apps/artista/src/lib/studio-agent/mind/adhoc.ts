@@ -20,6 +20,8 @@ import type { ToolCtx } from '../hands/tools'
 import { measure, rasterize, palette } from '../eyes/measure'
 import { histogram, learn, patches, seedCodebook } from '../eyes/visual-words'
 import { learnTools, look, runStudio } from './studio'
+import { scegliAutore } from './mani'
+import { preparaMani, prendiMano, gustoInIntenzione, restituisci, nomeDi, type Turno } from './maniDay'
 import { interest as interestOf, novelty as noveltyOf } from './taste'
 import { getScuola } from './scuola'
 import { getEpisodi, pianifica, rendiScheda } from './episodio'
@@ -99,6 +101,8 @@ export async function tavoleAdHoc(st: AgentState, r0: () => number, o: { log: (m
   o.log(`Il discorso per il post: «${plan.titolo}», ${schede.length} tavole, linguaggio «${L.nome}», tono ${tone.label}.`)
   const out: AdHoc = { works: [], fogli: [], info: [], tema, perche }
   let tempoUna = 0, conCorpo = 0
+  // le varianti di ogni tavola le fanno mani diverse: tiene la migliore, e la tavola è di chi l'ha fatta
+  const Vm = preparaMani(st)
   for (let i = 0; i < schede.length; i++) {
     // per il post ogni tavola ha qualcosa da vedere: due segni in relazione, non solo parole su un fondo
     const sc0 = schede[i], altro = parole.find(w => w !== (sc0.a ?? tema)) ?? tema
@@ -107,22 +111,27 @@ export async function tavoleAdHoc(st: AgentState, r0: () => number, o: { log: (m
     const resta = tempoMax - (ora() - t0), daFare = schede.length - i
     const K = tempoUna ? Math.max(1, Math.min(4, Math.floor(resta / Math.max(1, daFare * tempoUna)))) : 3
     if (resta < tempoUna * 1.1 && out.works.length >= 2) { o.log(`Per il post: il tempo è finito, mi fermo a ${out.works.length} tavole.`); break }
-    let meglio: { s: Sheet; v: number; look: number; materia: number; corpo: number } | null = null
-    const voti: string[] = []
+    let meglio: { s: Sheet; v: number; look: number; materia: number; corpo: number; chi?: string } | null = null
+    const voti: string[] = [], provati = new Set<string>()
     for (let k = 0; k < K; k++) {
       const a = ora()
       const r = rng(Math.floor(r0() * 1e9))
+      const chi = Vm ? scegliAutore(Vm as never, r, { giornoAgente: st.day, escludi: provati }) : null
+      if (chi) provati.add(chi)
+      let t: Turno | null = chi ? prendiMano(st, chi, r) : null
       const studio = async (s0: Sheet) => {
         const it: Intention = { ...intention, targets: {}, tools: [...L.strumenti, 'materia', 'luce', 'shader', 'traccia', 'taglia'] }
+        if (t) gustoInIntenzione(it, t.chi.mano)
         const res = await runStudio(st, r, s0, it, { ...tctx, r }, passi)
         learnTools(st, res.effects)
         return res.sheet
       }
       let s: Sheet
       try { s = await rendiScheda(st, r, { ...sc }, i + 1, schede.length, nEp, { ...tctx, r }, F.face, { studio: sc.ruolo === 'parola' && r() < 0.5 ? undefined : studio, colori, L }) } catch (e) { o.log(`Per il post: variante ${k + 1} della tavola ${i + 1} saltata (${e instanceof Error ? e.message : e}).`); continue }
+      finally { t?.togli(); t = null }
       const g = valoreTavola(st, s, intention)
-      voti.push(`${g.v.toFixed(2)}`)
-      if (!meglio || g.v > meglio.v) meglio = { s, ...g }
+      voti.push(`${g.v.toFixed(2)}${chi ? ` di ${nomeDi(st, chi)}` : ''}`)
+      if (!meglio || g.v > meglio.v) meglio = { s, ...g, chi: chi ?? undefined }
       const dt = ora() - a
       tempoUna = tempoUna ? 0.7 * tempoUna + 0.3 * dt : dt
       if (ora() - t0 > tempoMax) break
@@ -148,7 +157,9 @@ export async function tavoleAdHoc(st: AgentState, r0: () => number, o: { log: (m
     }
     ;(work as Work & { perIlPost?: { tema: string; perche: string } }).perIlPost = { tema, perche }
     st.recentVisual = [...st.recentVisual, { id, features: f, words: work.visual.words }].slice(-40)
-    const saved = await T.saveWork(work, final.toDataURL('image/png'))
+    const tm = meglio.chi ? prendiMano(st, meglio.chi, r0) : null
+    let saved: Work
+    try { saved = await T.saveWork(work, final.toDataURL('image/png')); if (tm) restituisci(st, tm, saved) } finally { tm?.togli() }
     try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(sheet))) } catch (e) { o.log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
     out.works.push(saved); out.fogli.push(sheet); out.info.push({ rel: sc.rel, interesse: saved.interest })
     if (conCorpo >= quante && i < schede.length - 1) { o.log(`Per il post ${i + 1}/${schede.length}: ho le ${quante} tavole che servono (sguardo ${meglio.look.toFixed(2)}, materia ${meglio.materia.toFixed(2)}).`); break }

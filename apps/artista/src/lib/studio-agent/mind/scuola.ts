@@ -254,6 +254,20 @@ export function sferzata(st: AgentState, r: Rnd): { rottura: string; intention: 
   return { rottura: x.testo, intention: { targets: x.targets, tools: x.tools } }
 }
 
+/** una rottura scelta da chi lavora (non dal caso): per chi ha deciso di rompere il suo modo */
+export function rottura(r: Rnd): { rottura: string; intention: Partial<Intention> } {
+  const x = pick(r, ROTTURE)
+  return { rottura: x.testo, intention: { targets: x.targets, tools: x.tools } }
+}
+/** un esercizio della scuola scelto da chi lavora: quello di oggi se c'è, se no uno sulle debolezze che la scuola conosce */
+export function esercizioScelto(st: AgentState, it: Intention, r: Rnd): string {
+  const e = (st as WithS).scuola?.esercizio ?? { ...pick(r, Object.values(DEBOLEZZE)).esercizio(), day: st.day }
+  Object.assign(it.targets, e.targets); it.tools = [...new Set([...e.tools, ...it.tools])]
+  if (e.register) it.register = e.register
+  it.why += `; esercizio di ${e.tema}: ${e.vincoli}`
+  return `${e.tema}: ${e.vincoli}`
+}
+
 /** la sferzata ha funzionato? allora qualcosa entra nella firma */
 export function esitoSferzata(st: AgentState, workId: string, rottura: string, interesse: number, virale: boolean) {
   const sc = (st as WithS).scuola!
