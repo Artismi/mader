@@ -176,7 +176,7 @@ async function bellezza(s: Sheet): Promise<number> {
     if (typeof b === 'number') return b
     // una trama che riempie tutto (sedimento, granito, bagno di molecole) per la misura è "troppo piena" e vale 0 in
     // ogni inquadratura: lì contano solo le sue altre componenti (equilibrio, simmetria, ripetizione), nella stessa formula
-    if (b && !(b.totale > 0) && b.pieno > 0.35) return 0.5 * (0.35 + 0.65 * b.equilibrio) * (0.25 + 1.2 * b.simmetria + 0.8 * b.ripetizione)
+    if (b && !(b.totale > 0.01) && b.pieno > 0.35) return 0.5 * (0.35 + 0.65 * b.equilibrio) * (0.25 + 1.2 * b.simmetria + 0.8 * b.ripetizione)
     return Number(b?.totale ?? 0)
   } catch { return presenza(s) }
 }
