@@ -49,7 +49,7 @@ import { inscription, reflection, title as makeTitle, workText, type VoiceCtx } 
 import { ensureVetrina, predict, publish } from './mind/vetrina'
 import { M as Mpal, segna as segnaPal } from './mind/palestra'
 import { applicaEsercizio, autocritica, ensureScuola, esitoSferzata, esercizioScelto, evolviFirma, getScuola, redazione, registraStudio, rottura as rotturaScelta, sferzata } from './mind/scuola'
-import { scegliAutore, coautore, scegliRegista, type Metodo } from './mind/mani'
+import { scegliAutore, coautore, scegliRegista, alLavoro, type Metodo } from './mind/mani'
 import { manoGeni } from './mind/cervello'
 import { preparaMani, prendiMano, gustoInIntenzione, parolaSua, ripresaDi, restituisci, DESCRIVI, vitaDi, type Turno } from './mind/maniDay'
 import { codiceVivo } from './hands/codiceVivo'
@@ -722,7 +722,7 @@ async function tavola(
   }
   // la redazione: togliere, ordinare, rendere leggibile, firmare (non nelle sferzate)
   if (!rottura && !pag) {
-    const red = await redazione(st, r, res.sheet, s => look(st, s, intention), { firma: true, nome: st.name, impaginato: !!(scena || en) })
+    const red = await redazione(st, r, res.sheet, s => look(st, s, intention), { firma: true, nome: alLavoro() ? `${alLavoro()!.nome} · ${st.name}` : st.name, impaginato: !!(scena || en) })
     res.sheet = red.sheet
     res.gestures = [...res.gestures, ...red.passi]
     const tenuti = red.passi.filter(p => p.kept).map(p => p.tool.replace('redazione:', ''))
