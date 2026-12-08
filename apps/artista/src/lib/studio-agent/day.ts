@@ -519,6 +519,9 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   // per il reel le tavole restano smontate: si tengono i fogli con i loro livelli
   const fogli: Sheet[] = [], infoReel: { rel?: string; interesse: number }[] = [], idFogli: string[] = []
   let passiForza: number | null = null, gestiCur: Gesture[] = []
+  // la memoria della sequenza: i pezzi già messi dentro, le frasi già dette, come sono venute le tavole (per non rifarle)
+  const usatiSeq = new Set<string>(), detti: string[] = [], featSeq: { f: Record<string, number>; nome: string }[] = []
+  const attacco = (t: string) => t.toLowerCase().replace(/[«»"'’.,:;!?]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 4).join(' ')
   for (let i = 0; i < plan.schede.length; i++) {
     passiForza = null; gestiCur = []
     if (hooks.shouldStop?.()) break
@@ -528,7 +531,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     // chi fa questa tavola: una mano della cerchia del regista (amici, chi stima). Sceglie lei se stare nel tono, nel
     // carattere e nel linguaggio che il regista ha proposto, o se fare a modo suo (chi imita e chi vuole bene al regista lo
     // segue di più; chi insiste e chi ha un tono suo forte, meno)
-    Lcur = L; dirCur = dirS; tctxCur = tctx; coloriCur = colori; let faceCur = F.face
+    Lcur = L; dirCur = dirS; tctxCur = tctx; coloriCur = colori; let faceCur = F.face, proprio = false, parolaMia: string | null = null
     if (tReg && Vs) {
       const aId = scegliAutore(Vs as never, r, { giornoAgente: st.day, cerchia: tReg.chi.id })
       schedaAperta = aId ? prendiMano(st, aId, r) : null
@@ -543,7 +546,9 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
           coloriCur = tavolozza(t2, r, Lcur.armonie).colori
           tctxCur = { ...tctx, tone: t2, colori: coloriCur, tipoOk: Lcur.tipo.immagine, preferiti: Lcur.strumenti }
           faceCur = (Object.keys(FACES).includes(sa.chi.mano.firma.face) ? sa.chi.mano.firma.face : F.face) as typeof F.face
-          log(`La tavola la fa ${sa.chi.nome}, a modo suo: tono ${t2.label}, carattere ${faceCur}${Lcur !== L ? `, linguaggio «${Lcur.nome}»` : ''}.`)
+          // a modo suo vuol dire anche l'immagine: progetta lui soggetto e metodo, a volte partendo da una parola sua
+          proprio = true; parolaMia = parolaSua(st, sa.chi.id, r)
+          log(`La tavola la fa ${sa.chi.nome}, a modo suo: tono ${t2.label}, carattere ${faceCur}${Lcur !== L ? `, linguaggio «${Lcur.nome}»` : ''}; il soggetto lo progetta lui${parolaMia ? `, pensando a «${parolaMia}»` : ''}.`)
         }
       }
     }
@@ -556,21 +561,57 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       else if (att === 'interroga') { const m = parolaSua(st, saL.chi.id, r), fr = fraseSua(st, saL.chi.id, r); if (m && sc.a && m !== sc.a) scL = { ...sc, titolo: `E se ${sc.a} fosse ${m}?`, corpo: fr ?? sc.corpo }; else if (fr) scL = { ...sc, corpo: fr } }
       else if (att === 'anima') effortAnima.push(effortDi(saL.chi))
       else if (att === 'correggi') passiForza = 2 + Math.floor(r() * 3)
+      // una frase che la sequenza ha già detto (anche solo lo stesso attacco) non si ripete: chi fa la tavola ne mette una sua
+      if (scL.titolo && detti.includes(attacco(scL.titolo))) {
+        const fr = fraseSua(st, saL.chi.id, r), m = parolaMia ?? parolaSua(st, saL.chi.id, r)
+        const nuovo = fr && !detti.includes(attacco(fr)) ? fr : m && sc.a && m !== sc.a ? `E se ${sc.a} fosse ${m}?` : ''
+        log(`${saL.chi.nome}: «${scL.titolo.slice(0, 50)}…» l'ha già detto la sequenza${nuovo ? `; scrive invece «${nuovo.slice(0, 60)}»` : '; lascia la tavola senza titolo'}.`)
+        scL = { ...scL, titolo: nuovo, corpo: nuovo === fr ? '' : scL.corpo }
+      }
       log(`Al banco ${saL.chi.nome}: ${att} — ${perAtt}${att === 'anima' ? ` (Effort ${descriviEffort(effortDi(saL.chi))})` : ''}${scL !== sc && att === 'interroga' ? `: «${scL.titolo}»` : ''}.`)
     }
     // correggere: si riprende un pezzo di un altro (l'ultimo della sequenza), si guarda e si rimette mano
     if (att === 'correggi' && saL) {
       const base = [...Bn.pezzi].reverse().find(p => p.autore !== saL.chi.id && p.giorno === st.day)
       const j = base ? await T.prendiFoglio(base.workId).catch(() => null) : null
-      if (base && j) { try { const s0 = occhio(await ricostruisci(JSON.parse(j))).sheet; sheet = await studio(s0); genitori = [base.workId]; log(`${saL.chi.nome} corregge il pezzo di ${base.nome} (${base.tipo}): ${gestiCur.length} gesti.`) } catch (e) { log(`Correzione saltata: ${e instanceof Error ? e.message : e}`) } }
+      if (base && j && !usatiSeq.has(base.workId)) { try { const b0 = await ricostruisci(JSON.parse(j)); sheet = await rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { studio, colori: coloriCur, L: Lcur, chi: saL.chi, log, base: b0 }); genitori = [base.workId]; usatiSeq.add(base.workId); log(`${saL.chi.nome} corregge il pezzo di ${base.nome} (${base.tipo}): ne tiene le immagini, ci rimette le mani con ${gestiCur.length} gesti e ci scrive la sua tavola.`) } catch (e) { log(`Correzione saltata: ${e instanceof Error ? e.message : e}`) } }
       else att = 'forgia'
     }
-    if (!sheet) try { sheet = await rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { studio: sc.ruolo === 'parola' && r() < 0.5 ? undefined : studio, colori: coloriCur, L: Lcur, chi: (schedaAperta as Turno | null)?.chi ?? tReg?.chi ?? null, log }) } catch (e) { log(`Tavola ${i + 1} saltata: ${e instanceof Error ? e.message : e}`); continue }
+    if (!sheet) {
+      const chiS = (schedaAperta as Turno | null)?.chi ?? tReg?.chi ?? null
+      const fa = (prop: boolean) => rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { studio: sc.ruolo === 'parola' && r() < 0.5 ? undefined : studio, colori: coloriCur, L: Lcur, chi: chiS, log, proprio: prop, parola: parolaMia })
+      try { sheet = await fa(proprio) } catch (e) { log(`Tavola ${i + 1} saltata: ${e instanceof Error ? e.message : e}`); continue }
+      // il discernimento: chi l'ha fatta la guarda. Se non è come la vuole lui, o somiglia troppo a una tavola già fatta
+      // nella sequenza, la rifà (a modo suo) e tiene quella che gli piace di più. Chi cerca il nuovo è più severo
+      const cS = saL ? Vs?.ab[saL.chi.id]?.corpo : undefined
+      if (saL && cS && !hooks.fast) {
+        const gN = manoGeni(cS), gu = saL.chi.mano.gusto as Record<string, number>
+        const giudica = (x: Sheet) => {
+          const f = measure(rasterize(flatten(x, 1))) as unknown as Record<string, number>
+          const ks = Object.keys(gu).filter(k => typeof f[k] === 'number')
+          const piace = 1 - ks.reduce((a, k) => a + Math.abs(f[k] - gu[k]), 0) / Math.max(1, ks.length)
+          const dista = (a: Record<string, number>, b: Record<string, number>) => { const k2 = Object.keys(a).filter(k => typeof b[k] === 'number' && typeof a[k] === 'number'); return k2.reduce((t, k) => t + Math.abs(a[k] - b[k]), 0) / Math.max(1, k2.length) }
+          const vic = featSeq.map(y => ({ d: dista(f, y.f), nome: y.nome })).sort((a, b) => a.d - b.d)[0]
+          return { piace, d: vic?.d ?? 1, come: vic?.nome ?? '', voto: piace + Math.min(0.3, vic?.d ?? 0.3) * (1 + 2 * gN.novita) }
+        }
+        const g1 = giudica(sheet), soglia = 0.04 + 0.08 * gN.novita, esigente = 0.45 + 0.3 * gN.ostinazione
+        if (g1.d < soglia || g1.piace < esigente) {
+          log(`${saL.chi.nome} la guarda: gli piace al ${Math.round(g1.piace * 100)}%${g1.d < soglia ? `, somiglia troppo a quella di ${g1.come} (distanza ${g1.d.toFixed(3)})` : ''}. La rifà a modo suo.`)
+          try {
+            const pm = parolaMia; parolaMia = parolaMia ?? parolaSua(st, saL.chi.id, r)
+            const s2 = await fa(true), g2 = giudica(s2)
+            parolaMia = pm
+            if (g2.voto > g1.voto) { sheet = s2; log(`Tiene la seconda (gli piace al ${Math.round(g2.piace * 100)}%, distanza ${g2.d.toFixed(3)}).`) }
+            else log(`Tiene la prima: la seconda gli piace meno (${Math.round(g2.piace * 100)}%).`)
+          } catch { /* resta la prima */ }
+        } else log(`${saL.chi.nome} la guarda e la tiene: gli piace al ${Math.round(g1.piace * 100)}%, distanza dalle altre ${g1.d === 1 ? '—' : g1.d.toFixed(3)}.`)
+      }
+    }
     // stratificare: dentro la tavola i pezzi degli altri, sotto i testi, con la trasparenza e il modo di fondersi del suo gusto
     if (att === 'stratifica' && saL) {
       const TXT0 = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
       const presi: string[] = []
-      for (const p of pezziDaStratificare(Bn, saL.chi, r, 1 + Math.floor(r() * 3))) {
+      for (const p of pezziDaStratificare(Bn, saL.chi, r, 1 + Math.floor(r() * 3), usatiSeq)) {
         const j = await T.prendiFoglio(p.workId).catch(() => null); if (!j) continue
         try {
           const s2 = await ricostruisci(JSON.parse(j)), cand = s2.layers.filter(l => !TXT0(l) && l.kind !== 'fondo').slice(-2)
@@ -578,7 +619,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
           const g = saL.chi.mano.gusto, k = sheet.layers.findIndex(TXT0), at = k < 0 ? sheet.layers.length : k
           const blend = ((g.contrasto ?? 0.5) > 0.6 ? (tone.dark ? 'screen' : 'multiply') : (g.superfici ?? 0.5) > 0.6 ? 'overlay' : 'source-over') as Sheet['layers'][number]['blend']
           sheet.layers.splice(at, 0, ...cand.map(l => ({ ...l, id: uid(), alpha: Math.min(1, l.alpha) * (0.45 + 0.5 * (g.densita ?? 0.5)), blend, x: l.x + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)), y: l.y + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)) })))
-          genitori.push(p.workId); presi.push(`${p.tipo} di ${p.nome}`)
+          genitori.push(p.workId); usatiSeq.add(p.workId); presi.push(`${p.tipo} di ${p.nome}`)
         } catch { /* pezzo illeggibile */ }
       }
       if (presi.length) { gestiCur.push({ tool: 'stratifica', params: { pezzi: presi.join('; ') }, kept: true, delta: 0 }); log(`${saL.chi.nome} stratifica: ${presi.join(', ')}.`) }
@@ -599,13 +640,14 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     const final = flatten(sheet, 1)
     const R = rasterize(final)
     const f = measure(R)
+    featSeq.push({ f: f as unknown as Record<string, number>, nome: (schedaAperta as Turno | null)?.chi.nome ?? 'Copibolo' }); if (scL.titolo) detti.push(attacco(scL.titolo))
     const ps = patches(R)
     if (!st.codebook.length) { const s0 = seedCodebook(ps, r); st.codebook = s0.cb; st.codebookCounts = s0.counts }
     const nov = noveltyOf(st, f, histogram(st.codebook, ps))
     const progress = Math.min(1, learn(st.codebook, st.codebookCounts, ps) * 5)
     const id = uid()
     const work: Work = {
-      id, day: st.day, createdAt: new Date().toISOString(), title: `${i + 1}/${plan.schede.length} · ${sc.titolo}`, text: sc.corpo, intention: { ...intention, word: sc.a ?? intention.word }, mood: st.mood,
+      id, day: st.day, createdAt: new Date().toISOString(), title: `${i + 1}/${plan.schede.length} · ${scL.titolo || sc.titolo}`, text: sc.corpo, intention: { ...intention, word: sc.a ?? intention.word }, mood: st.mood,
       readings: sc.fonte ? [{ title: sc.fonte, url: '', source: sc.fonte }] : [], gestures: [{ tool: `episodio:${sc.ruolo}`, params: {}, kept: true, delta: 0 }, ...(att ? [{ tool: `laboratorio:${att}`, params: { perche: perAtt, ...(genitori.length ? { genitori: genitori.join(',') } : {}) }, kept: true, delta: 0 }] : []), ...gestiCur],
       visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R) },
       debate: { args: [], accepted: [], verdict: 'tiene', verbale: [] }, interest: interestOf(st, nov, progress), progress, novelty: nov, kept: true, image: '',
