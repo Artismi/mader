@@ -92,12 +92,12 @@ export function genomaBase(car?: Partial<Carattere>): Gene[] {
   const can = (st: number, a: number, b: number, s: number, g: number, fl = 0) => add(GT.can, st, MUT | DUP | DEL, a, b, by(s), g, fl)
   // l'aria del luogo entra nel corpo
   can(0, cA('calma'), cP('rabbia'), 0.1, 128, 4); can(0, cA('calma'), cP('paura'), 0.1, 100, 4)
-  can(0, cA('tensione'), cP('rabbia'), 0.1, 100); can(0, cA('tensione'), cP('paura'), 0.1, 80); can(0, cA('tensione'), cS('adrenalina'), 0.2, 120)
+  can(0, cA('tensione'), cP('rabbia'), 0.15, 40); can(0, cA('tensione'), cP('paura'), 0.15, 30); can(0, cA('tensione'), cS('adrenalina'), 0.3, 50)
   can(0, cA('euforia'), cP('svago'), 0.1, 150, 4); can(0, cA('euforia'), cP('compagnia'), 0.1, 60, 4)
   can(0, cA('bellezza'), cP('bellezza'), 0.05, 180, 4); can(0, cA('bellezza'), cP('ispirazione'), 0.1, 60, 4)
   // lo stress: i bisogni estremi fanno adrenalina, l'adrenalina fa paura e si sente nell'aria (contagio)
   can(0, cP('rabbia'), cS('adrenalina'), 0.7, 120); can(0, cP('paura'), cS('adrenalina'), 0.7, 120); can(0, cP('fame'), cS('adrenalina'), 0.85, 60)
-  can(0, cS('adrenalina'), cP('paura'), 0.2, 60); can(0, cS('adrenalina'), cA('tensione'), 0.2, 60)
+  can(0, cS('adrenalina'), cP('paura'), 0.4, 30); can(0, cS('adrenalina'), cA('tensione'), 0.4, 25) // solo lo stress vero si sente nell'aria
   // la gioia si sente nell'aria
   can(0, cS('premio'), cA('euforia'), 0.2, 30)
   // i farmaci della città: il caffè sveglia, il vino scioglie e addormenta, le erbe calmano; la tolleranza fa l'astinenza
@@ -110,7 +110,7 @@ export function genomaBase(car?: Partial<Carattere>): Gene[] {
   // le reazioni: [A, B, C, mezza vita]. A + B → C
   add(GT.rea, 0, MUT | DEL, cS('caffe'), NO, cS('toll_caffe'), 64) // il caffè diventa abitudine
   add(GT.rea, 1, MUT | DEL, cS('vino'), NO, cS('toll_vino'), 64)
-  add(GT.rea, 1, MUT | DEL, cS('adrenalina'), cS('eta'), NO, 167) // lo stress consuma la vita (da giovani in poi)
+  add(GT.rea, 1, MUT | DEL, cS('adrenalina'), cS('eta'), NO, 220) // lo stress cronico consuma la vita (da giovani in poi): fino a un terzo
   // le mezze vite: [sostanza, h]. Premio e punizione durano mezz'ora: un premio spurio non deve arrivare tardi
   const mv: [Sost, number][] = [['premio', 16], ['punizione', 16], ['adrenalina', 64], ['novita', 32], ['caffe', 57], ['vino', 64], ['tisana', 48], ['toll_caffe', 131], ['toll_vino', 137], ['legame', 73]]
   for (const [s, h] of mv) add(GT.mv, 0, MUT, cS(s), h)
@@ -125,7 +125,7 @@ export function genomaBase(car?: Partial<Carattere>): Gene[] {
   ist(0, ['b:paura'], 'fontana', 160); ist(0, ['b:paura'], 'scaffali', 110)
   ist(0, ['b:ispirazione'], 'leggio', 170); ist(0, ['b:ispirazione', 'h:sera'], 'telescopio', 160)
   ist(0, ['b:materiali'], 'mercato', 200); ist(0, ['b:bellezza'], 'cavalletto', 150)
-  for (const h of ['h:notte', 'h:mattina', 'h:pomeriggio', 'h:sera']) ist(0, [h], 'programma', 165)
+  for (const h of ['h:notte', 'h:mattina', 'h:pomeriggio', 'h:sera']) ist(0, [h], 'programma', 120) // nelle ore libere si sceglie davvero
   ist(0, ['p:progetto'], 'programma', 255); ist(0, ['p:fase'], 'programma', 230); ist(2, ['p:lavoro'], 'programma', 200)
   // il carattere, il cervello, l'orologio della vita
   add(GT.car, 0, MUT, ...CARATTERE.map(k => by((car?.[k] ?? 0.45) / 0.9)))
@@ -168,7 +168,7 @@ function fenotipo(G: Gene[], st: number): Fen {
 // ── il corpo (quello che si salva) e lo stato di un giorno (quello che no) ──────────────────────────────────────────
 export type Conc = { f: string[]; s: number; o: 0 | 1; w: Record<string, [number, number]> } // o = 1: nato da un istinto
 export type Stat = { n: number; r: number; d: number[] } // per oggetto: volte, premio medio, calo medio di ogni bisogno
-export type Corpo = { gen: string; s: number[]; z: number; st: number; c: Conc[]; ogg: Record<string, Stat>; ult?: string; nato: number; gn: number; genitori?: string[]; fond?: boolean; figli?: number; uf?: number }
+export type Corpo = { gen: string; s: number[]; z: number; st: number; c: Conc[]; ogg: Record<string, Stat>; ult?: string; nato: number; gn: number; genitori?: string[]; fond?: boolean; figli?: number; uf?: number; mr?: number } // mr: il premio di un'ora qualunque, per lui
 type Episodio = { f: Record<string, number>; a: string; R: number }
 type Oggi = { fen: Fen; st: number; pre: number[]; att: number[]; feats: Record<string, number>; tr: Map<string, number>; trc: number[]; ep: Episodio[] }
 const OGGI = new WeakMap<Corpo, Oggi>()
@@ -293,7 +293,8 @@ export function contagio(a: Corpo, b: Corpo, aff: number) {
   const l = iS('legame'); a.s[l] = clamp(a.s[l] + 0.1 * aff); b.s[l] = clamp(b.s[l] + 0.1 * aff)
 }
 export type FineOra = { aria?: number[]; emetti?: (k: number, x: number) => void; azione: string; usato?: string; nuovo?: boolean }
-/** la chimica dell'ora, il premio, e l'apprendimento. Restituisce il premio netto (per il legame con chi c'era) */
+/** la chimica dell'ora, il premio, e l'apprendimento. Restituisce quanto l'ora è andata meglio (o peggio) del solito:
+ * è su questo che si lega a chi c'era */
 export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): number {
   const T = oggi(c), F = T.fen, N = SOST.length
   // le sostanze decadono (i fondatori non invecchiano)
@@ -308,7 +309,7 @@ export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): numb
     if (dst < PULSIONI.length) dP[dst] += out; else if (dst >= S0 && dst - S0 < N) dS[dst - S0] += out; else if (dst >= A0 && dst - A0 < ARIA.length) o.emetti?.(dst - A0, out)
   }
   PULSIONI.forEach((p, i) => { if (dP[i]) bis[p] = clamp((bis[p] ?? 0) + dP[i]) }); dS.forEach((x, i) => { if (x) c.s[i] = clamp(c.s[i] + x) })
-  for (const [A, B, C2, h] of F.rea) { const a = c.s[A - S0] ?? 0, b = B === NO ? 1 : c.s[B - S0] ?? 0, q = Math.min(a, b) * (1 - fattore(h)); if (q <= 0) continue
+  for (const [A, B, C2, h] of F.rea) { if (c.fond && (A === cS('eta') || B === cS('eta'))) continue; const a = c.s[A - S0] ?? 0, b = B === NO ? 1 : c.s[B - S0] ?? 0, q = Math.min(a, b) * (1 - fattore(h)); if (q <= 0) continue
     c.s[A - S0] -= q; if (B !== NO && B - S0 < N) c.s[B - S0] -= q; if (C2 !== NO && C2 - S0 < N) c.s[C2 - S0] = clamp(c.s[C2 - S0] + q) }
   // premio e punizione: il calo di un bisogno vale quanto era forte; la crescita naturale non punisce, gli eventi sì
   let pr = 0, pu = 0
@@ -317,12 +318,18 @@ export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): numb
   const iPr = iS('premio'), iPu = iS('punizione')
   c.s[iPr] = clamp(c.s[iPr] + pr); c.s[iPu] = clamp(c.s[iPu] + pu)
   const R = c.s[iPr] - c.s[iPu], ora = pr - pu
-  // le tracce: quello che ho appena fatto, nella situazione in cui ero, resta suscettibile per un paio d'ore
-  for (const [k, e] of T.tr) { const e2 = e * F.cer.fTr; if (e2 < 0.02) T.tr.delete(k); else T.tr.set(k, e2) }
-  for (let ci = 0; ci < c.c.length; ci++) { T.trc[ci] = Math.max((T.trc[ci] ?? 0) * F.cer.fTr, T.att[ci] ?? 0); const x = T.att[ci]; if (x) { const k = ci + '|' + o.azione; T.tr.set(k, Math.max(T.tr.get(k) ?? 0, x)) } }
-  // il rinforzo: la novità apre la plasticità (come la dopamina)
+  // il merito va a quello che si è fatto davvero (l'oggetto usato), non alla decisione di seguire la giornata: la fedeltà
+  // alla giornata resta un istinto ereditato, e gli oggetti imparano anche quando si usano perché era in programma
+  const az = o.usato ?? o.azione
+  // la novità apre la plasticità (come la dopamina)
   const lr = F.cer.lr * (1 + 2 * c.s[iS('novita')])
-  if (Math.abs(R) > 0.01) for (const [k, e] of T.tr) { const j = k.indexOf('|'), C = c.c[+k.slice(0, j)]; if (!C?.f.length) continue; const a = k.slice(j + 1), w = (C.w[a] ??= [0, 0]); w[0] = clamp(w[0] + lr * R * e, -1, 1) }
+  // le tracce di prima: un premio che arriva adesso tocca anche quello che si è fatto un'ora o due fa
+  for (const [k, e] of T.tr) { const e2 = e * F.cer.fTr; if (e2 < 0.02) { T.tr.delete(k); continue } T.tr.set(k, e2)
+    if (Math.abs(ora) < 0.02) continue; const j = k.indexOf('|'), C = c.c[+k.slice(0, j)]; if (!C?.f.length) continue; const w = (C.w[k.slice(j + 1)] ??= [0, 0]); w[0] = clamp(w[0] + lr * 0.3 * ora * e2, -1, 1) }
+  // l'azione di quest'ora: il cervello impara a prevedere il premio che dà, in questa situazione (regola delta)
+  let pred = 0; for (let ci = 0; ci < c.c.length; ci++) { const x = T.att[ci]; if (x) pred += x * (c.c[ci].w[az]?.[0] ?? 0) }
+  for (let ci = 0; ci < c.c.length; ci++) { const x = T.att[ci] ?? 0; T.trc[ci] = Math.max((T.trc[ci] ?? 0) * F.cer.fTr, x); if (!x) continue
+    const w = (c.c[ci].w[az] ??= [0, 0]); w[0] = clamp(w[0] + lr * (ora - pred) * x, -1, 1); const k = ci + '|' + az; T.tr.set(k, Math.max(T.tr.get(k) ?? 0, x)) }
   for (const C of c.c) for (const a in C.w) { const w = C.w[a]; w[0] = w[1] + (w[0] - w[1]) * F.cer.fRil }
   // la forza dei concetti: cresce in chi era acceso prima di qualcosa che conta (bello o brutto), cala per atrofia.
   // L'atrofia corre solo quando le celle libere sono poche (il regolatore omeostatico di C1, qui in una riga)
@@ -331,12 +338,13 @@ export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): numb
     C.s = clamp(C.s + 0.3 * Math.abs(R) * (T.trc[ci] ?? 0) - 0.004 * ash * F.cer.atrofia)
     if (C.s <= 0) { c.c[ci] = vuoto(); T.trc[ci] = 0; for (const k of [...T.tr.keys()]) if (k.startsWith(ci + '|')) T.tr.delete(k) } })
   // la migrazione: un premio (o un dolore) forte fa nascere un concetto dalla situazione che l'ha preceduto
-  T.ep.push({ f: T.feats, a: o.azione, R: ora })
-  if (Math.abs(ora) > 0.25) recluta(c, T, R, lr)
+  T.ep.push({ f: T.feats, a: az, R: ora })
+  if (Math.abs(ora) > 0.25) recluta(c, T, ora, lr)
   // quello che l'oggetto ha fatto davvero: la memoria del corpo, da cui la mente prende le sue credenze
   if (o.usato) { const S = (c.ogg[o.usato] ??= { n: 0, r: 0, d: PULSIONI.map(() => 0) }); S.n++; const al = 1 / Math.min(S.n, 10)
     S.r += al * (ora - S.r); PULSIONI.forEach((p, i) => { S.d[i] += al * (Math.max(0, (T.pre[i] ?? 0) - (bis[p] ?? 0)) - S.d[i]) }) }
-  return R
+  const scarto = ora - (c.mr ?? 0); c.mr = r3((c.mr ?? 0) + 0.02 * scarto)
+  return scarto
 }
 function recluta(c: Corpo, T: Oggi, R: number, lr: number) {
   const libero = c.c.findIndex(C => !C.f.length); if (libero < 0) return
@@ -396,7 +404,7 @@ export function sogno(c: Corpo, o: { g: number; mente?: Mente; stima?: (id: stri
 }
 
 // ── l'aria dei luoghi: la chimica della città ──────────────────────────────────────────────────────────────────────
-const ARIA_MV = [12, 8, 4, 72] // ore di mezza vita: la calma dura mezza giornata, la tensione un po' meno, l'euforia poco, la bellezza giorni
+const ARIA_MV = [12, 4, 4, 72] // ore di mezza vita: la calma dura mezza giornata, la tensione un po' meno, l'euforia poco, la bellezza giorni
 /** ogni ora: l'aria decade, e tende al fondo del luogo (la bellezza delle sue tavole, la calma dei sentieri battuti) */
 export function ariaOra(A: Record<string, number[]>, fondo: Record<string, number[]>) {
   for (const a of Object.values(A)) for (let i = 0; i < ARIA.length; i++) a[i] = (a[i] ?? 0) * 0.5 ** (1 / ARIA_MV[i])

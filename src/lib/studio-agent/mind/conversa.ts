@@ -53,7 +53,9 @@ export function conversa(o: {
     if (p.r === 'vale') for (const g of gente.slice(1)) interpreta(M(g), p.s, g.id, o.giorno) // gli altri la leggono a modo loro
     const bs = gente.slice(1).map(g => pesa(M(g), p, r).s), b = bs.reduce((m, z) => Math.abs(z) > Math.abs(m) ? z : m, 0)
     const dis = Math.max(...bs.map(z => Math.abs(x.w - z) * (z !== 0 ? 1 : 0.3)))
-    cand.push({ p, v: (dis * 2 + Math.abs(x.w) * x.c * 0.6 + (b !== 0 ? 0.3 : 0)) * (p.r === 'vale' ? 1.2 : 0.8) / (1 + (detti[p.s] ?? 0) * 0.9) * (0.6 + r() * 0.8), tema: p.s.startsWith('tavola:') ? `la tavola «${breve(p.s.slice(7))}»` : p.s })
+    // quello che uno ha provato sulla sua pelle da poco ha voglia di essere raccontato
+    const vissuto = x.da === 'corpo' && o.giorno - x.g <= 2 && !/^(letto|cucina|catino|tavolata)\|/.test(k) ? 2.2 : 1 // (che il letto toglie il sonno non fa notizia)
+    cand.push({ p, v: (dis * 2 + Math.abs(x.w) * x.c * 0.6 + (b !== 0 ? 0.3 : 0)) * (p.r === 'vale' ? 1.2 : 0.8) * vissuto / (1 + (detti[p.s] ?? 0) * 0.9) * (0.6 + r() * 0.8), tema: p.s.startsWith('tavola:') ? `la tavola «${breve(p.s.slice(7))}»` : p.s })
   }
   for (const sp of o.spunti) {
     if (sp.tipo === 'tavola') { for (const g of gente) guarda(M(g), sp.testo, sp.parole, o.giorno, r, g.id); const v = pesa(M(A), { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, r).s; cand.push({ p: { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, v: (0.7 + Math.abs(v)) * (0.6 + r() * 0.8) / (1 + (detti[sp.testo] ?? 0)), apre: pick(r, [`Sono passat${(A as Ab & { fem?: boolean }).fem ? 'a' : 'o'} davanti a «${breve(sp.testo)}».`, `Hai visto «${breve(sp.testo)}»?`, `Ci penso da stamattina, a «${breve(sp.testo)}».`]), tema: `la tavola «${breve(sp.testo)}»` }) }

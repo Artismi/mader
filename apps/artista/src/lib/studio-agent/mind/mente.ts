@@ -105,9 +105,13 @@ export function impara(M: Mente, p: Prop, w: number, c: number, da: string, g: n
   const a = c / (x.c + c), w2 = x.w * (1 - a) + w * a
   x.w = r2(clamp(w2)); x.c = r2(clamp(Math.max(x.c, c) * (Math.sign(w) === Math.sign(x.w) ? 1.05 : 0.9), 0.05, 1)); x.g = g; if (a > 0.5) x.da = da
 }
+// il sapere pratico (cosa toglie cosa: «il sentiero è contro la rabbia») resiste di più: serve a vivere, e va tenuto
+// abbastanza da poterlo provare sul corpo e capire se chi l'ha detto aveva ragione
+const PRATICO = /\|contro\|(fame|sonno|sporcizia|solitudine|noia|rabbia|paura|vuoto|penuria|bruttezza)$/
+const tiene = (M: Mente, k: string) => M.cr[k].c * (0.5 + Math.abs(M.cr[k].w)) * (PRATICO.test(k) ? 6 : 1)
 function pota(M: Mente) {
   const ks = Object.keys(M.cr); if (ks.length <= 64) return
-  ks.sort((a, b) => M.cr[a].c * (0.5 + Math.abs(M.cr[a].w)) - M.cr[b].c * (0.5 + Math.abs(M.cr[b].w)))
+  ks.sort((a, b) => tiene(M, a) - tiene(M, b))
   for (const k of ks.slice(0, ks.length - 64)) delete M.cr[k]
 }
 

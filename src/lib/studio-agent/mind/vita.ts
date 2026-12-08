@@ -78,7 +78,7 @@ export type VitaAb = {
   corpo?: Corpo // il genoma, la chimica, il cervello che impara (cervello.ts)
 }
 export type TracciaSpazio = { id: string; tipo: Traccia; luogo: string; x: number; y: number; chi: string[]; dal: number; ultimo: number; volte: number; int?: Interesse; colore?: string; parola?: string; nome?: string }
-export type Vita = { conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number }
+export type Vita = { conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number; cervello?: number }
 
 const su = (x: string) => x.replace(/^il /, 'sul ').replace(/^lo /, 'sullo ').replace(/^la /, 'sulla ').replace(/^l'/, "sull'").replace(/^i /, 'sui ').replace(/^gli /, 'sugli ').replace(/^le /, 'sulle ')
 const IN: Record<string, string> = { 'la piazza': 'in piazza', 'la biblioteca': 'in biblioteca', 'la bottega': 'in bottega', "l'officina": 'in officina', "l'archivio": 'in archivio', "l'assemblea": "all'assemblea", 'il guardaroba': 'in guardaroba' }
@@ -378,7 +378,7 @@ function seminaSaperi(v: VitaAb, a: Abitante, r: () => number) {
 }
 function nota(v: VitaAb, g: number, testo: string, tag: string, peso: number, chi?: string, dove?: string) {
   v.diario.push({ g, testo, peso, tag, chi, dove })
-  if (v.diario.length > 30) { let k = 0, min = 1e9; v.diario.forEach((d, i) => { const s = d.peso / (1 + (g - d.g) * 0.3); if (s < min) { min = s; k = i } }); v.diario.splice(k, 1) }
+  if (v.diario.length > 30) { let k = 0, min = 1e9; v.diario.forEach((d, i) => { const s = Math.abs(d.peso) / (1 + (g - d.g) * 0.3); if (s < min) { min = s; k = i } }); v.diario.splice(k, 1) } // si dimentica quello che contava poco, bello o brutto
 }
 const relDi = (v: VitaAb, id: string) => (v.rel[id] ??= { aff: 0, stima: 0, ore: 0, ultimo: 0, litigi: 0 })
 
@@ -462,6 +462,7 @@ const NON_PERSONE = /^(corpo|mestiere:|a cuore|letto|pensato|tavola|dubbio)/
 function perche(S: Scelta, nome: (id: string) => string): string {
   const fa = S.a.startsWith('motivo:') ? `stende il motivo «${S.a.slice(7)}»` : OGG[S.a]?.fa ?? S.a, tolto = S.p ? TOLTO[S.p] : ''
   if (S.tipo === 'corpo') return tolto ? `${fa}: l'ultima volta mi ha tolto ${tolto}` : `${fa}: mi ha fatto bene`
+  if (S.tipo === 'detto' && S.chi === 'corpo') return `${fa}: lo so, ${tolto ? 'toglie ' + tolto : 'fa bene'}`
   if (S.tipo === 'detto') return S.chi && !NON_PERSONE.test(S.chi) ? `${fa}: ${nome(S.chi)} dice che ${tolto ? 'toglie ' + tolto : 'fa bene'}` : `${fa}: ${tolto ? 'dicono che toglie ' + tolto : 'dicono che fa bene'}`
   if (S.tipo === 'curiosita') return `${fa}: non l'ho mai provato`
   if (S.tipo === 'istinto') return `${fa}: mi viene così`
@@ -537,6 +538,9 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
   try {
   // chi è nato nel frattempo entra nella vita; i luoghi mancanti (quartieri nuovi) si aggiungono
   for (const a of C.abitanti) adotta(V, a, r, !(V.popolo ?? []).includes(a))
+  // una volta sola, quando arriva il cervello: i legami cresciuti a regola fissa si ridimensionano (l'ordine resta), da qui
+  // in poi si imparano da come si sta insieme
+  if (!V.cervello) { V.cervello = 1; for (const v of Object.values(V.ab)) for (const R of Object.values(v.rel)) R.aff = Math.round(R.aff * 0.25 * 100) / 100 }
   for (const Q of T.quartieri) if (!V.luoghi.some(l => l.id === 'sala:' + Q.id)) V.luoghi.push({ id: 'sala:' + Q.id, tipo: 'sala', nome: `la sala «${Q.nome}»`, x: Q.x, y: Q.y, q: Q.id })
   V.giorno = C.giorno
   const gs = C.giorno % 7, detti: string[] = [], nomeDi = (id: string) => C.abitanti.find(a => a.id === id)?.nome ?? id
@@ -584,7 +588,8 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         const S = decidi(corpo, candidati(V, a, v, h, qua), k => cultura(v.mente, k, v.bisogni), v.bisogni), dove = S.a === 'programma' ? undefined : doveFare(V, a, v, S.a, h, qua)
         if (dove) { azione = S.a
           b = { h0: h, h1: h + 1, luogo: dove.id, ogg: OGG[S.a] ? S.a : undefined, perche: perche(S, nomeDi), cervello: true, motivo: S.a.startsWith('motivo:') ? S.a.slice(7) : undefined }
-          if ((S.tipo === 'corpo' || S.tipo === 'detto') && r() < 0.006) parla(a.id, cap(b.perche) + '.', faseDi(dove)) }
+          // si dice ad alta voce solo un perché che non è ovvio (dormire perché si ha sonno non fa notizia)
+          if ((S.tipo === 'detto' || (S.tipo === 'corpo' && S.p && !['sonno', 'fame', 'cura'].includes(S.p))) && !['letto', 'cucina', 'catino'].includes(S.a) && r() < 0.01) parla(a.id, cap(b.perche) + '.', faseDi(dove)) }
       }
       const ogg = b.ogg && oggettiIn(V, b.luogo, h, gs, v).includes(b.ogg) ? b.ogg : sceglie(V, a, v, b.luogo, h, gs, r, b.perche === 'lavora')
       if (!qui.has(b.luogo)) qui.set(b.luogo, []); qui.get(b.luogo)!.push({ a, ogg, b })
@@ -618,7 +623,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         va.bisogni.compagnia = clamp(va.bisogni.compagnia - 0.03); vb.bisogni.compagnia = clamp(vb.bisogni.compagnia - 0.03)
         ra.ore++; rb.ore++; ra.ultimo = rb.ultimo = V.giorno
         // qui solo la familiarità: il legame vero si impara a fine ora, da come si è stati insieme
-        const dAff = 0.004 + (stessoOgg ? 0.006 : 0); ra.aff = clamp(ra.aff + dAff, -1, 1); rb.aff = clamp(rb.aff + dAff, -1, 1)
+        const dAff = 0.004 + (stessoOgg ? 0.006 : 0); if (ra.aff < 0.2) ra.aff = Math.min(0.2, ra.aff + dAff); if (rb.aff < 0.2) rb.aff = Math.min(0.2, rb.aff + dAff) // conoscersi, non ancora volersi bene
         if (ra.aff > 0.3 && rb.aff > 0.3 && va.corpo && vb.corpo) contagio(va.corpo, vb.corpo, Math.min(ra.aff, rb.aff))
         if (comune.length && stessoOgg) { ra.stima = clamp(ra.stima + 0.04, -1, 1); rb.stima = clamp(rb.stima + 0.04, -1, 1) }
         for (const x of [A, B]) V.ab[x.a.id].oggi!.at(-1)!.con = [...(V.ab[x.a.id].oggi!.at(-1)!.con ?? []), (x === A ? B : A).a.id]
@@ -640,7 +645,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
             parla(A.a.id, dice(A.a, 'fuori', { t: nf.t, s: nf.s }, r), 'piazza'); const w = nf.t.toLowerCase().split(/\s+/).find((y: string) => y.length > 5); if (w) for (const z of [va, vb]) z.argomenti[w] = Math.min(3, (z.argomenti[w] ?? 0) + 0.4) } }
         // il litigio: due bastian contrari arrabbiati nello stesso posto
         const scintilla = (va.bisogni.rabbia + vb.bisogni.rabbia) / 2 * (A.a.carattere.contrario + B.a.carattere.contrario) / 2
-        if (va.bisogni.rabbia + vb.bisogni.rabbia > 0.9 && r() < scintilla * 0.06) { versa(V.aria!, luogo, 'tensione', 0.3); ra.aff -= 0.3; rb.aff -= 0.3; ra.litigi++; rb.litigi++; va.bisogni.rabbia = clamp(va.bisogni.rabbia + 0.2); vb.bisogni.rabbia = clamp(vb.bisogni.rabbia + 0.2)
+        if (va.bisogni.rabbia + vb.bisogni.rabbia > 0.9 && r() < scintilla * 0.06) { versa(V.aria!, luogo, 'tensione', 0.15); ra.aff -= 0.3; rb.aff -= 0.3; ra.litigi++; rb.litigi++; va.bisogni.rabbia = clamp(va.bisogni.rabbia + 0.2); vb.bisogni.rabbia = clamp(vb.bisogni.rabbia + 0.2)
           nota(va, V.giorno, `ho litigato con ${B.a.nome}, ${a_(luogoDi(V, luogo)?.nome ?? '')}`, 'litigio', -0.6, B.a.id, luogo); nota(vb, V.giorno, `ho litigato con ${A.a.nome}`, 'litigio', -0.6, A.a.id, luogo)
           parla(A.a.id, dice(A.a, 'litigio', { b: B.a.nome, dove: a_(luogoDi(V, luogo)?.nome ?? '') }, r)) }
         // l'opera a più mani: stesso oggetto, un interesse in comune, abbastanza stima
@@ -672,7 +677,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       if (!cv) continue
       for (const id of cv.chi) occupati.add(id)
       oggiConv++; dopo(cv, id => V.ab[id].argomenti, (a2, b2) => relDi(V.ab[a2], b2))
-      { const scontro = cv.esito.startsWith('ognuno'); versa(V.aria!, luogo, scontro ? 'tensione' : 'calma', scontro ? 0.12 : 0.08) } // una discussione lascia l'aria tesa, un accordo la scioglie
+      { const scontro = cv.esito.startsWith('ognuno'); versa(V.aria!, luogo, scontro ? 'tensione' : 'calma', 0.03) } // una discussione lascia l'aria tesa, un accordo la scioglie
       ;(V.conversazioni ??= []).push(cv)
       for (const id of cv.chi) nota(V.ab[id], V.giorno, `ho parlato di ${cv.tema} con ${cv.chi.filter(x => x !== id).map(nomeDi).join(' e ')}: ${cv.esito}`, 'conversazione', 0.3, cv.chi.find(x => x !== id), luogo)
       if (cv.esito !== 'un accordo' && r() < 0.25) verbale.push({ fase: faseDi(L), chi: cv.chi[0], a: cv.chi[1], tipo: 'conversazione', testo: cv.turni.map(t => `${nomeDi(t.chi)}: ${t.testo}`).join(' — ') })
@@ -692,7 +697,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     for (const a of C.abitanti) { const v = V.ab[a.id], x = oraDi.get(a.id), io = v?.oggi?.at(-1); if (!x || !io || !v.corpo) continue
       const aria = (V.aria![io.luogo] ??= [0, 0, 0, 0])
       const R = fineOra(v.corpo, v.bisogni, { aria, emetti: (k, q) => { aria[k] = clamp(aria[k] + q) }, azione: x.azione, usato: x.usato, nuovo: x.nuovo })
-      if (Math.abs(R) > 0.02 && io.con?.length) { const k = 0.25 * fenotipoDi(v.corpo).cer.legame; for (const id of io.con) { const Rl = relDi(v, id); Rl.aff = clamp(Rl.aff + k * R, -1, 1) } } }
+      if (Math.abs(R) > 0.02 && io.con?.length) { const k = 0.2 * fenotipoDi(v.corpo).cer.legame; for (const id of io.con) { const Rl = relDi(v, id); Rl.aff = clamp(Rl.aff + k * R, -1, 1) } } }
     ariaOra(V.aria!, fondo); oraDi.clear()
   }
   // la notte: la mente rilegge il diario e decide
