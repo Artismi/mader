@@ -436,7 +436,10 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
   const { territorio } = await import('./mind/territorio')
   const { fondaCitta, giornata, compatta } = await import('./mind/citta')
   const st = await loadOrCreate(), works = await T.listWorks()
-  const opere = works as unknown as import('./mind/territorio').Opera[]
+  // le tavole che gli abitanti hanno messo in deposito escono dal territorio (restano nell'archivio: chiunque può ripescarle)
+  const { curaRaccolte, inDeposito } = await import('./mind/raccolte')
+  const dep = inDeposito((st as AgentState & { citta?: { vita?: never } }).citta?.vita)
+  const opere = (works as unknown as import('./mind/territorio').Opera[]).filter(o => !dep.has(o.id))
   const Tt = territorio(opere, { seme: st.day })
   const S = st as AgentState & { citta?: import('./mind/citta').Citta; diarioCitta?: unknown[]; territorio?: unknown }
   S.citta ??= fondaCitta(opere, Tt, st.seed ?? 11)
@@ -451,6 +454,10 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
     const oggi = await giornata(S.citta, opere, Tt, { cosmo: cosmo ?? undefined, seme: st.day * 31 + quante, cerca, ricerche: quante ? 2 : 8, giornoAgente: st.day, strumenti })
     // la vita: le ore della giornata, con i bisogni, gli oggetti, gli incontri, i progetti; dentro ci sono le fasi di oggi
     viviGiornata(S.citta as never, Tt, rng(st.day * 977 + S.citta.giorno), oggi as never)
+    // le raccolte: chi ne ha voglia mette mano alle tavole vecchie (deposito, moodboard, aree tematiche, riordini)
+    { const Vr = (S.citta as unknown as { vita?: Parameters<typeof curaRaccolte>[0] & { popolo?: { id: string; nome: string }[] } }).vita
+      if (Vr) { const nomeDi = (id: string) => S.citta!.abitanti.find(a => a.id === id)?.nome ?? Vr.popolo?.find(a => a.id === id)?.nome ?? id
+        for (const t of curaRaccolte(Vr, works as never, rng(st.day * 613 + S.citta.giorno), nomeDi, st.day)) oggi.push({ fase: 'archivio', chi: 'raccolte', tipo: 'raccolte', testo: t } as never) } }
     for (const t of lavoraRedazione(S.citta as never, Tt, oggi as never, rng(st.day * 131 + S.citta.giorno))) oggi.push({ fase: 'archivio', chi: (S.citta as unknown as { palinsesto?: { narratore: { id: string } } }).palinsesto?.narratore.id ?? 'archivio', tipo: 'redazione', testo: t } as never)
     v.push(...oggi); quante++
     if (performance.now() - t0 > 150000) break

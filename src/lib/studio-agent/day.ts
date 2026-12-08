@@ -594,7 +594,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
           const vic = featSeq.map(y => ({ d: dista(f, y.f), nome: y.nome })).sort((a, b) => a.d - b.d)[0]
           return { piace, d: vic?.d ?? 1, come: vic?.nome ?? '', voto: piace + Math.min(0.3, vic?.d ?? 0.3) * (1 + 2 * gN.novita) }
         }
-        const g1 = giudica(sheet), soglia = 0.04 + 0.08 * gN.novita, esigente = 0.45 + 0.3 * gN.ostinazione
+        const g1 = giudica(sheet), soglia = 0.05 + 0.1 * gN.novita, esigente = 0.62 + 0.2 * gN.ostinazione
         if (g1.d < soglia || g1.piace < esigente) {
           log(`${saL.chi.nome} la guarda: la trova riuscita al ${Math.round(g1.piace * 100)}%${g1.d < soglia ? `, somiglia troppo a quella di ${g1.come} (distanza ${g1.d.toFixed(3)})` : ''}. La rifà a modo suo.`)
           try {

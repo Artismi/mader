@@ -5,6 +5,7 @@ import { FACES } from '@/components/studio/genera/fonts'
 import { TONES } from '@/components/studio/genera/recipes'
 import { MOOD_TEMPERATURE } from './intention'
 import { manoGeni } from './cervello'
+import { inDeposito } from './raccolte'
 import { manoDi, umoreDi, indossa, scegliMetodo, esito, eredita, type AlLavoro, type Mano, type Metodo } from './mani'
 
 type AbV = { bisogni: Record<string, number>; rel: Record<string, { aff: number; stima: number }>; diario: { g: number; testo: string; peso: number; tag: string }[]; corpo?: import('./cervello').Corpo; mano?: Mano; argomenti?: Record<string, number> }
@@ -80,7 +81,8 @@ export function ripresaDi(st: AgentState, M: Mano, r: () => number) {
   const V = vitaDi(st), rep = st.repertorio ?? []
   const mie = new Set(M.opere.filter(o => o.k).map(o => o.id))
   const maestri = Object.keys(M.maestri ?? {}), loro = new Set(maestri.flatMap(m => (V?.ab[m]?.mano?.opere ?? []).filter(o => o.k).map(o => o.id)))
-  const cand = rep.filter(g => mie.has(g.workId) || loro.has(g.workId))
+  const dep = inDeposito(V as never) // quello che la città ha messo in deposito non si riprende (finché qualcuno non lo ripesca)
+  const cand = rep.filter(g => (mie.has(g.workId) || loro.has(g.workId)) && !dep.has(g.workId))
   if (!cand.length) return null
   const g = cand[Math.floor(r() * cand.length)]
   return { genome: g, sua: mie.has(g.workId) }
