@@ -252,11 +252,11 @@ export function discuti(o: {
   if (mossa === 'conclusione') {
     // prima di dirla, A la pesa con quello che ha capito: torna, non si sa, non torna
     const { a, b, c } = pick(r, concA); tesi = fraseDi(c, 'pres'); chiave(c.voce)
-    const gA = torna(capisce(TA), { ...c, dopo: b.s }, a.o)
+    const gA = torna(capisce(TA), { ...c, dopo: b.s }, a.o ?? undefined)
     const premesse = { k: 'e', fs: [{ ...F(a), tempo: 'pres' }, { ...F(b), tempo: 'pres' }] } as Discorso
     if (gA.torna === false) { // non torna: le premesse e la domanda, non l'affermazione
       righe.push({ chi: A, testo: dici(premesse, r) }); dice(A, { k: 'domanda', f: tesi, su: 'sì' })
-      const gB = torna(capisce(sa(B)), { ...c, dopo: b.s }, a.o)
+      const gB = torna(capisce(sa(B)), { ...c, dopo: b.s }, a.o ?? undefined)
       if (gB.torna === false && gB.perche === 'doppio') righe.push({ chi: B, testo: `No. «${gB.parola}» vuol dire due cose, e lì ne vuol dire un'altra.` })
       else if (gB.torna === false && gB.tipo) { // spiega con il tipo della cosa: «la parodia è una caricatura, e una caricatura non proibisce niente»
         const ti: GN = { t: gB.tipo, det: 'ind' }, f2 = fraseDi(c, 'pres')
