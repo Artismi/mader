@@ -1,0 +1,468 @@
+{
+"cos-difficile": [
+[
+"cervello",
+"distinguere",
+"colori",
+null
+],
+[
+"nessuno",
+"spiegare",
+"=perché si prova qualcosa",
+"ma"
+]
+],
+"cos-mulino": [
+[
+"chi entra nel mulino",
+"vedere",
+"ingranaggi",
+null
+],
+[
+"nessuno",
+"vedere",
+"percezione",
+"ma"
+]
+],
+"cos-elisabetta": [
+[
+"principessa",
+"scrivere a",
+"Descartes",
+null
+],
+[
+"anima",
+"-avere",
+"=un corpo",
+"ma"
+],
+[
+"anima",
+"muovere",
+"=un corpo",
+"ma"
+],
+[
+"Descartes",
+"-convincere",
+"principessa",
+"poi"
+]
+],
+"cos-pineale": [
+[
+"Descartes",
+"cercare",
+"=un punto di contatto",
+null
+],
+[
+"ghiandola",
+"unire",
+"=anima e corpo",
+"quindi"
+]
+],
+"cos-zombie": [
+[
+"zombi",
+"comportarsi",
+"=come noi",
+null
+],
+[
+"zombi",
+"-provare",
+"=niente",
+"ma"
+]
+],
+"cos-nagel": [
+[
+"scienza",
+"spiegare",
+"pipistrello",
+null
+],
+[
+"nessuno",
+"sapere",
+"=cosa prova il pipistrello",
+"ma"
+]
+],
+"cos-mary": [
+[
+"Mary",
+"conoscere",
+"=tutto sui colori",
+null
+],
+[
+"Mary",
+"-vedere",
+"rosso",
+"ma"
+],
+[
+"Mary",
+"imparare",
+"=qualcosa",
+"poi"
+]
+],
+"cos-spettro": [
+[
+"persone",
+"usare",
+"=lo stesso nome per il rosso",
+null
+],
+[
+"nessuno",
+"sapere",
+"=cosa vede l'altro",
+"ma"
+]
+],
+"cos-molyneux": [
+[
+"cieco",
+"toccare",
+"cubo",
+null
+],
+[
+"cieco",
+"vedere",
+"cubo",
+"poi"
+],
+[
+"occhi",
+"-riconoscere",
+"cubo",
+"ma"
+],
+[
+"occhi",
+"imparare",
+null,
+"poi"
+]
+],
+"cos-stanza-cinese": [
+[
+"uomo",
+"seguire",
+"regole",
+null
+],
+[
+"uomo",
+"-capire",
+"cinese",
+"ma"
+],
+[
+"programma",
+"-capire",
+"=niente",
+"quindi"
+]
+],
+"cos-james": [
+[
+"coscienza",
+"scorrere",
+null,
+null
+],
+[
+"attenzione",
+"scegliere",
+"=dove guardare",
+"e"
+]
+],
+"cos-dennett": [
+[
+"cervello",
+"scrivere",
+"=molte bozze",
+null
+],
+[
+"storia",
+"diventare",
+"coscienza",
+"poi"
+],
+[
+"teatro",
+"-esistere",
+null,
+"perché"
+]
+],
+"cos-workspace": [
+[
+"processi",
+"lavorare",
+"=al buio",
+null
+],
+[
+"processo vincente",
+"salire su",
+"palco",
+"ma"
+],
+[
+"palco",
+"diventare",
+"coscienza",
+"quindi"
+]
+],
+"cos-iit": [
+[
+"parti",
+"formare",
+"=un tutto",
+null
+],
+[
+"tutto",
+"contenere",
+"=più informazione delle parti",
+"quindi"
+]
+],
+"cos-panpsichismo": [
+[
+"materia",
+"avere",
+"=un poco di esperienza",
+null
+],
+[
+"cervello",
+"organizzare",
+"esperienza",
+"e"
+]
+],
+"cos-scommessa": [
+[
+"Koch",
+"scommettere",
+"=una cassa di vino",
+null
+],
+[
+"cervello",
+"-rivelare",
+"segreto",
+"ma"
+],
+[
+"Koch",
+"pagare",
+"vino",
+"quindi"
+],
+[
+"Koch",
+"rilanciare",
+null,
+"poi"
+]
+],
+"cos-pseudoscienza": [
+[
+"giornale",
+"annunciare",
+"=una vittoria",
+null
+],
+[
+"ricercatori",
+"firmare",
+"lettera",
+"poi"
+],
+[
+"lite",
+"decidere",
+"=cosa è scienza",
+"quindi"
+]
+],
+"cos-cieca": [
+[
+"paziente",
+"-vedere",
+"punto",
+null
+],
+[
+"paziente",
+"indovinare",
+"=dov'è il punto",
+"ma"
+],
+[
+"cervello",
+"vedere",
+"=senza saperlo",
+"quindi"
+]
+],
+"cos-anosognosia": [
+[
+"paziente",
+"-muovere",
+"braccio",
+null
+],
+[
+"paziente",
+"negare",
+"paralisi",
+"ma"
+],
+[
+"paziente",
+"inventare",
+"ragioni",
+"e"
+]
+],
+"cos-bauby": [
+[
+"Bauby",
+"muovere",
+"=solo una palpebra",
+null
+],
+[
+"Bauby",
+"dettare",
+"libro",
+"ma"
+]
+],
+"cos-owen": [
+[
+"paziente",
+"-rispondere",
+null,
+null
+],
+[
+"paziente",
+"immaginare",
+"=di giocare a tennis",
+"ma"
+],
+[
+"qualcuno",
+"ascoltare",
+"=dentro",
+"quindi"
+]
+],
+"cos-etere": [
+[
+"dentista",
+"fare respirare",
+"etere",
+null
+],
+[
+"paziente",
+"-gridare",
+null,
+"poi"
+],
+[
+"nessuno",
+"sapere",
+"=come l'anestesia spegne la coscienza",
+"ma"
+]
+],
+"cos-specchio": [
+[
+"scimpanzé",
+"toccare",
+"macchia",
+null
+],
+[
+"scimpanzé",
+"riconoscersi",
+null,
+"quindi"
+],
+[
+"confine",
+"spostarsi",
+null,
+"poi"
+]
+],
+"cos-dichiarazione": [
+[
+"scienziati",
+"firmare",
+"dichiarazione",
+null
+],
+[
+"animali",
+"avere",
+"coscienza",
+"quindi"
+],
+[
+"firma",
+"decidere",
+"=chi è cosciente",
+"ma"
+]
+],
+"cos-jaynes": [
+[
+"metà del cervello",
+"sentire",
+"=voci di dei",
+null
+],
+[
+"coscienza",
+"nascere",
+"=tardi",
+"quindi"
+]
+],
+"cos-io": [
+[
+"l'io",
+"essere",
+"=un anello",
+null
+],
+[
+"cervello",
+"rappresentare",
+"=se stesso",
+"perché"
+]
+]
+}

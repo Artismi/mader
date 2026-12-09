@@ -1,0 +1,530 @@
+{
+"neu-gage": [
+[
+"sbarra",
+"attraversare",
+"cranio",
+null
+],
+[
+"Gage",
+"sopravvivere",
+null,
+"ma"
+],
+[
+"carattere",
+"cambiare",
+null,
+"ma"
+]
+],
+"neu-broca": [
+[
+"paziente",
+"capire",
+"parole",
+null
+],
+[
+"paziente",
+"dire",
+"=solo una sillaba",
+"ma"
+],
+[
+"Broca",
+"trovare",
+"lesione",
+"poi"
+]
+],
+"neu-wernicke": [
+[
+"chi perde quest'area",
+"parlare",
+"=senza senso",
+null
+],
+[
+"chi perde quest'area",
+"-capire",
+"=quello che sente",
+"e"
+]
+],
+"neu-penfield": [
+[
+"Penfield",
+"toccare",
+"cervello",
+null
+],
+[
+"pazienti",
+"sentire",
+"ricordi",
+"poi"
+],
+[
+"Penfield",
+"disegnare",
+"omuncolo",
+"poi"
+]
+],
+"neu-split": [
+[
+"chirurghi",
+"tagliare",
+"=il ponte tra le due metà",
+null
+],
+[
+"metà che parla",
+"inventare",
+"spiegazioni",
+"poi"
+],
+[
+"interprete",
+"raccontare",
+"=sempre una storia",
+"quindi"
+]
+],
+"neu-galvani": [
+[
+"zampe",
+"contrarsi",
+null,
+null
+],
+[
+"Galvani",
+"vedere",
+"elettricità animale",
+"quindi"
+],
+[
+"Volta",
+"costruire",
+"pila",
+"ma"
+]
+],
+"neu-golgi-cajal": [
+[
+"Golgi",
+"colorare",
+"cellule",
+null
+],
+[
+"Cajal",
+"vedere",
+"neuroni separati",
+"poi"
+],
+[
+"Golgi",
+"-credere a",
+"Cajal",
+"ma"
+]
+],
+"neu-cajal-disegni": [
+[
+"Cajal",
+"volere fare",
+"=il pittore",
+null
+],
+[
+"Cajal",
+"disegnare",
+"neuroni",
+"ma"
+]
+],
+"neu-hodgkin-huxley": [
+[
+"calamaro",
+"avere",
+"=una fibra grossa",
+null
+],
+[
+"scienziati",
+"misurare",
+"impulso",
+"quindi"
+]
+],
+"neu-loewi": [
+[
+"Loewi",
+"sognare",
+"esperimento",
+null
+],
+[
+"Loewi",
+"-riuscire a",
+"=leggere il foglietto",
+"poi"
+],
+[
+"sogno",
+"tornare",
+null,
+"ma"
+],
+[
+"nervi",
+"parlare con",
+"sostanze chimiche",
+"poi"
+]
+],
+"neu-hebb": [
+[
+"neuroni",
+"accendersi",
+"=insieme",
+null
+],
+[
+"legame",
+"rafforzarsi",
+null,
+"quindi"
+]
+],
+"neu-plasticita": [
+[
+"cervello",
+"cambiare",
+null,
+null
+],
+[
+"abitudine",
+"rimodellare",
+"cervello",
+"perché"
+]
+],
+"neu-taxi": [
+[
+"tassisti",
+"imparare",
+"strade",
+null
+],
+[
+"ippocampo",
+"crescere",
+null,
+"quindi"
+]
+],
+"neu-griglia": [
+[
+"cellule",
+"disegnare",
+"griglia",
+null
+],
+[
+"cervello",
+"fare",
+"=una mappa dello spazio",
+"quindi"
+]
+],
+"neu-hm": [
+[
+"chirurgo",
+"togliere",
+"ippocampi",
+null
+],
+[
+"Henry",
+"-ricordare",
+"=niente di nuovo",
+"quindi"
+],
+[
+"Henry",
+"imparare",
+"=a disegnare allo specchio",
+"ma"
+]
+],
+"neu-wearing": [
+[
+"Wearing",
+"dimenticare",
+"=tutto dopo pochi secondi",
+null
+],
+[
+"Wearing",
+"suonare",
+"pianoforte",
+"ma"
+],
+[
+"Wearing",
+"riconoscere",
+"moglie",
+"e"
+]
+],
+"neu-ebbinghaus": [
+[
+"Ebbinghaus",
+"imparare",
+"sillabe senza senso",
+null
+],
+[
+"memoria",
+"perdere",
+"=molto subito",
+"poi"
+],
+[
+"ripasso",
+"salvare",
+"memoria",
+"ma"
+]
+],
+"neu-bartlett": [
+[
+"studenti",
+"raccontare",
+"leggenda",
+null
+],
+[
+"storia",
+"cambiare",
+"=a ogni racconto",
+"poi"
+],
+[
+"ricordare",
+"essere",
+"=ricostruire",
+"quindi"
+]
+],
+"neu-loftus": [
+[
+"parola",
+"cambiare",
+"ricordo",
+null
+],
+[
+"testimoni",
+"ricordare",
+"=vetri che non c'erano",
+"quindi"
+]
+],
+"neu-kandel": [
+[
+"lumaca",
+"imparare",
+null,
+null
+],
+[
+"sinapsi",
+"cambiare",
+null,
+"perché"
+]
+],
+"neu-hubel-wiesel": [
+[
+"neurone",
+"-rispondere a",
+"punti",
+null
+],
+[
+"neurone",
+"rispondere a",
+"bordo",
+"ma"
+],
+[
+"visione",
+"cominciare da",
+"linee",
+"quindi"
+]
+],
+"neu-specchio": [
+[
+"neurone",
+"accendersi",
+"=quando si fa una cosa",
+null
+],
+[
+"neurone",
+"accendersi",
+"=quando si vede farla",
+"e"
+]
+],
+"neu-fantasma": [
+[
+"paziente",
+"sentire",
+"braccio mancante",
+null
+],
+[
+"specchio",
+"mostrare",
+"braccio sano",
+"ma"
+],
+[
+"dolore",
+"calare",
+null,
+"quindi"
+],
+[
+"cervello",
+"credere a",
+"occhi",
+"perché"
+]
+],
+"neu-sacks": [
+[
+"Sacks",
+"raccontare",
+"pazienti",
+null
+],
+[
+"casi",
+"diventare",
+"=racconti",
+"quindi"
+]
+],
+"neu-dopamina": [
+[
+"dopamina",
+"segnalare",
+"sorpresa",
+null
+],
+[
+"premio atteso",
+"-cambiare",
+"=niente",
+"ma"
+],
+[
+"premio mancato",
+"spegnere",
+"dopamina",
+"e"
+]
+],
+"neu-libet": [
+[
+"cervello",
+"muoversi",
+"=prima della decisione",
+null
+],
+[
+"persona",
+"potere fermare",
+"gesto",
+"ma"
+]
+],
+"neu-mcculloch-pitts": [
+[
+"neurone",
+"sommare",
+"segnali",
+null
+],
+[
+"rete",
+"potere calcolare",
+"=qualunque cosa",
+"quindi"
+]
+],
+"neu-default": [
+[
+"mente",
+"vagare",
+null,
+null
+],
+[
+"rete",
+"accendersi",
+"=quando non si fa niente",
+"quindi"
+]
+],
+"neu-rat-park": [
+[
+"ratto solo",
+"bere",
+"morfina",
+null
+],
+[
+"ratti insieme",
+"bere",
+"=di meno",
+"ma"
+],
+[
+"solitudine",
+"fare",
+"dipendenza",
+"quindi"
+]
+],
+"neu-neuralink": [
+[
+"azienda",
+"impiantare",
+"chip",
+null
+],
+[
+"uomo",
+"muovere",
+"cursore",
+"poi"
+],
+[
+"azienda",
+"decidere",
+"regole",
+"ma"
+]
+]
+}

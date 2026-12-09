@@ -1,0 +1,788 @@
+{
+"qua-planck": [
+[
+"Planck",
+"dividere",
+"energia",
+null
+],
+[
+"energia",
+"venire",
+"=a pacchetti",
+"quindi"
+],
+[
+"Planck",
+"-credere a",
+"trucco",
+"ma"
+]
+],
+"qua-fotoelettrico": [
+[
+"luce",
+"essere fatta",
+"=di quanti",
+null
+],
+[
+"Millikan",
+"cercare di smentire",
+"Einstein",
+"ma"
+],
+[
+"Millikan",
+"confermare",
+"teoria",
+"poi"
+]
+],
+"qua-bohr-atomo": [
+[
+"elettrone",
+"saltare",
+"=da un'orbita all'altra",
+null
+],
+[
+"elettrone",
+"-attraversare",
+"spazio in mezzo",
+"ma"
+]
+],
+"qua-stern-gerlach": [
+[
+"Stern",
+"fumare",
+"sigaro",
+null
+],
+[
+"zolfo",
+"annerire",
+"traccia",
+"quindi"
+],
+[
+"traccia",
+"mostrare",
+"=due righe",
+"poi"
+]
+],
+"qua-de-broglie": [
+[
+"materia",
+"essere",
+"=anche un'onda",
+null
+],
+[
+"commissione",
+"-capire",
+"tesi",
+"ma"
+],
+[
+"Einstein",
+"approvare",
+"tesi",
+"poi"
+]
+],
+"qua-heisenberg-helgoland": [
+[
+"Heisenberg",
+"fuggire su",
+"isola",
+null
+],
+[
+"Heisenberg",
+"trovare",
+"=una matematica nuova",
+"poi"
+],
+[
+"Heisenberg",
+"aspettare",
+"alba",
+"poi"
+]
+],
+"qua-schrodinger-equazione": [
+[
+"equazione",
+"descrivere",
+"stato",
+null
+],
+[
+"nessuno",
+"sapere",
+"=cosa sia la funzione d'onda",
+"ma"
+]
+],
+"qua-born": [
+[
+"funzione d'onda",
+"dare",
+"probabilità",
+null
+],
+[
+"idea",
+"stare in",
+"=una nota",
+"e"
+],
+[
+"premio",
+"arrivare",
+"=ventotto anni dopo",
+"ma"
+]
+],
+"qua-indeterminazione": [
+[
+"nessuno",
+"potere conoscere",
+"=insieme posizione e velocità",
+null
+],
+[
+"precisione",
+"avere",
+"=un limite",
+"quindi"
+]
+],
+"qua-complementarita": [
+[
+"onda",
+"escludere",
+"particella",
+null
+],
+[
+"fisica",
+"avere bisogno di",
+"=tutte e due",
+"ma"
+],
+[
+"esperimento",
+"scegliere",
+"=cosa si vede",
+"quindi"
+]
+],
+"qua-doppia-fenditura": [
+[
+"elettrone",
+"arrivare",
+"=come un punto",
+null
+],
+[
+"punti",
+"formare",
+"=le frange di un'onda",
+"ma"
+],
+[
+"onda",
+"passare da",
+"=tutte e due le fenditure",
+"quindi"
+]
+],
+"qua-gatto": [
+[
+"Schrödinger",
+"chiudere",
+"gatto nella scatola",
+null
+],
+[
+"teoria",
+"descrivere",
+"=un gatto vivo e morto",
+"quindi"
+],
+[
+"assurdo",
+"diventare",
+"simbolo",
+"ma"
+]
+],
+"qua-misura": [
+[
+"sistema",
+"stare in",
+"sovrapposizione",
+null
+],
+[
+"misura",
+"scegliere",
+"=un risultato solo",
+"ma"
+],
+[
+"teoria",
+"-dire",
+"=cosa sia una misura",
+"ma"
+]
+],
+"qua-einstein-dadi": [
+[
+"Einstein",
+"-credere a",
+"caso",
+null
+],
+[
+"Dio",
+"-giocare a",
+"dadi",
+"perché"
+],
+[
+"Bohr",
+"rispondere a",
+"Einstein",
+"ma"
+]
+],
+"qua-solvay": [
+[
+"Einstein",
+"proporre",
+"esperimenti mentali",
+null
+],
+[
+"Bohr",
+"trovare",
+"errori",
+"poi"
+],
+[
+"fotografia",
+"mostrare",
+"=una sola donna",
+"e"
+]
+],
+"qua-epr": [
+[
+"misura",
+"fissare",
+"particella lontana",
+null
+],
+[
+"teoria",
+"essere",
+"=incompleta",
+"quindi"
+]
+],
+"qua-entanglement": [
+[
+"particelle",
+"restare",
+"=legate",
+null
+],
+[
+"misura",
+"dire",
+"=qualcosa dell'altra particella",
+"quindi"
+],
+[
+"nessuno",
+"potere mandare",
+"messaggi",
+"ma"
+]
+],
+"qua-bell": [
+[
+"Bell",
+"trasformare",
+"lite",
+null
+],
+[
+"esperimenti",
+"superare",
+"limite",
+"poi"
+],
+[
+"Einstein",
+"avere",
+"=torto",
+"quindi"
+]
+],
+"qua-everett": [
+[
+"misura",
+"dividere",
+"mondo",
+null
+],
+[
+"Bohr",
+"rifiutare",
+"idea",
+"ma"
+],
+[
+"Everett",
+"lasciare",
+"fisica",
+"quindi"
+]
+],
+"qua-bohm": [
+[
+"Bohm",
+"rifiutare",
+"=di testimoniare contro i colleghi",
+null
+],
+[
+"università",
+"sospendere",
+"Bohm",
+"quindi"
+],
+[
+"fisici",
+"ignorare",
+"teoria",
+"poi"
+]
+],
+"qua-decoerenza": [
+[
+"ambiente",
+"disperdere",
+"sovrapposizione",
+null
+],
+[
+"gatto",
+"-sembrare",
+"=vivo e morto insieme",
+"quindi"
+]
+],
+"qua-wigner": [
+[
+"amico",
+"vedere",
+"risultato",
+null
+],
+[
+"Wigner",
+"-vedere",
+"risultato",
+"ma"
+],
+[
+"punto di vista",
+"decidere",
+"realtà",
+"quindi"
+]
+],
+"qua-wheeler": [
+[
+"domande",
+"fare",
+"realtà",
+null
+],
+[
+"ogni cosa",
+"nascere da",
+"=un sì o un no",
+"quindi"
+]
+],
+"qua-relazionale": [
+[
+"proprietà",
+"-esistere",
+"=in assoluto",
+null
+],
+[
+"mondo",
+"essere",
+"=una rete di relazioni",
+"ma"
+]
+],
+"qua-zitto-calcola": [
+[
+"teoria",
+"funzionare",
+null,
+null
+],
+[
+"nessuno",
+"dovere chiedere",
+"significato",
+"quindi"
+]
+],
+"qua-feynman": [
+[
+"nessuno",
+"capire",
+"meccanica quantistica",
+null
+]
+],
+"qua-pauli": [
+[
+"due elettroni",
+"-potere stare",
+"=nello stesso stato",
+null
+],
+[
+"materia",
+"occupare",
+"spazio",
+"quindi"
+]
+],
+"qua-dirac": [
+[
+"Dirac",
+"scrivere",
+"equazione",
+null
+],
+[
+"equazione",
+"prevedere",
+"antimateria",
+"poi"
+],
+[
+"Anderson",
+"vedere",
+"positrone",
+"poi"
+]
+],
+"qua-tunnel": [
+[
+"particella",
+"attraversare",
+"barriera",
+null
+],
+[
+"il Sole",
+"riuscire",
+"=a bruciare",
+"quindi"
+]
+],
+"qua-panisperna": [
+[
+"ragazzi",
+"portare",
+"sorgente nella vasca",
+null
+],
+[
+"acqua",
+"rallentare",
+"neutroni",
+"quindi"
+],
+[
+"leggi razziali",
+"disperdere",
+"gruppo",
+"poi"
+]
+],
+"qua-majorana": [
+[
+"Majorana",
+"prendere",
+"nave",
+null
+],
+[
+"Majorana",
+"sparire",
+null,
+"poi"
+],
+[
+"nessuno",
+"trovare",
+"Majorana",
+"e"
+]
+],
+"qua-meitner": [
+[
+"Meitner",
+"fuggire da",
+"la Germania",
+null
+],
+[
+"Meitner",
+"spiegare",
+"fissione",
+"poi"
+],
+[
+"comitato",
+"premiare",
+"=solo Hahn",
+"ma"
+]
+],
+"qua-wu": [
+[
+"Wu",
+"fare",
+"esperimento",
+null
+],
+[
+"natura",
+"distinguere",
+"=la destra dalla sinistra",
+"quindi"
+],
+[
+"premio",
+"escludere",
+"Wu",
+"ma"
+]
+],
+"qua-noether": [
+[
+"simmetria",
+"conservare",
+"energia",
+null
+],
+[
+"università",
+"-pagare",
+"Noether",
+"ma"
+]
+],
+"qua-copenaghen-1941": [
+[
+"Heisenberg",
+"visitare",
+"Bohr",
+null
+],
+[
+"nessuno",
+"sapere",
+"=cosa si sono detti",
+"ma"
+],
+[
+"Bohr",
+"-spedire",
+"lettere",
+"poi"
+]
+],
+"qua-bohr-stemma": [
+[
+"Bohr",
+"scegliere",
+"=lo yin e lo yang",
+null
+],
+[
+"opposti",
+"completarsi",
+null,
+"perché"
+]
+],
+"qua-capra": [
+[
+"Capra",
+"accostare",
+"fisica all'oriente",
+null
+],
+[
+"libro",
+"vendere",
+"=milioni di copie",
+"poi"
+],
+[
+"fisici",
+"rifiutare",
+"libro",
+"ma"
+]
+],
+"qua-sokal": [
+[
+"Sokal",
+"scrivere",
+"=un articolo senza senso",
+null
+],
+[
+"rivista",
+"pubblicare",
+"articolo",
+"ma"
+],
+[
+"beffa",
+"mostrare",
+"=chi decide cosa esce",
+"quindi"
+]
+],
+"qua-laser": [
+[
+"Maiman",
+"accendere",
+"laser",
+null
+],
+[
+"laser",
+"cercare",
+"=un problema",
+"ma"
+],
+[
+"laser",
+"entrare in",
+"=ogni casa",
+"poi"
+]
+],
+"qua-transistor": [
+[
+"fisici",
+"costruire",
+"amplificatore con una graffetta",
+null
+],
+[
+"telefono",
+"contenere",
+"=miliardi di transistor",
+"poi"
+]
+],
+"qua-shor": [
+[
+"computer quantistico",
+"potere rompere",
+"segreti",
+null
+],
+[
+"chi ha la macchina",
+"avere",
+"potere",
+"quindi"
+]
+],
+"qua-supremazia": [
+[
+"Google",
+"annunciare",
+"supremazia",
+null
+],
+[
+"IBM",
+"smentire",
+"annuncio",
+"ma"
+]
+],
+"qua-micius": [
+[
+"satellite",
+"distribuire",
+"fotoni legati",
+null
+],
+[
+"nessuno",
+"potere intercettare",
+"messaggio",
+"quindi"
+]
+],
+"qua-zeilinger": [
+[
+"Zeilinger",
+"trasferire",
+"stato del fotone",
+null
+],
+[
+"fotone",
+"perdere",
+"stato",
+"ma"
+],
+[
+"niente",
+"copiarsi",
+null,
+"quindi"
+]
+],
+"qua-casimir": [
+[
+"vuoto",
+"-essere",
+"=vuoto",
+null
+],
+[
+"lastre",
+"attrarsi",
+"=nel vuoto",
+"perché"
+]
+]
+}

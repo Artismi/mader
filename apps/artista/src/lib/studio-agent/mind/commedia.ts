@@ -9,7 +9,7 @@
 // seguaci davanti a un controesempio. I nomi sono strani e composti di proposito. Niente IA. Puro: niente DOM.
 import { manoGeni, type Corpo } from './cervello'
 import { np } from './mente'
-import { type Fatti, type Fatto, type Regola, racconta, breve, domande, regole, diceRegola, controesempio, quante } from './fatti'
+import { type Fatti, type Fatto, type Regola, type Taglio, racconta, breve, domande, regole, diceRegola, controesempio, quante, tagliLettura, raccontaLettura, dettoDa } from './fatti'
 import { descrizione } from './biblioteca'
 
 export type Registro = 'serio' | 'sfacciato' | 'profeta' | 'pedante' | 'svagato' | 'cinico'
@@ -62,7 +62,7 @@ const conQualita = (f: Fatto, R: Regola) => R.k === 'parola' ? f.parole.includes
 
 /** un frammento sentito: due o tre righe, tutte vere. Se una regola viene creduta, a volte nasce un nome */
 /** la biblioteca, vista dalla commedia: chi è una persona nominata (se qualcuno l'ha cercato), e il modo di segnare un vuoto */
-export type BibCommedia = { chiEra: (nome: string) => string | undefined; segnala: (voce: string, nome: string, chi: string) => void }
+export type BibCommedia = { chiEra: (nome: string) => string | undefined; segnala: (voce: string, nome: string, chi: string) => void; ragiona?: (A: string, B: string, C: string | undefined, voce: string, r: () => number) => { chi: string; testo: string }[] | null }
 // le letture che toccano chi decide cosa esce: chi ha una tavola rimasta sul banco ci si riconosce
 const ESCLUSI = /chi decide|censura|esclus|merito|ignorat|rifiutat|nessuno se ne accorge|pubblicare|premio|nobel|proibit|uscire|cancellare/
 
@@ -94,9 +94,27 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   } else {
     const f = mossa === 'notizia' ? mieA.filter(x => x.v === 'notizia').at(-1)! : mossa === 'lettura' ? mieA.filter(x => x.v === 'lettura').at(-Math.ceil(r() * Math.min(2, mieA.filter(x => x.v === 'lettura').length)))! : mieA.filter(x => x.v !== 'notizia' && x.v !== 'lettura').sort((x, y) => (y.v === 'opera' ? 1 : 0) - (x.v === 'opera' ? 1 : 0) || y.g - x.g)[Math.floor(r() * Math.min(2, mieA.length))]
     if (!f) return null
-    dice(A, racconta(f, nome)); toccati.push(f.id)
-    const Q = domande(f, nome)
-    const affine = mieB.find(x => x.id !== f.id && x.v === f.v && (x.parole.some(w => f.parole.includes(w)) || (f.v === 'lettura' && x.a.raccolta === f.a.raccolta && x.a.voce !== f.a.voce))) ?? mieB.find(x => x.v === 'opera' && f.v === 'opera' && ['luce', 'materia'].some(k => x.a[k] && x.a[k] === f.a[k]))
+    // la lettura si ragiona: le tesi della voce, legate come dicono i dati, e chi ascolta risponde con quello che sa
+    const ragionato = f.v === 'lettura' && o.bib?.ragiona && f.a.voce ? o.bib.ragiona(A, B, C, f.a.voce, r) : null
+    // se no si racconta a modo di chi parla: il taglio dipende dal registro, il mazzo abbassa quelli usati da poco
+    if (f.v === 'lettura' && o.bib?.ragiona && !ragionato) return null // niente da ragionare: meglio tacere che riempire
+    const taglio = f.v === 'lettura' && !ragionato ? scegliTaglio(K, f, RA, r) : undefined
+    if (ragionato) { for (const x of ragionato) dice(x.chi, x.testo); toccati.push(f.id); mossa += ':ragiona' }
+    else if (taglio === 'domanda') { // la domanda del capitolo: risponde chi ha letto qualcosa nella stessa raccolta, se no chi l'ha posta
+      const lett = mieB.filter(x => x.v === 'lettura' && x.a.tipo !== 'citazione' && x.id !== f.id)
+      const sua = lett.find(x => x.a.raccolta === f.a.raccolta && x.a.domanda === f.a.domanda) ?? lett.find(x => x.a.raccolta === f.a.raccolta)
+      const [X, fx] = sua ? [B, sua] : [A, f]
+      const tx = tagliLettura(fx).filter(t => t !== 'domanda' && t !== 'pieno'), t2 = tx[Math.floor(r() * tx.length)] ?? 'nudo'
+      const risposta = raccontaLettura(fx, t2, Object.keys(o.ab(X)?.argomenti ?? {}))
+      if (sua) { dice(A, raccontaLettura(f, 'domanda')); dice(B, risposta) } else dice(A, `${raccontaLettura(f, 'domanda')} ${risposta}`)
+      toccati.push(f.id, fx.id)
+      const Qx = domande(fx, nome).filter(q => !dettoDa(t2).includes(q[0]) && !q[0].startsWith('Dove l'))
+      if (Qx.length && r() < 0.6) { const [d, ris] = Qx[Math.floor(r() * Qx.length)]; dice(X === A ? B : (C ?? A), d); dice(X, ris) }
+      mossa += ':capitolo'
+    } else {
+    dice(A, taglio ? raccontaLettura(f, taglio, Object.keys(o.ab(A)?.argomenti ?? {})) : racconta(f, nome)); toccati.push(f.id)
+    const Q = domande(f, nome).filter(q => !taglio || !dettoDa(taglio).includes(q[0]))
+    const affine = mieB.find(x => x.id !== f.id && x.v === f.v && x.parole.some(w => f.parole.includes(w))) ?? mieB.find(x => x.v === 'opera' && f.v === 'opera' && ['luce', 'materia'].some(k => x.a[k] && x.a[k] === f.a[k]))
     const regB = f.v === 'opera' ? regole(F, x => conto(F, K, B, nome)(x) || x.id === f.id, minimoDi(tB)).filter(R => R.casi.includes(f.id)) : []
     // la risposta dipende da chi ascolta: il pedante e il serio chiedono, lo svagato racconta il suo, il profeta ne fa una regola
     // della lettura si può chiedere chi è la persona nominata; chi ha una tavola rimasta sul banco si riconosce nelle storie di esclusi
@@ -110,10 +128,12 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
     else if (risp === 'citta' && suaResta) { dice(B, `${breve(suaResta, nome)}${suaResta.voti && !suaResta.voti.length ? ' Nessuno l\'ha scelta.' : ''}`); toccati.push(suaResta.id) }
     else if (risp === 'domanda') { const [d, ris] = Q[Math.floor(r() * Q.length)]; dice(B, d); dice(A, ris)
       if (C && Q.length > 1 && r() < 0.4) { const [d2, r2] = Q.find(q => q[0] !== d)!; dice(C, d2); dice(A, r2) } }
+    else if (risp === 'accosta' && affine && affine.v === 'lettura') { const ta = tagliLettura(affine).filter(t => t === 'nudo' || t === 'dettaglio' || t === 'fine'); dice(B, raccontaLettura(affine, ta[Math.floor(r() * ta.length)], Object.keys(o.ab(B)?.argomenti ?? {}))); toccati.push(affine.id) }
     else if (risp === 'accosta' && affine) { dice(B, affine.esito && f.esito && affine.esito !== f.esito ? breve(affine, nome) : `Anch'io. ${breve(affine, nome).replace(/^Io su/, 'Su')}`); toccati.push(affine.id) }
     else if (risp === 'regola') { const R = regB[0]; dice(B, diceRegola(R, RB === 'pedante')); toccati.push(...R.casi.slice(-3)); if ((tA?.credulo ?? 0) > 0.45 || R.n >= 4) nome2 = fonda(K, o, R, B, [B, A], g, r) }
-    else { const x = mieB[Math.floor(r() * mieB.length)]; dice(B, breve(x, nome)); toccati.push(x.id) }
+    else { const x = mieB[Math.floor(r() * mieB.length)]; dice(B, x.v === 'lettura' ? raccontaLettura(x, r() < 0.5 ? 'dettaglio' : 'nudo', Object.keys(o.ab(B)?.argomenti ?? {})) : breve(x, nome)); toccati.push(x.id) }
     mossa += ':' + risp
+    }
   }
   // il frammento si sente a metà: a volte chiude un attimo prima dell'ultima riga; una riga già sentita non si ridice
   const corte = righe.length > 2 && r() < 0.3 ? righe.slice(0, -1) : righe
@@ -127,6 +147,15 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   const f: Frammento = { g, luogo: o.luogo, chi: [...new Set(corte.map(b => b.chi))], mossa, righe: corte, nome: nome2 }
   K.frammenti.push(f); if (K.frammenti.length > 120) K.frammenti.shift()
   return f
+}
+
+// quanto ogni registro tende a un taglio: il pedante dice tutto, lo svagato il dettaglio, il cinico la fine, il profeta la domanda
+const TAGLI: Record<Registro, Partial<Record<Taglio, number>>> = { serio: { nudo: 2, pieno: 1.5, persona: 1 }, pedante: { pieno: 3, persona: 1.5 }, svagato: { dettaglio: 3, nudo: 1 }, cinico: { fine: 3, dettaglio: 1 }, profeta: { domanda: 3, persona: 1.5, fine: 1 }, sfacciato: { dettaglio: 2, fine: 2, nudo: 1 } }
+function scegliTaglio(K: Commedia, f: Fatto, R: Registro, r: () => number): Taglio {
+  const ts = tagliLettura(f), w = ts.map(t => (0.5 + (TAGLI[R][t] ?? 0)) / (1 + 2 * K.usate.slice(-8).filter(u => u === 't:' + t).length))
+  let x = r() * w.reduce((a, b) => a + b, 0), t = ts[0]
+  for (let i = 0; i < ts.length; i++) if ((x -= w[i]) <= 0) { t = ts[i]; break }
+  K.usate.push('t:' + t); return t
 }
 
 /** una regola creduta in due diventa un nome; il dogma è la regola. Se c'è già, chi c'era ci entra */

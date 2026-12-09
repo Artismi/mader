@@ -1,0 +1,662 @@
+{
+"tem-agostino": [
+[
+"chi non chiede",
+"sapere",
+"=cosa è il tempo",
+null
+],
+[
+"chi deve spiegare",
+"-sapere",
+"=niente",
+"ma"
+],
+[
+"passato",
+"vivere in",
+"memoria",
+"poi"
+],
+[
+"futuro",
+"vivere in",
+"attesa",
+"e"
+]
+],
+"tem-mctaggart": [
+[
+"eventi",
+"cambiare",
+"=da futuri a passati",
+null
+],
+[
+"ordine",
+"contraddirsi",
+null,
+"quindi"
+],
+[
+"tempo",
+"-essere",
+"=reale",
+"quindi"
+]
+],
+"tem-blocco": [
+[
+"il passato e il futuro*",
+"esistere",
+"=come il presente",
+null
+],
+[
+"presente",
+"essere",
+"=un punto di vista",
+"quindi"
+]
+],
+"tem-einstein-besso": [
+[
+"Besso",
+"morire",
+null,
+null
+],
+[
+"Einstein",
+"scrivere a",
+"famiglia",
+"poi"
+],
+[
+"differenza tra passato e futuro",
+"essere",
+"=un'illusione",
+"quindi"
+]
+],
+"tem-bergson-einstein": [
+[
+"orologio",
+"-misurare",
+"durata",
+null
+],
+[
+"Einstein",
+"-credere a",
+"durata",
+"ma"
+]
+],
+"tem-calendario-gregoriano": [
+[
+"papa",
+"cancellare",
+"=dieci giorni",
+null
+],
+[
+"paesi protestanti",
+"rifiutare",
+"calendario",
+"ma"
+],
+[
+"l'Europa",
+"vivere",
+"=con date diverse",
+"quindi"
+]
+],
+"tem-calendario-rivoluzione": [
+[
+"la Rivoluzione",
+"rifare",
+"tempo",
+null
+],
+[
+"settimana",
+"durare",
+"=dieci giorni",
+"e"
+],
+[
+"nessuno",
+"volere",
+"orologi decimali",
+"ma"
+]
+],
+"tem-ferrovie": [
+[
+"ferrovie",
+"imporre",
+"fusi orari",
+null
+],
+[
+"mezzogiorno",
+"suonare",
+"=due volte",
+"poi"
+],
+[
+"treni",
+"decidere",
+"ora",
+"quindi"
+]
+],
+"tem-meridiano": [
+[
+"paesi",
+"scegliere",
+"Greenwich",
+null
+],
+[
+"carte inglesi",
+"decidere",
+"voto",
+"perché"
+],
+[
+"la Francia",
+"-accettare",
+"meridiano",
+"ma"
+]
+],
+"tem-orologio-apocalisse": [
+[
+"scienziati",
+"disegnare",
+"orologio",
+null
+],
+[
+"lancette",
+"avvicinarsi a",
+"mezzanotte",
+"poi"
+]
+],
+"tem-long-now": [
+[
+"fondazione",
+"costruire",
+"=un orologio per diecimila anni",
+null
+],
+[
+"cucù",
+"uscire",
+"=ogni mille anni",
+"e"
+]
+],
+"tem-newton-secchio": [
+[
+"acqua",
+"girare",
+null,
+null
+],
+[
+"acqua",
+"incurvarsi",
+null,
+"quindi"
+],
+[
+"spazio",
+"essere",
+"=assoluto",
+"quindi"
+]
+],
+"tem-leibniz-clarke": [
+[
+"Clarke",
+"difendere",
+"spazio assoluto",
+null
+],
+[
+"Leibniz",
+"difendere",
+"relazioni",
+"ma"
+],
+[
+"Leibniz",
+"morire",
+null,
+"poi"
+]
+],
+"tem-kant": [
+[
+"mente",
+"ordinare",
+"=tutto nello spazio e nel tempo",
+null
+],
+[
+"nessuno",
+"potere togliere",
+"=questi occhiali",
+"quindi"
+]
+],
+"tem-quinto-postulato": [
+[
+"Lobačevskij",
+"negare",
+"postulato",
+null
+],
+[
+"geometria",
+"reggere",
+null,
+"poi"
+],
+[
+"Gauss",
+"tacere",
+null,
+"ma"
+],
+[
+"Gauss",
+"temere",
+"polemiche",
+"perché"
+]
+],
+"tem-riemann": [
+[
+"Gauss",
+"scegliere",
+"tema",
+null
+],
+[
+"Riemann",
+"parlare di",
+"spazi curvi",
+"poi"
+],
+[
+"Einstein",
+"usare",
+"geometria",
+"poi"
+]
+],
+"tem-flatlandia": [
+[
+"quadrato",
+"vivere in",
+"=un mondo piatto",
+null
+],
+[
+"sfera",
+"visitare",
+"quadrato",
+"poi"
+],
+[
+"quadrato",
+"finire",
+"=in prigione",
+"poi"
+]
+],
+"tem-mercatore": [
+[
+"carta",
+"aiutare",
+"marinai",
+null
+],
+[
+"carta",
+"ingrandire",
+"=le terre del nord",
+"ma"
+],
+[
+"scuole",
+"appendere",
+"carta",
+"poi"
+]
+],
+"tem-relativita-ristretta": [
+[
+"luce",
+"avere",
+"=la stessa velocità per tutti",
+null
+],
+[
+"orologi",
+"rallentare",
+"=per chi si muove",
+"quindi"
+]
+],
+"tem-minkowski": [
+[
+"lo spazio e il tempo*",
+"unirsi",
+null,
+null
+],
+[
+"spazio",
+"-esistere",
+"=da solo",
+"quindi"
+]
+],
+"tem-gemelli": [
+[
+"gemello",
+"partire",
+null,
+null
+],
+[
+"gemello",
+"tornare",
+"=più giovane",
+"poi"
+],
+[
+"tempo",
+"passare",
+"=più piano per chi viaggia",
+"perché"
+]
+],
+"tem-hafele-keating": [
+[
+"fisici",
+"comprare",
+"=un biglietto per gli orologi",
+null
+],
+[
+"orologi",
+"girare",
+"=il mondo",
+"poi"
+],
+[
+"orologi",
+"-andare d'accordo",
+null,
+"poi"
+]
+],
+"tem-gps": [
+[
+"satelliti",
+"correre",
+null,
+null
+],
+[
+"orologi dei satelliti",
+"guadagnare",
+"tempo",
+"quindi"
+],
+[
+"ingegneri",
+"correggere",
+"orologi",
+"quindi"
+]
+],
+"tem-relativita-generale": [
+[
+"materia",
+"piegare",
+"spazio",
+null
+],
+[
+"spazio",
+"guidare",
+"materia",
+"e"
+]
+],
+"tem-eddington": [
+[
+"Eddington",
+"fotografare",
+"eclissi",
+null
+],
+[
+"luce",
+"piegarsi",
+null,
+"poi"
+],
+[
+"Einstein",
+"diventare",
+"=famoso",
+"quindi"
+]
+],
+"tem-godel-universo": [
+[
+"Gödel",
+"regalare",
+"=un universo a Einstein",
+null
+],
+[
+"viaggiatore",
+"potere tornare in",
+"passato",
+"quindi"
+],
+[
+"Einstein",
+"preoccuparsi",
+null,
+"poi"
+]
+],
+"tem-hawking-festa": [
+[
+"Hawking",
+"organizzare",
+"festa",
+null
+],
+[
+"Hawking",
+"mandare",
+"inviti",
+"poi"
+],
+[
+"nessuno",
+"venire",
+null,
+"poi"
+]
+],
+"tem-lemaitre": [
+[
+"Lemaître",
+"scoprire",
+"espansione",
+null
+],
+[
+"Einstein",
+"criticare",
+"fisica",
+"ma"
+],
+[
+"Hubble",
+"misurare",
+"espansione",
+"poi"
+]
+],
+"tem-fondo-cosmico": [
+[
+"antenna",
+"sentire",
+"fruscio",
+null
+],
+[
+"astronomi",
+"cacciare",
+"piccioni",
+"poi"
+],
+[
+"fruscio",
+"restare",
+null,
+"ma"
+],
+[
+"fruscio",
+"essere",
+"=la luce dell'inizio",
+"perché"
+]
+],
+"tem-ligo": [
+[
+"strumenti",
+"sentire",
+"=un allungamento dello spazio",
+null
+],
+[
+"buchi neri",
+"fondersi",
+null,
+"perché"
+]
+],
+"tem-eht": [
+[
+"telescopi",
+"lavorare",
+"=insieme",
+null
+],
+[
+"immagine",
+"mostrare",
+"=l'ombra di un buco nero",
+"poi"
+],
+[
+"giornali",
+"premiare",
+"=una sola persona",
+"ma"
+]
+],
+"tem-voyager": [
+[
+"scienziati",
+"incidere",
+"=un disco d'oro",
+null
+],
+[
+"sonde",
+"portare",
+"disco",
+"poi"
+],
+[
+"disco",
+"durare",
+"=un miliardo di anni",
+"poi"
+]
+],
+"tem-pale-blue-dot": [
+[
+"sonda",
+"girarsi",
+null,
+null
+],
+[
+"la Terra",
+"diventare",
+"=un puntino",
+"poi"
+]
+],
+"tem-boltzmann": [
+[
+"disordine",
+"crescere",
+null,
+null
+],
+[
+"tempo",
+"andare",
+"=in una direzione sola",
+"quindi"
+]
+],
+"tem-rovelli": [
+[
+"tempo",
+"-scorrere",
+null,
+null
+],
+[
+"sguardo sfocato",
+"fare",
+"=lo scorrere",
+"ma"
+]
+],
+"tem-noether-tempo": [
+[
+"leggi",
+"restare",
+"=uguali nel tempo",
+null
+],
+[
+"energia",
+"conservarsi",
+null,
+"quindi"
+]
+]
+}

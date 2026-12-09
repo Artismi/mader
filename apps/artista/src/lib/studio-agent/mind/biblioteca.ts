@@ -23,13 +23,22 @@ export type Biblioteca = { aggiunte: Record<string, Voce>; lacune: Lacuna[]; let
 
 export const nuovaBiblioteca = (): Biblioteca => ({ aggiunte: {}, lacune: [], letti: {}, oggi: {}, colmate: 0, n: 0 })
 
+import type { Tesi } from './ragiona'
+
 // ── il fondo: si carica una volta (dal giro), poi è di tutti ──
 let FONDO = new Map<string, Voce>()
 let RACCOLTE: Raccolta[] = []
-export function caricaFondo(rs: Raccolta[]) {
-  RACCOLTE = rs; FONDO = new Map()
+let TESI: Record<string, (string | null)[][]> = {}
+export function caricaFondo(rs: Raccolta[], tesi: Record<string, (string | null)[][]> = {}) {
+  RACCOLTE = rs; FONDO = new Map(); TESI = tesi
   for (const R of rs) for (const v of R.voci) FONDO.set(v.id, { ...v, r: R.id })
 }
+/** le tesi di una voce (le relazioni vere su cui si ragiona), con quello che serve per dirle: è un caso? dove, quando, chi */
+export function tesiDi(B: Biblioteca | undefined, id: string): Tesi[] {
+  const v = voce(B, id), T = TESI[id]; if (!v || !T) return []
+  return T.map(([s, vb, o, lega], i) => ({ s: s!, v: vb!, o, lega: lega as Tesi['lega'], voce: id, i, caso: v.t === 'caso', quando: quando(v) || undefined, dove: v.dove, chi: v.chi?.join(' e '), opera: v.opera }))
+}
+export const casiLegati = (B: Biblioteca | undefined, id: string) => (voce(B, id)?.legami ?? []).filter(x => voce(B, x)?.t === 'caso')
 export const fondoPronto = () => FONDO.size > 0
 export const raccolte = () => RACCOLTE
 export const capitoloDi = (v: Voce) => RACCOLTE.find(R => R.id === v.r)?.capitoli.find(c => c.id === v.cap)
@@ -152,6 +161,8 @@ export function fattoDi(v: Voce): { parole: string[]; a: Record<string, string>;
   if (v.def) a.def = primaFrase(v.def)
   if (v.testo) a.spiega = primaFrase(v.testo)
   if (v.dubbio) a.dubbio = v.dubbio
+  if (v.fatto) a.fatto = v.fatto
+  const C = capitoloDi(v); if (C?.domanda) a.domanda = C.domanda
   const testo = v.t === 'caso' ? primaFrase(v.fatto) : v.t === 'citazione' ? v.nome : primaFrase(v.def ?? v.testo)
   return { parole: (v.parole ?? []).slice(0, 4), a, testo }
 }

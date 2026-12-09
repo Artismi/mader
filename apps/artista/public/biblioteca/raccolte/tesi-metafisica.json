@@ -1,0 +1,740 @@
+{
+"met-nome": [
+[
+"Andronico",
+"mettere",
+"libri sulle cause",
+null
+],
+[
+"posto sullo scaffale",
+"diventare",
+"nome",
+"quindi"
+]
+],
+"met-parmenide": [
+[
+"essere",
+"essere",
+null,
+null
+],
+[
+"niente",
+"-potere essere pensato",
+null,
+"e"
+],
+[
+"cambiamento",
+"essere",
+"=un'illusione",
+"quindi"
+]
+],
+"met-zenone": [
+[
+"Achille",
+"correre dietro a",
+"tartaruga",
+null
+],
+[
+"tartaruga",
+"andare",
+"=un po' più avanti",
+"ma"
+],
+[
+"Achille",
+"-raggiungere",
+"tartaruga",
+"quindi"
+]
+],
+"met-caverna": [
+[
+"prigionieri",
+"vedere",
+"ombre",
+null
+],
+[
+"prigionieri",
+"credere",
+"=che le ombre siano reali",
+"e"
+],
+[
+"uomo liberato",
+"vedere",
+"sole",
+"poi"
+],
+[
+"prigionieri",
+"deridere",
+"uomo liberato",
+"ma"
+]
+],
+"met-sostanza": [
+[
+"sostanza",
+"reggere",
+"qualità",
+null
+],
+[
+"qualità",
+"cambiare",
+null,
+"ma"
+],
+[
+"sostanza",
+"restare",
+null,
+"ma"
+]
+],
+"met-quattro-cause": [
+[
+"ogni cosa",
+"avere",
+"=quattro cause",
+null
+],
+[
+"domanda",
+"chiedere",
+"=di che cosa è fatta una cosa e a cosa serve",
+"e"
+]
+],
+"met-eraclito": [
+[
+"fiume",
+"scorrere",
+null,
+null
+],
+[
+"nessuno",
+"potere bagnarsi",
+"=due volte nello stesso fiume",
+"quindi"
+]
+],
+"met-teseo": [
+[
+"gli Ateniesi",
+"sostituire",
+"le assi della nave",
+null
+],
+[
+"nave",
+"-avere",
+"=più un'asse vecchia",
+"poi"
+],
+[
+"nave",
+"essere",
+"=ancora la stessa?",
+"ma"
+]
+],
+"met-sorite": [
+[
+"chicco",
+"-fare",
+"mucchio",
+null
+],
+[
+"chicchi",
+"fare",
+"mucchio",
+"ma"
+],
+[
+"nessuno",
+"sapere",
+"=dove sta il confine",
+"quindi"
+]
+],
+"met-parfit": [
+[
+"macchina",
+"copiare",
+"persona",
+null
+],
+[
+"copia",
+"avere",
+"ricordi",
+"e"
+],
+[
+"identità",
+"-contare",
+null,
+"quindi"
+],
+[
+"continuità",
+"contare",
+null,
+"ma"
+]
+],
+"met-whitehead": [
+[
+"mondo",
+"-essere fatto di",
+"cose",
+null
+],
+[
+"mondo",
+"essere fatto di",
+"eventi",
+"ma"
+],
+[
+"cosa",
+"essere",
+"=un'abitudine degli eventi",
+"quindi"
+]
+],
+"met-nietzsche-ritorno": [
+[
+"Nietzsche",
+"immaginare",
+"=di rivivere la stessa vita",
+null
+],
+[
+"chi ama la vita",
+"volere",
+"ritorno",
+"quindi"
+]
+],
+"met-hume": [
+[
+"occhi",
+"vedere",
+"=una palla che segue l'altra",
+null
+],
+[
+"nessuno",
+"vedere",
+"causa",
+"ma"
+],
+[
+"abitudine",
+"fare",
+"causa",
+"quindi"
+]
+],
+"met-hume-torchio": [
+[
+"Hume",
+"pubblicare",
+"il Trattato",
+null
+],
+[
+"nessuno",
+"leggere",
+"il Trattato",
+"ma"
+],
+[
+"il Trattato",
+"diventare",
+"=un classico",
+"poi"
+]
+],
+"met-induzione": [
+[
+"sole",
+"sorgere",
+"=ogni giorno",
+null
+],
+[
+"niente",
+"garantire",
+"domani",
+"ma"
+],
+[
+"regola",
+"potere sbagliare",
+"=proprio quando conta",
+"quindi"
+]
+],
+"met-popper": [
+[
+"cigni bianchi",
+"-dimostrare",
+"regola",
+null
+],
+[
+"cigno nero",
+"smentire",
+"regola",
+"ma"
+],
+[
+"teoria",
+"dovere dire",
+"=cosa la smentirebbe",
+"quindi"
+]
+],
+"met-laplace": [
+[
+"intelligenza",
+"conoscere",
+"=tutte le forze",
+null
+],
+[
+"intelligenza",
+"vedere",
+"futuro",
+"quindi"
+]
+],
+"met-buridano": [
+[
+"asino",
+"avere",
+"=due mucchi uguali",
+null
+],
+[
+"asino",
+"-sapere scegliere",
+null,
+"quindi"
+],
+[
+"asino",
+"morire",
+"=di fame",
+"quindi"
+]
+],
+"met-cartesio-sogni": [
+[
+"Descartes",
+"sognare",
+"=tre sogni",
+null
+],
+[
+"Descartes",
+"decidere",
+"=di rifare tutto il sapere",
+"quindi"
+]
+],
+"met-cogito": [
+[
+"io",
+"potere dubitare di",
+"=di tutto",
+null
+],
+[
+"io",
+"pensare",
+null,
+"ma"
+],
+[
+"qualcosa",
+"esistere",
+null,
+"quindi"
+]
+],
+"met-berkeley": [
+[
+"cose",
+"esistere",
+"=quando qualcuno le percepisce",
+null
+],
+[
+"materia",
+"-esistere",
+"=fuori dalla mente",
+"quindi"
+]
+],
+"met-johnson-sasso": [
+[
+"Johnson",
+"calciare",
+"sasso",
+null
+],
+[
+"sasso",
+"rimbalzare",
+null,
+"poi"
+],
+[
+"calcio",
+"-confutare",
+"Berkeley",
+"ma"
+]
+],
+"met-kant": [
+[
+"mente",
+"ordinare",
+"mondo",
+null
+],
+[
+"nessuno",
+"conoscere",
+"=la cosa in sé",
+"quindi"
+]
+],
+"met-leibniz-foglie": [
+[
+"gentiluomo",
+"cercare",
+"=due foglie uguali",
+null
+],
+[
+"gentiluomo",
+"-trovare",
+"foglie uguali",
+"ma"
+],
+[
+"due cose uguali",
+"essere",
+"=la stessa cosa",
+"quindi"
+]
+],
+"met-monadi": [
+[
+"monade",
+"-avere",
+"finestre",
+null
+],
+[
+"monade",
+"rispecchiare",
+"universo",
+"ma"
+]
+],
+"met-spinoza": [
+[
+"Dio",
+"essere",
+"natura",
+null
+],
+[
+"tutto",
+"essere",
+"=un modo della sostanza",
+"quindi"
+]
+],
+"met-hegel-jena": [
+[
+"Hegel",
+"finire",
+"libro",
+null
+],
+[
+"Napoleone",
+"entrare in",
+"città",
+"e"
+],
+[
+"Hegel",
+"vedere",
+"=lo spirito del mondo a cavallo",
+"quindi"
+]
+],
+"met-schopenhauer": [
+[
+"Schopenhauer",
+"fissare",
+"lezioni",
+null
+],
+[
+"studenti",
+"andare da",
+"Hegel",
+"ma"
+],
+[
+"aula",
+"restare",
+"=vuota",
+"quindi"
+]
+],
+"met-leibniz-niente": [
+[
+"niente",
+"essere",
+"=più semplice di qualcosa",
+null
+],
+[
+"qualcosa",
+"esistere",
+null,
+"ma"
+],
+[
+"nessuno",
+"sapere",
+"=perché",
+"e"
+]
+],
+"met-candide": [
+[
+"terremoto",
+"distruggere",
+"Lisbona",
+null
+],
+[
+"Voltaire",
+"deridere",
+"ottimismo",
+"quindi"
+]
+],
+"met-anselmo": [
+[
+"Anselmo",
+"pensare",
+"=ciò di cui non si può pensare niente di più grande",
+null
+],
+[
+"pensiero",
+"dimostrare",
+"Dio",
+"quindi"
+],
+[
+"Gaunilone",
+"-credere a",
+"prova",
+"ma"
+]
+],
+"met-godel-prova": [
+[
+"Gödel",
+"scrivere",
+"prova",
+null
+],
+[
+"computer",
+"controllare",
+"prova",
+"poi"
+],
+[
+"problema",
+"stare in",
+"assiomi",
+"ma"
+]
+],
+"met-russell-paradosso": [
+[
+"Russell",
+"scrivere a",
+"Frege",
+null
+],
+[
+"le fondamenta",
+"crollare",
+null,
+"quindi"
+]
+],
+"met-godel": [
+[
+"sistema",
+"-potere dimostrare",
+"=tutte le cose vere",
+null
+]
+],
+"met-wittgenstein": [
+[
+"linguaggio",
+"avere",
+"=un limite",
+null
+],
+[
+"chi non può parlare",
+"dovere tacere",
+null,
+"quindi"
+]
+],
+"met-wittgenstein-maestro": [
+[
+"Wittgenstein",
+"lasciare",
+"filosofia",
+null
+],
+[
+"Wittgenstein",
+"insegnare a",
+"bambini",
+"poi"
+],
+[
+"Wittgenstein",
+"tornare a",
+"Cambridge",
+"poi"
+]
+],
+"met-carnap": [
+[
+"Carnap",
+"attaccare",
+"metafisica",
+null
+],
+[
+"metafisica",
+"-avere",
+"=senso",
+"perché"
+],
+[
+"metafisica",
+"somigliare a",
+"musica",
+"ma"
+]
+],
+"met-quine": [
+[
+"tutto",
+"esistere",
+null,
+null
+],
+[
+"ognuno",
+"dovere decidere",
+"=caso per caso",
+"ma"
+]
+],
+"met-lewis": [
+[
+"mondi possibili",
+"esistere",
+"=davvero",
+null
+],
+[
+"nostro mondo",
+"essere",
+"=uno tra tanti",
+"quindi"
+]
+],
+"met-nagarjuna": [
+[
+"niente",
+"esistere",
+"=per sé",
+null
+],
+[
+"ogni cosa",
+"dipendere",
+"=da altre cose",
+"ma"
+]
+],
+"met-avicenna": [
+[
+"uomo",
+"galleggiare",
+"=nel vuoto",
+null
+],
+[
+"uomo",
+"-sentire",
+"corpo",
+"e"
+],
+[
+"uomo",
+"sapere",
+"=di esistere",
+"ma"
+]
+],
+"met-ockham": [
+[
+"spiegazione semplice",
+"valere",
+"=di più",
+null
+],
+[
+"nessuno",
+"dovere moltiplicare",
+"cose",
+"quindi"
+]
+]
+}

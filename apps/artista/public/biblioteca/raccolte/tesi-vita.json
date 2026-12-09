@@ -1,0 +1,562 @@
+{
+"viv-schrodinger": [
+[
+"vita",
+"mantenere",
+"ordine",
+null
+],
+[
+"mondo",
+"andare verso",
+"disordine",
+"ma"
+],
+[
+"eredità",
+"stare in",
+"=una molecola con un codice",
+"quindi"
+]
+],
+"viv-autopoiesi": [
+[
+"cellula",
+"produrre",
+"=le sue parti",
+null
+],
+[
+"cellula",
+"fare",
+"=il suo confine",
+"e"
+],
+[
+"vita",
+"farsi",
+"=da sé",
+"quindi"
+]
+],
+"viv-pasteur": [
+[
+"Pasteur",
+"bollire",
+"brodo",
+null
+],
+[
+"collo della fiasca",
+"fermare",
+"polvere",
+"poi"
+],
+[
+"brodo",
+"restare",
+"=limpido",
+"quindi"
+],
+[
+"niente",
+"nascere",
+"=da niente",
+"quindi"
+]
+],
+"viv-miller": [
+[
+"studente",
+"mescolare",
+"gas",
+null
+],
+[
+"scintille",
+"attraversare",
+"gas",
+"poi"
+],
+[
+"acqua",
+"riempirsi di",
+"amminoacidi",
+"poi"
+]
+],
+"viv-rna": [
+[
+"l'RNA",
+"conservare",
+"istruzioni",
+null
+],
+[
+"l'RNA",
+"eseguire",
+"istruzioni",
+"e"
+]
+],
+"viv-darwin": [
+[
+"Darwin",
+"aspettare",
+"=vent'anni",
+null
+],
+[
+"Wallace",
+"scrivere",
+"=la stessa idea",
+"ma"
+],
+[
+"società",
+"-accorgersi di",
+"=niente",
+"poi"
+]
+],
+"viv-selezione": [
+[
+"individui",
+"variare",
+null,
+null
+],
+[
+"chi lascia più figli",
+"trasmettere",
+"caratteri",
+"quindi"
+],
+[
+"forme",
+"cambiare",
+"=senza progetto",
+"quindi"
+]
+],
+"viv-mendel": [
+[
+"Mendel",
+"contare",
+"piselli",
+null
+],
+[
+"Mendel",
+"trovare",
+"leggi",
+"poi"
+],
+[
+"nessuno",
+"leggere",
+"Mendel",
+"ma"
+],
+[
+"botanici",
+"riscoprire",
+"Mendel",
+"poi"
+]
+],
+"viv-margulis": [
+[
+"Margulis",
+"proporre",
+"convivenza",
+null
+],
+[
+"riviste",
+"rifiutare",
+"articolo",
+"ma"
+],
+[
+"il DNA",
+"confermare",
+"idea",
+"poi"
+]
+],
+"viv-franklin": [
+[
+"Franklin",
+"fotografare",
+"il DNA",
+null
+],
+[
+"collega",
+"mostrare",
+"foto a Watson",
+"poi"
+],
+[
+"premio",
+"escludere",
+"Franklin",
+"poi"
+]
+],
+"viv-dna": [
+[
+"filo",
+"fare da",
+"=stampo",
+null
+],
+[
+"informazione",
+"copiarsi",
+null,
+"quindi"
+]
+],
+"viv-hela": [
+[
+"medici",
+"prelevare",
+"cellule",
+null
+],
+[
+"nessuno",
+"chiedere",
+"permesso",
+"ma"
+],
+[
+"aziende",
+"vendere",
+"cellule",
+"poi"
+]
+],
+"viv-physarum": [
+[
+"muffa",
+"-avere",
+"cervello",
+null
+],
+[
+"muffa",
+"disegnare",
+"=una rete come quella dei treni",
+"ma"
+]
+],
+"viv-polpo": [
+[
+"tentacoli",
+"decidere",
+"=da soli",
+null
+],
+[
+"intelligenza",
+"essere",
+"=distribuita",
+"quindi"
+]
+],
+"viv-betty": [
+[
+"cornacchia",
+"piegare",
+"filo",
+null
+],
+[
+"nessuno",
+"insegnare",
+"gancio",
+"ma"
+]
+],
+"viv-kohler": [
+[
+"Sultano",
+"provare",
+null,
+null
+],
+[
+"Sultano",
+"rinunciare",
+null,
+"poi"
+],
+[
+"Sultano",
+"unire",
+"canne",
+"poi"
+]
+],
+"viv-api": [
+[
+"ape",
+"danzare",
+null,
+null
+],
+[
+"danza",
+"indicare",
+"fiori",
+"quindi"
+]
+],
+"viv-hans": [
+[
+"cavallo",
+"sembrare",
+"=intelligente",
+null
+],
+[
+"cavallo",
+"leggere",
+"=i volti",
+"ma"
+],
+[
+"il padrone",
+"dare",
+"segnali",
+"quindi"
+]
+],
+"viv-turing-test": [
+[
+"nessuno",
+"potere sapere",
+"=se una macchina pensa",
+null
+],
+[
+"macchina",
+"potere imitare",
+"persona",
+"ma"
+]
+],
+"viv-turing": [
+[
+"Turing",
+"decifrare",
+"codici",
+null
+],
+[
+"tribunale",
+"condannare",
+"Turing",
+"ma"
+],
+[
+"regina",
+"graziare",
+"Turing",
+"poi"
+]
+],
+"viv-eliza": [
+[
+"programma",
+"rigirare",
+"frasi",
+null
+],
+[
+"programma",
+"-capire",
+"=niente",
+"ma"
+],
+[
+"segretaria",
+"fidarsi di",
+"programma",
+"ma"
+]
+],
+"viv-dartmouth": [
+[
+"ricercatori",
+"promettere",
+"=macchine che parlano",
+null
+],
+[
+"promessa",
+"richiedere",
+"=settant'anni",
+"ma"
+]
+],
+"viv-percettrone": [
+[
+"Rosenblatt",
+"costruire",
+"rete",
+null
+],
+[
+"giornali",
+"esagerare",
+null,
+"poi"
+],
+[
+"fondi",
+"sparire",
+null,
+"poi"
+]
+],
+"viv-deep-blue": [
+[
+"computer",
+"battere",
+"Kasparov",
+null
+],
+[
+"Kasparov",
+"sospettare",
+"trucco",
+"ma"
+],
+[
+"IBM",
+"smontare",
+"macchina",
+"poi"
+]
+],
+"viv-alphago": [
+[
+"programma",
+"giocare",
+"=una mossa strana",
+null
+],
+[
+"mossa",
+"vincere",
+"partita",
+"ma"
+],
+[
+"Lee",
+"ritirarsi",
+null,
+"poi"
+]
+],
+"viv-chatgpt": [
+[
+"=milioni di persone*",
+"usare",
+"programma",
+null
+],
+[
+"scuole",
+"cambiare",
+"regole",
+"quindi"
+],
+[
+"azienda",
+"decidere",
+"=cosa dice il programma",
+"ma"
+]
+],
+"viv-hinton": [
+[
+"Hinton",
+"costruire",
+"reti",
+null
+],
+[
+"Hinton",
+"avvertire di",
+"rischi",
+"poi"
+]
+],
+"viv-langton": [
+[
+"Langton",
+"studiare",
+"=la vita possibile",
+null
+],
+[
+"vita",
+"potere nascere in",
+"computer",
+"quindi"
+]
+],
+"viv-xenobot": [
+[
+"biologi",
+"costruire",
+"organismi",
+null
+],
+[
+"organismi",
+"-essere",
+"=né animali né macchine",
+"ma"
+]
+],
+"viv-biosfera2": [
+[
+"persone",
+"chiudersi in",
+"serra",
+null
+],
+[
+"ossigeno",
+"calare",
+null,
+"poi"
+],
+[
+"mondo piccolo",
+"-funzionare",
+null,
+"quindi"
+]
+],
+"viv-tardigradi": [
+[
+"sonda",
+"schiantarsi su",
+"la Luna",
+null
+],
+[
+"tardigradi",
+"restare",
+"=sospesi",
+"poi"
+]
+]
+}

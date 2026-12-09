@@ -14,7 +14,9 @@ import { conversa, dopo, type Conversazione, type Spunto } from './conversa'
 import { nasce, rifletti as ripensa, guarda, type Mente } from './mente'
 import { commedia, leggi, type Commedia } from './commedia'
 import { registra, type Fatti } from './fatti'
-import { consulta as consultaBiblioteca, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
+import { art } from '../voice/lingua'
+import { ragionaLettura } from './ragiona'
+import { consulta as consultaBiblioteca, tesiDi, casiLegati, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
 import { nuovaIntelligenza, nasceIdea, ascolta, giornoIntelligenza, trattiDi, type Intelligenza } from './intelligenza'
 import { STOP } from '../reader/tokenize'
 import { nomeDelFiglio, soprannomi, rinomina, type Nomi } from './nomi'
@@ -700,7 +702,9 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         registra(F, { g: V.giorno, v: 'discussione', chi: cv.chi[0], con: cv.chi.slice(1), parole: [cv.tema], a: {}, esito: cv.esito })
         for (const id of cv.chi) nasceIdea(I, id, r, V.giorno, { notizia: notizie.length && r() < 0.3 ? notizie[Math.floor(r() * notizie.length)] : undefined, tema: cv.tema, esito: cv.esito, fatto: F.l.filter(f => f.chi === id && f.v === 'opera').at(-1) })
         for (const t of ascolta(I, cv.chi, id => V.ab[id]?.corpo, nomeDi, r, V.giorno, L.q)) if (r() < 0.5) verbale.push({ fase: faseDi(L), chi: cv.chi[0], tipo: 'voce', testo: t })
-        const Bb = V.biblioteca, bib = Bb ? { chiEra: (n: string) => chiEra(Bb, n), segnala: (vid: string, n: string, chi: string) => { segnala(Bb, { voce: vid, campo: 'chi', q: n }, chi, V.giorno) } } : undefined
+        const Bb = V.biblioteca, bib = Bb ? { chiEra: (n: string) => chiEra(Bb, n), segnala: (vid: string, n: string, chi: string) => { segnala(Bb, { voce: vid, campo: 'chi', q: n }, chi, V.giorno) },
+          // ragionare su una voce letta: le tesi della voce e di quelle che ognuno ha letto, i fatti suoi recenti, il carattere
+          ragiona: (A: string, B2: string, C2: string | undefined, vid: string, rr: () => number) => ragionaLettura({ A, B: B2, C: C2, voce: vid, r: rr, tesiDi: id => tesiDi(Bb, id), conosce: id => Bb.letti[id] ?? [], fattiDi: id => F.l.filter(x => x.chi === id && V.giorno - x.g <= 5 && x.v === 'opera').slice(-3), tr: id => trattiDi(I, id, V.ab[id]?.corpo), esempiDi: id => casiLegati(Bb, id) }) } : undefined
         if (r() < 0.5) { const fr = commedia(K, { gente: cv.chi, ab: id => V.ab[id], tr: id => trattiDi(I, id, V.ab[id]?.corpo), nome: nomeDi, luogo: L.nome, g: V.giorno, r, F, bib })
           if (fr) { verbale.push({ fase: faseDi(L), chi: fr.chi[0], a: fr.chi[1], tipo: 'commedia', testo: leggi(fr, nomeDi) }); if (fr.nome) { const c = K.culti.find(x => x.nome === fr.nome)!; V.cronaca.push({ g: V.giorno, testo: `${nomeDi(c.fondatore)} e ${c.seguaci.filter(x => x !== c.fondatore).map(nomeDi).join(', ')} fondano ${c.nome}: «${c.dogma}» (${L.nome}).` })
             // la città si scrive in biblioteca: il culto diventa un concetto delle Cronache di Copibolo, con la sua regola come definizione
@@ -754,7 +758,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     for (const t of G.cronaca) V.cronaca.push({ g: V.giorno, testo: t })
     // le imprese finite diventano casi delle Cronache di Copibolo (il mito nasce lo stesso giorno)
     if (fondoPronto()) for (const M of V.pensa.miti.filter(m => m.g === V.giorno && m.volte === 0)) { const [gr, mezzo] = M.testo.split(': ')
-      scriviCronaca(V.biblioteca ??= nuovaBiblioteca(), { t: 'caso', nome: `L'impresa di ${gr}`, quando: `giorno ${V.giorno}`, dove: 'Copibolo', chi: M.chi.map(nomeDi), fatto: `${gr.charAt(0).toUpperCase() + gr.slice(1)} fa questo: ${mezzo}.`, poi: G.cronaca.find(t => t.includes(mezzo))?.split(`${mezzo}. `)[1], parole: mezzo.toLowerCase().match(/[a-zàèéìòù]{5,}/g)?.slice(0, 4) ?? [] }) }
+      scriviCronaca(V.biblioteca ??= nuovaBiblioteca(), { t: 'caso', nome: `L'impresa ${art(gr, 'di')}`, quando: `giorno ${V.giorno}`, dove: 'Copibolo', chi: M.chi.map(nomeDi), fatto: `${gr.charAt(0).toUpperCase() + gr.slice(1)} fa questo: ${mezzo}.`, poi: G.cronaca.find(t => t.includes(mezzo))?.split(`${mezzo}. `)[1], parole: mezzo.toLowerCase().match(/[a-zàèéìòù]{5,}/g)?.slice(0, 4) ?? [] }) }
     for (const t of G.voci) parla(C.abitanti[Math.floor(r() * C.abitanti.length)].id, t) }
   return detti
   } finally { C.abitanti = veri }

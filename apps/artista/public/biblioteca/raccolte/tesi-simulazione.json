@@ -1,0 +1,518 @@
+{
+"sim-cartesio-demone": [
+[
+"genio",
+"ingannare",
+"sensi",
+null
+],
+[
+"mondo",
+"potere essere",
+"=un inganno",
+"quindi"
+],
+[
+"pensiero",
+"restare",
+"=certo",
+"ma"
+]
+],
+"sim-vasca": [
+[
+"computer",
+"nutrire",
+"cervello",
+null
+],
+[
+"cervello",
+"-potere accorgersene",
+null,
+"quindi"
+],
+[
+"parole",
+"cambiare",
+"senso",
+"ma"
+]
+],
+"sim-nozick": [
+[
+"macchina",
+"dare",
+"piacere",
+null
+],
+[
+"persone",
+"-collegarsi",
+null,
+"ma"
+],
+[
+"persone",
+"volere fare",
+"=le cose davvero",
+"perché"
+]
+],
+"sim-bostrom": [
+[
+"civiltà",
+"potere simulare",
+"menti",
+null
+],
+[
+"menti simulate",
+"essere",
+"=più delle vere",
+"quindi"
+],
+[
+"noi",
+"vivere in",
+"=una simulazione",
+"quindi"
+]
+],
+"sim-musk": [
+[
+"imprenditore",
+"trasformare",
+"=un'idea in un titolo",
+null
+]
+],
+"sim-beane": [
+[
+"fisici",
+"cercare",
+"griglia",
+null
+],
+[
+"raggi cosmici",
+"potere mostrare",
+"griglia",
+"perché"
+],
+[
+"ipotesi",
+"diventare",
+"=smentibile",
+"quindi"
+]
+],
+"sim-borges-mappa": [
+[
+"cartografi",
+"fare",
+"=una mappa grande quanto l'impero",
+null
+],
+[
+"mappa",
+"diventare",
+"=inutile",
+"quindi"
+],
+[
+"mappa",
+"finire in",
+"rovine",
+"poi"
+]
+],
+"sim-korzybski": [
+[
+"mappa",
+"-essere",
+"=il territorio",
+null
+],
+[
+"mappa",
+"lasciare fuori",
+"=quasi tutto",
+"perché"
+]
+],
+"sim-baudrillard": [
+[
+"copia",
+"-copiare",
+"=niente",
+null
+],
+[
+"mappa",
+"precedere",
+"territorio",
+"quindi"
+]
+],
+"sim-kriegsspiel": [
+[
+"tenente",
+"inventare",
+"gioco della guerra",
+null
+],
+[
+"esercito",
+"adottare",
+"gioco",
+"poi"
+]
+],
+"sim-montecarlo": [
+[
+"Ulam",
+"giocare a",
+"solitario",
+null
+],
+[
+"Ulam",
+"contare",
+"partite",
+"poi"
+],
+[
+"caso",
+"risolvere",
+"calcolo",
+"quindi"
+]
+],
+"sim-meteo": [
+[
+"computer",
+"prevedere",
+"tempo",
+null
+],
+[
+"previsione",
+"arrivare",
+"=insieme al tempo",
+"ma"
+]
+],
+"sim-lorenz": [
+[
+"Lorenz",
+"arrotondare",
+"numero",
+null
+],
+[
+"simulazione",
+"cambiare",
+"=del tutto",
+"poi"
+],
+[
+"piccola differenza",
+"diventare",
+"=enorme",
+"quindi"
+]
+],
+"sim-limiti": [
+[
+"modello",
+"simulare",
+"la Terra",
+null
+],
+[
+"crescita",
+"fermarsi",
+null,
+"poi"
+],
+[
+"governi",
+"attaccare",
+"libro",
+"ma"
+]
+],
+"sim-schelling": [
+[
+"moneta",
+"spostarsi",
+null,
+null
+],
+[
+"nessuno",
+"volere",
+"=quartieri separati",
+"ma"
+],
+[
+"quartieri",
+"separarsi",
+null,
+"ma"
+]
+],
+"sim-conway": [
+[
+"Conway",
+"scrivere",
+"=quattro regole",
+null
+],
+[
+"regole",
+"fare nascere",
+"alianti",
+"quindi"
+],
+[
+"mondo",
+"potere calcolare",
+"=qualunque cosa",
+"poi"
+]
+],
+"sim-von-neumann": [
+[
+"macchina",
+"contenere",
+"=una descrizione di sé",
+null
+],
+[
+"macchina",
+"costruire",
+"=una copia di sé",
+"quindi"
+]
+],
+"sim-zuse": [
+[
+"universo",
+"potere essere",
+"=un calcolo",
+null
+],
+[
+"spazio",
+"fare",
+"conti",
+"quindi"
+]
+],
+"sim-boids": [
+[
+"uccelli",
+"seguire",
+"=tre regole",
+null
+],
+[
+"stormo",
+"muoversi",
+"=come uno vero",
+"quindi"
+],
+[
+"nessuno",
+"disegnare",
+"stormo",
+"ma"
+]
+],
+"sim-tierra": [
+[
+"programmi",
+"copiarsi",
+null,
+null
+],
+[
+"parassiti",
+"nascere",
+null,
+"poi"
+],
+[
+"evoluzione",
+"succedere",
+"=anche lì",
+"quindi"
+]
+],
+"sim-simcity": [
+[
+"giocatori",
+"governare",
+"città",
+null
+],
+[
+"gioco",
+"nascondere",
+"scelte",
+"ma"
+]
+],
+"sim-corrupted-blood": [
+[
+"errore",
+"liberare",
+"contagio",
+null
+],
+[
+"contagio",
+"uscire da",
+"caverna",
+"quindi"
+],
+[
+"curiosi",
+"diffondere",
+"contagio",
+"poi"
+]
+],
+"sim-second-life": [
+[
+"la Svezia",
+"aprire",
+"ambasciata",
+null
+],
+[
+"mondo",
+"svuotarsi",
+null,
+"poi"
+]
+],
+"sim-simulacron": [
+[
+"azienda",
+"simulare",
+"città",
+null
+],
+[
+"abitanti",
+"-sapere",
+"=di essere simulati",
+"ma"
+],
+[
+"azienda",
+"fare",
+"sondaggi",
+"perché"
+]
+],
+"sim-matrix": [
+[
+"macchine",
+"usare",
+"corpi",
+null
+],
+[
+"protagonista",
+"svegliarsi",
+null,
+"ma"
+]
+],
+"sim-truman": [
+[
+"telecamere",
+"riprendere",
+"Truman",
+null
+],
+[
+"Truman",
+"-sapere",
+"=niente",
+"ma"
+]
+],
+"sim-babele": [
+[
+"biblioteca",
+"contenere",
+"=tutti i libri",
+null
+],
+[
+"=quasi tutti i libri*",
+"-avere",
+"=senso",
+"ma"
+],
+[
+"bibliotecari",
+"cercare",
+"=il libro che spiega tutti",
+"quindi"
+]
+],
+"sim-lem": [
+[
+"macchina",
+"dare",
+"=un mondo intero",
+null
+],
+[
+"cervello",
+"-distinguere",
+"=il vero dal falso",
+"quindi"
+]
+],
+"sim-feynman-simulare": [
+[
+"natura",
+"-essere",
+"=classica",
+null
+],
+[
+"chi simula",
+"dovere usare",
+"=una macchina quantistica",
+"quindi"
+]
+],
+"sim-human-brain": [
+[
+"neuroscienziato",
+"promettere",
+"=un cervello simulato",
+null
+],
+[
+"l'Europa",
+"pagare",
+"progetto",
+"poi"
+],
+[
+"scienziati",
+"firmare",
+"lettera",
+"ma"
+]
+]
+}

@@ -39,14 +39,48 @@ export function racconta(f: Fatto, nome: (id: string) => string): string {
   if (f.v === 'lettura') return lettura(f)
   return `Ho letto: «${f.testo ?? f.parole.join(' ')}»${f.a.fonte ? ` (${f.a.fonte})` : ''}.`
 }
-// la lettura: una storia (dove, quando, cosa), un concetto (cos'è), una frase. Solo quello che c'è scritto nella voce
+// la lettura: nessun modo fisso di raccontarla. Si può cominciare dal fatto nudo, dalla fine, dalla persona, dal dettaglio che
+// tocca quello che uno ha in testa, o dalla domanda del capitolo; si può dire tutto o un pezzo. Le parole sono quelle della voce
 const fine = (t: string) => /[.!?…»]$/.test(t) ? t : `${t}.`
-function lettura(f: Fatto): string {
-  const a = f.a, quando = [a.dove?.split(',')[0], a.quando].filter(Boolean).join(', ')
-  if (a.tipo === 'caso') return `Ho letto una storia. ${quando ? fine(quando.charAt(0).toUpperCase() + quando.slice(1)) + ' ' : ''}${fine(f.testo ?? '')}`
-  if (a.tipo === 'citazione') return `Ho letto una frase: «${a.nome}»${a.chi ? `, ${a.chi.split('|')[0]}` : ''}.`
-  return `Ho letto cos'è «${a.nome}»: ${fine((f.testo ?? '').charAt(0).toLowerCase() + (f.testo ?? '').slice(1))}`
+const Su = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+const giu = (t: string) => /^[A-ZÀÈÉÌÒÙ][a-zàèéìòù]/.test(t) && !/^[A-Z][a-z]+ [A-Z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t
+export type Taglio = 'nudo' | 'pieno' | 'fine' | 'persona' | 'dettaglio' | 'domanda'
+/** i tagli che una lettura permette (dipende da cosa c'è scritto nella voce) */
+export function tagliLettura(f: Fatto): Taglio[] {
+  const a = f.a, t: Taglio[] = ['nudo', 'dettaglio']
+  if (a.tipo !== 'citazione') t.push('pieno')
+  if (a.poi) t.push('fine')
+  if (a.chi && a.tipo === 'concetto' && a.def) t.push('persona')
+  if (a.domanda) t.push('domanda')
+  return t
 }
+/** i pezzi di una voce: frasi e membri di frase, per dire solo quello che colpisce */
+function pezzi(f: Fatto): string[] {
+  const tutto = [f.a.fatto ?? f.testo ?? '', f.a.poi ?? '', f.a.spiega ?? ''].join(' ')
+  return tutto.split(/(?<=[.!?])\s+|:\s+|;\s+/).map(x => x.trim().replace(/[,;:]$/, '')).filter(x => x.length > 25 && x.length < 200)
+}
+export function raccontaLettura(f: Fatto, t: Taglio, parole: string[] = []): string {
+  const a = f.a, chi = a.chi?.split('|') ?? [], dove = a.dove?.split(',')[0], testo = f.testo ?? ''
+  if (a.tipo === 'citazione' && t !== 'domanda') return `«${a.nome}»${chi[0] && t !== 'nudo' ? ` (${chi[0]}${a.quando ? `, ${a.quando}` : ''})` : ''}.`
+  switch (t) {
+    case 'domanda': return a.domanda ?? fine(Su(testo))
+    case 'fine': { const p = fine(Su(a.poi ?? testo)), nominato = chi[0] && p.includes(chi[0].split(' ').at(-1)!), coda = [nominato ? '' : chi[0], dove && !p.includes(dove) ? dove : ''].filter(Boolean)
+      return coda.length ? `${p} ${Su(coda.join(', '))}.` : p }
+    case 'persona': return fine(`Per ${chi.length > 1 ? `${chi[0]} e ${chi[1]}` : chi[0]} ${giu(a.def ?? testo)}`)
+    case 'pieno': return a.tipo === 'caso'
+      ? `${[dove, a.quando].filter(Boolean).map((x, i) => i ? x : Su(x!)).join(', ')}${dove || a.quando ? '. ' : ''}${fine(Su(a.fatto ?? testo).split(/(?<=[.!?])\s+/).slice(0, 2).join(' '))}`
+      : `«${Su(a.nome)}»${chi[0] ? `, ${chi[0]}` : ''}${a.opera ? `, «${a.opera}»` : ''}${a.quando ? `, ${a.quando}` : ''}: ${fine(giu(a.def ?? testo))}`
+    case 'dettaglio': {
+      const ps = pezzi(f), rad = parole.map(w => w.toLowerCase().slice(0, Math.max(4, w.length - 2)))
+      const tocca = ps.find(x => rad.some(w => x.toLowerCase().includes(w))) ?? ps.slice().sort((x, y) => x.length - y.length)[0]
+      return fine(Su(tocca ?? testo))
+    }
+    default: return a.tipo === 'concetto' ? fine(Su(a.def ?? testo)) : fine(Su(testo))
+  }
+}
+/** quello che un taglio ha già detto: le domande su questo non hanno più senso */
+export const dettoDa = (t: Taglio): string[] => t === 'pieno' ? ['Dove?', 'Quando?', 'Di chi è l\'idea?', 'Chi l\'ha detta?'] : t === 'fine' ? ['E poi?'] : t === 'persona' ? ['Di chi è l\'idea?'] : []
+function lettura(f: Fatto): string { return raccontaLettura(f, 'pieno') }
 /** lo stesso fatto detto in breve, da chi risponde (non si ripete «ho fatto una tavola» due volte di fila) */
 export function breve(f: Fatto, nome: (id: string) => string): string {
   if (f.v === 'lettura') return `Io ho letto ${f.a.tipo === 'concetto' ? `di «${f.a.nome}»` : `«${f.a.nome}»`}${f.a.quando && f.a.tipo === 'caso' ? `, ${f.a.quando}` : ''}.`
