@@ -83,7 +83,8 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   const st = o.bib?.studio && r() < 0.3 ? o.bib.studio(A, B, r) : null
   if (st?.length) { for (const x of st) righe.push(x); mossa = 'studio' }
   // la mossa d'apertura: un fatto suo, una regola in cui crede, una notizia letta; il mazzo abbassa quelle usate da poco
-  const pesi: Record<string, number> = { racconto: mieA.filter(f => f.v !== 'notizia' && f.v !== 'lettura').length ? 2 : 0, lettura: mieA.some(f => f.v === 'lettura') ? 1.5 + (RA === 'pedante' || RA === 'serio' ? 0.8 : 0) : 0, regola: regA.length ? 1 + (RA === 'profeta' ? 1.5 : 0) + (RA === 'pedante' ? 1 : 0) : 0, notizia: mieA.some(f => f.v === 'notizia') ? 1 : 0 }
+  // si racconta volentieri un'opera o un gesto; una discussione raccontata è più povera, pesa meno
+  const pesi: Record<string, number> = { racconto: mieA.some(f => f.v === 'opera' || f.v === 'gesto') ? 2 : mieA.some(f => f.v === 'discussione') ? 0.4 : 0, lettura: mieA.some(f => f.v === 'lettura') ? 1.5 + (RA === 'pedante' || RA === 'serio' ? 0.8 : 0) : 0, regola: regA.length ? 1 + (RA === 'profeta' ? 1.5 : 0) + (RA === 'pedante' ? 1 : 0) : 0, notizia: mieA.some(f => f.v === 'notizia') ? 1 : 0 }
   for (const k of Object.keys(pesi)) pesi[k] /= 1 + K.usate.slice(-6).filter(u => u === k).length
   const tot = Object.values(pesi).reduce((a, b) => a + b, 0); if (!tot && !mossa) return null
   let t = r() * tot; if (!mossa) for (const [k, w] of Object.entries(pesi)) if ((t -= w) <= 0) { mossa = k; break }
@@ -144,7 +145,7 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
     else if (risp === 'accosta' && affine && affine.v === 'lettura') { const ta = tagliLettura(affine).filter(t => t === 'nudo' || t === 'dettaglio' || t === 'fine'); dice(B, raccontaLettura(affine, ta[Math.floor(r() * ta.length)], Object.keys(o.ab(B)?.argomenti ?? {}))); toccati.push(affine.id) }
     else if (risp === 'accosta' && affine) { dice(B, affine.esito && f.esito && affine.esito !== f.esito ? breve(affine, nome) : `Anch'io. ${breve(affine, nome).replace(/^Io su/, 'Su')}`); toccati.push(affine.id) }
     else if (risp === 'regola') { const R = regB[0]; dice(B, diceRegola(R, RB === 'pedante')); toccati.push(...R.casi.slice(-3)); if ((tA?.credulo ?? 0) > 0.45 || R.n >= 4) nome2 = fonda(K, o, R, B, [B, A], g, r) }
-    else { const x = mieB[Math.floor(r() * mieB.length)]; dice(B, x.v === 'lettura' ? raccontaLettura(x, r() < 0.5 ? 'dettaglio' : 'nudo', Object.keys(o.ab(B)?.argomenti ?? {})) : breve(x, nome)); toccati.push(x.id) }
+    else { const altri = mieB.filter(y => !(y.v === 'discussione' && f.v === 'discussione')), x = altri[Math.floor(r() * altri.length)]; if (!x) return null; dice(B, x.v === 'lettura' ? raccontaLettura(x, r() < 0.5 ? 'dettaglio' : 'nudo', Object.keys(o.ab(B)?.argomenti ?? {})) : breve(x, nome)); toccati.push(x.id) }
     mossa += ':' + risp
     }
   }

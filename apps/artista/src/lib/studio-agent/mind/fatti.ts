@@ -4,12 +4,18 @@
 // dicono parte da qui: un fatto raccontato, una domanda su un fatto con la sua risposta vera, due fatti accostati, una regola
 // tirata fuori dai fatti (giusta o sbagliata, dipende da quanti fatti uno si accontenta di vedere). Puro: niente DOM.
 
+import { art } from '../voice/lingua'
+
 export type Fatto = { id: number; g: number; v: 'opera' | 'discussione' | 'gesto' | 'notizia' | 'lettura'; chi: string; con?: string[]; parole: string[]; a: Record<string, string>; esito?: string; voti?: string[]; visti?: number; testo?: string }
 export type Fatti = { n: number; l: Fatto[] }
 
 export function registra(F: Fatti, f: Omit<Fatto, 'id'>): Fatto {
   const x = { ...f, id: ++F.n } as Fatto
-  F.l.push(x); if (F.l.length > 600) F.l.splice(0, F.l.length - 600)
+  // un tetto per tipo: le discussioni (tante ogni giorno) non devono scacciare le opere (poche) né le letture
+  F.l.push(x)
+  const TETTO: Record<Fatto['v'], number> = { opera: 260, discussione: 120, gesto: 60, notizia: 60, lettura: 160 }
+  const quanti = F.l.filter(y => y.v === x.v).length
+  if (quanti > TETTO[x.v]) F.l.splice(F.l.findIndex(y => y.v === x.v), 1)
   return x
 }
 
@@ -34,7 +40,7 @@ export const quante = (n: number) => NUM[n] ?? String(n)
 /** il fatto detto da chi l'ha fatto */
 export function racconta(f: Fatto, nome: (id: string) => string): string {
   if (f.v === 'opera') return `Ho fatto una tavola su «${elenco(f.parole.slice(0, 2))}», ${LUCE[f.a.luce] ?? ''}${f.a.materia ? `, materia ${f.a.materia}` : ''}. ${f.esito === 'esce' ? 'È uscita.' : f.esito === 'resta' ? 'È rimasta sul banco.' : ''}`.replace(/ ,/g, ',').trim()
-  if (f.v === 'discussione') return `Ho discusso di ${f.parole[0]} con ${elenco((f.con ?? []).map(nome))}. ${f.esito ? `${f.esito.charAt(0).toUpperCase()}${f.esito.slice(1)}.` : ''}`.trim()
+  if (f.v === 'discussione') return `Ho discusso ${art(f.parole[0], 'di')} con ${elenco((f.con ?? []).map(nome))}. ${f.esito ? `${f.esito.charAt(0).toUpperCase()}${f.esito.slice(1)}.` : ''}`.trim()
   if (f.v === 'gesto') return f.testo ?? `Ho lasciato «${f.parole[0]}» su un muro.`
   if (f.v === 'lettura') return lettura(f)
   return `Ho letto: «${f.testo ?? f.parole.join(' ')}»${f.a.fonte ? ` (${f.a.fonte})` : ''}.`
