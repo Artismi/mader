@@ -444,6 +444,7 @@ function caricaBiblioteca() {
       // le tesi (le relazioni su cui si ragiona) stanno accanto, una per raccolta; la grammatica vuole i generi dei nomi
       const tesi = Object.assign({}, ...await Promise.all(rs.map(async (R: { id: string }) => { try { const x = await fetch(`/biblioteca/raccolte/tesi-${R.id}.json`); return x.ok ? await x.json() : {} } catch { return {} } })))
       const { loadGeneri } = await import('./voice/lingua'); await loadGeneri()
+      const { loadConcepts } = await import('./reader/concepts'); await loadConcepts() // il lessico: per capire cos'è una cosa e cosa può fare
       caricaFondo(rs, tesi)
     } catch (e) { console.log('biblioteca non disponibile:', e instanceof Error ? e.message : e); fondoCaricato = null }
   })())

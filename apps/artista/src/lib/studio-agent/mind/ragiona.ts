@@ -6,6 +6,8 @@
 // gesto, organizzarsi) diventa un'analogia. Chi ascolta fa lo stesso con quello che sa lui: aggiunge, obietta, nega, chiede.
 // La forma della frase (parla.ts) viene da queste relazioni, non da modelli. Puro.
 import type { Fatto } from './fatti'
+import { capisce, torna } from './capire'
+import { tipoDi } from '../reader/concepts'
 import { dici, frase, participio, type Discorso, type Frase, type GN } from './parla'
 
 export type Legame = 'perché' | 'ma' | 'quindi' | 'poi' | 'anche se' | 'e' | 'oppure'
@@ -248,10 +250,24 @@ export function discuti(o: {
   let x = r() * tot, mossa = 'regola'; for (const [k, w] of scelte) if ((x -= w) <= 0) { mossa = k; break }
   let tesi: Frase | null = null, regola: Regola | undefined, credono = [A]
   if (mossa === 'conclusione') {
+    // prima di dirla, A la pesa con quello che ha capito: torna, non si sa, non torna
     const { a, b, c } = pick(r, concA); tesi = fraseDi(c, 'pres'); chiave(c.voce)
-    // le due premesse e la conclusione: in un fiato, o la conclusione e poi il perché
+    const gA = torna(capisce(TA), { ...c, dopo: b.s }, a.o)
+    const premesse = { k: 'e', fs: [{ ...F(a), tempo: 'pres' }, { ...F(b), tempo: 'pres' }] } as Discorso
+    if (gA.torna === false) { // non torna: le premesse e la domanda, non l'affermazione
+      righe.push({ chi: A, testo: dici(premesse, r) }); dice(A, { k: 'domanda', f: tesi, su: 'sì' })
+      const gB = torna(capisce(sa(B)), { ...c, dopo: b.s }, a.o)
+      if (gB.torna === false && gB.perche === 'doppio') righe.push({ chi: B, testo: `No. «${gB.parola}» vuol dire due cose, e lì ne vuol dire un'altra.` })
+      else if (gB.torna === false && gB.tipo) { // spiega con il tipo della cosa: «la parodia è una caricatura, e una caricatura non proibisce niente»
+        const ti: GN = { t: gB.tipo, det: 'ind' }, f2 = fraseDi(c, 'pres')
+        righe.push({ chi: B, testo: 'No: ' + dici({ k: 'e', fs: [{ sogg: fraseDi(c).sogg, v: 'essere', pred: ti }, { ...f2, sogg: ti, neg: !f2.neg }] }, r).replace(/^./, x => x.toLowerCase()) })
+      } else if (gB.torna === false) dice(B, { k: 'dice', f: { ...tesi, neg: true } })
+      else { dice(B, { k: 'dice', f: tesi, certezza: 0.2 }); credono.push(B) } // non lo capisce nemmeno lui: ci crede, e la regola storta resta
+      return { righe, regola: undefined }
+    }
+    // le due premesse e la conclusione: in un fiato, o la conclusione e poi il perché; se non si sa se torna, con un forse
     if (r() < 0.5) dice(A, { k: 'quindi', da: { ...F(a), tempo: 'pres' }, f: tesi })
-    else { dice(A, { k: 'dice', f: tesi, certezza: 0.35 }); righe.push({ chi: A, testo: `${dici({ k: 'e', fs: [{ ...F(a), tempo: 'pres' }, { ...F(b), tempo: 'pres' }] }, r)}` }) }
+    else { dice(A, { k: 'dice', f: tesi, certezza: gA.torna === null ? 0.2 : 0.5 }); righe.push({ chi: A, testo: dici(premesse, r) }) }
   } else {
     regola = mossa === 'previsione' ? regA.find(R => mieF.some(f => tipo(f) === R.ta)) : regA[Math.floor(r() * Math.min(2, regA.length))]
     if (!regola) return null

@@ -303,3 +303,16 @@ export function categorie(word: string): string[] {
   const ids = data.lex[word.toLowerCase()] ?? []
   return [...new Set(ids.map(i => data!.syn[i][2] as string))]
 }
+
+/** i tipi di una parola (nome): persona, gruppo, oggetto fatto, comunicazione, pensiero, evento… uno per significato */
+export function categorieNome(word: string): string[] {
+  if (!data) return []
+  return [...new Set(senses(word).filter(i => data!.syn[i][2] === 'n').map(i => data!.syn[i][1]))]
+}
+/** di cosa è un caso (il primo iperonimo del primo significato nominale): «la censura» → «condanna» */
+export function tipoDi(word: string): string | null {
+  if (!data) return null
+  const i = senses(word).find(k => data!.syn[k][2] === 'n'); if (i === undefined) return null
+  const h = rels(i, 'h')[0]; return h === undefined ? null : lemma(h).replace(/^\(.*\)$/, '') || null
+}
+
