@@ -32,6 +32,8 @@ const parolaDi = (o: OperaR) => (o.intention?.word ?? '').toLowerCase()
 const titolo = (o: OperaR) => (o.title && o.title.replace(/[—\-\s·]/g, '').length > 2 ? o.title.replace(/^\d+\/\d+ · /, '') : parolaDi(o) ? `una tavola su «${parolaDi(o)}»` : o.id.slice(0, 8))
 /** «a» davanti al nome di una raccolta: all'area, al muro, a «storia» */
 const a_ = (n: string) => n.startsWith("l'") ? `all'${n.slice(2)}` : n.startsWith('il ') ? `al ${n.slice(3)}` : `a ${n}`
+/** «di» davanti a un nome: dell'astronoma, del geometra, della filosofa, di Gino */
+const di_ = (n: string) => n.startsWith("l'") ? `dell'${n.slice(2)}` : n.startsWith('il ') ? `del ${n.slice(3)}` : n.startsWith('lo ') ? `dello ${n.slice(3)}` : n.startsWith('la ') ? `della ${n.slice(3)}` : `di ${n}`
 const pick = <T,>(r: () => number, xs: T[]) => xs[Math.floor(r() * xs.length)]
 const campione = <T,>(r: () => number, xs: T[], n: number) => { const out: T[] = []; for (let i = 0; i < n && xs.length; i++) out.push(xs[Math.floor(r() * xs.length)]); return out }
 
@@ -130,7 +132,7 @@ export function curaRaccolte(V: VitaR, opere: OperaR[], r: () => number, nomeDi:
       const n = atto === 'area' ? 12 + Math.floor(r() * 16) : 5 + Math.floor((M.gusto.densita ?? 0.4) * 10)
       const scelte = scegli(n, tema).filter(x => atto === 'moodboard' || parolaDi(x.o) === tema || r() < 0.2)
       if (scelte.length >= 3) {
-        const nomeR = atto === 'area' ? `l'area di «${tema}»` : tema ? (r() < 0.5 ? `«${tema}» secondo ${nome}` : `${tema}, ${['appunti', 'quello che resta', 'muro', 'tavolo', 'scorte', 'materiali', 'per dopo'][Math.floor(r() * 7)]}`) : `il muro di ${nome}`
+        const nomeR = atto === 'area' ? `l'area di «${tema}»` : tema ? (r() < 0.5 ? `«${tema}» secondo ${nome}` : `${tema}, ${['appunti', 'quello che resta', 'muro', 'tavolo', 'scorte', 'materiali', 'per dopo'][Math.floor(r() * 7)]}`) : `il muro ${di_(nome)}`
         const X: Raccolta = { id: `rc${V.giorno}-${id}-${Math.floor(r() * 1e4)}`, tipo: atto, nome: nomeR, autore: id, curatori: [id], tema, perche: atto === 'area' ? `«${tema}» torna in tante tavole e non aveva un posto` : tema ? `«${tema}» come lo vede chi l'ha aperta` : 'le tavole del suo gusto', g0: V.giorno, g: V.giorno, disposizione: disposizioneDi(g, M, r), tavole: scelte.map(x => ({ id: x.o.id, x: 0, y: 0, s: 0, rot: 0, da: id })), storia: [{ g: V.giorno, chi: id, fa: 'apre' }] }
         disponi(X, M, r); R.raccolte.push(X); for (const t of X.tavole) inRaccolta.add(t.id)
         out.push(`${nome} apre ${atto === 'area' ? 'un\'area tematica' : 'una moodboard'}, ${X.nome}: ${X.tavole.length} tavole ${X.disposizione === 'griglia' ? 'in griglia' : X.disposizione === 'fila' ? 'in fila' : X.disposizione === 'cerchio' ? 'in cerchio' : X.disposizione === 'nuvola' ? 'a nuvola' : 'sparse come vengono'}.`)
