@@ -51,9 +51,9 @@ import { M as Mpal, segna as segnaPal } from './mind/palestra'
 import { applicaEsercizio, autocritica, ensureScuola, esitoSferzata, esercizioScelto, evolviFirma, getScuola, redazione, registraStudio, rottura as rotturaScelta, sferzata } from './mind/scuola'
 import { scegliAutore, coautore, scegliRegista, alLavoro, liberta, gestiDi, type Metodo, type AlLavoro } from './mind/mani'
 import { manoGeni } from './mind/cervello'
-import { occhi, apriOcchio, loSceglie, ama, vistoDa, type Visto } from './eyes/occhioDi'
+import { occhi, apriOcchio, loSceglie, ama, vistoDa, piaceA, type Visto } from './eyes/occhioDi'
 import { immagina, opera, type Intenzione } from './mind/intenzione'
-import { messiDaParte, pRicerca, ricercaElemento, metti, daTrattare, puoComporre, componiElementi } from './mind/messi'
+import { messiDaParte, pRicerca, ricercaElemento, metti, daTrattare, puoComporre, componiElementi, visto } from './mind/messi'
 import { banco, scegliAttivita, effortDi, mediaEffort, descriviEffort, applicaEffort, analizza, credito, cerchiaDi, deposita, pezziDaStratificare, type Effort, type Attivita, type Votante } from './mind/laboratorio'
 import { paroleVive, type Commedia } from './mind/commedia'
 import { registra, type Fatti } from './mind/fatti'
@@ -692,13 +692,16 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
         const giudica = (x: Sheet) => {
           const f = measure(rasterize(flatten(x, 1))) as unknown as Record<string, number>
           const ks = Object.keys(gu).filter(k => typeof f[k] === 'number')
-          const piace = 1 - ks.reduce((a, k) => a + Math.abs(f[k] - gu[k]), 0) / Math.max(1, ks.length)
+          // lo guarda con il suo occhio (le immagini che ama), se ce l'ha; se no con le misure del gusto
+          const oS = occhioPer(st, saL.chi.id, opereOcchi), vv = oS?.amate.length ? visto(st, x, intention).v : null
+          const piace = vv ? piaceA(oS, vv) : 1 - ks.reduce((a, k) => a + Math.abs(f[k] - gu[k]), 0) / Math.max(1, ks.length)
+          const buona = vv ? loSceglie(oS, vv, 0.45 + 0.3 * gN.ostinazione).si : piace >= 0.62 + 0.2 * gN.ostinazione
           const dista = (a: Record<string, number>, b: Record<string, number>) => { const k2 = Object.keys(a).filter(k => typeof b[k] === 'number' && typeof a[k] === 'number'); return k2.reduce((t, k) => t + Math.abs(a[k] - b[k]), 0) / Math.max(1, k2.length) }
           const vic = featSeq.map(y => ({ d: dista(f, y.f), nome: y.nome })).sort((a, b) => a.d - b.d)[0]
-          return { piace, d: vic?.d ?? 1, come: vic?.nome ?? '', voto: piace + Math.min(0.3, vic?.d ?? 0.3) * (1 + 2 * gN.novita) }
+          return { piace, buona, d: vic?.d ?? 1, come: vic?.nome ?? '', voto: piace + Math.min(0.3, vic?.d ?? 0.3) * (1 + 2 * gN.novita) }
         }
-        const g1 = giudica(sheet), soglia = 0.05 + 0.1 * gN.novita, esigente = 0.62 + 0.2 * gN.ostinazione
-        if (g1.d < soglia || g1.piace < esigente) {
+        const g1 = giudica(sheet), soglia = 0.05 + 0.1 * gN.novita
+        if (g1.d < soglia || !g1.buona) {
           log(`${saL.chi.nome} la guarda: la trova riuscita al ${Math.round(g1.piace * 100)}%${g1.d < soglia ? `, somiglia troppo a quella di ${g1.come} (distanza ${g1.d.toFixed(3)})` : ''}. La rifà a modo suo.`)
           try {
             const pm = parolaMia; parolaMia = parolaMia ?? parolaSua(st, saL.chi.id, r)
