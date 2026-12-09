@@ -98,6 +98,7 @@ export function descrizione(def: string, nome: string): string {
 // ── i vuoti: quello che una voce nomina senza spiegare ──
 export function lacuneDi(B: Biblioteca, v: Voce): Omit<Lacuna, 'id' | 'da' | 'g' | 'tentativi'>[] {
   const out: Omit<Lacuna, 'id' | 'da' | 'g' | 'tentativi'>[] = []
+  if (v.r === 'copibolo') return out // la città sa chi sono i suoi: non si cercano fuori
   for (const n of v.chi ?? []) if (!/^(situazionisti|servizi segreti|principio|google|convenzione)/i.test(n) && !chiEra(B, n)) out.push({ voce: v.id, campo: 'chi', q: n })
   if (v.t === 'concetto' && !v.def) out.push({ voce: v.id, campo: 'def', q: v.wiki ?? v.nome })
   return out
@@ -120,9 +121,11 @@ export function estratto(testo: string | undefined, q: string): string | null {
   let f = primaFrase(pulito)
   if (f.length < 25) f = pulito.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')
   if (f.length > 260) f = f.slice(0, 257).replace(/[\s,;:][^\s,;:]*$/, '') + '…'
-  const chiavi = q.toLowerCase().split(/[\s-]+/).filter(w => w.length > 3)
-  if (chiavi.length && !chiavi.some(w => f.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 2))))) return null
-  if (/^(può riferirsi|si può riferire|disambigua)/i.test(f) || / può riferirsi a/.test(f)) return null
+  // vale solo se parla davvero di quello che si cercava: per una persona tutte le parole del nome, per un concetto almeno una
+  const chiavi = q.toLowerCase().split(/[\s-]+/).filter(w => w.length > 2 && !/^(di|de|del|della|von|van|da|il|la)$/.test(w))
+  const c = (w: string) => f.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 2)))
+  if (chiavi.length && !(/^[A-ZÀ-Ý]/.test(q) ? chiavi.every(c) : chiavi.some(c))) return null
+  if (/^(può riferirsi|si può riferire|disambigua)/i.test(f) || / può riferirsi a/.test(f) || /nome proprio di persona/.test(f)) return null
   return f
 }
 /** il vuoto colmato: la persona diventa una voce, il concetto prende la definizione; con la fonte e chi l'ha chiesto */
