@@ -13,7 +13,8 @@
 //  - LA CULTURA: i proverbi dalle idee che durano, i miti gonfiati a ogni racconto, gli anniversari.
 // Puro: niente DOM.
 import { manoGeni, type Corpo } from './cervello'
-import { type Mente, daChiave, np } from './mente'
+import { np } from './mente'
+import { type Fatto } from './fatti'
 
 export type Tema = 'rancore' | 'paura' | 'affetto' | 'orgoglio' | 'sogno' | 'credenza' | 'noia' | 'ironia'
 export type Idea = { s: string; t: Tema; v: number; i: number; g: number }
@@ -55,12 +56,13 @@ function prendi(I: Intelligenza, id: string, x: Idea) {
 }
 const piuForte = (I: Intelligenza, id: string) => (I.idee[id] ?? []).slice().sort((a, b) => b.i - a.i)[0]
 
-/** le idee nascono dai fatti: una credenza vissuta forte, una notizia di fuori, il tema di una conversazione finita male o bene */
-export function nasceIdea(I: Intelligenza, id: string, M: Mente | undefined, r: () => number, g: number, o: { notizia?: string; tema?: string; esito?: string } = {}) {
+/** le idee nascono dai fatti: una notizia letta, una discussione finita bene o male, un'opera uscita o rimasta sul banco */
+export function nasceIdea(I: Intelligenza, id: string, r: () => number, g: number, o: { notizia?: string; tema?: string; esito?: string; fatto?: Fatto } = {}) {
   if (o.notizia && r() < 0.8) { const w = o.notizia.toLowerCase().match(/\b[a-zàèéìòù]{6,}\b/g) ?? []; if (w.length) { const s = pick(r, w), nera = /guerra|morti|crisi|crollo|censura|controllo|sorveglian|licenzia|chius/.test(o.notizia.toLowerCase()); prendi(I, id, { s: np(s), t: nera ? pick(r, ['paura', 'rancore'] as const) : pick(r, ['credenza', 'ironia', 'sogno'] as const), v: nera ? -0.5 : 0.3, i: 0.35 + r() * 0.3, g }) } }
   if (o.tema) { const male = !!o.esito?.startsWith('ognuno'); prendi(I, id, { s: np(o.tema), t: male ? 'rancore' : 'affetto', v: male ? -0.4 : 0.4, i: 0.25 + r() * 0.2, g }) }
-  if (M && r() < 0.3) { const cr = Object.entries(M.cr).sort((a, b) => Math.abs(b[1].w) * b[1].c - Math.abs(a[1].w) * a[1].c).slice(0, 5); if (cr.length) { const [k, c] = pick(r, cr), p = daChiave(k); if (DOMESTICO.test(p.s) && r() < 0.7) return; prendi(I, id, { s: np(p.s), t: p.r === 'contro' ? 'rancore' : c.w > 0.5 ? 'orgoglio' : c.w < -0.3 ? 'paura' : 'credenza', v: clamp(c.w), i: clamp(c.c * 0.7, 0, 1), g }) } }
-  // il potere arriva da sé: chi non è uscito ce l'ha col Contatore, chi è uscito ne va fiero (lo dice vita con l'esito)
+  const f = o.fatto
+  if (f?.v === 'opera' && f.esito === 'resta') prendi(I, id, { s: pick(r, POTERE), t: pick(r, ['rancore', 'ironia'] as const), v: -0.5, i: 0.4 + r() * 0.2, g })
+  if (f?.v === 'opera' && f.esito === 'esce' && f.parole[0]) prendi(I, id, { s: np(f.parole[0]), t: 'orgoglio', v: 0.6, i: 0.5, g })
 }
 
 /** una conversazione: chi parla passa la sua idea più forte; chi ascolta la prende, la rifiuta o la rovescia. Ritorna le dicerie notevoli */
@@ -112,7 +114,7 @@ function fondaGruppo(I: Intelligenza, capo: string, x: Idea, membri: string[], g
   const sc = cand.sort((a, b) => peso(b) - peso(a))[0] ?? { n: `il Gruppo ${I.gruppi.length + 1}`, k: -1 }
   I.usati.push('schema' + sc.k); if (I.usati.length > 30) I.usati.shift()
   const S = senzaArt(x.s), A = radice(S)
-  const motto = x.v >= 0 ? pick(r, [`Più ${S} per tutti.`, `${Su(S)} oggi, ${S} domani.`, `${Su(x.s)} è di chi la guarda.`, `Prima ${S}, poi il resto.`]) : pick(r, [`${Su(S)}: no, grazie.`, `Contro ${x.s}, con calma.`, `${Su(x.s)} non ci avrà.`, `Meno ${S}, più carta.`])
+  const motto = `${x.v >= 0 ? 'Per' : 'Contro'} ${x.s}.`
   const gergo = [`${A}ata`, `${A}aro`, `s${A}are`, `${A}ismo`].sort(() => r() - 0.5).slice(0, 2)
   const G: Gruppo = { id: 'g' + (++I.n), nome: sc.n, s: x.s, t: x.t, v: x.v, capo, membri, q, nato: g, motto, saluto: pick(r, SALUTI), gergo, fatte: 0 }
   I.gruppi.push(G); if (I.gruppi.length > 24) I.gruppi.shift()
@@ -158,16 +160,18 @@ function progetta(I: Intelligenza, G: Gruppo, r: () => number, g: number, nome: 
 }
 
 /** la giornata della città che pensa: idee di quartiere, gruppi che nascono, imprese che avanzano, proverbi e miti. Ritorna le righe di cronaca */
-export function giornoIntelligenza(I: Intelligenza, o: { g: number; r: () => number; nome: (id: string) => string; corpo: (id: string) => Corpo | undefined; qDi: (id: string) => number | undefined; presente: (id: string) => boolean; qNome: (q: number) => string }): { cronaca: string[]; voci: string[] } {
+export function giornoIntelligenza(I: Intelligenza, o: { culti?: { nome: string; dogma: string; seguaci: string[]; nato: number }[]; g: number; r: () => number; nome: (id: string) => string; corpo: (id: string) => Corpo | undefined; qDi: (id: string) => number | undefined; presente: (id: string) => boolean; qNome: (q: number) => string }): { cronaca: string[]; voci: string[] } {
   const { g, r, nome } = o, cronaca: string[] = [], voci: string[] = []
   // le idee si raffreddano; il quartiere dimentica un po'
   for (const l of Object.values(I.idee)) { for (const x of l) x.i *= 0.93; l.splice(0, l.length, ...l.filter(x => x.i > 0.08)) }
   for (const [q, Q] of Object.entries(I.q)) for (const [s, p] of Object.entries(Q)) {
     Q[s] = p * 0.8; const k = q + '|' + s
     if (Math.abs(Q[s]) > 1.2 && !I.accese[k]) { I.accese[k] = String(g); cronaca.push(`Nel quartiere ${o.qNome(+q)} gira un'idea: ${Q[s] > 0 ? 'tutti parlano bene di' : 'ce l\'hanno con'} ${s}.`) }
-    else if (Math.abs(Q[s]) < 0.4 && I.accese[k]) { const da = +I.accese[k]; delete I.accese[k]; if (g - da >= 3) { const pv = proverbio(s, Q[s] >= 0, r); if (!I.proverbi.includes(pv)) { I.proverbi.push(pv); cronaca.push(`Di quell'idea su ${s} resta un proverbio: «${pv}»`) } } }
+    else if (Math.abs(Q[s]) < 0.4 && I.accese[k]) { const da = +I.accese[k]; delete I.accese[k]; void da }
     if (Math.abs(Q[s]) < 0.05) delete Q[s]
   }
+  // i proverbi: la regola di un culto che dura e che ormai crede mezza città diventa un modo di dire, senza più il nome
+  for (const c of o.culti ?? []) if (c.seguaci.length >= 3 && g - c.nato >= 2 && !I.proverbi.includes(c.dogma)) { I.proverbi.push(c.dogma); cronaca.push(`Ormai si dice e basta: «${c.dogma}» (era di ${c.nome}).`) }
   if (I.proverbi.length > 40) I.proverbi.shift()
   // i gruppi nascono: tre o più con la stessa idea forte, dello stesso verso, nello stesso quartiere, e un fondatore
   const per: Record<string, string[]> = {}
@@ -212,13 +216,8 @@ export function giornoIntelligenza(I: Intelligenza, o: { g: number; r: () => num
 export function raccontaMito(M: Mito, r: () => number, nome: (id: string) => string): string {
   M.volte++; const quanti = Math.round(M.n * (1 + M.volte * (0.6 + r())))
   const chi = M.chi.length ? nome(pick(r, M.chi)) : 'qualcuno'
-  return pick(r, [`Si racconta ancora di ${M.testo}. Erano in ${quanti}. ${M.volte > 3 ? 'C\'era anche la luna.' : ''}`.trim(), `${chi} c'era, a ${M.testo.split(':')[0]}. Dice che erano ${quanti}. L'anno scorso erano ${Math.max(2, quanti - M.n)}.`, `Quella di ${M.testo.split(':')[0]}: ormai la raccontano anche quelli che non c'erano. ${quanti} persone, dicono.`])
+  return pick(r, [`Si racconta ancora di ${M.testo}. Erano in ${quanti}.`, `${chi} c'era, a ${M.testo.split(':')[0]}. Dice che erano ${quanti}. L'anno scorso erano ${Math.max(2, quanti - M.n)}.`, `Quella di ${M.testo.split(':')[0]}: ormai la raccontano anche quelli che non c'erano. ${quanti} persone, dicono.`])
 }
-function proverbio(s: string, buono: boolean, r: () => number): string {
-  const S = senzaArt(s)
-  return buono ? pick(r, [`${Su(S)} la mattina, tavola buona la sera.`, `Chi trova ${s} trova un tesoro, ma non lo pubblica.`, `Non c'è tavola senza ${S}.`, `${Su(S)} bagnato, ${S} fortunato.`]) : pick(r, [`Chi va con ${s} impara a contare.`, `Dove c'è ${S} non cresce il colore.`, `${Su(S)} di sera, la tavola si dispera.`, `Meglio una tavola oggi che ${s} domani.`])
-}
-
 /** per chi lavora: le parole del suo gruppo e delle idee che sente forte (entrano nelle intenzioni) */
 export function paroleIdee(I: Intelligenza | undefined, chi: string): string[] {
   if (!I) return []

@@ -1,19 +1,21 @@
 // ── la commedia della città ──
-// La struttura viene da Porto Vecchio (matti, frammenti, mazzo, voci, contesto vero, regia della commedia): fa ridere
-// la serietà totale davanti all'assurdo, il potere sfottuto di lato, il frammento sentito a metà che chiude un attimo
-// prima della battuta, la fissazione di ognuno, mai la battuta spiegata. Qui non ci sono battute scritte: le mosse
-// comiche lavorano su quello che gli abitanti credono davvero (le proposizioni delle loro menti), sulle notizie di fuori
-// e sul potere che li riguarda (il Contatore dei like, la Redazione, chi decide cosa esce). Dai frammenti nascono nomi:
-// movimenti, culti, ordini, scuole, concetti, con un dogma e dei seguaci; girano, convertono, si scindono, e tornano
-// nel lavoro (le intenzioni ne prendono le parole). Niente IA. Puro: niente DOM.
+// Da Porto Vecchio viene l'esempio, non le battute: il frammento sentito a metà, la serietà totale, il mazzo che non ripete,
+// chi ascolta che crede, rifiuta o rovescia. Qui nessuna frase è scritta prima: tutto quello che si dice è un FATTO vero
+// (fatti.ts: un'opera, una discussione, un gesto, una notizia), una DOMANDA su un fatto con la sua risposta vera, due fatti
+// ACCOSTATI, una REGOLA tirata fuori dai fatti che uno conosce (il credulone si accontenta di due casi: così nascono le
+// superstizioni), o il CONTROESEMPIO che la smentisce. Si conoscono le proprie opere, quelle che si sono votate, quelle uscite
+// (le vedono tutti) e quelle sentite raccontare: chi vede solo quello che esce tira fuori regole storte, ed è giusto così.
+// Dalle regole credute nascono i nomi: movimenti, culti, ordini, con un dogma che è la regola; girano, convertono, perdono
+// seguaci davanti a un controesempio. I nomi sono strani e composti di proposito. Niente IA. Puro: niente DOM.
 import { manoGeni, type Corpo } from './cervello'
-import { type Mente, type Prop, frase, np, daChiave } from './mente'
+import { np } from './mente'
+import { type Fatti, type Fatto, type Regola, racconta, breve, domande, regole, diceRegola, controesempio, quante } from './fatti'
 
 export type Registro = 'serio' | 'sfacciato' | 'profeta' | 'pedante' | 'svagato' | 'cinico'
 export type Battuta = { chi: string; testo: string }
 export type Frammento = { g: number; luogo: string; chi: string[]; mossa: string; righe: Battuta[]; nome?: string }
-export type Culto = { nome: string; tipo: 'movimento' | 'culto' | 'ordine' | 'scuola' | 'partito' | 'concetto'; radice: string[]; dogma: string; fondatore: string; seguaci: string[]; nato: number; da?: string }
-export type Commedia = { frammenti: Frammento[]; culti: Culto[]; usate: string[] }
+export type Culto = { regola?: string; nome: string; tipo: 'movimento' | 'culto' | 'ordine' | 'scuola' | 'partito' | 'concetto'; radice: string[]; dogma: string; fondatore: string; seguaci: string[]; nato: number; da?: string }
+export type Commedia = { frammenti: Frammento[]; culti: Culto[]; usate: string[]; sentiti?: Record<string, number[]> }
 
 type Ab = { corpo?: Corpo; argomenti?: Record<string, number> }
 const pick = <T,>(r: () => number, xs: readonly T[]) => xs[Math.floor(r() * xs.length)]
@@ -26,10 +28,9 @@ export function registroDi(c?: Corpo): Registro {
   const w: [Registro, number][] = [['serio', g.ordine * (1 - g.temperamento)], ['sfacciato', g.temperamento * (1 - g.imitazione)], ['profeta', g.novita * g.curiosita], ['pedante', g.ordine * g.curiosita], ['svagato', g.curiosita * (1 - g.ordine)], ['cinico', g.ostinazione * (1 - g.imitazione)]]
   return w.sort((a, b) => b[1] - a[1])[0][0]
 }
-const fissazione = (a?: Ab) => Object.entries(a?.argomenti ?? {}).sort((x, y) => y[1] - x[1])[0]?.[0]
 
 // il potere che li riguarda: non un regime d'invenzione, quello vero di una città che pubblica
-const POTERE = ['il Contatore', 'la Redazione', 'l\'algoritmo', 'chi decide cosa esce', 'il Curatore', 'la piattaforma', 'le metriche', 'il feed']
+export const POTERE = ['il Contatore', 'la Redazione', 'l\'algoritmo', 'chi decide cosa esce', 'il Curatore', 'la piattaforma', 'le metriche', 'il feed']
 // i nomi: dalla radice di una o due parole, una morfologia (non un elenco di nomi)
 const radice = (w: string) => w.replace(/[aeiouàèéìòù]+$/i, '')
 function battezza(r: () => number, parole: string[], tipo?: Culto['tipo']): { nome: string; tipo: Culto['tipo'] } {
@@ -48,83 +49,90 @@ function battezza(r: () => number, parole: string[], tipo?: Culto['tipo']): { no
   return { nome: nome2, tipo: t }
 }
 
-/** una credenza vera di chi parla (quella che sente di più), o la sua fissazione */
-function credenza(M: Mente | undefined, r: () => number, su?: string): { p: Prop; w: number } | null {
-  if (!M) return null
-  const cr = Object.entries(M.cr).filter(([k]) => !su || k.includes(su)).sort((a, b) => Math.abs(b[1].w) * b[1].c - Math.abs(a[1].w) * a[1].c).slice(0, 6)
-  if (!cr.length) return null
-  const [k, c] = pick(r, cr); return { p: daChiave(k), w: c.w }
-}
 
-// ── le mosse: ognuna costruisce un frammento da materiale vero (credenze, notizie, fissazioni, il potere) ──
-type Ctx = { r: () => number; A: string; B: string; C?: string; MA?: Mente; MB?: Mente; RA: Registro; RB: Registro; fixA?: string; fixB?: string; notizia?: string; nome: (id: string) => string }
-const MOSSE: Record<string, (x: Ctx) => Battuta[] | null> = {
-  // prendere alla lettera: uno dice quello che crede, l'altro chiede le cose pratiche
-  letterale: x => { const c = credenza(x.MA, x.r); if (!c) return null; const o = np(c.p.o)
-    return [{ chi: x.A, testo: Su(fine(frase(c.p, c.w, x.r))) }, { chi: x.B, testo: pick(x.r, [`E ${o} dove si compra?`, `${Su(o)} a che ora apre?`, `Quanto pesa, ${o}? Più o meno.`, `${Su(o)} si può lavare a sessanta?`]) }, { chi: x.A, testo: pick(x.r, ['Dipende dal giorno.', 'Non si compra. Si aspetta.', 'Chiedi in biblioteca. Al banco di sotto.', 'Con le mani fredde, sì.']) }] },
-  // il potere di lato: si parla d'altro, e il potere passa accanto, sfottuto, mai nominato di petto
-  di_lato: x => { const c = credenza(x.MA, x.r), P = pick(x.r, POTERE); if (!c) return null
-    return [{ chi: x.A, testo: Su(fine(frase(c.p, c.w, x.r))) }, { chi: x.B, testo: pick(x.r, [`Parla piano. ${Su(P)} ascolta.`, `Dillo a ${P}. Lui ci mette un cuore.`, `Bello. Quanti like?`, `Questo ${P} non lo pubblica.`]) }, { chi: x.A, testo: pick(x.r, [`Allora lo penso e basta.`, `L'ho già pensato ieri. Ha fatto trenta visualizzazioni.`, `Per sicurezza lo penso al contrario.`, `${Su(P)} dorme, a quest'ora.`]) }] },
-  // il pedante: corregge un dettaglio e lascia stare la sostanza
-  pedante: x => { const c = credenza(x.MA, x.r); if (!c) return null
-    return [{ chi: x.A, testo: Su(fine(frase(c.p, c.w, x.r))) }, { chi: x.B, testo: `${pick(x.r, ['Si dice', 'Veramente è', 'Con rispetto: è'])} ${np(c.p.s).replace(/^(il|lo|la|l')\s?/, m => ({ 'il ': 'lo ', 'lo ': 'il ', 'la ': 'la ', "l'": "l'" } as Record<string, string>)[m] ?? m)}, con ${pick(x.r, ['l\'accento sulla seconda', 'due erre', 'la maiuscola', 'meno enfasi'])}.` }, { chi: x.A, testo: pick(x.r, ['Ma è vero o no?', 'E il resto?', 'Ah. Allora rifaccio la tavola.']) }] },
-  // la fissazione: qualunque cosa si dica, uno finisce lì
-  fissazione: x => { if (!x.fixB) return null; const c = credenza(x.MA, x.r)
-    return [{ chi: x.A, testo: c ? Su(fine(frase(c.p, c.w, x.r))) : `Oggi ho fatto ${pick(x.r, ['tre tavole', 'niente', 'una cosa con il retino'])}.` }, { chi: x.B, testo: `Come ${np(x.fixB)}.` }, { chi: x.A, testo: pick(x.r, [`Tutto è come ${np(x.fixB)}, per te.`, `No.`, `Ieri era come ${np(x.fixB)} anche il pranzo.`]) }, { chi: x.B, testo: pick(x.r, ['Il pranzo soprattutto.', 'E non ho finito.', 'Appunto.']) }] },
-  // la definizione falsa, detta con serietà; l'altro ci si riconosce
-  definizione: x => { const c = credenza(x.MA, x.r) ?? credenza(x.MB, x.r); if (!c) return null; const s = c.p.s, o = c.p.o
-    return [{ chi: x.A, testo: `${Su(np(s))} è ${np(o)}${pick(x.r, [' con meno luce', ' senza le istruzioni', ' visto da dietro', ' quando nessuno guarda', ' a rate'])}.` }, { chi: x.B, testo: pick(x.r, [`Allora io faccio ${s} da anni.`, `E se uno è senza ${o}?`, `Scrivilo. No, non scriverlo.`]) }] },
-  // la notizia di fuori commentata con serietà assurda
-  notizia: x => { if (!x.notizia) return null; const n = x.notizia.split(/[.:;]/)[0].slice(0, 110)
-    return [{ chi: x.A, testo: `Hai letto? «${n}».` }, { chi: x.B, testo: pick(x.r, ['Lo sapevo. Non so cosa, ma lo sapevo.', `Facciamoci una tavola. Così poi non è successo.`, `E noi cosa c'entriamo?`, `Chi l'ha deciso?`]) }, { chi: x.A, testo: pick(x.r, [`${Su(pick(x.r, POTERE))}.`, 'Nessuno. Per questo funziona.', 'Noi siamo la notizia di domani. In piccolo.']) }] },
+type Tr = { credulo: number; testardo: number; carisma: number }
+const conto = (F: Fatti, K: Commedia, id: string, nome: (id: string) => string) => {
+  const sentiti = new Set(K.sentiti?.[id] ?? []), n = nome(id)
+  return (f: Fatto) => f.chi === id || f.esito === 'esce' || sentiti.has(f.id) || !!f.voti?.includes(n) || !!f.con?.includes(id)
 }
+const minimoDi = (t?: Tr) => 2 + Math.round((1 - (t?.credulo ?? 0.5)) * 3)
+const recenti = (F: Fatti, id: string, g: number, v?: Fatto['v']) => F.l.filter(f => f.chi === id && g - f.g <= 3 && (!v || f.v === v))
+const conQualita = (f: Fatto, R: Regola) => R.k === 'parola' ? f.parole.includes(R.v) : R.k === 'strumento' ? (f.a.strumenti ?? '').split(', ').includes(R.v) : f.a[R.k] === R.v
 
-/** chi fonda: dal frammento qualcuno conia un nome. Il dogma è una credenza vera del fondatore */
-function fonda(x: Ctx, parole: string[], g: number): { righe: Battuta[]; culto: Culto } | null {
-  parole = parole.filter(w => w && w.length > 2)
-  if (!parole.length) return null
-  const b = battezza(x.r, parole), c = credenza(x.MA, x.r, parole[0]) ?? credenza(x.MA, x.r)
-  const dogma = c ? Su(fine(frase(c.p, c.w, x.r))) : `${Su(np(parole[0]))} prima di tutto.`
-  return { righe: [{ chi: x.A, testo: pick(x.r, [`Facciamo ${b.tipo === 'concetto' ? 'un concetto' : 'una cosa'}. ${Su(b.nome)}.`, `Da oggi si chiama ${b.nome}.`, `Questo è ${b.nome}. L'ho appena fondato.`]) }, { chi: x.B, testo: pick(x.r, ['E chi c\'è dentro?', 'Si paga?', 'C\'è una divisa?', 'Cosa dice?']) }, { chi: x.A, testo: pick(x.r, [`Per ora io. ${dogma}`, `${dogma} Il resto lo decidiamo dopo.`, `Dice: ${dogma.toLowerCase()}`]) }], culto: { nome: b.nome, tipo: b.tipo, radice: parole.slice(0, 2), dogma, fondatore: x.A, seguaci: [x.A], nato: g } }
-}
-
-/** un frammento sentito a metà, o la nascita di un nome; i culti girano: chi ascolta a volte si converte, a volte si scinde */
-export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => Ab | undefined; mente: (id: string) => Mente | undefined; nome: (id: string) => string; luogo: string; g: number; r: () => number; notizie: string[]; parole: string[] }): Frammento | null {
-  const { r } = o
+/** un frammento sentito: due o tre righe, tutte vere. Se una regola viene creduta, a volte nasce un nome */
+export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => Ab | undefined; tr: (id: string) => Tr | undefined; nome: (id: string) => string; luogo: string; g: number; r: () => number; F: Fatti }): Frammento | null {
+  const { r, F, nome, g } = o
   if (o.gente.length < 2) return null
-  const [A, B, C] = o.gente
-  const x: Ctx = { r, A, B, C, MA: o.mente(A), MB: o.mente(B), RA: registroDi(o.ab(A)?.corpo), RB: registroDi(o.ab(B)?.corpo), fixA: fissazione(o.ab(A)), fixB: fissazione(o.ab(B)), notizia: o.notizie.length ? pick(r, o.notizie) : undefined, nome: o.nome }
-  // la mossa: dal registro di chi risponde (il pedante corregge, il cinico tira in ballo il potere, il profeta fonda...)
-  const pesi: Record<string, number> = { letterale: 1 + (x.RB === 'svagato' ? 1.5 : 0) + (x.RB === 'serio' ? 1 : 0), di_lato: 1 + (x.RB === 'cinico' ? 2 : 0) + (x.RB === 'sfacciato' ? 1 : 0), pedante: 0.6 + (x.RB === 'pedante' ? 2.5 : 0), fissazione: 0.8 + (x.fixB ? 1 : 0), definizione: 0.8 + (x.RA === 'profeta' ? 1.5 : 0), notizia: x.notizia ? 1.2 : 0, fonda: 0.5 + (x.RA === 'profeta' ? 1.5 : 0) + (x.RA === 'sfacciato' ? 0.6 : 0) }
-  // il mazzo: le mosse usate da poco pesano meno (Porto Vecchio: non tornano finché non le hai sentite tutte)
-  for (const k of Object.keys(pesi)) pesi[k] /= 1 + K.usate.slice(-8).filter(u => u === k).length
-  let t = r() * Object.values(pesi).reduce((a, b) => a + b, 0), mossa = 'letterale'
-  for (const [k, w] of Object.entries(pesi)) if ((t -= w) <= 0) { mossa = k; break }
-  let righe: Battuta[] | null = null, nome: string | undefined
-  if (mossa === 'fonda') { const f = fonda(x, [...new Set([x.fixA, ...o.parole].filter(Boolean) as string[])].slice(0, 3), o.g); if (f && !K.culti.some(c => c.nome === f.culto.nome)) { righe = f.righe; K.culti.push(f.culto); nome = f.culto.nome } }
-  else righe = MOSSE[mossa](x)
-  if (!righe) { righe = MOSSE.letterale(x); mossa = 'letterale' }
-  if (!righe) return null
-  // il frammento chiude un attimo prima della battuta finale (a volte), e una riga già detta non si ridice
-  if (righe.length > 2 && r() < 0.35) righe = righe.slice(0, -1)
-  if (righe.some(b => K.frammenti.slice(-40).some(f => f.righe.some(y => y.testo === b.testo))) && r() < 0.7) return null
-  K.usate.push(mossa); if (K.usate.length > 30) K.usate.shift()
-  // i culti girano: chi ascolta il fondatore o un seguace a volte entra; chi è dentro e non crede al dogma a volte se ne va e fonda una variante
-  for (const c of K.culti.slice(-20)) {
-    const dentro = o.gente.filter(id => c.seguaci.includes(id)), fuori = o.gente.filter(id => !c.seguaci.includes(id))
-    if (dentro.length && fuori.length && r() < 0.25) { const n = pick(r, fuori); c.seguaci.push(n) }
-    if (dentro.length && c.seguaci.length >= 4 && r() < 0.06) { const ribelle = pick(r, dentro); c.seguaci = c.seguaci.filter(s => s !== ribelle); const nuovo: Culto = { ...c, nome: `${pick(r, ['il Neo', 'il Vero', 'l\'Altro', 'il Post'])}-${c.nome.replace(/^(il |la |l'|lo )/, '')}`, fondatore: ribelle, seguaci: [ribelle], nato: o.g, da: c.nome }; if (!K.culti.some(y => y.nome === nuovo.nome)) K.culti.push(nuovo) }
+  const [A, B, C] = o.gente, RA = registroDi(o.ab(A)?.corpo), RB = registroDi(o.ab(B)?.corpo), tA = o.tr(A), tB = o.tr(B)
+  const righe: Battuta[] = [], toccati: number[] = []
+  let nome2: string | undefined, mossa = ''
+  const dice = (chi: string, testo: string) => righe.push({ chi, testo })
+  const mieA = recenti(F, A, g), mieB = recenti(F, B, g)
+  const regA = regole(F, conto(F, K, A, nome), minimoDi(tA))
+  // la mossa d'apertura: un fatto suo, una regola in cui crede, una notizia letta; il mazzo abbassa quelle usate da poco
+  const pesi: Record<string, number> = { racconto: mieA.filter(f => f.v !== 'notizia').length ? 2 : 0, regola: regA.length ? 1 + (RA === 'profeta' ? 1.5 : 0) + (RA === 'pedante' ? 1 : 0) : 0, notizia: mieA.some(f => f.v === 'notizia') ? 1 : 0 }
+  for (const k of Object.keys(pesi)) pesi[k] /= 1 + K.usate.slice(-6).filter(u => u === k).length
+  const tot = Object.values(pesi).reduce((a, b) => a + b, 0); if (!tot) return null
+  let t = r() * tot; for (const [k, w] of Object.entries(pesi)) if ((t -= w) <= 0) { mossa = k; break }
+  if (mossa === 'regola') {
+    const R = regA[Math.floor(r() * Math.min(3, regA.length))]
+    dice(A, diceRegola(R, RA === 'pedante'))
+    const ce = controesempio(F, R, B), conferma = mieB.find(f => f.v === 'opera' && conQualita(f, R) && (f.esito === 'esce') === R.esce)
+    if (ce) { dice(B, `La mia era ${racconta(ce, nome).replace(/^Ho fatto una tavola /, '').replace(/\.\s.*$/, '')}. ${ce.esito === 'esce' ? 'È uscita.' : 'È rimasta sul banco.'}`); toccati.push(ce.id)
+      dice(A, (tA?.testardo ?? 0) > 0.5 ? `${quante(R.si).replace(/^./, c => c.toUpperCase())} su ${quante(R.n + 1)}, allora.` : 'Allora non vale.')
+      // davanti al controesempio, chi segue il culto di quella regola a volte se ne va
+      const c = K.culti.find(x => x.regola === `${R.k}=${R.v}`); if (c) for (const id of o.gente) if (c.seguaci.includes(id) && id !== c.fondatore && r() > (o.tr(id)?.testardo ?? 0.5)) c.seguaci = c.seguaci.filter(s => s !== id)
+    } else if (conferma) { dice(B, breve(conferma, nome)); toccati.push(conferma.id); nome2 = fonda(K, o, R, A, [A, B], g, r) }
+    else { dice(B, 'Quante?'); dice(A, `${quante(R.si).replace(/^./, c => c.toUpperCase())} su ${quante(R.n)}.`); if ((tB?.credulo ?? 0) > 0.45) nome2 = fonda(K, o, R, A, [A, B], g, r) }
+    toccati.push(...R.casi.slice(-3))
+  } else {
+    const f = mossa === 'notizia' ? mieA.filter(x => x.v === 'notizia').at(-1)! : mieA.filter(x => x.v !== 'notizia').sort((x, y) => (y.v === 'opera' ? 1 : 0) - (x.v === 'opera' ? 1 : 0) || y.g - x.g)[Math.floor(r() * Math.min(2, mieA.length))]
+    if (!f) return null
+    dice(A, racconta(f, nome)); toccati.push(f.id)
+    const Q = domande(f, nome)
+    const affine = mieB.find(x => x.id !== f.id && x.v === f.v && x.parole.some(w => f.parole.includes(w))) ?? mieB.find(x => x.v === 'opera' && f.v === 'opera' && ['luce', 'materia'].some(k => x.a[k] && x.a[k] === f.a[k]))
+    const regB = f.v === 'opera' ? regole(F, x => conto(F, K, B, nome)(x) || x.id === f.id, minimoDi(tB)).filter(R => R.casi.includes(f.id)) : []
+    // la risposta dipende da chi ascolta: il pedante e il serio chiedono, lo svagato racconta il suo, il profeta ne fa una regola
+    const rw: Record<string, number> = { domanda: Q.length ? 1 + (RB === 'pedante' || RB === 'serio' ? 1.5 : 0) : 0, accosta: affine ? 1.5 + (RB === 'cinico' ? 1 : 0) : 0, regola: regB.length ? 1 + (RB === 'profeta' ? 2 : 0) : 0, svia: mieB.length ? 0.4 + (RB === 'svagato' ? 1.5 : 0) : 0 }
+    const tt = Object.values(rw).reduce((a, b) => a + b, 0); if (!tt) return null
+    let u = r() * tt, risp = 'domanda'; for (const [k, w] of Object.entries(rw)) if ((u -= w) <= 0) { risp = k; break }
+    if (risp === 'domanda') { const [d, ris] = Q[Math.floor(r() * Q.length)]; dice(B, d); dice(A, ris)
+      if (C && Q.length > 1 && r() < 0.4) { const [d2, r2] = Q.find(q => q[0] !== d)!; dice(C, d2); dice(A, r2) } }
+    else if (risp === 'accosta' && affine) { dice(B, affine.esito && f.esito && affine.esito !== f.esito ? breve(affine, nome) : `Anch'io. ${breve(affine, nome).replace(/^Io su/, 'Su')}`); toccati.push(affine.id) }
+    else if (risp === 'regola') { const R = regB[0]; dice(B, diceRegola(R, RB === 'pedante')); toccati.push(...R.casi.slice(-3)); if ((tA?.credulo ?? 0) > 0.45 || R.n >= 4) nome2 = fonda(K, o, R, B, [B, A], g, r) }
+    else { const x = mieB[Math.floor(r() * mieB.length)]; dice(B, breve(x, nome)); toccati.push(x.id) }
+    mossa += ':' + risp
   }
+  // il frammento si sente a metà: a volte chiude un attimo prima dell'ultima riga; una riga già sentita non si ridice
+  const corte = righe.length > 2 && r() < 0.3 ? righe.slice(0, -1) : righe
+  if (corte.some(b => K.frammenti.slice(-40).some(f => f.righe.some(y => y.testo === b.testo && b.testo.length > 12)))) return null
+  K.usate.push(mossa.split(':')[0]); if (K.usate.length > 30) K.usate.shift()
+  // chi c'era ha sentito: quei fatti ora li conosce
+  const S = (K.sentiti ??= {}); for (const id of o.gente) { const l = (S[id] ??= []); for (const x of toccati) if (!l.includes(x)) l.push(x); if (l.length > 200) l.splice(0, l.length - 200) }
+  // i culti girano: chi è con un seguace a volte entra (il credulone di più)
+  for (const c of K.culti.slice(-20)) { const dentro = o.gente.filter(id => c.seguaci.includes(id)); if (dentro.length) for (const id of o.gente) if (!c.seguaci.includes(id) && r() < 0.15 * (0.5 + (o.tr(id)?.credulo ?? 0.5)) * (0.5 + (o.tr(dentro[0])?.carisma ?? 0.5))) c.seguaci.push(id) }
   if (K.culti.length > 60) K.culti.splice(0, K.culti.length - 60)
-  const f: Frammento = { g: o.g, luogo: o.luogo, chi: [...new Set(righe.map(b => b.chi))], mossa, righe, nome }
+  const f: Frammento = { g, luogo: o.luogo, chi: [...new Set(corte.map(b => b.chi))], mossa, righe: corte, nome: nome2 }
   K.frammenti.push(f); if (K.frammenti.length > 120) K.frammenti.shift()
   return f
 }
+
+/** una regola creduta in due diventa un nome; il dogma è la regola. Se c'è già, chi c'era ci entra */
+function fonda(K: Commedia, o: { tr: (id: string) => Tr | undefined }, R: Regola, chi: string, gente: string[], g: number, r: () => number): string | undefined {
+  const key = `${R.k}=${R.v}`, gia = K.culti.find(c => c.regola === key)
+  if (gia) { for (const id of gente) if (!gia.seguaci.includes(id)) gia.seguaci.push(id); return undefined }
+  if (r() > 0.35 + (o.tr(chi)?.carisma ?? 0.3) * 0.5) return undefined
+  const altre = K.culti.map(c => c.radice[0])
+  const b = battezza(r, [R.v, R.k === 'parola' ? '' : R.k, ...altre.slice(-1)].filter(Boolean))
+  if (K.culti.some(c => c.nome === b.nome)) return undefined
+  K.culti.push({ regola: key, nome: b.nome, tipo: b.tipo, radice: [R.v], dogma: diceRegola(R, false), fondatore: chi, seguaci: [...new Set(gente)], nato: g })
+  return b.nome
+}
 export const leggi = (f: Frammento, nome: (id: string) => string) => f.righe.map(b => `${nome(b.chi)}: ${b.testo}`).join(' — ')
-/** le parole vive della città per chi lavora: i nomi e le radici dei culti che contano (più seguaci, più recenti) */
+/** le parole vive della città per chi lavora: le radici dei culti che contano (più seguaci, il suo prima) */
 export function paroleVive(K: Commedia | undefined, chi?: string): string[] {
   if (!K) return []
   const cs = K.culti.slice().sort((a, b) => (b.seguaci.length + (chi && b.seguaci.includes(chi) ? 5 : 0)) - (a.seguaci.length + (chi && a.seguaci.includes(chi) ? 5 : 0))).slice(0, 4)
-  return [...new Set(cs.flatMap(c => c.radice))]
+  return [...new Set(cs.flatMap(c => c.radice))].filter(w => w.length > 2)
 }
 export function cultoDi(K: Commedia | undefined, chi: string): Culto | undefined { return K?.culti.filter(c => c.seguaci.includes(chi)).sort((a, b) => b.seguaci.length - a.seguaci.length)[0] }

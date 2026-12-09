@@ -52,10 +52,11 @@ import { applicaEsercizio, autocritica, ensureScuola, esitoSferzata, esercizioSc
 import { scegliAutore, coautore, scegliRegista, alLavoro, liberta, gestiDi, type Metodo, type AlLavoro } from './mind/mani'
 import { manoGeni } from './mind/cervello'
 import { occhi, apriOcchio, loSceglie, ama, vistoDa, type Visto } from './eyes/occhioDi'
-import { immagina, opera } from './mind/intenzione'
+import { immagina, opera, type Intenzione } from './mind/intenzione'
 import { messiDaParte, pRicerca, ricercaElemento, metti, daTrattare, puoComporre, componiElementi } from './mind/messi'
 import { banco, scegliAttivita, effortDi, mediaEffort, descriviEffort, applicaEffort, analizza, credito, cerchiaDi, deposita, pezziDaStratificare, type Effort, type Attivita, type Votante } from './mind/laboratorio'
 import { paroleVive, type Commedia } from './mind/commedia'
+import { registra, type Fatti } from './mind/fatti'
 import { paroleIdee, type Intelligenza } from './mind/intelligenza'
 import { nomeDi, preparaMani, prendiMano, gustoInIntenzione, parolaSua, fraseSua, ripresaDi, restituisci, DESCRIVI, vitaDi, type Turno } from './mind/maniDay'
 import { codiceVivo } from './hands/codiceVivo'
@@ -634,6 +635,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     }
     const saL = schedaAperta as Turno | null
     let att: Attivita | null = null, perAtt = '', genitori: string[] = [], scL = sc
+    let itCur: { it: Intenzione; strumenti: string[] } | null = null // l'intenzione e la procedura dell'opera, per il registro dei fatti
     if (saL) {
       const a = scegliAttivita(Bn, saL.chi, r, { i, N: plan.schede.length, ruolo: sc.ruolo, prima: !works.length, giorno: st.day, messi: puoComporre(st, usatiSeq) ? messiDaParte(st).elementi.filter(e => !usatiSeq.has(e.workId)).length : 0 }); att = a.att; perAtt = a.perche
       lab[att] = (lab[att] ?? 0) + 1
@@ -675,7 +677,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
         occhioPer(st, saL.chi.id, opereOcchi)
         const it = immagina(st, r, saL.chi, [sc.a ?? '', sc.b ?? '', parolaSua(st, saL.chi.id, r) ?? '', ...paroleCitta(st, saL.chi.id, r), ...(sc.catena ?? []), ...parole.slice(0, 8)])
         const op = await opera(st, r, saL.chi, { ...tctxCur, colori: it.colori }, it, log)
-        if (op) { sheet = await rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { colori: it.colori, L: Lcur, chi: saL.chi, log, base: op.sheet }); gestiCur.push({ tool: 'intenzione', params: { perche: it.idea }, kept: true, delta: 0 }, ...op.passi) }
+        if (op) { sheet = await rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { colori: it.colori, L: Lcur, chi: saL.chi, log, base: op.sheet }); itCur = { it, strumenti: [...new Set(op.passi.map(p => p.tool.split(':')[0]))] }; gestiCur.push({ tool: 'intenzione', params: { perche: it.idea }, kept: true, delta: 0 }, ...op.passi) }
       } catch (e) { log(`Opera saltata: ${e instanceof Error ? e.message : e}`) }
     }
     if (!sheet) {
@@ -770,6 +772,8 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       const esce = cr.esce && an.esito !== 'banale'
       if (esce) ama(st, saL.chi.id, vistoQui)
       if (!esce) fuori.add(saved.id)
+      // il fatto, per la città: cosa voleva, con cosa l'ha fatto, chi l'ha scelta, se è uscita. È da qui che parleranno
+      { const V = vitaDi(st) as unknown as { fatti?: Fatti } | null; if (V) registra(V.fatti ??= { n: 0, l: [] }, { g: st.day, v: 'opera', chi: saL.chi.id, parole: itCur ? itCur.it.soggetti.map(s => s.parola) : [sc.a, sc.b].filter(Boolean) as string[], a: itCur ? { luce: itCur.it.q.luce, materia: itCur.it.q.materia, peso: itCur.it.q.peso, ritmo: itCur.it.q.ritmo, scala: itCur.it.q.scala, strumenti: itCur.strumenti.join(', '), idea: itCur.it.idea.split(',')[0] } : {}, esito: esce ? 'esce' : 'resta', voti: cr.chi, visti: Math.min(12, votanti.length - 1) }) }
       log(`Analisi (${i + 1}): ${an.esito === 'primo' ? 'primo pezzo suo sul banco' : `distanza da sé ${an.d.toFixed(2)}, banda ${an.banda[0].toFixed(2)}-${an.banda[1].toFixed(2)} → ${an.esito}`}. Credito: ${cr.chi.length ? `${cr.chi.slice(0, 4).join(', ')}${cr.chi.length > 4 ? '…' : ''} (cerchie ${cr.cerchie.join(', ')})` : 'nessuno'} → ${esce ? 'esce' : 'resta in laboratorio'}.`)
       deposita(Bn, { workId: saved.id, tipo: att === 'forgia' ? ((saL.chi.mano.gusto.simmetria ?? 0) > 0.6 ? 'simbolo' : 'elemento') : att === 'interroga' ? 'domanda' : att === 'correggi' ? 'correzione' : att === 'stratifica' ? 'strati' : 'tavola', autore: saL.chi.id, nome: saL.chi.nome, genitori, giorno: st.day, perche: perAtt, f, credito: cr.cerchie })
     }
