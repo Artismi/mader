@@ -333,7 +333,7 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   }
   // l'opera: la radice è un'intenzione sua, aperta, e la procedura completa che ne scrive (il copione resta una via tra le altre)
   if (turno && !hooks.episodio && !ricercato && !lavoro && r() < 0.85) {
-    try { const w = await studioDiOpera(st, r, turno.chi, intention, !!hooks.fast, log); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Opera interrotta: ${e instanceof Error ? e.message : e}`) }
+    try { const w = await studioDiOpera(st, r, turno.chi, intention, !!hooks.fast, log, near); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Opera interrotta: ${e instanceof Error ? e.message : e}`) }
   }
   try {
   for (let n = 1; n <= (hooks.episodio || ricercato ? 0 : MAX_TAVOLE); n++) {
@@ -451,10 +451,10 @@ function occhioPer(st: AgentState, id: string, opere: Work[]) {
 }
 /** uno studio di ricerca: un elemento solo, una regolazione alla volta; si salva come opera (resta nel sito) e, se
  * regge, va tra i messi da parte, da dove i curatori lo prenderanno per comporre */
-async function studioDiOpera(st: AgentState, r: () => number, chi: AlLavoro, intention: Intention, fast: boolean, log: (m: string) => void): Promise<Work | null> {
+async function studioDiOpera(st: AgentState, r: () => number, chi: AlLavoro, intention: Intention, fast: boolean, log: (m: string) => void, vicine: string[] = []): Promise<Work | null> {
   const tone = TONES.find(t => t.id === chi.mano.firma.tone) ?? TONES[0]
   occhioPer(st, chi.id, await T.listWorks().catch(() => [] as Work[]))
-  const it = immagina(st, r, chi, [intention.word, parolaSua(st, chi.id, r) ?? '', parolaSua(st, chi.id, r) ?? '', ...messiDaParte(st).elementi.slice(-6).map(e => e.immagine)])
+  const it = immagina(st, r, chi, [intention.word, parolaSua(st, chi.id, r) ?? '', parolaSua(st, chi.id, r) ?? '', ...messiDaParte(st).elementi.slice(-6).map(e => e.immagine), ...vicine.slice(0, 6)])
   const tctx: ToolCtx = { r, tone, intention, mood: st.mood, say: () => '', shaders: st.shaders, quality: fast ? 0.35 : 0.5, noText: true, colori: it.colori, liberta: liberta(chi) }
   const op = await opera(st, r, chi, tctx, it, log)
   if (!op) return null
@@ -668,7 +668,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     if (!sheet && saL && r() < 0.85) {
       try {
         occhioPer(st, saL.chi.id, opereOcchi)
-        const it = immagina(st, r, saL.chi, [sc.a ?? '', sc.b ?? '', parolaSua(st, saL.chi.id, r) ?? '', ...(sc.catena ?? [])])
+        const it = immagina(st, r, saL.chi, [sc.a ?? '', sc.b ?? '', parolaSua(st, saL.chi.id, r) ?? '', ...(sc.catena ?? []), ...parole.slice(0, 8)])
         const op = await opera(st, r, saL.chi, { ...tctxCur, colori: it.colori }, it, log)
         if (op) { sheet = await rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { colori: it.colori, L: Lcur, chi: saL.chi, log, base: op.sheet }); gestiCur.push({ tool: 'intenzione', params: { perche: it.idea }, kept: true, delta: 0 }, ...op.passi) }
       } catch (e) { log(`Opera saltata: ${e instanceof Error ? e.message : e}`) }

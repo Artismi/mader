@@ -35,8 +35,10 @@ export function immagina(st: AgentState, r: () => number, chi: AlLavoro, parole:
   let best: Intenzione | null = null
   for (let k = 0; k < 6; k++) { // ne pensa qualcuna e tiene la prima che non ha già avuto
     const n = r() < 0.25 + 0.4 * gu(chi, 'vuoto') ? 1 : r() < 0.7 ? 2 : 3
-    const soggetti: Soggetto[] = Array.from({ length: n }, (_, i) => ({ parola: P[(Math.floor(r() * P.length) + i) % Math.max(1, P.length)] ?? 'cosa', aspetto: pesato<Aspetto>(r, { figura: 1 + gu(chi, 'superfici'), campo: i === 0 ? 0.4 + gu(chi, 'superfici') : 0.3, segno: 0.5 + gu(chi, 'curve') + gu(chi, 'vuoto') * 0.5, folla: 0.3 + gu(chi, 'densita') }) }))
-    const rel: Intenzione['rel'] = n >= 2 ? { a: 0, b: 1, r: pesato<Relazione>(r, {
+    const mescolate = P.slice().sort(() => r() - 0.5) // parole diverse per ogni soggetto: due soggetti uguali non sono una relazione
+    const n2 = Math.min(n, Math.max(1, mescolate.length))
+    const soggetti: Soggetto[] = Array.from({ length: n2 }, (_, i) => ({ parola: mescolate[i] ?? 'cosa', aspetto: pesato<Aspetto>(r, { figura: 1 + gu(chi, 'superfici'), campo: i === 0 ? 0.4 + gu(chi, 'superfici') : 0.3, segno: 0.5 + gu(chi, 'curve') + gu(chi, 'vuoto') * 0.5, folla: 0.3 + gu(chi, 'densita') }) }))
+    const rel: Intenzione['rel'] = n2 >= 2 ? { a: 0, b: 1, r: pesato<Relazione>(r, {
       'emerge da': 0.5 + G(chi, 'curiosita'), 'contiene': 0.4 + G(chi, 'ordine'), 'si scioglie in': 0.4 + gu(chi, 'curve') + G(chi, 'novita') * 0.5, 'attraversa': 0.3 + gu(chi, 'diagonali') + G(chi, 'temperamento') * 0.5,
       'fa ombra a': 0.3 + gu(chi, 'contrasto'), 'si ripete in': 0.3 + gu(chi, 'densita') + G(chi, 'ostinazione') * 0.5, 'si oppone a': 0.3 + G(chi, 'temperamento') + gu(chi, 'simmetria') * 0.5, 'resta solo in': 0.2 + gu(chi, 'vuoto'),
     }) } : null
@@ -97,8 +99,10 @@ function posti(it: Intenzione, r: () => number): Procedura['posti'] {
 }
 
 /** una procedura per l'intenzione: uno strumento per ogni soggetto (dove porta il suo gusto e la sua esperienza), i trattamenti per luce e materia */
-function scrivi(it: Intenzione, chi: AlLavoro, r: () => number, c: ToolCtx, vuoto: Sheet): Procedura {
-  const esp = (id: string) => 1 + Math.max(0, chi.mano.tools[id]?.gain ?? 0) * 3 + (G(chi, 'curiosita') * ((chi.mano.tools[id]?.uses ?? 0) < 5 ? 1 : 0))
+function scrivi(st0: AgentState, it: Intenzione, chi: AlLavoro, r: () => number, c: ToolCtx, vuoto: Sheet): Procedura {
+  // l'esperienza conta, ma quello che ha appena usato lo stanca (e la curiosità porta dove ha usato poco)
+  const stanco = (st0 as ConIntenzioni & { usati?: Record<string, string[]> }).usati?.[chi.id] ?? []
+  const esp = (id: string) => (1 + Math.max(0, chi.mano.tools[id]?.gain ?? 0) * 2 + G(chi, 'curiosita') * 2 * Math.max(0, 1 - (chi.mano.tools[id]?.uses ?? 0) / 15)) / (1 + 1.5 * stanco.filter(x => x === id).length)
   const genera: Passo[] = it.soggetti.map((s, i) => {
     const cand = PER_ASPETTO[s.aspetto].filter(id => { const t = TOOL(id); try { return !!t && t.available(vuoto, c) } catch { return false } })
     const tool = pesato(r, Object.fromEntries(cand.map(id => [id, esp(id) * (0.5 + r())])) as Record<string, number>)
@@ -157,7 +161,7 @@ export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx:
   const N = 2 + Math.round(2 * G(chi, 'curiosita'))
   let best: { pr: Procedura; s: Sheet; voto: number; v: Visto } | null = null
   for (let k = 0; k < N; k++) {
-    const pr = scrivi(it, chi, r, c, vuoto), s = await fai(pr, it, c); if (!s) continue
+    const pr = scrivi(st, it, chi, r, c, vuoto), s = await fai(pr, it, c); if (!s) continue
     const g = guarda(s)
     if (!best || g.voto > best.voto) best = { pr, s, ...g }
   }
@@ -183,6 +187,7 @@ export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx:
     passi.push({ tool: `rivede: ${cosa}`, params: { perche: meglio ? `meglio (${best.voto.toFixed(2)}→${g.voto.toFixed(2)})` : `no (${g.voto.toFixed(2)})` }, kept: meglio, delta: g.voto - best.voto })
     if (meglio) { best = { pr, s, ...g }; migliora++ }
   }
+  { const U = ((st as ConIntenzioni & { usati?: Record<string, string[]> }).usati ??= {}); const u = (U[chi.id] ??= []); u.push(...best.pr.genera.map(g => g.tool)); if (u.length > 12) u.splice(0, u.length - 12) }
   log(`${chi.nome} rivede: ${K} passi, ${migliora} tenuti (voto ${best.voto.toFixed(2)}).`)
   return { sheet: best.s, intenzione: it, voto: best.voto, v: best.v, passi }
 }
