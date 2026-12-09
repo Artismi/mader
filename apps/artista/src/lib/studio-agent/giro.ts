@@ -452,17 +452,18 @@ async function colmaBiblioteca(C: { vita?: { biblioteca?: import('./mind/bibliot
   const B = C.vita?.biblioteca; if (!B) return
   const { daCercare, estratto, colma, fallisce, voce } = await import('./mind/biblioteca')
   const nome = (id: string) => C.abitanti.find(a => a.id === id)?.nome ?? (C.vita as { popolo?: { id: string; nome: string }[] } | undefined)?.popolo?.find(a => a.id === id)?.nome ?? id
-  for (const l of daCercare(B, quanti)) {
+  let rete: boolean | undefined // se fuori non risponde niente, non è colpa del vuoto: non si conta il tentativo
+  for (const l of daCercare(B, quanti, C.vita!.giorno)) {
     try {
       const v = voce(B, l.voce), titolo = l.campo === 'def' ? (v?.wiki ?? l.q) : l.q
       let x = (await T.read(`mode=voce&t=${encodeURIComponent(titolo)}`))[0], e = estratto(x?.text, l.campo === 'chi' ? l.q : l.q.split(' ')[0])
       if (!e) { x = (await T.read(`mode=cerca&q=${encodeURIComponent(l.campo === 'chi' ? l.q : `${l.q} ${v?.nome ?? ''}`)}&n=1`))[0]; e = estratto(x?.text, l.q) }
       if (!e && l.campo === 'def') { const d = (await T.define(l.q)).definition; if (d) { e = estratto(d, ''); if (e) x = { url: 'it.wiktionary.org', source: 'Wikizionario', title: l.q, text: d, kind: 'wiki' } } }
-      if (!e || !x) { fallisce(l); continue }
+      if (!e || !x) { rete ??= (await T.read('mode=voce&t=Italia')).length > 0; if (!rete) break; fallisce(l, C.vita!.giorno); continue }
       colma(B, l, e, x.url, C.vita!.giorno)
       const chi = l.da[0], altri = l.da.slice(1, 3).map(nome)
       oggi.push({ fase: 'biblioteca', chi, tipo: 'cerca', testo: `${l.campo === 'chi' ? `Chi è ${l.q}? ` : `Cosa vuol dire «${l.q}»? `}${altri.length ? `L'hanno chiesto ${[nome(chi), ...altri].join(' e ')}` : `L'ha chiesto ${nome(chi)}`}${v ? `, leggendo «${v.nome}»` : ''}. Trovato: ${e} (${x.source}). Ora è in biblioteca.` })
-    } catch { fallisce(l) }
+    } catch { /* errore di rete: si riprova un'altra volta */ }
   }
 }
 

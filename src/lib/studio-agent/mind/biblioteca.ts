@@ -18,7 +18,7 @@ export type Voce = {
 }
 export type Capitolo = { id: string; nome: string; sotto?: string; domanda: string; citazione?: { testo: string; chi: string; anno?: number }; ponte?: string }
 export type Raccolta = { id: string; nome: string; nota?: string; capitoli: Capitolo[]; voci: Voce[] }
-export type Lacuna = { id: string; voce: string; campo: 'chi' | 'def'; q: string; da: string[]; g: number; tentativi: number }
+export type Lacuna = { id: string; voce: string; campo: 'chi' | 'def'; q: string; da: string[]; g: number; tentativi: number; ultimo?: number }
 export type Biblioteca = { aggiunte: Record<string, Voce>; lacune: Lacuna[]; letti: Record<string, string[]>; oggi: Record<string, number>; colmate: number; n: number }
 
 export const nuovaBiblioteca = (): Biblioteca => ({ aggiunte: {}, lacune: [], letti: {}, oggi: {}, colmate: 0, n: 0 })
@@ -111,7 +111,7 @@ export function segnala(B: Biblioteca, l: Omit<Lacuna, 'id' | 'da' | 'g' | 'tent
   return x
 }
 /** cosa cercare oggi: i vuoti segnati da più persone, poi i più vecchi; chi ha fallito tre volte aspetta */
-export const daCercare = (B: Biblioteca, n: number) => B.lacune.filter(l => l.tentativi < 3).sort((a, b) => b.da.length - a.da.length || a.g - b.g).slice(0, n)
+export const daCercare = (B: Biblioteca, n: number, g = 0) => B.lacune.filter(l => l.tentativi < 3 || g - (l.ultimo ?? l.g) >= 5).sort((a, b) => b.da.length - a.da.length || a.g - b.g).slice(0, n)
 
 /** dal testo trovato fuori, la definizione: la prima frase, senza parentesi, solo se parla davvero di quello che si cercava */
 export function estratto(testo: string | undefined, q: string): string | null {
@@ -133,7 +133,8 @@ export function colma(B: Biblioteca, l: Lacuna, def: string, fonte: string, g: n
   B.lacune = B.lacune.filter(x => x !== l); B.colmate++
   return v
 }
-export const fallisce = (l: Lacuna) => { l.tentativi++ }
+/** non trovato: un tentativo in meno; dopo tre si riprova solo a distanza di giorni (le voci di Wikipedia cambiano) */
+export const fallisce = (l: Lacuna, g = 0) => { l.tentativi = l.tentativi >= 3 ? 1 : l.tentativi + 1; l.ultimo = g }
 
 // ── le cronache: la città scrive le sue voci, nella stessa forma ──
 export function cronaca(B: Biblioteca, v: Omit<Voce, 'id' | 'r'>): Voce {
