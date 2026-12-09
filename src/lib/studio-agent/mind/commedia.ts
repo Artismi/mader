@@ -38,7 +38,7 @@ function battezza(r: () => number, parole: string[], tipo?: Culto['tipo']): { no
   const fuso = b && r() < 0.5 ? Su(A.slice(0, Math.max(3, Math.ceil(A.length * 0.6))) + radice(B).slice(Math.floor(radice(B).length * 0.4))) : Su(A)
   const nome = t === 'movimento' ? `${fuso}ismo` : t === 'culto' ? `il Culto ${np(a).startsWith('l') ? 'dell' + (np(a).startsWith("l'") ? "'" : 'a ') : 'del '}${np(a).replace(/^(il |lo |la |l')/, '')}${b ? ` ${pick(r, ['Minore', 'Rovesciato', 'Che Non Si Vede', 'Del Martedì'])}` : ''}`
     : t === 'ordine' ? `l'Ordine dei ${Su(A)}isti ${pick(r, ['Scalzi', 'Silenziosi', 'In Ritardo', 'Riformati', 'Senza Scala'])}` : t === 'scuola' ? `la Scuola ${np(a).startsWith('l') ? 'della ' : 'del '}${a}${b ? ` e ${np(b)}` : ''}`
-      : t === 'partito' ? `il Partito ${pick(r, ['del ', 'Unito del '])}${Su(A)}${pick(r, [' Moderato', ' Radicale', ' Sommerso', ''])}` : `il ${fuso.toLowerCase()}${pick(r, ['', 'ismo', 'ità', 'ezza'])}`
+      : t === 'partito' ? `il Partito ${pick(r, ['', 'Unito '])}${/^(la |l')/.test(np(a)) ? 'della' : 'del'} ${Su(a)}${pick(r, [' Moderato', ' Radicale', ' Sommerso', ''])}` : pick(r, [`la ${fuso.toLowerCase()}ità`, `il ${fuso.toLowerCase()}ismo`, `la ${fuso.toLowerCase()}ezza`])
   return { nome, tipo: t }
 }
 
@@ -75,6 +75,7 @@ const MOSSE: Record<string, (x: Ctx) => Battuta[] | null> = {
 
 /** chi fonda: dal frammento qualcuno conia un nome. Il dogma è una credenza vera del fondatore */
 function fonda(x: Ctx, parole: string[], g: number): { righe: Battuta[]; culto: Culto } | null {
+  parole = parole.filter(w => !/[«»]/.test(w) && w.length > 2)
   if (!parole.length) return null
   const b = battezza(x.r, parole), c = credenza(x.MA, x.r, parole[0]) ?? credenza(x.MA, x.r)
   const dogma = c ? Su(fine(frase(c.p, c.w, x.r))) : `${Su(np(parole[0]))} prima di tutto.`

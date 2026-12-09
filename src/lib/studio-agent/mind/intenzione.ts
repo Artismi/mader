@@ -30,7 +30,7 @@ const cl = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 type ConIntenzioni = AgentState & { intenzioni?: Record<string, string[]> }
 /** l'intenzione: aperta, sua. parole = quelle che ha in mente (sua, del giorno, delle letture, delle cose che ama) */
 export function immagina(st: AgentState, r: () => number, chi: AlLavoro, parole: string[]): Intenzione {
-  const P = [...new Set(parole.filter(w => w && w.length > 2))]
+  const P = [...new Set(parole.map(w => (w ?? '').trim().toLowerCase().replace(/[«»"'.,;:!?]/g, '')).filter(w => w.length > 2))] // la stessa parola scritta in due modi è una parola sola
   const recenti = ((st as ConIntenzioni).intenzioni ??= {})[chi.id] ??= []
   let best: Intenzione | null = null
   for (let k = 0; k < 6; k++) { // ne pensa qualcuna e tiene la prima che non ha già avuto

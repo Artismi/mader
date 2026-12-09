@@ -44,6 +44,8 @@ export function trattiDi(I: Intelligenza, id: string, c?: Corpo): Tratti {
 
 // il potere che li riguarda (lo stesso della commedia) e i soggetti assurdi che una diceria sbagliata tira dentro
 const POTERE = ['il Contatore', 'la Redazione', 'l\'algoritmo', 'il Curatore', 'la piattaforma', 'le metriche', 'il feed']
+// le cose di casa (il letto, il catino, la cucina) restano nelle chiacchiere: non fanno gruppi né imprese, e i titoli di tavole nemmeno
+const DOMESTICO = /letto|catino|cucina|sporcizia|fame|sonno|bancone|tavolata|pane|piatto|doccia|sedia|panchina|bagno|cena|pranzo|caff|mercato|penuria|«/i
 const ASSURDI = ['i piccioni del cortile', 'la stampante del terzo piano', 'il retino', 'la luna', 'il colore che non esiste', 'il lunedì', 'la carta che ingiallisce']
 
 function prendi(I: Intelligenza, id: string, x: Idea) {
@@ -55,9 +57,9 @@ const piuForte = (I: Intelligenza, id: string) => (I.idee[id] ?? []).slice().sor
 
 /** le idee nascono dai fatti: una credenza vissuta forte, una notizia di fuori, il tema di una conversazione finita male o bene */
 export function nasceIdea(I: Intelligenza, id: string, M: Mente | undefined, r: () => number, g: number, o: { notizia?: string; tema?: string; esito?: string } = {}) {
-  if (o.notizia && r() < 0.5) { const w = o.notizia.toLowerCase().match(/\b[a-zàèéìòù]{6,}\b/g) ?? []; if (w.length) { const s = pick(r, w), nera = /guerra|morti|crisi|crollo|censura|controllo|sorveglian|licenzia|chius/.test(o.notizia.toLowerCase()); prendi(I, id, { s: np(s), t: nera ? pick(r, ['paura', 'rancore'] as const) : pick(r, ['credenza', 'ironia', 'sogno'] as const), v: nera ? -0.5 : 0.3, i: 0.35 + r() * 0.3, g }) } }
+  if (o.notizia && r() < 0.8) { const w = o.notizia.toLowerCase().match(/\b[a-zàèéìòù]{6,}\b/g) ?? []; if (w.length) { const s = pick(r, w), nera = /guerra|morti|crisi|crollo|censura|controllo|sorveglian|licenzia|chius/.test(o.notizia.toLowerCase()); prendi(I, id, { s: np(s), t: nera ? pick(r, ['paura', 'rancore'] as const) : pick(r, ['credenza', 'ironia', 'sogno'] as const), v: nera ? -0.5 : 0.3, i: 0.35 + r() * 0.3, g }) } }
   if (o.tema) { const male = !!o.esito?.startsWith('ognuno'); prendi(I, id, { s: np(o.tema), t: male ? 'rancore' : 'affetto', v: male ? -0.4 : 0.4, i: 0.25 + r() * 0.2, g }) }
-  if (M && r() < 0.3) { const cr = Object.entries(M.cr).sort((a, b) => Math.abs(b[1].w) * b[1].c - Math.abs(a[1].w) * a[1].c).slice(0, 5); if (cr.length) { const [k, c] = pick(r, cr), p = daChiave(k); prendi(I, id, { s: np(p.s), t: p.r === 'contro' ? 'rancore' : c.w > 0.5 ? 'orgoglio' : c.w < -0.3 ? 'paura' : 'credenza', v: clamp(c.w), i: clamp(c.c * 0.7, 0, 1), g }) } }
+  if (M && r() < 0.3) { const cr = Object.entries(M.cr).sort((a, b) => Math.abs(b[1].w) * b[1].c - Math.abs(a[1].w) * a[1].c).slice(0, 5); if (cr.length) { const [k, c] = pick(r, cr), p = daChiave(k); if (DOMESTICO.test(p.s) && r() < 0.7) return; prendi(I, id, { s: np(p.s), t: p.r === 'contro' ? 'rancore' : c.w > 0.5 ? 'orgoglio' : c.w < -0.3 ? 'paura' : 'credenza', v: clamp(c.w), i: clamp(c.c * 0.7, 0, 1), g }) } }
   // il potere arriva da sé: chi non è uscito ce l'ha col Contatore, chi è uscito ne va fiero (lo dice vita con l'esito)
 }
 
@@ -167,15 +169,18 @@ export function giornoIntelligenza(I: Intelligenza, o: { g: number; r: () => num
   if (I.proverbi.length > 40) I.proverbi.shift()
   // i gruppi nascono: tre o più con la stessa idea forte, dello stesso verso, nello stesso quartiere, e un fondatore
   const per: Record<string, string[]> = {}
-  for (const [id, l] of Object.entries(I.idee)) for (const x of l) if (x.i > 0.45) (per[`${o.qDi(id)}|${x.s}|${Math.sign(x.v)}`] ??= []).push(id)
-  for (const [k, ids] of Object.entries(per)) {
-    if (ids.length < 3) continue
+  for (const [id, l] of Object.entries(I.idee)) for (const x of l) if (x.i > 0.45 && !DOMESTICO.test(x.s)) (per[`${o.qDi(id)}|${x.s}|${Math.sign(x.v)}`] ??= []).push(id)
+  let nati = 0
+  for (const [k, ids] of Object.entries(per).sort((a, b) => b[1].length - a[1].length)) {
+    if (ids.length < 3 || nati >= 1) continue
     const [qs, s] = k.split('|')
-    if (I.gruppi.some(G => G.s === s && String(G.q) === qs)) continue
+    // chi la pensa come un gruppo che c'è già ci entra, invece di fondarne un altro
+    const gia = I.gruppi.find(G => G.s === s); if (gia) { for (const id of ids) if (!gia.membri.includes(id) && gia.membri.length < 9 && r() < 0.3) { gia.membri.push(id); cronaca.push(`${nome(id)} entra in ${gia.nome}.`) } continue }
     const capo = ids.map(id => ({ id, t: trattiDi(I, id, o.corpo(id)) })).sort((a, b) => (b.t.zelo + b.t.carisma) - (a.t.zelo + a.t.carisma))[0]
     if (capo.t.zelo + capo.t.carisma < 0.5 || r() > 0.5) continue
     const x = I.idee[capo.id].find(y => y.s === s)!
     const G = fondaGruppo(I, capo.id, x, ids.slice(0, 7), g, r, qs === 'undefined' ? undefined : +qs, nome)
+    nati++
     cronaca.push(`Nasce ${G.nome}: ${G.membri.map(nome).join(', ')}. ${nome(capo.id)} propone il nome, gli altri ${r() < 0.6 ? 'votano' : 'brontolano ma votano'}. Il motto: «${G.motto}» Il saluto: ${G.saluto}.`)
   }
   // le imprese: un gruppo senza impresa ne pensa una; un'impresa avanza se chi ha un ruolo c'è; il mondo decide l'esito
