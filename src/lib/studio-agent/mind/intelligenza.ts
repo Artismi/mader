@@ -101,6 +101,8 @@ const SCHEMI: ((s: string, r: () => number, g: number, capo: string) => string)[
   (s, r) => `l'Ufficio ${pick(r, ['Reclami', 'Rettifiche', 'Smarrimenti'])} ${/^(la |l')/.test(s) ? 'della' : 'del'} ${Su(senzaArt(s))}`,
   (s, r) => `${pick(r, ['il Sindacato', 'la Lega', 'il Consorzio'])} ${/^(la |l'|le )/.test(s) ? 'delle' : 'dei'} ${Su(senzaArt(s))}`,
   (s, r) => `${pick(r, ['Tic-Tac', 'Zac', 'Pof', 'Sguish'])} ${Su(senzaArt(s))}`,
+  (s, r, g) => `${Su(radice(senzaArt(s)).slice(0, 4))}${pick(r, ['Coop', 'Lab', 'Fest', 'Club'])}${g % 100}`,
+  (s, r) => `il ${pick(r, ['Movimento', 'Collettivo', 'Fronte'])} ${Su(radice(senzaArt(s)))}-${pick(r, ['Spontaneista', 'Anti-Contatore', 'Post-Feed', 'Pre-Tavola', 'Neo-Retino'])}`,
 ]
 const SALUTI = ['due dita sul naso', 'il pollice sporco d\'inchiostro', 'un inchino di tre gradi', 'la mano a forma di cornice', 'battere due volte sul tavolo', 'il segno del retino', 'un fischio corto']
 
