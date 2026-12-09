@@ -113,7 +113,8 @@ export async function ricercaElemento(st: AgentState, r: () => number, chi: AlLa
   const tenute = righe.filter(x => x.kept).length - 1
   // si mette da parte se regge rispetto a quello che lui stesso ha già messo da parte (la sua misura, non una soglia fissa)
   const miei = (M.voti[chi.id] ??= []), media = miei.length ? miei.reduce((a, b) => a + b, 0) / miei.length : -1
-  const tiene = bv.v >= media - 0.02 * (1 + G(chi, 'novita'))
+  const vuoto0 = ingombro(best).copre < 0.01 || bv.v <= 0 // un foglio vuoto non è un elemento, nemmeno alla prima ricerca
+  const tiene = !vuoto0 && bv.v >= media - 0.02 * (1 + G(chi, 'novita'))
   miei.push(bv.v); if (miei.length > 20) miei.shift()
   const ing = ingombro(best)
   log(`${chi.nome}: ${righe.length - 1} prove, ${tenute} migliorano (voto ${bv.v.toFixed(2)}${media >= 0 ? `, la sua media ${media.toFixed(2)}` : ''}) → ${tiene ? 'lo mette da parte' : 'non lo tiene'}.`)

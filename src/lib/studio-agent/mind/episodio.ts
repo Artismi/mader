@@ -412,7 +412,7 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
     const piena = newCanvas(s.W, s.H), g = piena.getContext('2d')!
     g.fillStyle = pick(r, colori); g.fillRect(0, 0, s.W, s.H)
     g.globalCompositeOperation = 'destination-out'
-    g.drawImage(flatten({ ...s, bg: 'rgba(0,0,0,0)', layers: s.layers.filter(l => l.kind === 'motivo') }), 0, 0)
+    g.drawImage(flatten({ ...s, bg: 'rgba(0,0,0,0)', layers: s.layers.filter(l => l.kind === 'motivo' || l.kind.startsWith('elemento')) }), 0, 0)
     s = withLayer(s, fullLayer(s, lid2(), 'inverso', piena))
   }
   if (sc.follia === 'caleido') { const tl = toolById('caleido'); if (tl) s = await applica(tl, s, { ...tl.propose(s, ctx), sostituisci: true, alpha: 1, blend: 'source-over' }, ctx) }

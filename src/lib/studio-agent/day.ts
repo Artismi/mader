@@ -727,7 +727,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     // chi analizza misura il pezzo contro la memoria di chi l'ha fatto; poi la collettività vota, per cerchie di gusto
     if (saL) {
       const vistoQui: Visto = { words: saved.visual.words, palette: saved.visual.palette ?? [], f, id: saved.id }
-      const an = analizza(Bn, saL.chi, f), cr = credito(votanti.filter(v => v.id !== saL.chi.id).map(v => ({ v, k: r() })).sort((x, y) => x.k - y.k).slice(0, 12).map(x => x.v), saL.chi.id, f, v => { const o = occhioPer(st, v.id, opereOcchi), g = loSceglie(o, vistoQui); if (g.si && r() < 0.35) ama(st, v.id, vistoQui); return g.si }) // vota chi passa dal banco, una dozzina, ognuno con il suo occhio; quello che sceglie a volte gli resta negli occhi
+      const an = analizza(Bn, saL.chi, f), cr = credito(votanti.filter(v => v.id !== saL.chi.id).map(v => ({ v, k: r() })).sort((x, y) => x.k - y.k).slice(0, 12).map(x => x.v), saL.chi.id, f, v => { const o = occhioPer(st, v.id, opereOcchi), g = loSceglie(o, vistoQui, 0.75 - 0.1 * v.curiosita); if (g.si && r() < 0.35) ama(st, v.id, vistoQui); return g.si }) // vota chi passa dal banco, una dozzina, ognuno con il suo occhio; quello che sceglie a volte gli resta negli occhi
       const esce = cr.esce && an.esito !== 'banale'
       if (esce) ama(st, saL.chi.id, vistoQui)
       if (!esce) fuori.add(saved.id)
