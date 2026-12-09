@@ -16,8 +16,8 @@ export type Tesi = { s: string; v: string; o?: string | null; lega?: Legame | nu
 export type Riga = { chi: string; testo: string }
 
 // ── dalle tesi alle frasi ──
-const QUANT = /^(chi|chiunque|ognuno|nessuno|pochi|molti|centinaia|altri|tutti|qualcuno|niente|nulla|tutto|qualcosa|ogni|ciò|due|tre|dieci|cento|mille)\b/
-const PLQ = /^(pochi|molti|centinaia|altri|tutti)\b/
+const QUANT = /^(chi|chiunque|ognuno|nessuno|pochi|poche|molti|molte|tanti|tante|alcuni|alcune|centinaia|altri|tutti|qualcuno|niente|nulla|tutto|qualcosa|ogni|ciò|due|tre|dieci|cento|mille)\b/
+const PLQ = /^(pochi|poche|molti|molte|tanti|tante|alcuni|alcune|centinaia|altri|tutti)\b/
 const MODALI: Record<string, Frase['modo']> = { potere: 'può', dovere: 'deve', volere: 'vuole', sapere: 'sa' }
 const PREP = new Set(['a', 'da', 'di', 'in', 'su', 'con', 'per', 'tra', 'contro', 'senza'])
 function gnDi(x: string): GN {
@@ -26,7 +26,7 @@ function gnDi(x: string): GN {
   if (t.endsWith('*')) { t = t.slice(0, -1); if (!/^(il|lo|la|i|gli|le|l')\b/.test(t)) det = 'nudo' }
   if (t.startsWith('=')) { t = t.slice(1); det = 'nudo' }
   else if (/^[A-ZÀ-ÝČŠŽ]/.test(t)) det = 'nome'
-  else if (QUANT.test(t) || /^(la mia|il mio|le mie|i miei|la sua|il suo|io)\b/.test(t)) det = 'nudo'
+  else if (QUANT.test(t) || /^(la mia|il mio|le mie|i miei|la sua|il suo|io|un|una|uno|questo|questa|quel|quella|ogni)\b/.test(t) || /^un'/.test(t)) det = 'nudo'
   return { t, det, p3 }
 }
 /** una tesi come frase: soggetto, verbo (con il suo modale, la sua negazione, la sua preposizione), oggetto */
@@ -40,7 +40,7 @@ export function fraseDi(t: Tesi, tempo: Frase['tempo'] = 'pres'): Frase {
   const sogg = gnDi(t.s), f: Frase = { sogg: sogg.t === 'io' ? '1s' : sogg.t === 'noi' ? '1p' : sogg, v, neg, modo, resto, tempo, prep }
   if (t.o && /^=(da|in|a|per|senza|di|con|su|tra|come)\b/.test(t.o)) f.resto = [f.resto, t.o.slice(1)].filter(Boolean).join(' ') // un complemento già detto: «in piedi», «da sola»
   else if (t.o) {
-    const o = gnDi(t.o)
+    const o = gnDi(prep && /^=(il|lo|la|i|gli|le)\s|^=l'/.test(t.o) ? t.o.slice(1) : t.o) // con la preposizione l'articolo si fonde: «sull'altare»
     if (prep) f.comp = o
     else if (['essere', 'diventare'].includes(v) && o.det === 'det') f.pred = { ...o, det: 'nudo' }
     else if (v === 'sembrare') f.pred = { ...o, det: o.det === 'nudo' ? 'nudo' : 'ind' }
@@ -69,7 +69,10 @@ const classeF = (t: Tesi) => t.voce.startsWith('fatto:') && t.v === 'rimanere' ?
 
 // ── dire una catena di tesi: il legame scritto nei dati decide la forma ──
 const pick = <T,>(r: () => number, xs: readonly T[]) => xs[Math.floor(r() * xs.length)]
-const tempoDi = (t: Tesi): Frase['tempo'] => t.caso && base(t.v) !== 'essere' ? 'pp' : 'pres' // quello che «è» resta vero: «la luce è fatta di quanti»
+// nel racconto di un caso: le azioni al passato prossimo, gli stati (essere, avere, potere…) all'imperfetto
+const STATI = new Set(['essere', 'avere', 'appartenere', 'stare', 'sembrare', 'sapere', 'volere', 'potere', 'dovere', 'conoscere', 'credere', 'temere', 'contenere', 'esistere', 'sentire', 'vivere', 'costare', 'pesare', 'possedere'])
+export const tempoCaso = (v: string): Frase['tempo'] => { const w = v.replace(/^-/, '').split(' '); return STATI.has(w[0]) || STATI.has(base(v)) ? 'imp' : 'pp' }
+const tempoDi = (t: Tesi): Frase['tempo'] => !t.caso ? 'pres' : base(t.v) === 'essere' && !t.voce.startsWith('fatto:') && t.i === 0 ? 'pres' : tempoCaso(t.v)
 const F = (t: Tesi) => fraseDi(t, tempoDi(t))
 function coppia(a: Tesi, b: Tesi, r: () => number): Discorso {
   const fa = F(a), fb = F(b)

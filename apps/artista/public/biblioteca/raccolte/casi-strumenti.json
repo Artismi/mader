@@ -1,0 +1,2667 @@
+{
+ "marco-cavallo": {
+  "chi": {
+   "Franco Basaglia": "psichiatra",
+   "gli internati": "malati",
+   "Vittorio Basaglia": "artista",
+   "Giuliano Scabia": "drammaturgo",
+   "il manicomio": "ospedale"
+  },
+  "ruoli": {
+   "gli internati": "chi agisce",
+   "il manicomio": "il potere",
+   "il cavallo": "l'opera",
+   "la città": "la gente"
+  },
+  "passi": [
+   [
+    "il manicomio",
+    "chiudere",
+    "gli internati",
+    null
+   ],
+   [
+    "Basaglia",
+    "aprire",
+    "le porte del manicomio",
+    "ma"
+   ],
+   [
+    "Basaglia",
+    "togliere",
+    "le camicie di forza",
+    "e"
+   ],
+   [
+    "gli internati",
+    "parlare",
+    "=con medici e infermieri",
+    "poi"
+   ],
+   [
+    "un cavallo",
+    "trainare",
+    "il carretto della lavanderia",
+    "e"
+   ],
+   [
+    "gli internati",
+    "salvare",
+    "il cavallo dal macello",
+    "e"
+   ],
+   [
+    "gli internati",
+    "costruire",
+    "=un cavallo azzurro di cartapesta",
+    "poi"
+   ],
+   [
+    "gli artisti",
+    "aiutare",
+    "gli internati",
+    "e"
+   ],
+   [
+    "il cavallo",
+    "essere",
+    "=troppo grande",
+    "ma"
+   ],
+   [
+    "il cavallo",
+    "-passare da",
+    "porta",
+    "quindi"
+   ],
+   [
+    "gli internati",
+    "abbattere",
+    "=un pezzo di muro",
+    "quindi"
+   ],
+   [
+    "il cavallo",
+    "uscire",
+    "=in città",
+    "poi"
+   ],
+   [
+    "la città",
+    "seguire",
+    "il cavallo",
+    "poi"
+   ],
+   [
+    "la legge",
+    "chiudere",
+    "i manicomi",
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "gli internati",
+    "volere uscire",
+    "=dal manicomio",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "costruire",
+    "=un'opera insieme",
+    null
+   ],
+   [
+    "l'opera",
+    "-passare",
+    "=dalle porte del potere",
+    "ma"
+   ],
+   [
+    "chi agisce",
+    "abbattere",
+    "=il muro",
+    "quindi"
+   ],
+   [
+    "l'opera",
+    "liberare",
+    "chi agisce",
+    "quindi"
+   ]
+  ]
+ },
+ "haacke-shapolsky": {
+  "chi": {
+   "Haacke": "artista",
+   "il Guggenheim": "museo",
+   "il proprietario": "persona"
+  },
+  "ruoli": {
+   "Haacke": "chi agisce",
+   "il museo": "il potere",
+   "la mostra": "l'opera",
+   "il proprietario": "il potere"
+  },
+  "passi": [
+   [
+    "Haacke",
+    "fotografare",
+    "=palazzi popolari",
+    null
+   ],
+   [
+    "Haacke",
+    "raccogliere",
+    "=indirizzi e passaggi di proprietà",
+    "e"
+   ],
+   [
+    "i palazzi",
+    "cadere",
+    "=a pezzi",
+    "e"
+   ],
+   [
+    "i palazzi",
+    "appartenere a",
+    "=un solo proprietario",
+    "ma"
+   ],
+   [
+    "Haacke",
+    "preparare",
+    "=una mostra",
+    "poi"
+   ],
+   [
+    "la mostra",
+    "-accusare",
+    "=nessuno",
+    "ma"
+   ],
+   [
+    "la mostra",
+    "mostrare",
+    "=solo i dati",
+    "ma"
+   ],
+   [
+    "il museo",
+    "cancellare",
+    "la mostra",
+    "poi"
+   ],
+   [
+    "il museo",
+    "tacere",
+    null,
+    "e"
+   ],
+   [
+    "il silenzio del museo",
+    "diventare",
+    "=parte dell'opera",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "Haacke",
+    "volere mostrare",
+    "=chi possiede la città",
+    null
+   ],
+   [
+    "il museo",
+    "temere",
+    "=i suoi amici",
+    "perché"
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "mostrare",
+    "=i fatti",
+    null
+   ],
+   [
+    "il potere",
+    "cancellare",
+    "l'opera",
+    "poi"
+   ],
+   [
+    "il silenzio del potere",
+    "mostrare",
+    "il potere",
+    "quindi"
+   ]
+  ]
+ },
+ "foglio-bianco": {
+  "chi": {
+   "gli studenti": "giovani",
+   "il governo": "potere",
+   "la polizia": "polizia"
+  },
+  "ruoli": {
+   "gli studenti": "chi agisce",
+   "il governo": "il potere",
+   "la polizia": "il potere",
+   "il foglio bianco": "l'opera",
+   "la gente": "la gente"
+  },
+  "passi": [
+   [
+    "il governo",
+    "chiudere",
+    "=la gente in casa",
+    null
+   ],
+   [
+    "=un incendio",
+    "uccidere",
+    "=dieci persone chiuse in casa",
+    "poi"
+   ],
+   [
+    "gli studenti",
+    "scendere",
+    "=in strada",
+    "poi"
+   ],
+   [
+    "gli studenti",
+    "tenere in mano",
+    "=un foglio bianco",
+    "e"
+   ],
+   [
+    "il foglio",
+    "-avere",
+    "=niente scritto",
+    "ma"
+   ],
+   [
+    "la censura",
+    "-trovare",
+    "=niente da cancellare",
+    "quindi"
+   ],
+   [
+    "la gente",
+    "capire",
+    "=lo stesso",
+    "ma"
+   ],
+   [
+    "la polizia",
+    "portare via",
+    "=chi tiene il foglio",
+    "poi"
+   ],
+   [
+    "la polizia",
+    "reprimere",
+    "=il vuoto",
+    "quindi"
+   ],
+   [
+    "il vuoto",
+    "mostrare",
+    "il potere",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "chi parla",
+    "finire",
+    "=in prigione",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "mostrare",
+    "=un vuoto",
+    null
+   ],
+   [
+    "il potere",
+    "reprimere",
+    "=il vuoto",
+    "poi"
+   ],
+   [
+    "il potere",
+    "mostrarsi",
+    null,
+    "quindi"
+   ]
+  ]
+ },
+ "piano-lucas": {
+  "chi": {
+   "la Lucas": "azienda",
+   "gli operai": "lavoratori",
+   "i tecnici": "lavoratori"
+  },
+  "ruoli": {
+   "gli operai": "chi agisce",
+   "l'azienda": "il potere",
+   "il piano": "l'opera"
+  },
+  "passi": [
+   [
+    "l'azienda",
+    "fare",
+    "armi",
+    null
+   ],
+   [
+    "l'azienda",
+    "annunciare",
+    "=migliaia di licenziamenti",
+    "poi"
+   ],
+   [
+    "gli operai",
+    "-chiedere",
+    "=solo di tenere il posto",
+    "ma"
+   ],
+   [
+    "gli operai e i tecnici",
+    "progettare",
+    "=centocinquanta prodotti utili",
+    "ma"
+   ],
+   [
+    "la fabbrica",
+    "potere fare",
+    "=macchine per la dialisi e turbine a vento",
+    "quindi"
+   ],
+   [
+    "gli operai",
+    "costruire",
+    "prototipi",
+    "poi"
+   ],
+   [
+    "l'azienda",
+    "rifiutare",
+    "il piano",
+    "ma"
+   ],
+   [
+    "il piano",
+    "restare",
+    "=un modello",
+    "ma"
+   ]
+  ],
+  "perché": [
+   [
+    "chi lavora",
+    "sapere",
+    "=cosa può fare una fabbrica",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "proporre",
+    "=un altro uso delle macchine",
+    null
+   ],
+   [
+    "il potere",
+    "rifiutare",
+    "l'opera",
+    "ma"
+   ],
+   [
+    "l'opera",
+    "restare",
+    "=un modello",
+    "ma"
+   ]
+  ]
+ },
+ "carro-rosa": {
+  "chi": {
+   "Černý": "artista",
+   "il carro armato": "monumento",
+   "i deputati": "politici",
+   "la polizia": "polizia"
+  },
+  "ruoli": {
+   "Černý": "chi agisce",
+   "la polizia": "il potere",
+   "il carro": "l'opera",
+   "i deputati": "la gente"
+  },
+  "passi": [
+   [
+    "un carro armato sovietico",
+    "stare su",
+    "piedistallo",
+    null
+   ],
+   [
+    "il carro",
+    "ricordare",
+    "=l'invasione del 1968",
+    "e"
+   ],
+   [
+    "Černý",
+    "dipingere",
+    "=il carro di rosa",
+    "poi"
+   ],
+   [
+    "Černý",
+    "lavorare",
+    "=di notte",
+    "e"
+   ],
+   [
+    "la polizia",
+    "arrestare",
+    "Černý",
+    "poi"
+   ],
+   [
+    "il comune",
+    "ridipingere",
+    "=il carro di verde",
+    "poi"
+   ],
+   [
+    "i deputati",
+    "ridipingere",
+    "=il carro di rosa",
+    "poi"
+   ],
+   [
+    "i deputati",
+    "avere",
+    "=l'immunità",
+    "perché"
+   ],
+   [
+    "il monumento",
+    "diventare",
+    "=ridicolo",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "il monumento",
+    "celebrare",
+    "=la forza",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "rendere ridicolo",
+    "=un simbolo del potere",
+    null
+   ],
+   [
+    "il potere",
+    "arrestare",
+    "chi agisce",
+    "poi"
+   ],
+   [
+    "la gente",
+    "ripetere",
+    "=il gesto",
+    "poi"
+   ]
+  ]
+ },
+ "break-down": {
+  "chi": {
+   "Landy": "artista",
+   "i visitatori": "pubblico"
+  },
+  "ruoli": {
+   "Landy": "chi agisce",
+   "gli oggetti": "l'opera",
+   "i visitatori": "la gente"
+  },
+  "passi": [
+   [
+    "Landy",
+    "elencare",
+    "=tutti i suoi oggetti",
+    null
+   ],
+   [
+    "gli oggetti",
+    "essere",
+    "=settemiladuecentoventisette",
+    "e"
+   ],
+   [
+    "Landy",
+    "mettere",
+    "=gli oggetti su un nastro",
+    "poi"
+   ],
+   [
+    "=una macchina",
+    "distruggere",
+    "=gli oggetti uno per uno",
+    "poi"
+   ],
+   [
+    "il cappotto del padre",
+    "finire",
+    "=in pezzi",
+    "e"
+   ],
+   [
+    "i visitatori",
+    "piangere",
+    null,
+    "poi"
+   ],
+   [
+    "Landy",
+    "sentire",
+    "=libertà e lutto",
+    "e"
+   ]
+  ],
+  "perché": [
+   [
+    "gli oggetti",
+    "fare",
+    "=l'identità",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "distruggere",
+    "=le sue cose",
+    null
+   ],
+   [
+    "chi agisce",
+    "perdere",
+    "=una parte di sé",
+    "quindi"
+   ],
+   [
+    "la gente",
+    "vedere",
+    "=quanto le cose contano",
+    "e"
+   ]
+  ]
+ },
+ "bed-in": {
+  "chi": {
+   "Lennon": "musicista",
+   "Yoko Ono": "artista",
+   "i giornalisti": "giornalisti"
+  },
+  "ruoli": {
+   "Lennon e Ono": "chi agisce",
+   "i giornalisti": "la gente",
+   "il letto": "l'opera"
+  },
+  "passi": [
+   [
+    "Lennon e Ono",
+    "sposarsi",
+    null,
+    null
+   ],
+   [
+    "i giornalisti",
+    "seguire",
+    "=la coppia",
+    "e"
+   ],
+   [
+    "Lennon e Ono",
+    "restare",
+    "=a letto",
+    "quindi"
+   ],
+   [
+    "Lennon e Ono",
+    "ricevere",
+    "=la stampa in pigiama",
+    "e"
+   ],
+   [
+    "Lennon e Ono",
+    "parlare di",
+    "pace",
+    "e"
+   ],
+   [
+    "la luna di miele",
+    "diventare",
+    "=una conferenza",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "Lennon e Ono",
+    "volere usare",
+    "=l'attenzione",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "usare",
+    "=l'attenzione della gente",
+    null
+   ],
+   [
+    "l'opera",
+    "portare",
+    "=un messaggio",
+    "quindi"
+   ]
+  ]
+ },
+ "banksy-trituratore": {
+  "chi": {
+   "Banksy": "artista",
+   "la casa d'aste": "mercato",
+   "il compratore": "persona"
+  },
+  "ruoli": {
+   "Banksy": "chi agisce",
+   "il mercato": "il potere",
+   "il quadro": "l'opera"
+  },
+  "passi": [
+   [
+    "la casa d'aste",
+    "vendere",
+    "=un quadro di Banksy",
+    null
+   ],
+   [
+    "il quadro",
+    "costare",
+    "=un milione di sterline",
+    "e"
+   ],
+   [
+    "un trituratore",
+    "tagliare",
+    "=il quadro a metà",
+    "poi"
+   ],
+   [
+    "Banksy",
+    "nascondere",
+    "=il trituratore nella cornice",
+    "perché"
+   ],
+   [
+    "il gesto",
+    "sembrare",
+    "=un sabotaggio del mercato",
+    "quindi"
+   ],
+   [
+    "il mercato",
+    "rivendere",
+    "il quadro tagliato",
+    "poi"
+   ],
+   [
+    "il quadro tagliato",
+    "costare",
+    "=diciotto volte tanto",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "Banksy",
+    "volere colpire",
+    "=il mercato",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "sabotare",
+    "=il mercato",
+    null
+   ],
+   [
+    "il mercato",
+    "vendere",
+    "=il sabotaggio",
+    "ma"
+   ],
+   [
+    "il sabotaggio",
+    "diventare",
+    "=merce",
+    "quindi"
+   ]
+  ]
+ },
+ "whitney-2019": {
+  "chi": {
+   "il vicepresidente": "persona",
+   "il Whitney": "museo",
+   "gli artisti": "artisti",
+   "gli attivisti": "attivisti"
+  },
+  "ruoli": {
+   "gli artisti": "chi agisce",
+   "il museo": "il potere",
+   "il vicepresidente": "il potere",
+   "le opere": "l'opera"
+  },
+  "passi": [
+   [
+    "il vicepresidente",
+    "possedere",
+    "=una fabbrica di gas lacrimogeni",
+    null
+   ],
+   [
+    "il gas",
+    "colpire",
+    "=migranti al confine",
+    "e"
+   ],
+   [
+    "gli attivisti",
+    "protestare in",
+    "=museo",
+    "poi"
+   ],
+   [
+    "un collettivo",
+    "mostrare",
+    "=un video dentro la Biennale",
+    "e"
+   ],
+   [
+    "il video",
+    "ricostruire",
+    "=dove finisce il gas",
+    "e"
+   ],
+   [
+    "gli artisti",
+    "ritirare",
+    "=le opere",
+    "poi"
+   ],
+   [
+    "il vicepresidente",
+    "dimettersi",
+    null,
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "chi paga",
+    "decidere",
+    "=chi espone",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "mostrare",
+    "=chi paga il museo",
+    null
+   ],
+   [
+    "chi agisce",
+    "ritirare",
+    "l'opera",
+    "poi"
+   ],
+   [
+    "il potere",
+    "dovere scegliere",
+    null,
+    "quindi"
+   ]
+  ]
+ },
+ "fraser-guida": {
+  "chi": {
+   "Fraser": "artista",
+   "il museo": "museo",
+   "i visitatori": "pubblico"
+  },
+  "ruoli": {
+   "Fraser": "chi agisce",
+   "il museo": "il potere",
+   "la visita": "l'opera",
+   "i visitatori": "la gente"
+  },
+  "passi": [
+   [
+    "Fraser",
+    "fingersi",
+    "=guida",
+    null
+   ],
+   [
+    "Fraser",
+    "accompagnare",
+    "i visitatori",
+    "e"
+   ],
+   [
+    "Fraser",
+    "descrivere",
+    "=i bagni come capolavori",
+    "poi"
+   ],
+   [
+    "i visitatori",
+    "ridere",
+    null,
+    "poi"
+   ],
+   [
+    "il museo",
+    "apparire",
+    "=una macchina che decide il valore",
+    "quindi"
+   ],
+   [
+    "la critica",
+    "diventare",
+    "=un genere da museo",
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "il museo",
+    "decidere",
+    "=cosa vale",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "imitare",
+    "=la voce del potere",
+    null
+   ],
+   [
+    "la gente",
+    "vedere",
+    "il potere",
+    "quindi"
+   ],
+   [
+    "il potere",
+    "assorbire",
+    "=la critica",
+    "poi"
+   ]
+  ]
+ },
+ "blu-bologna": {
+  "chi": {
+   "Blu": "artista",
+   "la mostra": "mostra",
+   "gli attivisti": "attivisti"
+  },
+  "ruoli": {
+   "Blu": "chi agisce",
+   "la mostra": "il potere",
+   "i murales": "l'opera"
+  },
+  "passi": [
+   [
+    "Blu",
+    "dipingere",
+    "=murales a Bologna",
+    null
+   ],
+   [
+    "i murales",
+    "restare su",
+    "=muri per vent'anni",
+    "e"
+   ],
+   [
+    "una mostra",
+    "staccare",
+    "=i murales dai muri",
+    "poi"
+   ],
+   [
+    "nessuno",
+    "chiedere",
+    "=il permesso a Blu",
+    "e"
+   ],
+   [
+    "Blu",
+    "cancellare",
+    "=tutti i suoi murales",
+    "poi"
+   ],
+   [
+    "gli attivisti",
+    "aiutare",
+    "Blu",
+    "e"
+   ],
+   [
+    "i murales",
+    "-diventare",
+    "=merce",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "Blu",
+    "preferire",
+    "=nessuna opera all'opera venduta",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "il potere",
+    "prendere",
+    "l'opera",
+    null
+   ],
+   [
+    "chi agisce",
+    "cancellare",
+    "l'opera",
+    "poi"
+   ],
+   [
+    "l'opera",
+    "-diventare",
+    "=merce",
+    "quindi"
+   ]
+  ]
+ },
+ "teatro-valle": {
+  "chi": {
+   "i lavoratori dello spettacolo": "lavoratori",
+   "lo Stato": "potere"
+  },
+  "ruoli": {
+   "i lavoratori": "chi agisce",
+   "lo Stato": "il potere",
+   "il teatro": "l'opera",
+   "i cittadini": "la gente"
+  },
+  "passi": [
+   [
+    "lo Stato",
+    "volere vendere",
+    "=il teatro",
+    null
+   ],
+   [
+    "i lavoratori e i cittadini",
+    "occupare",
+    "=il teatro",
+    "poi"
+   ],
+   [
+    "i lavoratori",
+    "scrivere",
+    "=uno statuto",
+    "poi"
+   ],
+   [
+    "il teatro",
+    "diventare",
+    "=bene comune",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "il teatro",
+    "-dovere essere",
+    "=di un privato",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "occupare",
+    "=un luogo del potere",
+    null
+   ],
+   [
+    "chi agisce",
+    "inventare",
+    "=nuove regole",
+    "poi"
+   ]
+  ]
+ },
+ "reichstag": {
+  "chi": {
+   "Christo": "artista",
+   "Jeanne-Claude": "artista",
+   "il Reichstag": "parlamento"
+  },
+  "ruoli": {
+   "Christo e Jeanne-Claude": "chi agisce",
+   "il parlamento": "il potere",
+   "il tessuto": "l'opera",
+   "la gente": "la gente"
+  },
+  "passi": [
+   [
+    "Christo e Jeanne-Claude",
+    "chiedere",
+    "=il permesso",
+    null
+   ],
+   [
+    "il parlamento",
+    "-dare",
+    "=il permesso per ventiquattro anni",
+    "ma"
+   ],
+   [
+    "il parlamento",
+    "dire",
+    "=sì",
+    "poi"
+   ],
+   [
+    "un tessuto d'argento",
+    "coprire",
+    "=il parlamento",
+    "poi"
+   ],
+   [
+    "=cinque milioni di persone",
+    "vedere",
+    "=l'opera",
+    "poi"
+   ],
+   [
+    "i disegni",
+    "pagare",
+    "=tutto",
+    "e"
+   ]
+  ],
+  "perché": [
+   [
+    "Christo e Jeanne-Claude",
+    "-volere",
+    "=sponsor",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "aspettare",
+    "=anni",
+    null
+   ],
+   [
+    "l'opera",
+    "nascondere",
+    "=il potere",
+    "poi"
+   ],
+   [
+    "la gente",
+    "guardare",
+    "=il potere in un altro modo",
+    "quindi"
+   ]
+  ]
+ },
+ "pussy-riot": {
+  "chi": {
+   "le Pussy Riot": "gruppo punk",
+   "il tribunale": "tribunale",
+   "Putin": "presidente"
+  },
+  "ruoli": {
+   "le Pussy Riot": "chi agisce",
+   "il tribunale": "il potere",
+   "la preghiera": "l'opera",
+   "il mondo": "la gente"
+  },
+  "passi": [
+   [
+    "le Pussy Riot",
+    "salire su",
+    "l'altare della cattedrale",
+    null
+   ],
+   [
+    "le Pussy Riot",
+    "cantare",
+    "=una preghiera punk",
+    "poi"
+   ],
+   [
+    "la preghiera",
+    "chiedere",
+    "=di cacciare Putin",
+    "e"
+   ],
+   [
+    "la polizia",
+    "arrestare",
+    "=le Pussy Riot",
+    "poi"
+   ],
+   [
+    "il tribunale",
+    "condannare",
+    "=le Pussy Riot",
+    "poi"
+   ],
+   [
+    "le Pussy Riot",
+    "parlare da",
+    "=dentro la gabbia",
+    "ma"
+   ],
+   [
+    "il processo",
+    "portare",
+    "=il gesto nel mondo",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "il potere",
+    "usare",
+    "=la Chiesa",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "rischiare",
+    "=il corpo",
+    null
+   ],
+   [
+    "il potere",
+    "condannare",
+    "chi agisce",
+    "poi"
+   ],
+   [
+    "la condanna",
+    "diffondere",
+    "l'opera",
+    "quindi"
+   ]
+  ]
+ },
+ "uomo-in-piedi": {
+  "chi": {
+   "Gündüz": "coreografo",
+   "la polizia": "polizia"
+  },
+  "ruoli": {
+   "Gündüz": "chi agisce",
+   "la polizia": "il potere",
+   "lo stare in piedi": "l'opera",
+   "centinaia di persone": "la gente"
+  },
+  "passi": [
+   [
+    "la polizia",
+    "sgomberare",
+    "=il parco",
+    null
+   ],
+   [
+    "Gündüz",
+    "fermarsi",
+    "=in piazza",
+    "poi"
+   ],
+   [
+    "Gündüz",
+    "stare",
+    "=in piedi otto ore",
+    "e"
+   ],
+   [
+    "nessuna legge",
+    "punire",
+    "=chi sta in piedi",
+    "perché"
+   ],
+   [
+    "=centinaia di persone*",
+    "imitare",
+    "Gündüz",
+    "poi"
+   ],
+   [
+    "gli uomini in piedi",
+    "comparire",
+    "=in tutta la Turchia",
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "il rischio",
+    "essere",
+    "=troppo alto",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "fare",
+    "=un gesto piccolo",
+    null
+   ],
+   [
+    "il potere",
+    "-potere punire",
+    "=il gesto",
+    "perché"
+   ],
+   [
+    "la gente",
+    "ripetere",
+    "=il gesto",
+    "quindi"
+   ]
+  ]
+ },
+ "orange-alternative": {
+  "chi": {
+   "gli studenti": "giovani",
+   "la polizia": "polizia",
+   "il regime": "potere"
+  },
+  "ruoli": {
+   "gli studenti": "chi agisce",
+   "la polizia": "il potere",
+   "i nanetti": "l'opera",
+   "la gente": "la gente"
+  },
+  "passi": [
+   [
+    "la gente",
+    "scrivere",
+    "=contro il regime sui muri",
+    null
+   ],
+   [
+    "la polizia",
+    "coprire",
+    "=le scritte con macchie di vernice",
+    "poi"
+   ],
+   [
+    "gli studenti",
+    "dipingere",
+    "=nanetti sopra le macchie",
+    "poi"
+   ],
+   [
+    "=migliaia di persone*",
+    "mettere",
+    "=cappelli arancioni da nano",
+    "poi"
+   ],
+   [
+    "la polizia",
+    "arrestare",
+    "=folle di gnomi",
+    "poi"
+   ],
+   [
+    "la repressione",
+    "diventare",
+    "=ridicola",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "la risata",
+    "-potere essere arrestata",
+    null,
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "il potere",
+    "coprire",
+    "=la protesta",
+    null
+   ],
+   [
+    "chi agisce",
+    "trasformare",
+    "=la censura in gioco",
+    "poi"
+   ],
+   [
+    "il potere",
+    "diventare",
+    "=ridicolo",
+    "quindi"
+   ]
+  ]
+ },
+ "yes-men-bhopal": {
+  "chi": {
+   "i Yes Men": "attivisti",
+   "la Dow Chemical": "azienda",
+   "la BBC": "televisione"
+  },
+  "ruoli": {
+   "i Yes Men": "chi agisce",
+   "l'azienda": "il potere",
+   "la beffa": "l'opera",
+   "la borsa": "il mercato"
+  },
+  "passi": [
+   [
+    "un disastro chimico",
+    "uccidere",
+    "=migliaia di persone a Bhopal",
+    null
+   ],
+   [
+    "un attivista",
+    "fingersi",
+    "=portavoce dell'azienda",
+    "poi"
+   ],
+   [
+    "l'attivista",
+    "promettere",
+    "=risarcimenti in televisione",
+    "poi"
+   ],
+   [
+    "il titolo",
+    "crollare",
+    "=in borsa",
+    "poi"
+   ],
+   [
+    "l'azienda",
+    "smentire",
+    "=la promessa",
+    "poi"
+   ],
+   [
+    "l'azienda",
+    "dire",
+    "=la verità",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "l'azienda",
+    "nascondere",
+    "=le sue colpe",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "imitare",
+    "=la voce del potere",
+    null
+   ],
+   [
+    "il potere",
+    "smentire",
+    "chi agisce",
+    "poi"
+   ],
+   [
+    "il potere",
+    "mostrarsi",
+    null,
+    "quindi"
+   ]
+  ]
+ },
+ "petit-torri": {
+  "chi": {
+   "Petit": "funambolo",
+   "il giudice": "giudice"
+  },
+  "ruoli": {
+   "Petit": "chi agisce",
+   "il giudice": "il potere",
+   "la camminata": "l'opera",
+   "i bambini": "la gente"
+  },
+  "passi": [
+   [
+    "Petit",
+    "entrare",
+    "=di notte fingendosi operaio",
+    null
+   ],
+   [
+    "Petit",
+    "tendere",
+    "=un cavo tra le torri",
+    "poi"
+   ],
+   [
+    "Petit",
+    "camminare su",
+    "cavo",
+    "poi"
+   ],
+   [
+    "la polizia",
+    "arrestare",
+    "Petit",
+    "poi"
+   ],
+   [
+    "il giudice",
+    "condannare",
+    "=Petit a uno spettacolo per bambini",
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "Petit",
+    "amare",
+    "=il vuoto",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "rischiare",
+    "=il corpo",
+    null
+   ],
+   [
+    "il potere",
+    "condannare",
+    "chi agisce",
+    "poi"
+   ],
+   [
+    "la condanna",
+    "diventare",
+    "=un dono",
+    "ma"
+   ]
+  ]
+ },
+ "manuale-oss": {
+  "chi": {
+   "i servizi segreti": "potere",
+   "i paesi occupati": "paesi"
+  },
+  "ruoli": {
+   "i servizi segreti": "chi agisce",
+   "i nazisti": "il potere",
+   "il manuale": "l'opera"
+  },
+  "passi": [
+   [
+    "i nazisti",
+    "occupare",
+    "=paesi europei",
+    null
+   ],
+   [
+    "i servizi segreti",
+    "scrivere",
+    "=un manuale di sabotaggio",
+    "poi"
+   ],
+   [
+    "il manuale",
+    "consigliare",
+    "=discorsi lunghissimi",
+    "e"
+   ],
+   [
+    "il manuale",
+    "consigliare",
+    "=di riaprire questioni già decise",
+    "e"
+   ],
+   [
+    "il sabotaggio",
+    "somigliare a",
+    "=una riunione aziendale",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "la lentezza",
+    "fermare",
+    "=una macchina",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "rallentare",
+    "il potere",
+    null
+   ],
+   [
+    "il potere",
+    "-funzionare",
+    null,
+    "quindi"
+   ]
+  ]
+ },
+ "tucuman-arde": {
+  "chi": {
+   "gli artisti": "artisti",
+   "la dittatura": "potere",
+   "i giornali": "stampa"
+  },
+  "ruoli": {
+   "gli artisti": "chi agisce",
+   "la dittatura": "il potere",
+   "la polizia": "il potere",
+   "la mostra": "l'opera",
+   "la gente": "la gente"
+  },
+  "passi": [
+   [
+    "la dittatura",
+    "chiudere",
+    "=le fabbriche di zucchero",
+    null
+   ],
+   [
+    "la gente",
+    "patire",
+    "=la fame",
+    "quindi"
+   ],
+   [
+    "i giornali",
+    "tacere",
+    null,
+    "ma"
+   ],
+   [
+    "gli artisti",
+    "andare a",
+    "Tucumán",
+    "poi"
+   ],
+   [
+    "gli artisti",
+    "raccogliere",
+    "=dati, foto e interviste",
+    "e"
+   ],
+   [
+    "gli artisti",
+    "esporre",
+    "=tutto in un sindacato",
+    "poi"
+   ],
+   [
+    "la polizia",
+    "chiudere",
+    "=la mostra",
+    "poi"
+   ],
+   [
+    "molti artisti",
+    "lasciare",
+    "=l'arte per la militanza",
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "i giornali",
+    "nascondere",
+    "=la fame",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "mostrare",
+    "=i fatti",
+    null
+   ],
+   [
+    "il potere",
+    "chiudere",
+    "l'opera",
+    "poi"
+   ],
+   [
+    "l'opera",
+    "fare",
+    "=il suo lavoro",
+    "ma"
+   ]
+  ]
+ },
+ "women-on-waves": {
+  "chi": {
+   "Rebecca Gomperts": "medica",
+   "la nave": "nave",
+   "gli Stati": "potere"
+  },
+  "ruoli": {
+   "Gomperts": "chi agisce",
+   "gli Stati": "il potere",
+   "la nave": "l'opera",
+   "le donne": "la gente"
+  },
+  "passi": [
+   [
+    "=alcuni Stati",
+    "vietare",
+    "=l'aborto",
+    null
+   ],
+   [
+    "Gomperts",
+    "fondare",
+    "=Women on Waves",
+    "poi"
+   ],
+   [
+    "la nave",
+    "seguire",
+    "=la legge olandese",
+    "perché"
+   ],
+   [
+    "la nave",
+    "andare in",
+    "=acque internazionali",
+    "poi"
+   ],
+   [
+    "la nave",
+    "aiutare",
+    "=le donne a bordo",
+    "poi"
+   ],
+   [
+    "gli artisti",
+    "progettare",
+    "=la clinica della nave",
+    "e"
+   ]
+  ],
+  "perché": [
+   [
+    "la legge",
+    "cambiare",
+    "=oltre le dodici miglia",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "trovare",
+    "=un posto fuori dalle regole",
+    null
+   ],
+   [
+    "il potere",
+    "-arrivare",
+    "=fin lì",
+    "quindi"
+   ]
+  ]
+ },
+ "reclaim-streets": {
+  "chi": {
+   "Reclaim the Streets": "collettivo",
+   "la città": "città"
+  },
+  "ruoli": {
+   "il collettivo": "chi agisce",
+   "l'autostrada": "il potere",
+   "la festa": "l'opera",
+   "la gente": "la gente"
+  },
+  "passi": [
+   [
+    "il collettivo",
+    "chiudere",
+    "=un'autostrada urbana",
+    null
+   ],
+   [
+    "=migliaia di persone*",
+    "ballare",
+    "=in strada",
+    "poi"
+   ],
+   [
+    "due trampolieri",
+    "portare",
+    "=gonne enormi",
+    "e"
+   ],
+   [
+    "alcuni attivisti",
+    "bucare",
+    "=l'asfalto sotto le gonne",
+    "ma"
+   ],
+   [
+    "gli attivisti",
+    "piantare",
+    "=alberi nei buchi",
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "la strada",
+    "dovere essere",
+    "=di tutti",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "fare",
+    "=una festa",
+    null
+   ],
+   [
+    "la festa",
+    "nascondere",
+    "=un gesto",
+    "ma"
+   ]
+  ]
+ },
+ "zapatisti": {
+  "chi": {
+   "gli zapatisti": "contadini indigeni",
+   "il governo": "potere"
+  },
+  "ruoli": {
+   "gli zapatisti": "chi agisce",
+   "il governo": "il potere",
+   "l'autogoverno": "l'opera"
+  },
+  "passi": [
+   [
+    "gli zapatisti",
+    "insorgere",
+    null,
+    null
+   ],
+   [
+    "gli zapatisti",
+    "-marciare su",
+    "la capitale",
+    "ma"
+   ],
+   [
+    "gli zapatisti",
+    "costruire",
+    "=scuole e ambulatori",
+    "poi"
+   ],
+   [
+    "gli incarichi",
+    "ruotare",
+    null,
+    "e"
+   ],
+   [
+    "tutti",
+    "imparare a",
+    "=governare",
+    "quindi"
+   ],
+   [
+    "chi governa",
+    "dovere obbedire",
+    null,
+    "e"
+   ]
+  ],
+  "perché": [
+   [
+    "nessuno",
+    "dovere abituarsi a",
+    "=comandare",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "costruire",
+    "=un governo proprio",
+    null
+   ],
+   [
+    "chi comanda",
+    "cambiare",
+    "=spesso",
+    "e"
+   ]
+  ]
+ },
+ "seattle-1999": {
+  "chi": {
+   "i manifestanti": "attivisti",
+   "l'Organizzazione mondiale del commercio": "potere"
+  },
+  "ruoli": {
+   "i manifestanti": "chi agisce",
+   "il vertice": "il potere",
+   "il blocco": "l'opera"
+  },
+  "passi": [
+   [
+    "il vertice",
+    "riunire",
+    "=i potenti del commercio",
+    null
+   ],
+   [
+    "=migliaia di persone*",
+    "dividersi in",
+    "=piccoli gruppi",
+    "poi"
+   ],
+   [
+    "i gruppi",
+    "bloccare",
+    "=gli incroci",
+    "poi"
+   ],
+   [
+    "ogni gruppo",
+    "mandare",
+    "=un portavoce",
+    "e"
+   ],
+   [
+    "il portavoce",
+    "riferire",
+    "=la voce del gruppo",
+    "e"
+   ],
+   [
+    "la folla",
+    "muoversi come",
+    "=un corpo solo",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "nessuno",
+    "comandare",
+    "=la folla",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "organizzarsi",
+    "=senza capi",
+    null
+   ],
+   [
+    "il potere",
+    "-trovare",
+    "=un capo da fermare",
+    "quindi"
+   ]
+  ]
+ },
+ "biciclette-bianche": {
+  "chi": {
+   "i Provo": "anarchici e artisti",
+   "il comune": "potere",
+   "la polizia": "polizia"
+  },
+  "ruoli": {
+   "i Provo": "chi agisce",
+   "la polizia": "il potere",
+   "il comune": "il potere",
+   "le biciclette": "l'opera",
+   "la gente": "la gente"
+  },
+  "passi": [
+   [
+    "i Provo",
+    "proporre",
+    "=un centro senza auto",
+    null
+   ],
+   [
+    "il comune",
+    "rifiutare",
+    "=la proposta",
+    "poi"
+   ],
+   [
+    "i Provo",
+    "dipingere",
+    "=biciclette di bianco",
+    "ma"
+   ],
+   [
+    "chiunque",
+    "potere prendere",
+    "=le biciclette",
+    "e"
+   ],
+   [
+    "la polizia",
+    "sequestrare",
+    "=le biciclette",
+    "poi"
+   ],
+   [
+    "l'idea",
+    "tornare",
+    "=con il bike sharing",
+    "poi"
+   ],
+   [
+    "il dono",
+    "-tornare",
+    null,
+    "ma"
+   ]
+  ],
+  "perché": [
+   [
+    "una bici senza lucchetto",
+    "invitare a",
+    "furto",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "fare",
+    "=senza chiedere",
+    null
+   ],
+   [
+    "il potere",
+    "sequestrare",
+    "l'opera",
+    "poi"
+   ],
+   [
+    "il mercato",
+    "prendere",
+    "=l'idea",
+    "poi"
+   ]
+  ]
+ },
+ "park-fiction": {
+  "chi": {
+   "gli abitanti": "abitanti",
+   "il comune": "potere",
+   "gli artisti": "artisti"
+  },
+  "ruoli": {
+   "gli abitanti": "chi agisce",
+   "il comune": "il potere",
+   "il parco": "l'opera"
+  },
+  "passi": [
+   [
+    "il comune",
+    "volere costruire",
+    "=uffici sul porto",
+    null
+   ],
+   [
+    "gli abitanti e gli artisti",
+    "raccogliere",
+    "=desideri",
+    "poi"
+   ],
+   [
+    "un kit",
+    "girare per",
+    "case",
+    "e"
+   ],
+   [
+    "il progetto",
+    "entrare in",
+    "=una grande mostra",
+    "poi"
+   ],
+   [
+    "il comune",
+    "-potere ignorare",
+    "=il progetto",
+    "quindi"
+   ],
+   [
+    "il parco",
+    "aprire",
+    null,
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "gli abitanti",
+    "volere",
+    "=uno spazio aperto",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "progettare",
+    "=insieme",
+    null
+   ],
+   [
+    "l'opera",
+    "rendere visibile",
+    "=il desiderio",
+    "e"
+   ],
+   [
+    "il potere",
+    "cedere",
+    null,
+    "quindi"
+   ]
+  ]
+ },
+ "dial-house": {
+  "chi": {
+   "un poeta": "poeta",
+   "i Crass": "band punk"
+  },
+  "ruoli": {
+   "il poeta": "chi agisce",
+   "la casa": "l'opera",
+   "i Crass": "la gente",
+   "i negozi": "il mercato"
+  },
+  "passi": [
+   [
+    "un poeta",
+    "aprire",
+    "=una casa a chiunque",
+    null
+   ],
+   [
+    "la gente",
+    "arrivare",
+    "=per lavorare e suonare",
+    "poi"
+   ],
+   [
+    "i Crass",
+    "nascere",
+    "=in quella casa",
+    "poi"
+   ],
+   [
+    "i Crass",
+    "stampare",
+    "=i loro dischi",
+    "poi"
+   ],
+   [
+    "i Crass",
+    "scrivere",
+    "=il prezzo sulla copertina",
+    "e"
+   ],
+   [
+    "i negozi",
+    "-potere alzare",
+    "=il prezzo",
+    "quindi"
+   ]
+  ],
+  "perché": [
+   [
+    "i Crass",
+    "-volere",
+    "=il mercato",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "aprire",
+    "=uno spazio",
+    null
+   ],
+   [
+    "la gente",
+    "fare",
+    "=tutto da sé",
+    "poi"
+   ],
+   [
+    "il mercato",
+    "restare",
+    "=fuori",
+    "quindi"
+   ]
+  ]
+ },
+ "christiania": {
+  "chi": {
+   "gli abitanti": "abitanti",
+   "lo Stato": "potere"
+  },
+  "ruoli": {
+   "gli abitanti": "chi agisce",
+   "lo Stato": "il potere",
+   "il quartiere": "l'opera"
+  },
+  "passi": [
+   [
+    "gli abitanti",
+    "occupare",
+    "=una caserma",
+    null
+   ],
+   [
+    "la caserma",
+    "diventare",
+    "=un quartiere libero",
+    "poi"
+   ],
+   [
+    "il quartiere",
+    "durare",
+    "=ancora oggi",
+    "poi"
+   ],
+   [
+    "lo Stato",
+    "circondare",
+    "=il quartiere",
+    "ma"
+   ],
+   [
+    "lo spaccio",
+    "entrare in",
+    "quartiere",
+    "e"
+   ]
+  ],
+  "perché": [
+   [
+    "uno spazio che dura",
+    "diventare",
+    "=visibile",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "liberare",
+    "=un luogo",
+    null
+   ],
+   [
+    "il potere",
+    "circondare",
+    "l'opera",
+    "poi"
+   ]
+  ]
+ },
+ "scultura-sociale": {
+  "chi": {
+   "Beuys": "artista",
+   "la città": "città"
+  },
+  "ruoli": {
+   "Beuys": "chi agisce",
+   "le querce": "l'opera",
+   "la città": "la gente"
+  },
+  "passi": [
+   [
+    "Beuys",
+    "scaricare",
+    "=settemila pietre davanti al museo",
+    null
+   ],
+   [
+    "la città",
+    "piantare",
+    "=una quercia",
+    "poi"
+   ],
+   [
+    "una pietra",
+    "andare",
+    "=accanto alla quercia",
+    "poi"
+   ],
+   [
+    "il mucchio",
+    "svuotarsi",
+    "=piano piano",
+    "quindi"
+   ],
+   [
+    "Beuys",
+    "morire",
+    null,
+    "poi"
+   ],
+   [
+    "il figlio",
+    "piantare",
+    "=l'ultima quercia",
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "l'opera",
+    "-potere finire",
+    "=da sola",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "cominciare",
+    "=un'opera",
+    null
+   ],
+   [
+    "la gente",
+    "finire",
+    "l'opera",
+    "poi"
+   ]
+  ]
+ },
+ "nepal-chat": {
+  "chi": {
+   "i ragazzi": "giovani",
+   "il governo": "potere",
+   "la chat": "piattaforma"
+  },
+  "ruoli": {
+   "i ragazzi": "chi agisce",
+   "il governo": "il potere",
+   "la chat": "l'opera"
+  },
+  "passi": [
+   [
+    "i ragazzi",
+    "fare cadere",
+    "=il governo",
+    null
+   ],
+   [
+    "=diecimila ragazzi*",
+    "discutere in",
+    "=una chat",
+    "poi"
+   ],
+   [
+    "i ragazzi",
+    "scegliere",
+    "=chi guida il paese",
+    "poi"
+   ],
+   [
+    "i ragazzi",
+    "usare",
+    "=un sondaggio",
+    "e"
+   ],
+   [
+    "=diecimila persone*",
+    "decidere per",
+    "=trenta milioni",
+    "ma"
+   ]
+  ],
+  "perché": [
+   [
+    "il vuoto",
+    "chiedere",
+    "=qualcuno",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "abbattere",
+    "il potere",
+    null
+   ],
+   [
+    "chi agisce",
+    "dovere riempire",
+    "=il vuoto",
+    "poi"
+   ]
+  ]
+ },
+ "luther-blissett": {
+  "chi": {
+   "Luther Blissett": "nome collettivo",
+   "i giornali": "stampa"
+  },
+  "ruoli": {
+   "centinaia di persone": "chi agisce",
+   "i giornali": "il potere",
+   "il nome": "l'opera"
+  },
+  "passi": [
+   [
+    "=centinaia di persone*",
+    "usare",
+    "=un solo nome",
+    null
+   ],
+   [
+    "il nome",
+    "venire da",
+    "=un calciatore",
+    "e"
+   ],
+   [
+    "le persone",
+    "firmare",
+    "=beffe ai giornali",
+    "poi"
+   ],
+   [
+    "nessuno",
+    "possedere",
+    "il nome",
+    "e"
+   ],
+   [
+    "la polizia",
+    "-potere arrestare",
+    "=un nome",
+    "quindi"
+   ],
+   [
+    "alcuni",
+    "diventare",
+    "=Wu Ming",
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "nessuno",
+    "volere",
+    "=un capo",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "chi agisce",
+    "sparire in",
+    "=un nome di tutti",
+    null
+   ],
+   [
+    "il potere",
+    "-trovare",
+    "chi agisce",
+    "quindi"
+   ]
+  ]
+ },
+ "siluetazo": {
+  "chi": {
+   "le madri": "madri",
+   "la dittatura": "potere",
+   "tre artisti": "artisti"
+  },
+  "ruoli": {
+   "le madri": "chi agisce",
+   "la dittatura": "il potere",
+   "le sagome": "l'opera",
+   "la gente": "la gente"
+  },
+  "passi": [
+   [
+    "la dittatura",
+    "fare sparire",
+    "=migliaia di persone",
+    null
+   ],
+   [
+    "le madri",
+    "chiedere",
+    "=i loro figli",
+    "poi"
+   ],
+   [
+    "tre artisti",
+    "proporre",
+    "=una sagoma per ogni scomparso",
+    "poi"
+   ],
+   [
+    "=migliaia di persone*",
+    "stendersi",
+    "=a terra",
+    "poi"
+   ],
+   [
+    "la gente",
+    "ricalcare",
+    "=i corpi",
+    "e"
+   ],
+   [
+    "le sagome",
+    "coprire",
+    "=i muri",
+    "poi"
+   ],
+   [
+    "nessuno",
+    "firmare",
+    "=l'opera",
+    "e"
+   ]
+  ],
+  "perché": [
+   [
+    "il vuoto",
+    "dovere essere",
+    "=visibile",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "il potere",
+    "cancellare",
+    "=persone",
+    null
+   ],
+   [
+    "la gente",
+    "mostrare",
+    "=il vuoto",
+    "poi"
+   ],
+   [
+    "l'opera",
+    "-avere",
+    "=un autore",
+    "e"
+   ]
+  ]
+ },
+ "via-baltica": {
+  "chi": {
+   "=due milioni di persone*": "popolo",
+   "l'Unione Sovietica": "potere"
+  },
+  "ruoli": {
+   "=due milioni di persone*": "chi agisce",
+   "l'Unione Sovietica": "il potere",
+   "la catena": "l'opera"
+  },
+  "passi": [
+   [
+    "l'Unione Sovietica",
+    "governare",
+    "=tre paesi",
+    null
+   ],
+   [
+    "=due milioni di persone*",
+    "prendersi",
+    "=per mano",
+    "poi"
+   ],
+   [
+    "la catena",
+    "attraversare",
+    "=tre paesi",
+    "e"
+   ],
+   [
+    "ogni villaggio",
+    "coprire",
+    "=un tratto",
+    "e"
+   ],
+   [
+    "la catena",
+    "restare",
+    "=intera quindici minuti",
+    "poi"
+   ],
+   [
+    "i paesi",
+    "diventare",
+    "=indipendenti",
+    "poi"
+   ]
+  ],
+  "perché": [
+   [
+    "nessuno",
+    "potere fermare",
+    "=una mano",
+    null
+   ]
+  ],
+  "lezione": [
+   [
+    "la gente",
+    "fare",
+    "=un gesto insieme",
+    null
+   ],
+   [
+    "il potere",
+    "cadere",
+    null,
+    "poi"
+   ]
+  ]
+ }
+}
