@@ -55,6 +55,8 @@ import { occhi, apriOcchio, loSceglie, ama, vistoDa, type Visto } from './eyes/o
 import { immagina, opera } from './mind/intenzione'
 import { messiDaParte, pRicerca, ricercaElemento, metti, daTrattare, puoComporre, componiElementi } from './mind/messi'
 import { banco, scegliAttivita, effortDi, mediaEffort, descriviEffort, applicaEffort, analizza, credito, cerchiaDi, deposita, pezziDaStratificare, type Effort, type Attivita, type Votante } from './mind/laboratorio'
+import { paroleVive, type Commedia } from './mind/commedia'
+import { paroleIdee, type Intelligenza } from './mind/intelligenza'
 import { nomeDi, preparaMani, prendiMano, gustoInIntenzione, parolaSua, fraseSua, ripresaDi, restituisci, DESCRIVI, vitaDi, type Turno } from './mind/maniDay'
 import { codiceVivo } from './hands/codiceVivo'
 import { loadGeneri } from './voice/lingua'
@@ -86,6 +88,9 @@ import { scegliProposito, segnaProposito } from './mind/proposito'
 import { studia as studiaMaestro, prossimoPasso, storiaPer, vicinanza, type Maestro } from './mind/maestro'
 import { esitoVisivo, osservaRetorica, ricorda } from './mind/retorica'
 
+
+/** le parole che la città sta pensando per chi lavora: le idee del suo gruppo, le radici dei culti (a volte, non sempre) */
+const paroleCitta = (st: AgentState, id: string, r: () => number): string[] => { const V = vitaDi(st) as unknown as { commedia?: Commedia; pensa?: Intelligenza } | null; return r() < 0.6 ? [...paroleIdee(V?.pensa, id), ...paroleVive(V?.commedia, id)].sort(() => r() - 0.5).slice(0, 2) : [] }
 
 export interface DayHooks {
   log: (msg: string) => void
@@ -454,7 +459,7 @@ function occhioPer(st: AgentState, id: string, opere: Work[]) {
 async function studioDiOpera(st: AgentState, r: () => number, chi: AlLavoro, intention: Intention, fast: boolean, log: (m: string) => void, vicine: string[] = []): Promise<Work | null> {
   const tone = TONES.find(t => t.id === chi.mano.firma.tone) ?? TONES[0]
   occhioPer(st, chi.id, await T.listWorks().catch(() => [] as Work[]))
-  const it = immagina(st, r, chi, [intention.word, parolaSua(st, chi.id, r) ?? '', parolaSua(st, chi.id, r) ?? '', ...messiDaParte(st).elementi.slice(-6).map(e => e.immagine), ...vicine.slice(0, 6)])
+  const it = immagina(st, r, chi, [intention.word, parolaSua(st, chi.id, r) ?? '', ...paroleCitta(st, chi.id, r), ...messiDaParte(st).elementi.slice(-6).map(e => e.immagine), ...vicine.slice(0, 6)])
   const tctx: ToolCtx = { r, tone, intention, mood: st.mood, say: () => '', shaders: st.shaders, quality: fast ? 0.35 : 0.5, noText: true, colori: it.colori, liberta: liberta(chi) }
   const op = await opera(st, r, chi, tctx, it, log)
   if (!op) return null
@@ -668,7 +673,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     if (!sheet && saL && r() < 0.85) {
       try {
         occhioPer(st, saL.chi.id, opereOcchi)
-        const it = immagina(st, r, saL.chi, [sc.a ?? '', sc.b ?? '', parolaSua(st, saL.chi.id, r) ?? '', ...(sc.catena ?? []), ...parole.slice(0, 8)])
+        const it = immagina(st, r, saL.chi, [sc.a ?? '', sc.b ?? '', parolaSua(st, saL.chi.id, r) ?? '', ...paroleCitta(st, saL.chi.id, r), ...(sc.catena ?? []), ...parole.slice(0, 8)])
         const op = await opera(st, r, saL.chi, { ...tctxCur, colori: it.colori }, it, log)
         if (op) { sheet = await rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { colori: it.colori, L: Lcur, chi: saL.chi, log, base: op.sheet }); gestiCur.push({ tool: 'intenzione', params: { perche: it.idea }, kept: true, delta: 0 }, ...op.passi) }
       } catch (e) { log(`Opera saltata: ${e instanceof Error ? e.message : e}`) }

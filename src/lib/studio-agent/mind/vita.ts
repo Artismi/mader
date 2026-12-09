@@ -12,6 +12,8 @@ import { radice, type Territorio } from './territorio'
 import { raccoltePerIlSito } from './raccolte'
 import { conversa, dopo, type Conversazione, type Spunto } from './conversa'
 import { nasce, rifletti as ripensa, guarda, type Mente } from './mente'
+import { commedia, leggi, type Commedia } from './commedia'
+import { nuovaIntelligenza, nasceIdea, ascolta, giornoIntelligenza, paroleIdee, type Intelligenza } from './intelligenza'
 import { STOP } from '../reader/tokenize'
 import { nomeDelFiglio, soprannomi, rinomina, type Nomi } from './nomi'
 import { guardaMostra, consulta, insegna, dimentica, manoPerIlSito, type Mano, type Mostra } from './mani'
@@ -83,7 +85,7 @@ export type VitaAb = {
   mano?: Mano // il suo modo di fare tavole: firma, gusto, strumenti, metodi, quanto sa (mani.ts)
 }
 export type TracciaSpazio = { id: string; tipo: Traccia; luogo: string; x: number; y: number; chi: string[]; dal: number; ultimo: number; volte: number; int?: Interesse; colore?: string; parola?: string; nome?: string }
-export type Vita = { raccolte?: import('./raccolte').Raccolte; mostra?: Mostra[]; conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number; cervello?: number }
+export type Vita = { commedia?: Commedia; pensa?: Intelligenza; raccolte?: import('./raccolte').Raccolte; mostra?: Mostra[]; conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number; cervello?: number }
 
 const su = (x: string) => x.replace(/^il /, 'sul ').replace(/^lo /, 'sullo ').replace(/^la /, 'sulla ').replace(/^l'/, "sull'").replace(/^i /, 'sui ').replace(/^gli /, 'sugli ').replace(/^le /, 'sulle ')
 const IN: Record<string, string> = { 'la piazza': 'in piazza', 'la biblioteca': 'in biblioteca', 'la bottega': 'in bottega', "l'officina": 'in officina', "l'archivio": 'in archivio', "l'assemblea": "all'assemblea", 'il guardaroba': 'in guardaroba' }
@@ -690,6 +692,12 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       oggiConv++; dopo(cv, id => V.ab[id].argomenti, (a2, b2) => relDi(V.ab[a2], b2))
       { const scontro = cv.esito.startsWith('ognuno'); versa(V.aria!, luogo, scontro ? 'tensione' : 'calma', 0.03) } // una discussione lascia l'aria tesa, un accordo la scioglie
       ;(V.conversazioni ??= []).push(cv)
+      // l'intelligenza della città: le idee nascono e girano sulla conversazione; a volte se ne sente un frammento, a volte nasce un nome
+      { const I = (V.pensa ??= nuovaIntelligenza()), K = (V.commedia ??= { frammenti: [], culti: [], usate: [] }), notizie = (V.fuori ?? []).slice(-12).map(f => f.t)
+        for (const id of cv.chi) nasceIdea(I, id, V.ab[id]?.mente, r, V.giorno, { notizia: notizie.length && r() < 0.3 ? notizie[Math.floor(r() * notizie.length)] : undefined, tema: cv.tema, esito: cv.esito })
+        for (const t of ascolta(I, cv.chi, id => V.ab[id]?.corpo, nomeDi, r, V.giorno, L.q)) if (r() < 0.5) verbale.push({ fase: faseDi(L), chi: cv.chi[0], tipo: 'voce', testo: t })
+        if (r() < 0.45) { const fr = commedia(K, { gente: cv.chi, ab: id => V.ab[id], mente: id => V.ab[id]?.mente, nome: nomeDi, luogo: L.nome, g: V.giorno, r, notizie, parole: [...paroleIdee(I, cv.chi[0]), cv.tema].filter(Boolean) })
+          if (fr) { verbale.push({ fase: faseDi(L), chi: fr.chi[0], a: fr.chi[1], tipo: 'commedia', testo: leggi(fr, nomeDi) }); if (fr.nome) V.cronaca.push({ g: V.giorno, testo: `${nomeDi(fr.chi[0])} fonda ${fr.nome} (${L.nome}).` }) } } }
       for (const id of cv.chi) nota(V.ab[id], V.giorno, `ho parlato di ${cv.tema} con ${cv.chi.filter(x => x !== id).map(nomeDi).join(' e ')}: ${cv.esito}`, 'conversazione', 0.3, cv.chi.find(x => x !== id), luogo)
       if (cv.esito !== 'un accordo' && r() < 0.25) verbale.push({ fase: faseDi(L), chi: cv.chi[0], a: cv.chi[1], tipo: 'conversazione', testo: cv.turni.map(t => `${nomeDi(t.chi)}: ${t.testo}`).join(' — ') })
     } }
@@ -735,6 +743,11 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     for (const t of soprannomi(V.ab as never, C.abitanti, V.giorno, r, k => OGG[k]?.label)) V.cronaca.push({ g: V.giorno, testo: t })
     for (const a of C.abitanti) { const v = V.ab[a.id]; if (!v || morti.includes(a)) continue; const t = rinomina(a, v as never, V.giorno, r, nomeDi, n => C.abitanti.some(z => z !== a && z.nome === n)); if (t) { V.cronaca.push({ g: V.giorno, testo: t }); parla(a.id, t) } }
     for (const a of morti) muore(V, a, parla) }
+  // la città che pensa: idee di quartiere, gruppi, imprese, proverbi, miti
+  if (V.pensa) { const qDi = (id: string) => T.insiemi.find(i => i.abitante.id === id)?.quartieri[0]
+    const G = giornoIntelligenza(V.pensa, { g: V.giorno, r, nome: nomeDi, corpo: id => V.ab[id]?.corpo, qDi, presente: id => !!V.ab[id]?.oggi?.some(o => !o.luogo.startsWith('casa:')), qNome: q => T.quartieri.find(Q => Q.id === q)?.nome ?? String(q) })
+    for (const t of G.cronaca) V.cronaca.push({ g: V.giorno, testo: t })
+    for (const t of G.voci) parla(C.abitanti[Math.floor(r() * C.abitanti.length)].id, t) }
   return detti
   } finally { C.abitanti = veri }
 }
