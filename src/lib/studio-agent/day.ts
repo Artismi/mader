@@ -326,7 +326,7 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   }
   // la ricerca: a volte chi lavora non fa una tavola, ricerca un elemento solo (e se riesce lo mette da parte)
   let ricercato = false
-  if (turno && !hooks.episodio && !commissione && !lavoro && r() < pRicerca(turno.chi)) {
+  if (turno && !hooks.episodio && !lavoro && r() < pRicerca(turno.chi)) { // la commissione della città aspetta: resta lì per il prossimo
     try { const w = await studioDiRicerca(st, r, turno.chi, intention, !!hooks.fast, log); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Ricerca interrotta: ${e instanceof Error ? e.message : e}`) }
   }
   try {
