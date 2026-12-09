@@ -10,10 +10,11 @@ import type { AlLavoro } from './mani'
 import { TOOLS, type Params, type ToolCtx } from '../hands/tools'
 import { emptySheet, flatten, newCanvas, sfuma, type Sheet, type Layer } from '../hands/sheet'
 import { look } from './studio'
-import { measure, rasterize } from '../eyes/measure'
+import { rasterize, palette } from '../eyes/measure'
+import { occhi, piaceA, type Visto } from '../eyes/occhioDi'
 
 export type Poetica = 'poetica' | 'illustrativa' | 'compositiva' | 'materica'
-export type Elemento = { workId: string; autore: string; nome: string; tool: string; p: Params; poetica: Poetica; immagine: string; voto: number; f: Features; giorno: number; genitori: string[]; forma: 'figura' | 'campo'; usi: number }
+export type Elemento = { workId: string; autore: string; nome: string; tool: string; p: Params; poetica: Poetica; immagine: string; voto: number; f: Features; giorno: number; genitori: string[]; forma: 'figura' | 'campo'; usi: number; v?: Visto }
 type Messi = { elementi: Elemento[]; voti: Record<string, number[]> }
 export const messiDaParte = (st: AgentState): Messi => ((st as AgentState & { messi?: Messi }).messi ??= { elementi: [], voti: {} })
 
@@ -29,6 +30,9 @@ const cl = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const G = (chi: AlLavoro, k: string) => chi.geni?.[k] ?? 0.5
 const gu = (chi: AlLavoro, k: string) => chi.mano.gusto[k] ?? 0.45
 const piace = (chi: AlLavoro, f: Features) => { let s = 0, n = 0; for (const k of Object.keys(AFFINI)) if (typeof f[k] === 'number') { s += Math.abs(f[k] - gu(chi, k)); n++ } return n ? 1 - s / n : 0.5 }
+/** come lo vede lui: con il suo occhio (le immagini che ama); chi non ne ha ancora uno guarda con i numeri del suo gusto */
+const vedi = (st: AgentState, chi: AlLavoro, v: Visto) => { const o = occhi(st)[chi.id]; return o?.amate.length ? piaceA(o, v) : piace(chi, v.f) }
+const visto = (st: AgentState, s: Sheet, it: Intention): { v: Visto; score: number } => { const l = look(st, s, it); return { v: { words: l.words, palette: palette(rasterize(flatten(s, 0.25))), f: { ...l.f } }, score: l.score } }
 const dist = (a: Features, b: Features) => { let s = 0, n = 0; for (const k of Object.keys(AFFINI)) if (typeof a[k] === 'number' && typeof b[k] === 'number') { s += Math.abs(a[k] - b[k]); n++ } return n ? s / n : 0.5 }
 
 /** quanto spesso uno ricerca invece di fare una tavola: chi è curioso e ostinato, e chi ha ordine (il metodo) */
@@ -68,7 +72,7 @@ function variaUno(r: () => number, p: Params, alt: Params, gia: Set<string>): { 
 }
 const mostra = (x: unknown) => typeof x === 'number' ? (Math.abs(x) < 10 ? x.toFixed(2) : String(Math.round(x))) : String(x)
 
-export type Prova = { sheet: Sheet; tool: string; p: Params; poetica: Poetica; immagine: string; voto: number; f: Features; righe: { tool: string; params: Params; kept: boolean; delta: number }[]; genitori: string[]; forma: 'figura' | 'campo'; tiene: boolean }
+export type Prova = { sheet: Sheet; tool: string; p: Params; poetica: Poetica; immagine: string; voto: number; f: Features; v: Visto; righe: { tool: string; params: Params; kept: boolean; delta: number }[]; genitori: string[]; forma: 'figura' | 'campo'; tiene: boolean }
 
 /** una ricerca: uno strumento, un'immagine, una serie di prove (una regolazione alla volta), il migliore */
 export async function ricercaElemento(st: AgentState, r: () => number, chi: AlLavoro, ctx: ToolCtx, immagine: string, base: { el: Elemento; sheet: Sheet } | null, log: (m: string) => void): Promise<Prova | null> {
@@ -91,7 +95,8 @@ export async function ricercaElemento(st: AgentState, r: () => number, chi: AlLa
   for (const t of pool) if ((x -= peso(t.id)) <= 0) { tool = t; break }
   const usi = chi.mano.tools[tool.id]?.uses ?? 0
   log(`${chi.nome} ricerca${base ? ` sul ${base.el.forma === 'campo' ? 'campo' : 'segno'} di ${base.el.nome} (${base.el.tool})` : ''}: ${tool.id} su «${immagine}», in modo ${poet} — ${POETICHE[poet].detto}${usi < 3 ? '; lo conosce poco' : ''}.`)
-  const vota = (s: Sheet) => { const l = look(st, s, it), ing = ingombro(s); return { v: 0.55 * l.score + 0.45 * piace(chi, l.f) - (ing.copre < 0.01 ? 0.5 : 0) - (s.layers.length === start.layers.length && s === start ? 0.5 : 0), f: { ...l.f } } }
+  // il voto: soprattutto il suo occhio (somiglia a quello che ama?), poi la materia che Copibolo sa vedere
+  const vota = (s: Sheet) => { const x = visto(st, s, it), ing = ingombro(s); return { v: 0.35 * x.score + 0.65 * vedi(st, chi, x.v) - (ing.copre < 0.01 ? 0.5 : 0), f: x.v.f, vis: x.v } }
   const righe: Prova['righe'] = []
   let p = tool.propose(start, c), best: Sheet
   try { best = await tool.apply(start, p, c) } catch (e) { log(`Ricerca: ${tool.id} non parte (${e instanceof Error ? e.message : e}).`); return null }
@@ -112,7 +117,7 @@ export async function ricercaElemento(st: AgentState, r: () => number, chi: AlLa
   miei.push(bv.v); if (miei.length > 20) miei.shift()
   const ing = ingombro(best)
   log(`${chi.nome}: ${righe.length - 1} prove, ${tenute} migliorano (voto ${bv.v.toFixed(2)}${media >= 0 ? `, la sua media ${media.toFixed(2)}` : ''}) → ${tiene ? 'lo mette da parte' : 'non lo tiene'}.`)
-  return { sheet: best, tool: tool.id, p, poetica: poet, immagine, voto: bv.v, f: bv.f, righe, genitori: base ? [base.el.workId] : [], forma: ing.copre > 0.7 ? 'campo' : 'figura', tiene }
+  return { sheet: best, tool: tool.id, p, poetica: poet, immagine, voto: bv.v, f: bv.f, v: bv.vis, righe, genitori: base ? [base.el.workId] : [], forma: ing.copre > 0.7 ? 'campo' : 'figura', tiene }
 }
 
 export function metti(st: AgentState, e: Elemento) { const M = messiDaParte(st); M.elementi = [...M.elementi, e].slice(-90) }
@@ -120,7 +125,7 @@ export function metti(st: AgentState, e: Elemento) { const M = messiDaParte(st);
 export function daTrattare(st: AgentState, chi: AlLavoro, r: () => number): Elemento | null {
   const c = messiDaParte(st).elementi.filter(e => e.autore !== chi.id && !e.genitori.length).slice(-30)
   if (!c.length || r() > 0.3 + 0.4 * G(chi, 'imitazione')) return null
-  return c.map(e => ({ e, w: (0.3 + piace(chi, e.f)) * r() })).sort((a, b) => b.w - a.w)[0].e
+  return c.map(e => ({ e, w: (0.3 + (e.v ? vedi(st, chi, e.v) : piace(chi, e.f))) * r() })).sort((a, b) => b.w - a.w)[0].e
 }
 
 // ── il curatore: sceglie, abbina, compone, migliora ──
@@ -132,7 +137,7 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
   const figure = el.filter(e => e.forma === 'figura'), campi = el.filter(e => e.forma === 'campo')
   if (!el.length) return null
   // il protagonista: quello che gli piace di più tra quelli riusciti (meno se già usato tante volte)
-  const val = (e: Elemento) => (0.5 + e.voto) * (0.4 + piace(chi, e.f)) / (1 + e.usi * 0.5)
+  const val = (e: Elemento) => (0.5 + e.voto) * (0.4 + (e.v ? vedi(st, chi, e.v) : piace(chi, e.f))) / (1 + e.usi * 0.5)
   const prot = (figure.length ? figure : campi).slice().sort((a, b) => val(b) - val(a))[0]
   // abbinare: per affinità (chi ama l'ordine) o per contrasto (chi ha temperamento); meglio se di mani diverse
   const contrasto = G(chi, 'temperamento') > 0.55 || r() < 0.2
@@ -170,7 +175,7 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
   let base: Sheet = { W: 800, H: 1000, bg: ctx.tone.bg, layers }
   // migliorare: qualche ritocco di posto e misura, tenuto se il suo occhio la vede meglio
   const it: Intention = { ...ctx.intention, targets: Object.fromEntries(Object.entries(chi.mano.gusto).filter(([, x]) => Math.abs(x - 0.45) > 0.15)) }
-  const guarda = (s: Sheet) => look(st, s, it).score + 0.5 * piace(chi, measure(rasterize(flatten(s, 0.25))))
+  const guarda = (s: Sheet) => { const x = visto(st, s, it); return 0.4 * x.score + vedi(st, chi, x.v) }
   let bv = guarda(base), ritocchi = 0
   for (let k = 0; k < 4 + Math.round(4 * G(chi, 'ordine')); k++) {
     const i = Math.floor(r() * base.layers.length), l = base.layers[i]

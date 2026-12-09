@@ -51,6 +51,7 @@ import { M as Mpal, segna as segnaPal } from './mind/palestra'
 import { applicaEsercizio, autocritica, ensureScuola, esitoSferzata, esercizioScelto, evolviFirma, getScuola, redazione, registraStudio, rottura as rotturaScelta, sferzata } from './mind/scuola'
 import { scegliAutore, coautore, scegliRegista, alLavoro, liberta, gestiDi, type Metodo, type AlLavoro } from './mind/mani'
 import { manoGeni } from './mind/cervello'
+import { occhi, apriOcchio, loSceglie, ama, vistoDa, type Visto } from './eyes/occhioDi'
 import { messiDaParte, pRicerca, ricercaElemento, metti, daTrattare, puoComporre, componiElementi } from './mind/messi'
 import { banco, scegliAttivita, effortDi, mediaEffort, descriviEffort, applicaEffort, analizza, credito, cerchiaDi, deposita, pezziDaStratificare, type Effort, type Attivita, type Votante } from './mind/laboratorio'
 import { nomeDi, preparaMani, prendiMano, gustoInIntenzione, parolaSua, fraseSua, ripresaDi, restituisci, DESCRIVI, vitaDi, type Turno } from './mind/maniDay'
@@ -430,6 +431,19 @@ let enDelGiorno: Enunciato | null = null
 /** un episodio: N tavole che si leggono in fila, un ragionamento dall'inizio alla fine */
 /** la sequenza la cura un abitante (il regista, con la sua mano); ogni tavola la fa una mano della sua cerchia */
 let schedaAperta: Turno | null = null
+/** l'occhio di una persona: dalle immagini che ha scelto (moodboard, aree che cura) e dalle sue cose riuscite; chi non ne
+ * ha abbastanza parte da quelle che, tra le opere, sono più vicine ai numeri del suo gusto (le prime impressioni) */
+function occhioPer(st: AgentState, id: string, opere: Work[]) {
+  const o0 = occhi(st)[id]; if (o0 && o0.amate.length >= 4) return o0
+  const R = (vitaDi(st) as unknown as { raccolte?: { raccolte?: { autore: string; curatori?: string[]; tavole: { id: string }[] }[] } } | null)?.raccolte?.raccolte ?? []
+  const scelte = R.filter(x => x.autore === id || x.curatori?.includes(id)).flatMap(x => x.tavole.map(t => t.id))
+  const o = apriOcchio(st, id, opere as never, scelte)
+  if (!o || o.amate.length < 4) {
+    const g = (vitaDi(st)?.ab[id] as { mano?: { gusto: Record<string, number> } } | undefined)?.mano?.gusto
+    if (g) for (const w of opere.filter(w => w.visual?.words?.length).map(w => ({ w, d: Object.keys(g).reduce((a, k) => a + Math.abs((w.visual.features[k] ?? 0.45) - g[k]), 0) })).sort((a, b) => a.d - b.d).slice(0, 6)) { const v = vistoDa(w.w); if (v) ama(st, id, v) }
+  }
+  return occhi(st)[id]
+}
 /** uno studio di ricerca: un elemento solo, una regolazione alla volta; si salva come opera (resta nel sito) e, se
  * regge, va tra i messi da parte, da dove i curatori lo prenderanno per comporre */
 async function studioDiRicerca(st: AgentState, r: () => number, chi: AlLavoro, intention: Intention, fast: boolean, log: (m: string) => void): Promise<Work | null> {
@@ -438,6 +452,7 @@ async function studioDiRicerca(st: AgentState, r: () => number, chi: AlLavoro, i
   const el = daTrattare(st, chi, r)
   let base: { el: NonNullable<typeof el>; sheet: Sheet } | null = null
   if (el) { const j = await T.prendiFoglio(el.workId).catch(() => null); if (j) base = { el, sheet: await ricostruisci(JSON.parse(j)) } }
+  occhioPer(st, chi.id, await T.listWorks().catch(() => [] as Work[]))
   const pr = await ricercaElemento(st, r, chi, tctx, intention.word, base, log)
   if (!pr) return null
   const final = flatten(pr.sheet, 1), R = rasterize(final), f = measure(R), ps = patches(R)
@@ -453,7 +468,8 @@ async function studioDiRicerca(st: AgentState, r: () => number, chi: AlLavoro, i
   const saved = await T.saveWork(work, final.toDataURL('image/png'))
   try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(pr.sheet))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
   learnTools(st, [])
-  if (pr.tiene) metti(st, { workId: saved.id, autore: chi.id, nome: chi.nome, tool: pr.tool, p: pr.p, poetica: pr.poetica, immagine: pr.immagine, voto: pr.voto, f: pr.f, giorno: st.day, genitori: pr.genitori, forma: pr.forma, usi: 0 })
+  if (pr.tiene) metti(st, { workId: saved.id, autore: chi.id, nome: chi.nome, tool: pr.tool, p: pr.p, poetica: pr.poetica, immagine: pr.immagine, voto: pr.voto, f: pr.f, giorno: st.day, genitori: pr.genitori, forma: pr.forma, usi: 0, v: pr.v })
+  if (pr.tiene && r() < 0.5) ama(st, chi.id, { ...pr.v, id: saved.id })
   log(`Messi da parte: ${messiDaParte(st).elementi.length} elementi di ${new Set(messiDaParte(st).elementi.map(e => e.autore)).size} mani.`)
   return saved
 }
@@ -543,6 +559,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   const Bn = banco(st), effortAnima: Effort[] = [], fuori = new Set<string>(), lab: Record<string, number> = {}
   const votanti: Votante[] = Vs ? Object.entries(Vs.ab).filter(([, v]) => (v as { mano?: unknown; corpo?: unknown }).mano && (v as { corpo?: unknown }).corpo)
     .map(([id, v]) => ({ id, nome: nomeDi(st, id), mano: (v as { mano: { gusto: Record<string, number> } }).mano, curiosita: manoGeni(v.corpo!).curiosita })) : []
+  const opereOcchi = await T.listWorks().catch(() => [] as Work[])
   if (votanti.length) log(`Laboratorio: ${votanti.length} al banco, cerchie di gusto ${[...new Set(votanti.map(cerchiaDi))].join(', ')}; sul banco ${Bn.pezzi.length} pezzi.`)
   const works: Work[] = []
   const epId = uid()
@@ -709,8 +726,10 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     imparaCollezione(st, sheet, 0.5 * saved.interest + 0.5 * gustoVisivo(st, f))
     // chi analizza misura il pezzo contro la memoria di chi l'ha fatto; poi la collettività vota, per cerchie di gusto
     if (saL) {
-      const an = analizza(Bn, saL.chi, f), cr = credito(votanti.filter(v => v.id !== saL.chi.id).map(v => ({ v, k: r() })).sort((x, y) => x.k - y.k).slice(0, 12).map(x => x.v), saL.chi.id, f) // vota chi passa dal banco: una dozzina, non tutta la città
+      const vistoQui: Visto = { words: saved.visual.words, palette: saved.visual.palette ?? [], f, id: saved.id }
+      const an = analizza(Bn, saL.chi, f), cr = credito(votanti.filter(v => v.id !== saL.chi.id).map(v => ({ v, k: r() })).sort((x, y) => x.k - y.k).slice(0, 12).map(x => x.v), saL.chi.id, f, v => { const o = occhioPer(st, v.id, opereOcchi), g = loSceglie(o, vistoQui); if (g.si && r() < 0.35) ama(st, v.id, vistoQui); return g.si }) // vota chi passa dal banco, una dozzina, ognuno con il suo occhio; quello che sceglie a volte gli resta negli occhi
       const esce = cr.esce && an.esito !== 'banale'
+      if (esce) ama(st, saL.chi.id, vistoQui)
       if (!esce) fuori.add(saved.id)
       log(`Analisi (${i + 1}): ${an.esito === 'primo' ? 'primo pezzo suo sul banco' : `distanza da sé ${an.d.toFixed(2)}, banda ${an.banda[0].toFixed(2)}-${an.banda[1].toFixed(2)} → ${an.esito}`}. Credito: ${cr.chi.length ? `${cr.chi.slice(0, 4).join(', ')}${cr.chi.length > 4 ? '…' : ''} (cerchie ${cr.cerchie.join(', ')})` : 'nessuno'} → ${esce ? 'esce' : 'resta in laboratorio'}.`)
       deposita(Bn, { workId: saved.id, tipo: att === 'forgia' ? ((saL.chi.mano.gusto.simmetria ?? 0) > 0.6 ? 'simbolo' : 'elemento') : att === 'interroga' ? 'domanda' : att === 'correggi' ? 'correzione' : att === 'stratifica' ? 'strati' : 'tavola', autore: saL.chi.id, nome: saL.chi.nome, genitori, giorno: st.day, perche: perAtt, f, credito: cr.cerchie })

@@ -105,10 +105,11 @@ export const cerchiaDi = (chi: { mano: { gusto: Features } }) => GUSTI.slice().s
 const piace = (gusto: Features, f: Features) => { let s = 0, n = 0; for (const k of GUSTI) if (typeof f[k] === 'number' && typeof gusto[k] === 'number') { s += Math.abs(f[k] - gusto[k]); n++ } return n ? 1 - s / n : 0.5 }
 export type Votante = { id: string; nome: string; mano: { gusto: Features }; curiosita: number }
 /** chi vota: chi gli piace, e di quali cerchie. Esce se piace ad almeno due cerchie diverse */
-export function credito(votanti: Votante[], autore: string, f: Features): { cerchie: string[]; chi: string[]; esce: boolean } {
-  const si = votanti.filter(v => v.id !== autore && piace(v.mano.gusto, f) >= 0.86 - 0.1 * v.curiosita)
+/** giudica: il suo occhio (true se gli piace davvero, rispetto a come giudica di solito); senza, i numeri del gusto */
+export function credito(votanti: Votante[], autore: string, f: Features, giudica?: (v: Votante) => boolean): { cerchie: string[]; chi: string[]; esce: boolean; si: Votante[] } {
+  const si = votanti.filter(v => v.id !== autore && (giudica ? giudica(v) : piace(v.mano.gusto, f) >= 0.86 - 0.1 * v.curiosita))
   const cerchie = [...new Set(si.map(cerchiaDi))]
-  return { cerchie, chi: si.map(v => v.nome), esce: cerchie.length >= 2 }
+  return { cerchie, chi: si.map(v => v.nome), esce: cerchie.length >= 2, si }
 }
 
 export function deposita(B: Banco, p: Pezzo): void {
