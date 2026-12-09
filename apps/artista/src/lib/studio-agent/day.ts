@@ -622,7 +622,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     imparaCollezione(st, sheet, 0.5 * saved.interest + 0.5 * gustoVisivo(st, f))
     // chi analizza misura il pezzo contro la memoria di chi l'ha fatto; poi la collettività vota, per cerchie di gusto
     if (saL) {
-      const an = analizza(Bn, saL.chi, f), cr = credito(votanti, saL.chi.id, f)
+      const an = analizza(Bn, saL.chi, f), cr = credito(votanti.filter(v => v.id !== saL.chi.id).map(v => ({ v, k: r() })).sort((x, y) => x.k - y.k).slice(0, 12).map(x => x.v), saL.chi.id, f) // vota chi passa dal banco: una dozzina, non tutta la città
       const esce = cr.esce && an.esito !== 'banale'
       if (!esce) fuori.add(saved.id)
       log(`Analisi (${i + 1}): ${an.esito === 'primo' ? 'primo pezzo suo sul banco' : `distanza da sé ${an.d.toFixed(2)}, banda ${an.banda[0].toFixed(2)}-${an.banda[1].toFixed(2)} → ${an.esito}`}. Credito: ${cr.chi.length ? `${cr.chi.slice(0, 4).join(', ')}${cr.chi.length > 4 ? '…' : ''} (cerchie ${cr.cerchie.join(', ')})` : 'nessuno'} → ${esce ? 'esce' : 'resta in laboratorio'}.`)
