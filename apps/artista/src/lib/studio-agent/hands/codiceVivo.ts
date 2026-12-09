@@ -22,7 +22,7 @@ function spinteDa(t: Record<string, number>): Record<string, number> {
 }
 let cv: HTMLCanvasElement | null = null
 /** rende il codice alla misura della tavola (con le uniform del meta-generatore) */
-function rendi(codice: string, w: number, h: number, t: number, seme: number): HTMLCanvasElement | null {
+export function rendi(codice: string, w: number, h: number, t: number, seme: number): HTMLCanvasElement | null {
   cv ??= document.createElement('canvas'); cv.width = w; cv.height = h
   const g = cv.getContext('webgl', { preserveDrawingBuffer: true }); if (!g) return null
   const sh = (k: number, s: string) => { const x = g.createShader(k)!; g.shaderSource(x, s); g.compileShader(x); return g.getShaderParameter(x, g.COMPILE_STATUS) ? x : null }
@@ -52,6 +52,8 @@ export const codiceVivo: Tool = {
     if (!img) return s
     // l'albero scritto resta nella sua mano: la prossima volta riparte da qui
     a.mano.shader = [...((a.mano.shader ?? []) as Albero[]), e.albero].slice(-4)
+    // e il codice va sul banco degli shader: da adesso lo può usare chiunque (con il nome di chi l'ha scritto)
+    if (!c.shaders.some(x => x.code === e.codice)) { c.shaders.push({ id: `copibolo-${a.id}-${Math.floor(c.r() * 1e6)}`, url: `copibolo:${a.nome}`, license: 'Copibolo', code: e.codice, uses: 0, gain: 0 }); if (c.shaders.length > 40) c.shaders.splice(0, c.shaders.length - 40) }
     const big = newCanvas(s.W, s.H); big.getContext('2d')!.drawImage(img, 0, 0, s.W, s.H)
     return withLayer(s, fullLayer(s, lid(), 'codice', big, p.blend as Blend, p.alpha as number))
   },

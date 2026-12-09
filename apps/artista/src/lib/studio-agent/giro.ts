@@ -69,8 +69,9 @@ export async function giro(o: { studi: number; sequenza?: boolean; epN: number; 
   // mai più di 4 ore (se si avvicinano le 4 ore senza niente di pronto, dice quello che ha)
   const daUltimo = A.ultimoPost ? (Date.now() - new Date(A.ultimoPost).getTime()) / 3600e3 : A.giri * 0.5
   const scade = daUltimo >= (o.oreMax ?? 4) - 0.6
-  const pronto = o.sequenza ?? (!A.pronta && (A.accumulo >= A.soglia || scade))
-  if (scade && !A.pronta && A.accumulo < A.soglia) o.log('Sono quasi 4 ore che non dico niente: parlo con quello che ho.')
+  // si esce quando c'è qualcosa da dire, non perché è passato il tempo: il silenzio non è un problema
+  const pronto = o.sequenza ?? (!A.pronta && A.accumulo >= A.soglia)
+  if (scade && !A.pronta && A.accumulo < A.soglia) o.log('È un po\' che non pubblico: va bene così, continuo a ricercare.')
   if (pronto) {
     o.log(`Ho accumulato abbastanza per dire qualcosa (${A.accumulo.toFixed(2)} su ${A.soglia.toFixed(2)}, dopo ${A.giri} giri): preparo una sequenza.`)
     await una(true)
@@ -81,15 +82,16 @@ export async function giro(o: { studi: number; sequenza?: boolean; epN: number; 
       let P = propostaDi(st)
       if (P?.epId !== ep.id) P = { forma: 'carosello', epId: ep.id, ids: ep.schede, perche: '', day: st.day }
       // l'agenda: se tocca a un carosello, la sequenza esce come carosello anche se lui la terrebbe nel sito
-      if (o.deve?.includes('carosello') && (P.forma === 'niente' || P.forma === 'storia')) P = { ...P, forma: 'carosello', ids: ep.schede, perche: 'tocca a un carosello' }
-      if (P.forma === 'niente' && scade) { const best = (await T.listWorks()).filter(w => ep.schede.includes(w.id)).sort((a, b) => b.interest - a.interest)[0]; if (best) P = { ...P, forma: 'storia', ids: [best.id], perche: 'quasi 4 ore di silenzio: lascio almeno un frammento' } }
+      // l'agenda propone una forma, non la impone: se la collettività tiene la sequenza nel sito, resta nel sito
+      if (false as boolean) { const best = (await T.listWorks()).filter(w => ep.schede.includes(w.id)).sort((a, b) => b.interest - a.interest)[0]; if (best) P = { ...P, forma: 'storia', ids: [best.id], perche: 'quasi 4 ore di silenzio: lascio almeno un frammento' } }
       // il carosello ha bisogno di almeno quattro tavole buone: se la sequenza ne ha meno, ne fa di nuove apposta
       // (ragionando sulle ultime giornate e letture, più varianti per ognuna) e le aggiunge in coda alla sequenza
       if (P.forma === 'carosello') {
         try {
           const ws = (await T.listWorks()).filter(w => ep.schede.includes(w.id))
           const nb = ws.filter(w => w.visual?.features && gusto(st, w.visual.features) >= 0.42).length
-          if (nb < 4 && ws.length) {
+          if (nb < 3) { P = { ...P, forma: 'niente', perche: `solo ${nb} tavole buone: un carosello non si riempie con tavole fatte apposta` } }
+          else if (false as boolean) {
             const it = ws[ws.length - 1].intention
             const ah = await tavoleAdHoc(st, rng(st.day * 31 + ws.length), { log: o.log, intention: it, readings: st.readings.slice(-40), quante: 4 - nb + 1, fast: true, suggerito: ((ep as Ep & { coppia?: string }).coppia ?? '').split('|')[0] || it.word, perche: `il carosello ha solo ${nb} tavole buone` })
             for (const w of ah.works) fatte.push(w.id)

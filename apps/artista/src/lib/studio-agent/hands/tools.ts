@@ -28,7 +28,7 @@ export { tempoDi, finestra }
 import { newCanvas, withLayer, replaceLayer, fullLayer, flatten, sfuma, type Sheet, type Layer, type Blend } from './sheet'
 import { runShader } from './shader'
 import { NUOVI } from './tools2'
-import { codiceVivo } from './codiceVivo'
+import { codiceVivo, rendi as rendiCodice } from './codiceVivo'
 import { MONDI } from './tools3'
 import { comanda, COMANDATI } from '../mind/comandi'
 import { cosmoTool } from './cosmo'
@@ -495,7 +495,7 @@ const shader: Tool = {
   apply: async (s, p, c) => {
     const src = c.shaders.find(x => x.id === p.source)
     if (!src?.code) return s
-    const cv = runShader(src.code, Math.round(s.W / 2), Math.round(s.H / 2), p.time as number, p.seed as number)
+    const cv = src.url.startsWith('copibolo:') ? rendiCodice(src.code, Math.round(s.W / 2), Math.round(s.H / 2), p.time as number, (p.seed as number) * 10) : runShader(src.code, Math.round(s.W / 2), Math.round(s.H / 2), p.time as number, p.seed as number)
     if (!cv) return s
     const big = newCanvas(s.W, s.H); big.getContext('2d')!.drawImage(cv, 0, 0, s.W, s.H)
     return withLayer(s, fullLayer(s, lid(), 'shader', big, p.blend as Blend, p.alpha as number))

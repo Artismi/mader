@@ -8,7 +8,7 @@ import type { AgentState, Features } from '../core/types'
 import type { AlLavoro } from './mani'
 import type { Coreografia, Ingresso, Vita, Uscita, Ordine, Direzione, Ruolo } from '../hands/coreografo'
 
-export type Attivita = 'forgia' | 'interroga' | 'stratifica' | 'correggi' | 'anima'
+export type Attivita = 'forgia' | 'interroga' | 'stratifica' | 'correggi' | 'anima' | 'componi'
 /** Laban: peso (−1 leggero … +1 forte), tempo (−1 sostenuto … +1 improvviso), spazio (−1 indiretto … +1 diretto), flusso (−1 libero … +1 legato) */
 export type Effort = { peso: number; tempo: number; spazio: number; flusso: number }
 export type Pezzo = { workId: string; tipo: 'elemento' | 'simbolo' | 'tavola' | 'domanda' | 'correzione' | 'strati'; autore: string; nome: string; genitori: string[]; giorno: number; perche: string; f: Features; credito?: string[] }
@@ -25,12 +25,14 @@ export function banco(st: AgentState): Banco {
 }
 
 /** cosa fa chi arriva al banco: ogni attività ha un peso dai suoi geni e dal suo gusto, e cresce se sul banco manca */
-export function scegliAttivita(B: Banco, chi: AlLavoro, r: () => number, o: { i: number; N: number; ruolo: string; prima: boolean; giorno: number }): { att: Attivita; perche: string } {
+export function scegliAttivita(B: Banco, chi: AlLavoro, r: () => number, o: { i: number; N: number; ruolo: string; prima: boolean; giorno: number; messi?: number }): { att: Attivita; perche: string } {
   const oggi = B.pezzi.filter(p => p.giorno === o.giorno)
   const altrui = B.pezzi.filter(p => p.autore !== chi.id).length
   const elementi = oggi.filter(p => p.tipo === 'elemento' || p.tipo === 'simbolo').length
   const w: Record<Attivita, number> = {
-    forgia: 0.3 + 0.5 * G(chi, 'ostinazione') + 0.4 * gu(chi, 'vuoto') + (elementi < 2 ? 0.6 : 0),
+    forgia: (0.3 + 0.5 * G(chi, 'ostinazione') + 0.4 * gu(chi, 'vuoto') + (elementi < 2 ? 0.6 : 0)) * ((o.messi ?? 0) >= 3 ? 0.35 : 1),
+    // comporre dai messi da parte: la via principale quando ci sono elementi fatti con cura da più mani
+    componi: (o.messi ?? 0) >= 3 ? 1.2 + 0.6 * G(chi, 'ordine') + 0.4 * G(chi, 'imitazione') + 0.3 * gu(chi, 'simmetria') : 0,
     interroga: 0.2 + 0.6 * G(chi, 'curiosita') + 0.3 * G(chi, 'novita') + (['domanda', 'parola', 'silenzio'].includes(o.ruolo) ? 0.8 : 0),
     stratifica: altrui >= 2 ? 0.2 + 0.5 * G(chi, 'imitazione') + 0.5 * gu(chi, 'densita') + (elementi >= 2 ? 0.5 : 0) : 0,
     correggi: o.prima ? 0 : 0.15 + 0.6 * G(chi, 'ordine') + 0.3 * (1 - G(chi, 'novita')),
@@ -43,7 +45,7 @@ export function scegliAttivita(B: Banco, chi: AlLavoro, r: () => number, o: { i:
   const forte = (Object.entries(w) as [Attivita, number][]).sort((a, b) => b[1] - a[1])[0][0]
   const perche = att === 'forgia' ? (elementi < 2 ? 'sul banco mancano elementi' : 'ostinazione, ama il vuoto')
     : att === 'interroga' ? 'è curioso del concetto' : att === 'stratifica' ? `ci sono ${altrui} pezzi degli altri da mettere insieme`
-      : att === 'correggi' ? 'ama l\'ordine: rimette a posto quello che c\'è' : 'ha temperamento: vuole che si muova'
+      : att === 'correggi' ? 'ama l\'ordine: rimette a posto quello che c\'è' : att === 'componi' ? `ci sono ${o.messi} elementi messi da parte` : 'ha temperamento: vuole che si muova'
   return { att, perche: att === forte ? perche : `${perche} (non è la sua cosa più forte: prova)` }
 }
 
