@@ -14,6 +14,7 @@ import { conversa, dopo, type Conversazione, type Spunto } from './conversa'
 import { nasce, rifletti as ripensa, guarda, type Mente } from './mente'
 import { commedia, leggi, type Commedia } from './commedia'
 import { registra, type Fatti } from './fatti'
+import { consulta as consultaBiblioteca, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
 import { nuovaIntelligenza, nasceIdea, ascolta, giornoIntelligenza, trattiDi, type Intelligenza } from './intelligenza'
 import { STOP } from '../reader/tokenize'
 import { nomeDelFiglio, soprannomi, rinomina, type Nomi } from './nomi'
@@ -86,7 +87,7 @@ export type VitaAb = {
   mano?: Mano // il suo modo di fare tavole: firma, gusto, strumenti, metodi, quanto sa (mani.ts)
 }
 export type TracciaSpazio = { id: string; tipo: Traccia; luogo: string; x: number; y: number; chi: string[]; dal: number; ultimo: number; volte: number; int?: Interesse; colore?: string; parola?: string; nome?: string }
-export type Vita = { fatti?: Fatti; commedia?: Commedia; pensa?: Intelligenza; raccolte?: import('./raccolte').Raccolte; mostra?: Mostra[]; conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number; cervello?: number }
+export type Vita = { biblioteca?: Biblioteca; fatti?: Fatti; commedia?: Commedia; pensa?: Intelligenza; raccolte?: import('./raccolte').Raccolte; mostra?: Mostra[]; conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number; cervello?: number }
 
 const su = (x: string) => x.replace(/^il /, 'sul ').replace(/^lo /, 'sullo ').replace(/^la /, 'sulla ').replace(/^l'/, "sull'").replace(/^i /, 'sui ').replace(/^gli /, 'sugli ').replace(/^le /, 'sulle ')
 const IN: Record<string, string> = { 'la piazza': 'in piazza', 'la biblioteca': 'in biblioteca', 'la bottega': 'in bottega', "l'officina": 'in officina', "l'archivio": 'in archivio', "l'assemblea": "all'assemblea", 'il guardaroba': 'in guardaroba' }
@@ -554,6 +555,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
   if (!V.cervello) { V.cervello = 1; for (const v of Object.values(V.ab)) for (const R of Object.values(v.rel)) R.aff = Math.round(R.aff * 0.25 * 100) / 100 }
   for (const Q of T.quartieri) if (!V.luoghi.some(l => l.id === 'sala:' + Q.id)) V.luoghi.push({ id: 'sala:' + Q.id, tipo: 'sala', nome: `la sala «${Q.nome}»`, x: Q.x, y: Q.y, q: Q.id })
   V.giorno = C.giorno
+  if (V.biblioteca) nuovoGiorno(V.biblioteca)
   const gs = C.giorno % 7, detti: string[] = [], nomeDi = (id: string) => C.abitanti.find(a => a.id === id)?.nome ?? id
   const parla = (chi: string, testo: string, fase: Cella = 'piazza') => { verbale.push({ fase, chi, tipo: 'vita', testo }); detti.push(testo) }
   // la mostra: le tavole fatte dagli abitanti dall'ultima giornata, la città le guarda
@@ -698,8 +700,11 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         registra(F, { g: V.giorno, v: 'discussione', chi: cv.chi[0], con: cv.chi.slice(1), parole: [cv.tema], a: {}, esito: cv.esito })
         for (const id of cv.chi) nasceIdea(I, id, r, V.giorno, { notizia: notizie.length && r() < 0.3 ? notizie[Math.floor(r() * notizie.length)] : undefined, tema: cv.tema, esito: cv.esito, fatto: F.l.filter(f => f.chi === id && f.v === 'opera').at(-1) })
         for (const t of ascolta(I, cv.chi, id => V.ab[id]?.corpo, nomeDi, r, V.giorno, L.q)) if (r() < 0.5) verbale.push({ fase: faseDi(L), chi: cv.chi[0], tipo: 'voce', testo: t })
-        if (r() < 0.5) { const fr = commedia(K, { gente: cv.chi, ab: id => V.ab[id], tr: id => trattiDi(I, id, V.ab[id]?.corpo), nome: nomeDi, luogo: L.nome, g: V.giorno, r, F })
-          if (fr) { verbale.push({ fase: faseDi(L), chi: fr.chi[0], a: fr.chi[1], tipo: 'commedia', testo: leggi(fr, nomeDi) }); if (fr.nome) { const c = K.culti.find(x => x.nome === fr.nome)!; V.cronaca.push({ g: V.giorno, testo: `${nomeDi(c.fondatore)} e ${c.seguaci.filter(x => x !== c.fondatore).map(nomeDi).join(', ')} fondano ${c.nome}: «${c.dogma}» (${L.nome}).` }) } } } }
+        const Bb = V.biblioteca, bib = Bb ? { chiEra: (n: string) => chiEra(Bb, n), segnala: (vid: string, n: string, chi: string) => { segnala(Bb, { voce: vid, campo: 'chi', q: n }, chi, V.giorno) } } : undefined
+        if (r() < 0.5) { const fr = commedia(K, { gente: cv.chi, ab: id => V.ab[id], tr: id => trattiDi(I, id, V.ab[id]?.corpo), nome: nomeDi, luogo: L.nome, g: V.giorno, r, F, bib })
+          if (fr) { verbale.push({ fase: faseDi(L), chi: fr.chi[0], a: fr.chi[1], tipo: 'commedia', testo: leggi(fr, nomeDi) }); if (fr.nome) { const c = K.culti.find(x => x.nome === fr.nome)!; V.cronaca.push({ g: V.giorno, testo: `${nomeDi(c.fondatore)} e ${c.seguaci.filter(x => x !== c.fondatore).map(nomeDi).join(', ')} fondano ${c.nome}: «${c.dogma}» (${L.nome}).` })
+            // la città si scrive in biblioteca: il culto diventa un concetto delle Cronache di Copibolo, con la sua regola come definizione
+            if (fondoPronto()) scriviCronaca(V.biblioteca ??= nuovaBiblioteca(), { t: 'concetto', nome: c.nome, def: c.dogma, chi: [nomeDi(c.fondatore)], quando: `giorno ${V.giorno}`, dove: L.nome, parole: [...c.radice, 'regola', 'culto'] }) } } } }
     } }
     // i passi dei progetti: fatti se all'ora giusta erano nel posto giusto (e, per gli appuntamenti, se è venuto anche l'altro)
     for (const a of C.abitanti) for (const p of V.ab[a.id].progetti.filter(p => p.stato === 'in corso')) {
@@ -747,6 +752,9 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
   if (V.pensa) { const qDi = (id: string) => T.insiemi.find(i => i.abitante.id === id)?.quartieri[0]
     const G = giornoIntelligenza(V.pensa, { culti: V.commedia?.culti, g: V.giorno, r, nome: nomeDi, corpo: id => V.ab[id]?.corpo, qDi, presente: id => !!V.ab[id]?.oggi?.some(o => !o.luogo.startsWith('casa:')), qNome: q => T.quartieri.find(Q => Q.id === q)?.nome ?? String(q) })
     for (const t of G.cronaca) V.cronaca.push({ g: V.giorno, testo: t })
+    // le imprese finite diventano casi delle Cronache di Copibolo (il mito nasce lo stesso giorno)
+    if (fondoPronto()) for (const M of V.pensa.miti.filter(m => m.g === V.giorno && m.volte === 0)) { const [gr, mezzo] = M.testo.split(': ')
+      scriviCronaca(V.biblioteca ??= nuovaBiblioteca(), { t: 'caso', nome: `L'impresa di ${gr}`, quando: `giorno ${V.giorno}`, dove: 'Copibolo', chi: M.chi.map(nomeDi), fatto: `${gr.charAt(0).toUpperCase() + gr.slice(1)} fa questo: ${mezzo}.`, poi: G.cronaca.find(t => t.includes(mezzo))?.split(`${mezzo}. `)[1], parole: mezzo.toLowerCase().match(/[a-zàèéìòù]{5,}/g)?.slice(0, 4) ?? [] }) }
     for (const t of G.voci) parla(C.abitanti[Math.floor(r() * C.abitanti.length)].id, t) }
   return detti
   } finally { C.abitanti = veri }
@@ -781,12 +789,28 @@ function usa(V: Vita, a: Abitante, v: VitaAb, k: string, continua: boolean) {
   if (o.sost && v.corpo) inietta(v.corpo, o.sost) // il caffè, il vino, le erbe: cosa fanno lo decide il genoma di chi li prende
   // il sapere di Copibolo si consulta: in biblioteca si legge (l'atlante, la scuola, i linguaggi, l'archivio), in officina si
   // impara il codice, al banco del quaderno gli strumenti
+  if (k === 'leggio') leggeInBiblioteca(V, a, v)
   if (v.mano) { if (k === 'leggio') consulta(v.mano, (['atlante', 'scuola', 'linguaggi', 'archivio'] as const)[v.fatte[k]! % 4], Math.random); else if (o.dove.includes('officina')) consulta(v.mano, 'codice', Math.random); else if (o.int && (o.dove.includes('bottega') || o.dove.includes('sala'))) consulta(v.mano, 'quaderno', Math.random, 0.01) }
   if (o.int && v.voglia[o.int] != null) v.voglia[o.int] = clamp(v.voglia[o.int]! - 0.12)
   v.fatte[k] = (v.fatte[k] ?? 0) + 1
   const L = luogoDi(V, v.oggi!.at(-1)!.luogo)
   if (o.traccia && o.traccia !== 'opera' && o.traccia !== 'incontro' && L && !continua) lascia(V, o.traccia, L, [a.id], o.int, undefined, () => 0.5)
   if (o.traccia === 'incontro' && L) { const t = V.tracce.find(t => t.tipo === 'incontro' && t.luogo === L.id); if (t) { t.volte++; t.ultimo = V.giorno; if (!t.chi.includes(a.id)) t.chi.push(a.id) } else lascia(V, 'incontro', L, [a.id], 'chiacchiere', undefined, () => 0.5) }
+}
+// la biblioteca: al leggio si prende una voce (vicina a quello che uno ha in testa, o legata all'ultima letta); diventa un fatto
+// suo, le sue parole diventano argomenti, e chi è attento ai vuoti (una persona nominata e mai spiegata) li segna da cercare
+function leggeInBiblioteca(V: Vita, a: Abitante, v: VitaAb) {
+  if (!fondoPronto()) return
+  const B = (V.biblioteca ??= nuovaBiblioteca())
+  if (lettiOggi(B, a.id) >= 2) return
+  const r = Math.random, idee = (V.pensa?.idee[a.id] ?? []).map(x => x.s.replace(/^(il |lo |la |l'|i |gli |le )/, ''))
+  const parole = [...Object.entries(v.argomenti).sort((p, q) => q[1] - p[1]).slice(0, 4).map(([w]) => w), ...idee].filter(w => w.length > 3)
+  const x = consultaBiblioteca(B, a.id, { parole, r, g: V.giorno }); if (!x) return
+  const f = fattoDi(x)
+  registra(V.fatti ??= { n: 0, l: [] }, { g: V.giorno, v: 'lettura', chi: a.id, parole: f.parole, a: f.a, testo: f.testo })
+  for (const w of f.parole) if (!w.includes(' ') && w.length > 3) v.argomenti[w] = Math.min(3, (v.argomenti[w] ?? 0) + 0.3)
+  const attento = 0.15 + (a.carattere.prudente ?? 0) * 0.4 + (a.carattere.visionario ?? 0) * 0.2
+  for (const l of lacuneDi(B, x)) if (r() < attento) segnala(B, l, a.id, V.giorno)
 }
 function lascia(V: Vita, tipo: Traccia, L: Luogo, chi: string[], int?: Interesse, colore?: string, r: () => number = Math.random): TracciaSpazio {
   // la stessa cosa nello stesso posto non si duplica: si ripete, e cresce
@@ -849,6 +873,7 @@ export function vitaPerIlSito(C: Citta & { vita?: Vita }) {
   const nomeDi = (id: string) => C.abitanti.find(a => a.id === id)?.nome ?? V.popolo?.find(a => a.id === id)?.nome ?? id
   return {
     raccolte: raccoltePerIlSito(V.raccolte, nomeDi),
+    biblioteca: bibliotecaPerIlSito(V.biblioteca),
     popolo: (V.popolo ?? []).map(a => ({ id: a.id, nome: a.nome, tipo: a.tipo, carica: a.carica, carattere: a.carattere, vesti: a.vesti, fem: a.fem, casa: a.casa })),
     conversazioni: (V.conversazioni ?? []).filter(c => c.g >= (V.giorno ?? 0) - 1).slice(-160),
     luoghi: V.luoghi, tracce: V.tracce, gesti: (V.gesti ?? []).map(g => ({ chi: g.chi, testo: g.testo, luogo: g.luogo })), vie: Object.entries(V.vie).filter(([, n]) => n >= 1).map(([k, n]) => [...k.split('>'), +n.toFixed(1)]), cronaca: V.cronaca.slice(-20),

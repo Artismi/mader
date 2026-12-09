@@ -10,6 +10,7 @@
 import { manoGeni, type Corpo } from './cervello'
 import { np } from './mente'
 import { type Fatti, type Fatto, type Regola, racconta, breve, domande, regole, diceRegola, controesempio, quante } from './fatti'
+import { descrizione } from './biblioteca'
 
 export type Registro = 'serio' | 'sfacciato' | 'profeta' | 'pedante' | 'svagato' | 'cinico'
 export type Battuta = { chi: string; testo: string }
@@ -60,7 +61,12 @@ const recenti = (F: Fatti, id: string, g: number, v?: Fatto['v']) => F.l.filter(
 const conQualita = (f: Fatto, R: Regola) => R.k === 'parola' ? f.parole.includes(R.v) : R.k === 'strumento' ? (f.a.strumenti ?? '').split(', ').includes(R.v) : f.a[R.k] === R.v
 
 /** un frammento sentito: due o tre righe, tutte vere. Se una regola viene creduta, a volte nasce un nome */
-export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => Ab | undefined; tr: (id: string) => Tr | undefined; nome: (id: string) => string; luogo: string; g: number; r: () => number; F: Fatti }): Frammento | null {
+/** la biblioteca, vista dalla commedia: chi è una persona nominata (se qualcuno l'ha cercato), e il modo di segnare un vuoto */
+export type BibCommedia = { chiEra: (nome: string) => string | undefined; segnala: (voce: string, nome: string, chi: string) => void }
+// le letture che toccano chi decide cosa esce: chi ha una tavola rimasta sul banco ci si riconosce
+const ESCLUSI = /chi decide|censura|esclus|merito|ignorat|rifiutat|nessuno se ne accorge|pubblicare|premio|nobel|proibit|uscire|cancellare/
+
+export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => Ab | undefined; tr: (id: string) => Tr | undefined; nome: (id: string) => string; luogo: string; g: number; r: () => number; F: Fatti; bib?: BibCommedia }): Frammento | null {
   const { r, F, nome, g } = o
   if (o.gente.length < 2) return null
   const [A, B, C] = o.gente, RA = registroDi(o.ab(A)?.corpo), RB = registroDi(o.ab(B)?.corpo), tA = o.tr(A), tB = o.tr(B)
@@ -70,7 +76,7 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   const mieA = recenti(F, A, g), mieB = recenti(F, B, g)
   const regA = regole(F, conto(F, K, A, nome), minimoDi(tA))
   // la mossa d'apertura: un fatto suo, una regola in cui crede, una notizia letta; il mazzo abbassa quelle usate da poco
-  const pesi: Record<string, number> = { racconto: mieA.filter(f => f.v !== 'notizia').length ? 2 : 0, regola: regA.length ? 1 + (RA === 'profeta' ? 1.5 : 0) + (RA === 'pedante' ? 1 : 0) : 0, notizia: mieA.some(f => f.v === 'notizia') ? 1 : 0 }
+  const pesi: Record<string, number> = { racconto: mieA.filter(f => f.v !== 'notizia' && f.v !== 'lettura').length ? 2 : 0, lettura: mieA.some(f => f.v === 'lettura') ? 1.5 + (RA === 'pedante' || RA === 'serio' ? 0.8 : 0) : 0, regola: regA.length ? 1 + (RA === 'profeta' ? 1.5 : 0) + (RA === 'pedante' ? 1 : 0) : 0, notizia: mieA.some(f => f.v === 'notizia') ? 1 : 0 }
   for (const k of Object.keys(pesi)) pesi[k] /= 1 + K.usate.slice(-6).filter(u => u === k).length
   const tot = Object.values(pesi).reduce((a, b) => a + b, 0); if (!tot) return null
   let t = r() * tot; for (const [k, w] of Object.entries(pesi)) if ((t -= w) <= 0) { mossa = k; break }
@@ -86,17 +92,23 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
     else { dice(B, 'Quante?'); dice(A, `${quante(R.si).replace(/^./, c => c.toUpperCase())} su ${quante(R.n)}.`); if ((tB?.credulo ?? 0) > 0.45) nome2 = fonda(K, o, R, A, [A, B], g, r) }
     toccati.push(...R.casi.slice(-3))
   } else {
-    const f = mossa === 'notizia' ? mieA.filter(x => x.v === 'notizia').at(-1)! : mieA.filter(x => x.v !== 'notizia').sort((x, y) => (y.v === 'opera' ? 1 : 0) - (x.v === 'opera' ? 1 : 0) || y.g - x.g)[Math.floor(r() * Math.min(2, mieA.length))]
+    const f = mossa === 'notizia' ? mieA.filter(x => x.v === 'notizia').at(-1)! : mossa === 'lettura' ? mieA.filter(x => x.v === 'lettura').at(-Math.ceil(r() * Math.min(2, mieA.filter(x => x.v === 'lettura').length)))! : mieA.filter(x => x.v !== 'notizia' && x.v !== 'lettura').sort((x, y) => (y.v === 'opera' ? 1 : 0) - (x.v === 'opera' ? 1 : 0) || y.g - x.g)[Math.floor(r() * Math.min(2, mieA.length))]
     if (!f) return null
     dice(A, racconta(f, nome)); toccati.push(f.id)
     const Q = domande(f, nome)
-    const affine = mieB.find(x => x.id !== f.id && x.v === f.v && x.parole.some(w => f.parole.includes(w))) ?? mieB.find(x => x.v === 'opera' && f.v === 'opera' && ['luce', 'materia'].some(k => x.a[k] && x.a[k] === f.a[k]))
+    const affine = mieB.find(x => x.id !== f.id && x.v === f.v && (x.parole.some(w => f.parole.includes(w)) || (f.v === 'lettura' && x.a.raccolta === f.a.raccolta && x.a.voce !== f.a.voce))) ?? mieB.find(x => x.v === 'opera' && f.v === 'opera' && ['luce', 'materia'].some(k => x.a[k] && x.a[k] === f.a[k]))
     const regB = f.v === 'opera' ? regole(F, x => conto(F, K, B, nome)(x) || x.id === f.id, minimoDi(tB)).filter(R => R.casi.includes(f.id)) : []
     // la risposta dipende da chi ascolta: il pedante e il serio chiedono, lo svagato racconta il suo, il profeta ne fa una regola
-    const rw: Record<string, number> = { domanda: Q.length ? 1 + (RB === 'pedante' || RB === 'serio' ? 1.5 : 0) : 0, accosta: affine ? 1.5 + (RB === 'cinico' ? 1 : 0) : 0, regola: regB.length ? 1 + (RB === 'profeta' ? 2 : 0) : 0, svia: mieB.length ? 0.4 + (RB === 'svagato' ? 1.5 : 0) : 0 }
+    // della lettura si può chiedere chi è la persona nominata; chi ha una tavola rimasta sul banco si riconosce nelle storie di esclusi
+    const nomi = f.v === 'lettura' && f.a.chi ? f.a.chi.split('|') : [], suaResta = mieB.find(x => x.v === 'opera' && x.esito === 'resta')
+    const rw: Record<string, number> = { chiera: nomi.length && o.bib ? 0.8 + (RB === 'pedante' || RB === 'svagato' ? 0.8 : 0) : 0, citta: f.v === 'lettura' && suaResta && ESCLUSI.test(`${f.parole.join(' ')} ${f.testo ?? ''} ${f.a.poi ?? ''}`) ? 1.5 + (RB === 'cinico' ? 1 : 0) : 0, domanda: Q.length ? 1 + (RB === 'pedante' || RB === 'serio' ? 1.5 : 0) : 0, accosta: affine ? 1.5 + (RB === 'cinico' ? 1 : 0) : 0, regola: regB.length ? 1 + (RB === 'profeta' ? 2 : 0) : 0, svia: mieB.length ? 0.4 + (RB === 'svagato' ? 1.5 : 0) : 0 }
     const tt = Object.values(rw).reduce((a, b) => a + b, 0); if (!tt) return null
     let u = r() * tt, risp = 'domanda'; for (const [k, w] of Object.entries(rw)) if ((u -= w) <= 0) { risp = k; break }
-    if (risp === 'domanda') { const [d, ris] = Q[Math.floor(r() * Q.length)]; dice(B, d); dice(A, ris)
+    if (risp === 'chiera' && o.bib) { const n = nomi[Math.floor(r() * nomi.length)], d = o.bib.chiEra(n); dice(B, `Chi è ${n}?`)
+      if (d) dice(A, descrizione(d, n))
+      else { dice(A, 'Non lo so.'); const cerca = (tB?.credulo ?? 0.5) < 0.6 || RB === 'pedante'; if (cerca) dice(B, pick(r, ['Bisogna cercarlo.', 'Va cercato.', 'Lo cerco io.'])); for (const id of cerca ? [B, A] : [A]) o.bib.segnala(f.a.voce, n, id) } }
+    else if (risp === 'citta' && suaResta) { dice(B, `${breve(suaResta, nome)}${suaResta.voti && !suaResta.voti.length ? ' Nessuno l\'ha scelta.' : ''}`); toccati.push(suaResta.id) }
+    else if (risp === 'domanda') { const [d, ris] = Q[Math.floor(r() * Q.length)]; dice(B, d); dice(A, ris)
       if (C && Q.length > 1 && r() < 0.4) { const [d2, r2] = Q.find(q => q[0] !== d)!; dice(C, d2); dice(A, r2) } }
     else if (risp === 'accosta' && affine) { dice(B, affine.esito && f.esito && affine.esito !== f.esito ? breve(affine, nome) : `Anch'io. ${breve(affine, nome).replace(/^Io su/, 'Su')}`); toccati.push(affine.id) }
     else if (risp === 'regola') { const R = regB[0]; dice(B, diceRegola(R, RB === 'pedante')); toccati.push(...R.casi.slice(-3)); if ((tA?.credulo ?? 0) > 0.45 || R.n >= 4) nome2 = fonda(K, o, R, B, [B, A], g, r) }

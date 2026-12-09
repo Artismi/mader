@@ -433,11 +433,42 @@ export function preparaCosmo() {
 }
 if (typeof window !== 'undefined') void preparaCosmo()
 
+// ── la biblioteca: il fondo si carica una volta; i vuoti si cercano su Wikipedia (poi Wikizionario), con cache e con calma ──
+let fondoCaricato: Promise<void> | null = null
+function caricaBiblioteca() {
+  return (fondoCaricato ??= (async () => {
+    try {
+      const { caricaFondo } = await import('./mind/biblioteca')
+      const nomi = (await (await fetch('/biblioteca/raccolte/index.json')).json()) as string[]
+      const rs = await Promise.all(nomi.map(async n => (await fetch(`/biblioteca/raccolte/${n}`)).json()))
+      caricaFondo(rs)
+    } catch (e) { console.log('biblioteca non disponibile:', e instanceof Error ? e.message : e); fondoCaricato = null }
+  })())
+}
+async function colmaBiblioteca(C: { vita?: { biblioteca?: import('./mind/biblioteca').Biblioteca; giorno: number }; abitanti: { id: string; nome: string }[] }, oggi: { fase: string; chi: string; tipo: string; testo: string }[], quanti: number) {
+  const B = C.vita?.biblioteca; if (!B) return
+  const { daCercare, estratto, colma, fallisce, voce } = await import('./mind/biblioteca')
+  const nome = (id: string) => C.abitanti.find(a => a.id === id)?.nome ?? (C.vita as { popolo?: { id: string; nome: string }[] } | undefined)?.popolo?.find(a => a.id === id)?.nome ?? id
+  for (const l of daCercare(B, quanti)) {
+    try {
+      const v = voce(B, l.voce), titolo = l.campo === 'def' ? (v?.wiki ?? l.q) : l.q
+      let x = (await T.read(`mode=voce&t=${encodeURIComponent(titolo)}`))[0], e = estratto(x?.text, l.campo === 'chi' ? l.q : l.q.split(' ')[0])
+      if (!e) { x = (await T.read(`mode=cerca&q=${encodeURIComponent(l.campo === 'chi' ? l.q : `${l.q} ${v?.nome ?? ''}`)}&n=1`))[0]; e = estratto(x?.text, l.q) }
+      if (!e && l.campo === 'def') { const d = (await T.define(l.q)).definition; if (d) { e = estratto(d, ''); if (e) x = { url: 'it.wiktionary.org', source: 'Wikizionario', title: l.q, text: d, kind: 'wiki' } } }
+      if (!e || !x) { fallisce(l); continue }
+      colma(B, l, e, x.url, C.vita!.giorno)
+      const chi = l.da[0], altri = l.da.slice(1, 3).map(nome)
+      oggi.push({ fase: 'biblioteca', chi, tipo: 'cerca', testo: `${l.campo === 'chi' ? `Chi è ${l.q}? ` : `Cosa vuol dire «${l.q}»? `}${altri.length ? `L'hanno chiesto ${[nome(chi), ...altri].join(' e ')}` : `L'ha chiesto ${nome(chi)}`}${v ? `, leggendo «${v.nome}»` : ''}. Trovato: ${e} (${x.source}). Ora è in biblioteca.` })
+    } catch { fallisce(l) }
+  }
+}
+
 /** la città interna (strati 1-2): il territorio delle tavole e una giornata degli abitanti. Osserva e basta: scrive il verbale. */
 export async function cittaGiro(o: { log: (m: string) => void }) {
   const { territorio } = await import('./mind/territorio')
   const { fondaCitta, giornata, compatta } = await import('./mind/citta')
   const st = await loadOrCreate(), works = await T.listWorks()
+  await caricaBiblioteca()
   // le tavole che gli abitanti hanno messo in deposito escono dal territorio (restano nell'archivio: chiunque può ripescarle)
   const { curaRaccolte, inDeposito } = await import('./mind/raccolte')
   const dep = inDeposito((st as AgentState & { citta?: { vita?: never } }).citta?.vita)
@@ -456,6 +487,8 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
     const oggi = await giornata(S.citta, opere, Tt, { cosmo: cosmo ?? undefined, seme: st.day * 31 + quante, cerca, ricerche: quante ? 2 : 8, giornoAgente: st.day, strumenti })
     // la vita: le ore della giornata, con i bisogni, gli oggetti, gli incontri, i progetti; dentro ci sono le fasi di oggi
     viviGiornata(S.citta as never, Tt, rng(st.day * 977 + S.citta.giorno), oggi as never)
+    // la biblioteca: i vuoti segnati oggi (chi è una persona nominata, cosa vuol dire un concetto) si cercano fuori, pochi al giorno
+    await colmaBiblioteca(S.citta as never, oggi as never, quante ? 2 : 4)
     // le raccolte: chi ne ha voglia mette mano alle tavole vecchie (deposito, moodboard, aree tematiche, riordini)
     { const Vr = (S.citta as unknown as { vita?: Parameters<typeof curaRaccolte>[0] & { popolo?: { id: string; nome: string }[] } }).vita
       if (Vr) { const nomeDi = (id: string) => S.citta!.abitanti.find(a => a.id === id)?.nome ?? Vr.popolo?.find(a => a.id === id)?.nome ?? id

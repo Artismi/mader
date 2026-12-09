@@ -4,7 +4,7 @@
 // dicono parte da qui: un fatto raccontato, una domanda su un fatto con la sua risposta vera, due fatti accostati, una regola
 // tirata fuori dai fatti (giusta o sbagliata, dipende da quanti fatti uno si accontenta di vedere). Puro: niente DOM.
 
-export type Fatto = { id: number; g: number; v: 'opera' | 'discussione' | 'gesto' | 'notizia'; chi: string; con?: string[]; parole: string[]; a: Record<string, string>; esito?: string; voti?: string[]; visti?: number; testo?: string }
+export type Fatto = { id: number; g: number; v: 'opera' | 'discussione' | 'gesto' | 'notizia' | 'lettura'; chi: string; con?: string[]; parole: string[]; a: Record<string, string>; esito?: string; voti?: string[]; visti?: number; testo?: string }
 export type Fatti = { n: number; l: Fatto[] }
 
 export function registra(F: Fatti, f: Omit<Fatto, 'id'>): Fatto {
@@ -36,10 +36,20 @@ export function racconta(f: Fatto, nome: (id: string) => string): string {
   if (f.v === 'opera') return `Ho fatto una tavola su «${elenco(f.parole.slice(0, 2))}», ${LUCE[f.a.luce] ?? ''}${f.a.materia ? `, materia ${f.a.materia}` : ''}. ${f.esito === 'esce' ? 'È uscita.' : f.esito === 'resta' ? 'È rimasta sul banco.' : ''}`.replace(/ ,/g, ',').trim()
   if (f.v === 'discussione') return `Ho discusso di ${f.parole[0]} con ${elenco((f.con ?? []).map(nome))}. ${f.esito ? `${f.esito.charAt(0).toUpperCase()}${f.esito.slice(1)}.` : ''}`.trim()
   if (f.v === 'gesto') return f.testo ?? `Ho lasciato «${f.parole[0]}» su un muro.`
+  if (f.v === 'lettura') return lettura(f)
   return `Ho letto: «${f.testo ?? f.parole.join(' ')}»${f.a.fonte ? ` (${f.a.fonte})` : ''}.`
+}
+// la lettura: una storia (dove, quando, cosa), un concetto (cos'è), una frase. Solo quello che c'è scritto nella voce
+const fine = (t: string) => /[.!?…»]$/.test(t) ? t : `${t}.`
+function lettura(f: Fatto): string {
+  const a = f.a, quando = [a.dove?.split(',')[0], a.quando].filter(Boolean).join(', ')
+  if (a.tipo === 'caso') return `Ho letto una storia. ${quando ? fine(quando.charAt(0).toUpperCase() + quando.slice(1)) + ' ' : ''}${fine(f.testo ?? '')}`
+  if (a.tipo === 'citazione') return `Ho letto una frase: «${a.nome}»${a.chi ? `, ${a.chi.split('|')[0]}` : ''}.`
+  return `Ho letto cos'è «${a.nome}»: ${fine((f.testo ?? '').charAt(0).toLowerCase() + (f.testo ?? '').slice(1))}`
 }
 /** lo stesso fatto detto in breve, da chi risponde (non si ripete «ho fatto una tavola» due volte di fila) */
 export function breve(f: Fatto, nome: (id: string) => string): string {
+  if (f.v === 'lettura') return `Io ho letto ${f.a.tipo === 'concetto' ? `di «${f.a.nome}»` : `«${f.a.nome}»`}${f.a.quando && f.a.tipo === 'caso' ? `, ${f.a.quando}` : ''}.`
   if (f.v !== 'opera') return racconta(f, nome)
   return `Io su «${elenco(f.parole.slice(0, 2))}», ${LUCE[f.a.luce] ?? ''}. ${f.esito === 'esce' ? 'Uscita.' : f.esito === 'resta' ? 'Rimasta sul banco.' : ''}`.replace(/, \./, '.').trim()
 }
@@ -53,9 +63,25 @@ export function domande(f: Fatto, nome: (id: string) => string): [string, string
     if (f.a.idea) q.push(['Cioè?', `${f.a.idea.charAt(0).toUpperCase()}${f.a.idea.slice(1)}.`])
   }
   if (f.v === 'discussione' && f.con?.length) q.push(['E chi aveva ragione?', f.esito?.startsWith('ognuno') ? 'Ognuno la sua.' : f.esito === 'un accordo' ? 'Tutti e due. È stato tremendo.' : `${nome(f.con[0])}, dice.`])
+  if (f.v === 'lettura') {
+    const a = f.a, S = (t: string) => fine(t.charAt(0).toUpperCase() + t.slice(1)), chi = a.chi ? elenco(a.chi.split('|').slice(0, 3)) : ''
+    if (a.tipo === 'caso') {
+      if (a.quando) q.push(['Quando?', S(a.quando)])
+      if (a.dove) q.push(['Dove?', S(a.dove)])
+      if (a.poi) q.push(['E poi?', S(a.poi)])
+      if (chi) q.push(['Chi?', S(chi)])
+    } else {
+      if (chi) q.push([a.tipo === 'citazione' ? 'Chi l\'ha detta?' : 'Di chi è l\'idea?', S(`${chi}${a.opera ? `, in «${a.opera}»` : ''}${a.quando ? `, ${/^\d/.test(a.quando) ? 'nel ' : ''}${a.quando}` : ''}`)])
+      if (a.spiega) q.push(['Cioè?', S(a.spiega)])
+    }
+    if (a.dubbio) q.push(['Ma è vero?', S(`non del tutto: ${a.dubbio.charAt(0).toLowerCase()}${a.dubbio.slice(1)}`)])
+    if (a.raccolta) q.push(['Dove l\'hai letto?', S(`nella biblioteca, tra le carte di «${RACC[a.raccolta] ?? a.raccolta}»`)])
+  }
   if (f.v === 'notizia' && f.a.fonte) q.push(['Dove?', `${f.a.fonte.charAt(0).toUpperCase()}${f.a.fonte.slice(1)}.`])
   return q
 }
+
+const RACC: Record<string, string> = { strumenti: 'Strumenti disobbedienti', metafisica: 'Metafisica', quantistica: 'Fisica quantistica', religione: 'Religione', neuroscienza: 'Neuroscienza', simulazione: 'Simulazione', vita: 'Intelligenza e vita', coscienza: 'Coscienza', tempo: 'Tempo e spazio', copibolo: 'Cronache di Copibolo', persone: 'Persone' }
 
 // ── le regole tirate fuori dai fatti: per ogni qualità, quante delle opere che l'hanno escono ──
 export type Regola = { k: string; v: string; esce: boolean; si: number; n: number; casi: number[] }
