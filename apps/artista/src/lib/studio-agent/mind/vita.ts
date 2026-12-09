@@ -9,6 +9,7 @@
 
 import { vestitoDi, type Citta, type Abitante, type Battuta, type Cella } from './citta'
 import { radice, type Territorio } from './territorio'
+import { raccoltePerIlSito } from './raccolte'
 import { conversa, dopo, type Conversazione, type Spunto } from './conversa'
 import { nasce, rifletti as ripensa, guarda, type Mente } from './mente'
 import { STOP } from '../reader/tokenize'
@@ -82,7 +83,7 @@ export type VitaAb = {
   mano?: Mano // il suo modo di fare tavole: firma, gusto, strumenti, metodi, quanto sa (mani.ts)
 }
 export type TracciaSpazio = { id: string; tipo: Traccia; luogo: string; x: number; y: number; chi: string[]; dal: number; ultimo: number; volte: number; int?: Interesse; colore?: string; parola?: string; nome?: string }
-export type Vita = { mostra?: Mostra[]; conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number; cervello?: number }
+export type Vita = { raccolte?: import('./raccolte').Raccolte; mostra?: Mostra[]; conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number; cervello?: number }
 
 const su = (x: string) => x.replace(/^il /, 'sul ').replace(/^lo /, 'sullo ').replace(/^la /, 'sulla ').replace(/^l'/, "sull'").replace(/^i /, 'sui ').replace(/^gli /, 'sugli ').replace(/^le /, 'sulle ')
 const IN: Record<string, string> = { 'la piazza': 'in piazza', 'la biblioteca': 'in biblioteca', 'la bottega': 'in bottega', "l'officina": 'in officina', "l'archivio": 'in archivio', "l'assemblea": "all'assemblea", 'il guardaroba': 'in guardaroba' }
@@ -834,6 +835,7 @@ export function vitaPerIlSito(C: Citta & { vita?: Vita }) {
   const V = C.vita; if (!V) return null
   const nomeDi = (id: string) => C.abitanti.find(a => a.id === id)?.nome ?? V.popolo?.find(a => a.id === id)?.nome ?? id
   return {
+    raccolte: raccoltePerIlSito(V.raccolte, nomeDi),
     popolo: (V.popolo ?? []).map(a => ({ id: a.id, nome: a.nome, tipo: a.tipo, carica: a.carica, carattere: a.carattere, vesti: a.vesti, fem: a.fem, casa: a.casa })),
     conversazioni: (V.conversazioni ?? []).filter(c => c.g >= (V.giorno ?? 0) - 1).slice(-160),
     luoghi: V.luoghi, tracce: V.tracce, gesti: (V.gesti ?? []).map(g => ({ chi: g.chi, testo: g.testo, luogo: g.luogo })), vie: Object.entries(V.vie).filter(([, n]) => n >= 1).map(([k, n]) => [...k.split('>'), +n.toFixed(1)]), cronaca: V.cronaca.slice(-20),

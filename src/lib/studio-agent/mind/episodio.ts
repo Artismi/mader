@@ -302,7 +302,7 @@ const lid2 = () => `e${Math.random().toString(36).slice(2, 9)}`
 const IMMAGINE_RUOLI = new Set<Ruolo>(['immagine', 'visione', 'copertina', 'silenzio', 'altra'])
 const FORMA_RUOLO: Partial<Record<Ruolo, Forma>> = { immagine: 'icona', visione: 'racconto', copertina: 'manifesto', silenzio: 'sensazione', altra: 'ambiente' }
 
-export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number, N: number, nEp: number, ctx0: ToolCtx, face0: FaceId, opts: { studio?: (s: Sheet) => Promise<Sheet>; colori?: string[]; L?: Linguaggio; chi?: { nome: string; mano: Mano } | null; log?: (m: string) => void } = {}): Promise<Sheet> {
+export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number, N: number, nEp: number, ctx0: ToolCtx, face0: FaceId, opts: { studio?: (s: Sheet) => Promise<Sheet>; colori?: string[]; L?: Linguaggio; chi?: { nome: string; mano: Mano } | null; log?: (m: string) => void; proprio?: boolean; parola?: string | null; base?: Sheet | null } = {}): Promise<Sheet> {
   const L = opts.L
   let sc = sc0
   const face: FaceId = L?.tipo.face ?? face0
@@ -310,15 +310,19 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   const t0: Tone = ctx0.tone
   const t: Tone = sc.ruolo === 'conclusione' ? { ...t0, bg: t0.ink, ink: t0.bg, dark: !t0.dark } : sc.ruolo === 'obiezione' ? { ...t0, bg: t0.acc, acc: t0.ink, ink: ratio(t0.ink, t0.acc) > ratio(t0.bg, t0.acc) ? t0.ink : t0.bg } : t0
   const ctx: ToolCtx = { ...ctx0, tone: t }
-  let s = emptySheet(800, 1000, t.bg)
+  // correggere il pezzo di un altro: si parte dalle sue immagini (i suoi testi no: le parole sono di questa tavola)
+  const TXTb = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
+  const daBase = !!opts.base && opts.base.W === 800 && opts.base.H === 1000
+  let s = daBase ? { ...opts.base!, layers: opts.base!.layers.filter(l => !TXTb(l)) } : emptySheet(800, 1000, t.bg)
   const M = Math.min(s.W, s.H)
   const lettura: FaceId = (FACES[face] as { upper?: boolean }).upper ? ((Object.keys(FACES) as FaceId[]).find(id => !(FACES[id] as { upper?: boolean }).upper && id !== 'mono') ?? face) : face
   // 0. nelle tavole-immagine, il soggetto progettato da chi la fa: metodo, soggetto, inquadratura, colori dichiarati
-  let progettata = false, zonaP: 'alto' | 'basso' = 'basso'
+  let progettata = daBase, zonaP: 'alto' | 'basso' = 'basso'
   const parola0 = sc.a ?? sc.titolo.split(/\s+/).find(w => w.length > 3) ?? sc.titolo
-  if (IMMAGINE_RUOLI.has(sc.ruolo) && parola0 && sc.follia !== 'assenza') {
+  // chi fa a modo suo progetta il soggetto anche nelle tavole di parole, partendo anche da una parola sua
+  if (!daBase && (IMMAGINE_RUOLI.has(sc.ruolo) || opts.proprio) && parola0 && sc.follia !== 'assenza') {
     try {
-      const scena: ScenaT = { forma: FORMA_RUOLO[sc.ruolo] ?? 'icona', word: parola0.toLowerCase(), soggetto: { parola: parola0, forma: 'punti' }, campo: [sc.b, ...(sc.catena ?? [])].filter((x): x is string => !!x), catena: sc.catena ?? [], q: {}, didascalia: '', perche: '' }
+      const scena: ScenaT = { forma: FORMA_RUOLO[sc.ruolo] ?? 'icona', word: parola0.toLowerCase(), soggetto: { parola: parola0, forma: 'punti' }, campo: [opts.parola ?? undefined, sc.b, ...(sc.catena ?? [])].filter((x): x is string => !!x), catena: sc.catena ?? [], q: {}, didascalia: '', perche: '' }
       const pr = progettaTavola(st, r, scena, ctx, s, opts.chi ?? null, 'scena')
       const fatto = await eseguiProgetto(st, r, pr, s, ctx, opts.log ?? (() => {}))
       if (fatto.sheet.layers.length > s.layers.length) {
@@ -331,12 +335,12 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   // 1. il campo: una materia diversa a ogni tavola
   const mat = ['shader', 'pattern', 'grana', 'semina', 'pattern', 'shader'][(i + nEp) % 6]
   const tool = toolById(mat)
-  if (!progettata && tool && tool.available(s, ctx) && r() < 0.85) {
+  if (!progettata && !daBase && tool && tool.available(s, ctx) && r() < 0.85) {
     const p = tool.propose(s, ctx)
     s = await applica(tool, s, { ...p, piece: false, alpha: range(r, 0.25, 0.75), blend: pick(r, ['source-over', 'multiply', 'overlay', 'screen']) }, ctx)
   }
   const colori = opts.colori?.length ? opts.colori : [t.ink, t.acc]
-  if (!progettata && r() < 0.65) s = withLayer(s, campoColore(s, r, [...colori, t.bg]))
+  if (!progettata && !daBase && r() < 0.65) s = withLayer(s, campoColore(s, r, [...colori, t.bg]))
   let zona = { x0: 0.07, y0: 0.66, x1: 0.93 }
   // il colore di un segno: stabile per parola dentro la sequenza, preso dalla tavolozza della sequenza
   const hash = (w: string) => [...w].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
@@ -414,7 +418,7 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   if (sc.follia === 'caleido') { const tl = toolById('caleido'); if (tl) s = await applica(tl, s, { ...tl.propose(s, ctx), sostituisci: true, alpha: 1, blend: 'source-over' }, ctx) }
   if (sc.follia === 'grafico' && ctx.dati?.length) { const tl = toolById('grafico'); if (tl) s = await applica(tl, s, { ...tl.propose(s, ctx), y: 0.12, h: 0.35 }, ctx) }
   // lo studio: lavora la tavola come faceva prima (materia, luce, tagli, tracce), con l'occhio che giudica
-  if (opts.studio && !progettata) { try { s = await opts.studio(s) } catch { /* resta com'è */ } }
+  if (opts.studio && (!progettata || daBase)) { try { s = await opts.studio(s) } catch { /* resta com'è */ } }
   if (sc.ruolo === 'parola') zona = { x0: 0.07, y0: pick(r, [0.5, 0.6]), x1: 0.93 }
   if (sc.corpo.length > 160 && zona.y0 > 0.6) zona = { ...zona, y0: 0.56 }
   // 3. il testo: intestazione, titolo, corpo; la piastra solo se sotto c'è troppa materia

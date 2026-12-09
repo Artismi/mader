@@ -114,8 +114,9 @@ export function deposita(B: Banco, p: Pezzo): void {
   const m = (B.memoria[p.autore] ??= []); m.push(p.f); if (m.length > 24) m.splice(0, m.length - 24)
 }
 /** i pezzi degli altri da stratificare: quelli fatti a mano propria (elementi, simboli), preferiti se di un'altra cerchia */
-export function pezziDaStratificare(B: Banco, chi: AlLavoro, r: () => number, quanti: number): Pezzo[] {
+export function pezziDaStratificare(B: Banco, chi: AlLavoro, r: () => number, quanti: number, evita?: Set<string>): Pezzo[] {
   const mia = cerchiaDi(chi)
-  const c = B.pezzi.filter(p => p.autore !== chi.id).slice(-30).map(p => ({ p, w: (p.tipo === 'elemento' || p.tipo === 'simbolo' ? 2 : 1) * (p.credito?.some(x => x !== mia) ? 1.5 : 1) * r() }))
+  // un pezzo già messo dentro un'altra tavola di questa sequenza non si rimette: la sequenza diventerebbe una tavola sola
+  const c = B.pezzi.filter(p => p.autore !== chi.id && !evita?.has(p.workId) && !evita?.has(`a:${p.autore}`)).slice(-30).map(p => ({ p, w: (p.tipo === 'elemento' || p.tipo === 'simbolo' ? 2 : 1) * (p.credito?.some(x => x !== mia) ? 1.5 : 1) * r() }))
   return c.sort((a, b) => b.w - a.w).slice(0, quanti).map(x => x.p)
 }
