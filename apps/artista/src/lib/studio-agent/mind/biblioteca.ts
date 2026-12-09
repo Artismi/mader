@@ -35,6 +35,7 @@ export function caricaFondo(rs: Raccolta[], tesi: Record<string, (string | null)
 }
 /** le tesi di una voce (le relazioni vere su cui si ragiona), con quello che serve per dirle: è un caso? dove, quando, chi */
 export function tesiDi(B: Biblioteca | undefined, id: string): Tesi[] {
+  if (id.startsWith('studio:')) return ((B as (Biblioteca & { tesiNuove?: Record<string, (string | null)[][]> }) | undefined)?.tesiNuove?.[id] ?? []).map(([s, vb, o], i) => ({ s: s!, v: vb!, o, voce: id, i }))
   const v = voce(B, id), T = TESI[id]; if (!v || !T) return []
   return T.map(([s, vb, o, lega], i) => ({ s: s!, v: vb!, o, lega: lega as Tesi['lega'], voce: id, i, caso: v.t === 'caso', quando: quando(v) || undefined, dove: v.dove, chi: v.chi?.join(' e '), opera: v.opera }))
 }
@@ -183,3 +184,67 @@ export function bibliotecaPerIlSito(B: Biblioteca | undefined) {
     colmate: B.colmate,
   }
 }
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// ── studiare: il desiderio di capire un argomento, non solo di riempire un vuoto ──
+// Uno studio nasce da quello che uno non capisce (una conclusione che non torna, una parola con due significati, una regola
+// smentita, la domanda di un capitolo, un argomento che ha a cuore). Dura giorni: chi studia segue i legami, legge le voci
+// che toccano il tema, cerca fuori (Wikipedia, Wikizionario), prende appunti con la fonte, e dalle definizioni trovate
+// («X è un Y») ricava tesi nuove che allargano quello che capisce. Quando ha abbastanza, chiude: la risposta diventa una voce
+// della biblioteca scritta da lui, e lui diventa quello che ne sa.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+export type Appunto = { testo: string; fonte: string; g: number; voce?: string }
+export type Studio = { id: string; chi: string; tema: string; domanda: string; da: string; nato: number; letti: string[]; appunti: Appunto[]; cercato: string[]; stato: 'aperto' | 'concluso'; risposta?: string; voce?: string }
+type Studi = { studi?: Studio[]; esperti?: Record<string, string>; tesiNuove?: Record<string, (string | null)[][]> }
+
+export const studioDi = (B: Biblioteca, chi: string) => ((B as Biblioteca & Studi).studi ?? []).find(s => s.chi === chi && s.stato === 'aperto')
+/** apre uno studio, se chi ne ha già uno aperto non ne apre un altro (si studia una cosa alla volta) */
+export function apriStudio(B: Biblioteca, chi: string, tema: string, domanda: string, da: string, g: number): Studio | undefined {
+  const S = ((B as Biblioteca & Studi).studi ??= [])
+  if (studioDi(B, chi) || S.some(s => s.tema === tema && s.stato === 'aperto')) return undefined
+  const s: Studio = { id: 'st' + (++B.n), chi, tema, domanda, da, nato: g, letti: [], appunti: [], cercato: [], stato: 'aperto' }
+  S.push(s); if (S.length > 120) S.splice(0, S.length - 120)
+  return s
+}
+/** un giorno di studio in biblioteca: la voce che tocca il tema (o è legata a quelle già lette), e un appunto */
+export function studiaInBiblioteca(B: Biblioteca, s: Studio, r: () => number, g: number): Voce | undefined {
+  // la parola intera, o una sua flessione (chiesa, chiese; ma non chiedere, chiunque); anche dentro le tesi della voce
+  const tm = s.tema.toLowerCase(), rad = tm.length > 5 ? tm.slice(0, -1) : tm, gia = new Set(s.letti)
+  const flessa = (p: string) => p === tm || (p.startsWith(rad) && p.length <= tm.length + 2)
+  const tocca = tutte(B).filter(v => v.t !== 'lettura' && v.t !== 'persona' && !gia.has(v.id) && (paroleDi(v).some(flessa) || (TESI[v.id] ?? []).some(t => [t[0], t[2]].some(x => (x ?? '').toLowerCase().split(/[\s=*']+/).some(flessa)))))
+  const legate = s.letti.flatMap(id => voce(B, id)?.legami ?? []).map(id => voce(B, id)).filter((v): v is Voce => !!v && !gia.has(v.id) && v.t !== 'lettura')
+  const v = tocca.length ? tocca[Math.floor(r() * tocca.length)] : legate.length ? legate[Math.floor(r() * legate.length)] : undefined
+  if (!v) return undefined
+  s.letti.push(v.id)
+  const t = primaFrase(v.t === 'caso' ? v.fatto : v.def ?? v.testo)
+  if (t) s.appunti.push({ testo: t, fonte: `«${v.nome}», biblioteca`, g, voce: v.id })
+  return v
+}
+/** cosa va cercato fuori per gli studi aperti: il tema, una volta */
+export const studiDaCercare = (B: Biblioteca, n: number) => ((B as Biblioteca & Studi).studi ?? []).filter(s => s.stato === 'aperto' && !s.cercato.includes(s.tema)).slice(0, n)
+/** l'appunto trovato fuori; se è una definizione («X è un Y…») diventa anche una tesi nuova, che allarga il capire di tutti */
+export function appuntoFuori(B: Biblioteca, s: Studio, testo: string, fonte: string, g: number) {
+  s.cercato.push(s.tema); s.appunti.push({ testo, fonte, g })
+  const m = testo.match(/^(?:(?:il|lo|la|i|gli|le|l')\s*)?[^,.(]{2,40}?\s+(?:è|sono)\s+(?:(un|una|uno|un'|il|la|lo|l'|i|gli|le)\s*)?([a-zàèéìòù]{3,})/i)
+  if (m) { const T = ((B as Biblioteca & Studi).tesiNuove ??= {}); (T['studio:' + s.id] ??= []).push([s.tema, 'essere', `=${m[1] ? (m[1] + (m[1].endsWith("'") ? '' : ' ')) : ''}${m[2]}`, null]) }
+}
+/** chiudere uno studio: con abbastanza appunti (o dopo giorni), la risposta è l'appunto che definisce il tema, con quello che
+ *  si è visto nelle letture; diventa una voce scritta da chi ha studiato */
+export function maturaStudi(B: Biblioteca, g: number, nome: (id: string) => string): string[] {
+  const out: string[] = [], X = B as Biblioteca & Studi
+  for (const s of (X.studi ?? []).filter(s => s.stato === 'aperto')) {
+    if (s.appunti.length < 3 && g - s.nato < 5) continue
+    if (!s.appunti.length) { s.stato = 'concluso'; s.risposta = ''; out.push(`${nome(s.chi)} lascia lo studio su «${s.tema}»: non ha trovato niente.`); continue }
+    const rad = radice(s.tema)
+    const def = s.appunti.find(a => !a.voce && a.testo.toLowerCase().includes(rad)) ?? s.appunti.find(a => a.testo.toLowerCase().includes(rad)) ?? s.appunti[0]
+    const casi = s.appunti.filter(a => a !== def && a.voce).map(a => voce(B, a.voce!)?.nome).filter(Boolean).slice(0, 3) as string[]
+    s.stato = 'concluso'; s.risposta = def.testo
+    const v = cronaca(B, { t: 'concetto', nome: s.tema, def: def.testo, testo: casi.length ? `L'ha studiato ${nome(s.chi)}, partendo da: ${s.domanda} Ha letto ${casi.join(', ')}.` : `L'ha studiato ${nome(s.chi)}, partendo da: ${s.domanda}`, chi: [nome(s.chi)], quando: `giorno ${g}`, parole: [s.tema], legami: s.appunti.map(a => a.voce).filter(Boolean) as string[], fonte: s.appunti.map(a => a.fonte).join('; ') })
+    s.voce = v.id; (X.esperti ??= {})[s.tema] = s.chi
+    out.push(`${nome(s.chi)} ha finito di studiare «${s.tema}» (${s.appunti.length} appunti, ${s.letti.length} letture${s.cercato.length ? ', e fuori' : ''}): ${def.testo}`)
+  }
+  return out
+}
+/** le tesi nate dagli studi (definizioni trovate), per chi le ha studiate e per chi legge la voce dello studio */
+export const tesiStudi = (B: Biblioteca | undefined) => Object.values((B as Biblioteca & Studi | undefined)?.tesiNuove ?? {}).flat()
+export const espertoDi = (B: Biblioteca | undefined, tema: string) => (B as Biblioteca & Studi | undefined)?.esperti?.[tema]

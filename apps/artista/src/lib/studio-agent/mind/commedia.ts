@@ -14,7 +14,7 @@ import { descrizione } from './biblioteca'
 
 export type Registro = 'serio' | 'sfacciato' | 'profeta' | 'pedante' | 'svagato' | 'cinico'
 export type Battuta = { chi: string; testo: string }
-export type Frammento = { g: number; luogo: string; chi: string[]; mossa: string; righe: Battuta[]; nome?: string }
+export type Frammento = { g: number; luogo: string; chi: string[]; mossa: string; righe: Battuta[]; nome?: string; studia?: { chi: string; tema: string; domanda: string } }
 export type Culto = { regola?: string; nome: string; tipo: 'movimento' | 'culto' | 'ordine' | 'scuola' | 'partito' | 'concetto'; radice: string[]; dogma: string; fondatore: string; seguaci: string[]; nato: number; da?: string }
 export type Commedia = { frammenti: Frammento[]; culti: Culto[]; usate: string[]; sentiti?: Record<string, number[]> }
 
@@ -64,7 +64,9 @@ const conQualita = (f: Fatto, R: Regola) => R.k === 'parola' ? f.parole.includes
 /** la biblioteca, vista dalla commedia: chi è una persona nominata (se qualcuno l'ha cercato), e il modo di segnare un vuoto */
 export type BibCommedia = { chiEra: (nome: string) => string | undefined; segnala: (voce: string, nome: string, chi: string) => void; ragiona?: (A: string, B: string, C: string | undefined, voce: string, r: () => number) => { chi: string; testo: string }[] | null
   /** discutere su tutto quello che si è letto: regole tirate fuori dai casi, conclusioni nuove, previsioni su di sé */
-  discuti?: (A: string, B: string, C: string | undefined, r: () => number) => { righe: { chi: string; testo: string }[]; regola?: { testo: string; credono: string[]; casi: number; contro: number } } | null }
+  discuti?: (A: string, B: string, C: string | undefined, r: () => number) => { righe: { chi: string; testo: string }[]; regola?: { testo: string; credono: string[]; casi: number; contro: number }; studia?: { chi: string; tema: string; domanda: string } } | null
+  /** chi sta studiando ne parla: la sua domanda, e quello che l'altro sa o gli consiglia */
+  studio?: (A: string, B: string, r: () => number) => { chi: string; testo: string }[] | null }
 // le letture che toccano chi decide cosa esce: chi ha una tavola rimasta sul banco ci si riconosce
 const ESCLUSI = /chi decide|censura|esclus|merito|ignorat|rifiutat|nessuno se ne accorge|pubblicare|premio|nobel|proibit|uscire|cancellare/
 
@@ -73,16 +75,20 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   if (o.gente.length < 2) return null
   const [A, B, C] = o.gente, RA = registroDi(o.ab(A)?.corpo), RB = registroDi(o.ab(B)?.corpo), tA = o.tr(A), tB = o.tr(B)
   const righe: Battuta[] = [], toccati: number[] = []
-  let nome2: string | undefined, mossa = ''
+  let nome2: string | undefined, mossa = '', studia: Frammento['studia']
   const dice = (chi: string, testo: string) => righe.push({ chi, testo })
   const mieA = recenti(F, A, g), mieB = recenti(F, B, g)
   const regA = regole(F, conto(F, K, A, nome), minimoDi(tA))
+  // chi sta studiando qualcosa a volte ne parla, prima di tutto il resto
+  const st = o.bib?.studio && r() < 0.3 ? o.bib.studio(A, B, r) : null
+  if (st?.length) { for (const x of st) righe.push(x); mossa = 'studio' }
   // la mossa d'apertura: un fatto suo, una regola in cui crede, una notizia letta; il mazzo abbassa quelle usate da poco
   const pesi: Record<string, number> = { racconto: mieA.filter(f => f.v !== 'notizia' && f.v !== 'lettura').length ? 2 : 0, lettura: mieA.some(f => f.v === 'lettura') ? 1.5 + (RA === 'pedante' || RA === 'serio' ? 0.8 : 0) : 0, regola: regA.length ? 1 + (RA === 'profeta' ? 1.5 : 0) + (RA === 'pedante' ? 1 : 0) : 0, notizia: mieA.some(f => f.v === 'notizia') ? 1 : 0 }
   for (const k of Object.keys(pesi)) pesi[k] /= 1 + K.usate.slice(-6).filter(u => u === k).length
-  const tot = Object.values(pesi).reduce((a, b) => a + b, 0); if (!tot) return null
-  let t = r() * tot; for (const [k, w] of Object.entries(pesi)) if ((t -= w) <= 0) { mossa = k; break }
-  if (mossa === 'regola') {
+  const tot = Object.values(pesi).reduce((a, b) => a + b, 0); if (!tot && !mossa) return null
+  let t = r() * tot; if (!mossa) for (const [k, w] of Object.entries(pesi)) if ((t -= w) <= 0) { mossa = k; break }
+  if (mossa === 'studio') { /* già detto */ }
+  else if (mossa === 'regola') {
     const R = regA[Math.floor(r() * Math.min(3, regA.length))]
     dice(A, diceRegola(R, RA === 'pedante'))
     const ce = controesempio(F, R, B), conferma = mieB.find(f => f.v === 'opera' && conQualita(f, R) && (f.esito === 'esce') === R.esce)
@@ -106,7 +112,7 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
     // se no si racconta a modo di chi parla: il taglio dipende dal registro, il mazzo abbassa quelli usati da poco
     if (f.v === 'lettura' && o.bib?.ragiona && !ragionato) return null // niente da ragionare: meglio tacere che riempire
     const taglio = f.v === 'lettura' && !ragionato ? scegliTaglio(K, f, RA, r) : undefined
-    if (ragionato) { for (const x of ragionato) dice(x.chi, x.testo); toccati.push(f.id); mossa += ':ragiona' }
+    if (ragionato) { for (const x of ragionato) dice(x.chi, x.testo); toccati.push(f.id); mossa += ':ragiona'; if (disc?.studia) studia = disc.studia }
     else if (taglio === 'domanda') { // la domanda del capitolo: risponde chi ha letto qualcosa nella stessa raccolta, se no chi l'ha posta
       const lett = mieB.filter(x => x.v === 'lettura' && x.a.tipo !== 'citazione' && x.id !== f.id)
       const sua = lett.find(x => x.a.raccolta === f.a.raccolta && x.a.domanda === f.a.domanda) ?? lett.find(x => x.a.raccolta === f.a.raccolta)
@@ -151,7 +157,7 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   // i culti girano: chi è con un seguace a volte entra (il credulone di più)
   for (const c of K.culti.slice(-20)) { const dentro = o.gente.filter(id => c.seguaci.includes(id)); if (dentro.length) for (const id of o.gente) if (!c.seguaci.includes(id) && r() < 0.15 * (0.5 + (o.tr(id)?.credulo ?? 0.5)) * (0.5 + (o.tr(dentro[0])?.carisma ?? 0.5))) c.seguaci.push(id) }
   if (K.culti.length > 60) K.culti.splice(0, K.culti.length - 60)
-  const f: Frammento = { g, luogo: o.luogo, chi: [...new Set(corte.map(b => b.chi))], mossa, righe: corte, nome: nome2 }
+  const f: Frammento = { g, luogo: o.luogo, chi: [...new Set(corte.map(b => b.chi))], mossa, righe: corte, nome: nome2, studia }
   K.frammenti.push(f); if (K.frammenti.length > 120) K.frammenti.shift()
   return f
 }

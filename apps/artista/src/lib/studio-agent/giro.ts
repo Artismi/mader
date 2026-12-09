@@ -451,7 +451,17 @@ function caricaBiblioteca() {
 }
 async function colmaBiblioteca(C: { vita?: { biblioteca?: import('./mind/biblioteca').Biblioteca; giorno: number }; abitanti: { id: string; nome: string }[] }, oggi: { fase: string; chi: string; tipo: string; testo: string }[], quanti: number) {
   const B = C.vita?.biblioteca; if (!B) return
-  const { daCercare, estratto, colma, fallisce, voce } = await import('./mind/biblioteca')
+  const { daCercare, estratto, colma, fallisce, voce, studiDaCercare, appuntoFuori } = await import('./mind/biblioteca')
+  // gli studi aperti: il tema si cerca fuori una volta, e quello che si trova diventa un appunto (con la fonte)
+  for (const s of studiDaCercare(B, 2)) {
+    try {
+      let x = (await T.read(`mode=voce&t=${encodeURIComponent(s.tema)}`))[0], e = estratto(x?.text, s.tema)
+      if (!e) { x = (await T.read(`mode=cerca&q=${encodeURIComponent(s.tema)}&n=1`))[0]; e = estratto(x?.text, s.tema) }
+      if (!e) { const d = (await T.define(s.tema)).definition; if (d) { e = estratto(d, ''); x = { url: 'it.wiktionary.org', source: 'Wikizionario', title: s.tema, text: d, kind: 'wiki' } } }
+      if (e && x) { appuntoFuori(B, s, e, x.url, C.vita!.giorno); oggi.push({ fase: 'biblioteca', chi: s.chi, tipo: 'studio', testo: `Per lo studio su «${s.tema}» ${C.abitanti.find(a => a.id === s.chi)?.nome ?? 'qualcuno'} ha cercato fuori: ${e} (${x.source}).` }) }
+      else s.cercato.push(s.tema)
+    } catch { /* la rete: si riprova */ }
+  }
   const nome = (id: string) => C.abitanti.find(a => a.id === id)?.nome ?? (C.vita as { popolo?: { id: string; nome: string }[] } | undefined)?.popolo?.find(a => a.id === id)?.nome ?? id
   let rete: boolean | undefined // se fuori non risponde niente, non è colpa del vuoto: non si conta il tentativo
   for (const l of daCercare(B, quanti, C.vita!.giorno)) {

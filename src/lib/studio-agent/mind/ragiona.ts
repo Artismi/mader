@@ -236,7 +236,7 @@ export function discuti(o: {
   tr: (chi: string) => { credulo: number; testardo: number; contrario?: number } | undefined
   /** quello che ognuno ha già sostenuto (per non ripetersi) */
   detti?: Record<string, string[]>
-}): { righe: Riga[]; regola?: { testo: string; credono: string[]; casi: number; contro: number } } | null {
+}): { righe: Riga[]; regola?: { testo: string; credono: string[]; casi: number; contro: number }; studia?: { chi: string; tema: string; domanda: string } } | null {
   const { A, B, C, r } = o, righe: Riga[] = []
   const sa = (chi: string) => [...new Set(o.conosce(chi))].flatMap(v => o.tesiDi(v))
   const fatti = (chi: string) => o.fattiDi(chi).map(tesiDiFatto).filter((x): x is Tesi => !!x)
@@ -263,7 +263,9 @@ export function discuti(o: {
         righe.push({ chi: B, testo: 'No: ' + dici({ k: 'e', fs: [{ sogg: fraseDi(c).sogg, v: 'essere', pred: ti }, { ...f2, sogg: ti, neg: !f2.neg }] }, r).replace(/^./, x => x.toLowerCase()) })
       } else if (gB.torna === false) dice(B, { k: 'dice', f: { ...tesi, neg: true } })
       else { dice(B, { k: 'dice', f: tesi, certezza: 0.2 }); credono.push(B) } // non lo capisce nemmeno lui: ci crede, e la regola storta resta
-      return { righe, regola: undefined }
+      // chi non ha capito vuole capire: la parola con due significati, o la cosa di cui non sapeva il tipo
+      const tema = gB.torna === false && gB.parola ? gB.parola : testa(c.s)
+      return { righe, regola: undefined, studia: gB.torna === false ? { chi: A, tema, domanda: righe[1]?.testo ?? `Cos'è «${tema}»?` } : undefined }
     }
     // le due premesse e la conclusione: in un fiato, o la conclusione e poi il perché; se non si sa se torna, con un forse
     if (r() < 0.5) dice(A, { k: 'quindi', da: { ...F(a), tempo: 'pres' }, f: tesi })
