@@ -31,7 +31,7 @@ const G = (chi: AlLavoro, k: string) => chi.geni?.[k] ?? 0.5
 const gu = (chi: AlLavoro, k: string) => chi.mano.gusto[k] ?? 0.45
 const piace = (chi: AlLavoro, f: Features) => { let s = 0, n = 0; for (const k of Object.keys(AFFINI)) if (typeof f[k] === 'number') { s += Math.abs(f[k] - gu(chi, k)); n++ } return n ? 1 - s / n : 0.5 }
 /** come lo vede lui: con il suo occhio (le immagini che ama); chi non ne ha ancora uno guarda con i numeri del suo gusto */
-const vedi = (st: AgentState, chi: AlLavoro, v: Visto) => { const o = occhi(st)[chi.id]; return o?.amate.length ? piaceA(o, v) : piace(chi, v.f) }
+export const vedi = (st: AgentState, chi: AlLavoro, v: Visto) => { const o = occhi(st)[chi.id]; return o?.amate.length ? piaceA(o, v) : piace(chi, v.f) }
 const visto = (st: AgentState, s: Sheet, it: Intention): { v: Visto; score: number } => { const l = look(st, s, it); return { v: { words: l.words, palette: palette(rasterize(flatten(s, 0.25))), f: { ...l.f } }, score: l.score } }
 const dist = (a: Features, b: Features) => { let s = 0, n = 0; for (const k of Object.keys(AFFINI)) if (typeof a[k] === 'number' && typeof b[k] === 'number') { s += Math.abs(a[k] - b[k]); n++ } return n ? s / n : 0.5 }
 
@@ -52,7 +52,7 @@ function poeticaDi(chi: AlLavoro, r: () => number): Poetica {
 }
 
 /** l'inchiostro di un foglio rispetto al suo fondo: dove sta (riquadro) e quanto copre */
-function ingombro(s: Sheet): { x0: number; y0: number; x1: number; y1: number; copre: number } {
+export function ingombro(s: Sheet): { x0: number; y0: number; x1: number; y1: number; copre: number } {
   const c = flatten({ ...s, bg: 'rgba(0,0,0,0)' }, 0.125), g = c.getContext('2d')!, d = g.getImageData(0, 0, c.width, c.height).data
   let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1, n = 0
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 24) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }

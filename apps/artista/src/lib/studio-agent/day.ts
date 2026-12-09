@@ -52,6 +52,7 @@ import { applicaEsercizio, autocritica, ensureScuola, esitoSferzata, esercizioSc
 import { scegliAutore, coautore, scegliRegista, alLavoro, liberta, gestiDi, type Metodo, type AlLavoro } from './mind/mani'
 import { manoGeni } from './mind/cervello'
 import { occhi, apriOcchio, loSceglie, ama, vistoDa, type Visto } from './eyes/occhioDi'
+import { immagina, opera } from './mind/intenzione'
 import { messiDaParte, pRicerca, ricercaElemento, metti, daTrattare, puoComporre, componiElementi } from './mind/messi'
 import { banco, scegliAttivita, effortDi, mediaEffort, descriviEffort, applicaEffort, analizza, credito, cerchiaDi, deposita, pezziDaStratificare, type Effort, type Attivita, type Votante } from './mind/laboratorio'
 import { nomeDi, preparaMani, prendiMano, gustoInIntenzione, parolaSua, fraseSua, ripresaDi, restituisci, DESCRIVI, vitaDi, type Turno } from './mind/maniDay'
@@ -330,6 +331,10 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   if (turno && !hooks.episodio && !lavoro && r() < pRicerca(turno.chi)) { // la commissione della città aspetta: resta lì per il prossimo
     try { const w = await studioDiRicerca(st, r, turno.chi, intention, !!hooks.fast, log); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Ricerca interrotta: ${e instanceof Error ? e.message : e}`) }
   }
+  // l'opera: la radice è un'intenzione sua, aperta, e la procedura completa che ne scrive (il copione resta una via tra le altre)
+  if (turno && !hooks.episodio && !ricercato && !lavoro && r() < 0.85) {
+    try { const w = await studioDiOpera(st, r, turno.chi, intention, !!hooks.fast, log); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Opera interrotta: ${e instanceof Error ? e.message : e}`) }
+  }
   try {
   for (let n = 1; n <= (hooks.episodio || ricercato ? 0 : MAX_TAVOLE); n++) {
     let out: Awaited<ReturnType<typeof tavola>>
@@ -446,6 +451,26 @@ function occhioPer(st: AgentState, id: string, opere: Work[]) {
 }
 /** uno studio di ricerca: un elemento solo, una regolazione alla volta; si salva come opera (resta nel sito) e, se
  * regge, va tra i messi da parte, da dove i curatori lo prenderanno per comporre */
+async function studioDiOpera(st: AgentState, r: () => number, chi: AlLavoro, intention: Intention, fast: boolean, log: (m: string) => void): Promise<Work | null> {
+  const tone = TONES.find(t => t.id === chi.mano.firma.tone) ?? TONES[0]
+  occhioPer(st, chi.id, await T.listWorks().catch(() => [] as Work[]))
+  const it = immagina(st, r, chi, [intention.word, parolaSua(st, chi.id, r) ?? '', parolaSua(st, chi.id, r) ?? '', ...messiDaParte(st).elementi.slice(-6).map(e => e.immagine)])
+  const tctx: ToolCtx = { r, tone, intention, mood: st.mood, say: () => '', shaders: st.shaders, quality: fast ? 0.35 : 0.5, noText: true, colori: it.colori, liberta: liberta(chi) }
+  const op = await opera(st, r, chi, tctx, it, log)
+  if (!op) return null
+  return salvaFoglio(st, r, op.sheet, `${it.idea}`, op.passi, true, { ...intention, word: it.soggetti[0]?.parola ?? intention.word }, log)
+}
+async function salvaFoglio(st: AgentState, r: () => number, sheet: Sheet, title: string, gestures: { tool: string; params: Record<string, unknown>; kept: boolean; delta: number }[], kept: boolean, intention: Intention, log: (m: string) => void): Promise<Work> {
+  const final = flatten(sheet, 1), R = rasterize(final), f = measure(R), ps = patches(R)
+  if (!st.codebook.length) { const s0 = seedCodebook(ps, r); st.codebook = s0.cb; st.codebookCounts = s0.counts }
+  const nov = noveltyOf(st, f, histogram(st.codebook, ps)), progress = Math.min(1, learn(st.codebook, st.codebookCounts, ps) * 5)
+  const work = { id: uid(), day: st.day, createdAt: new Date().toISOString(), title, text: '', intention, mood: st.mood, readings: [], gestures,
+    visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R) }, debate: { args: [], accepted: [], verdict: kept ? 'tiene' : 'scarta', verbale: [] },
+    interest: interestOf(st, nov, progress), progress, novelty: nov, kept, image: '', tavola: 1, ragione: 'prima' } as unknown as Work
+  const saved = await T.saveWork(work, final.toDataURL('image/png'))
+  try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(sheet))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
+  return saved
+}
 async function studioDiRicerca(st: AgentState, r: () => number, chi: AlLavoro, intention: Intention, fast: boolean, log: (m: string) => void): Promise<Work | null> {
   const tone = TONES.find(t => t.id === chi.mano.firma.tone) ?? TONES[0]
   const tctx: ToolCtx = { r, tone, intention, mood: st.mood, say: () => '', shaders: st.shaders, quality: fast ? 0.35 : 0.5, noText: true, colori: tavolozza(tone, r).colori, liberta: liberta(chi) }
@@ -638,6 +663,15 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
           gestiCur.unshift({ tool: `componi:${cp.struttura}`, params: { perche: cp.perche }, kept: true, delta: 0 })
         } else att = 'forgia'
       } catch (e) { log(`Composizione saltata: ${e instanceof Error ? e.message : e}`); att = 'forgia' }
+    }
+    // la radice dell'immagine: un'intenzione di chi fa la tavola e la sua procedura; la tavola ci mette sopra le parole
+    if (!sheet && saL && r() < 0.85) {
+      try {
+        occhioPer(st, saL.chi.id, opereOcchi)
+        const it = immagina(st, r, saL.chi, [sc.a ?? '', sc.b ?? '', parolaSua(st, saL.chi.id, r) ?? '', ...(sc.catena ?? [])])
+        const op = await opera(st, r, saL.chi, { ...tctxCur, colori: it.colori }, it, log)
+        if (op) { sheet = await rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { colori: it.colori, L: Lcur, chi: saL.chi, log, base: op.sheet }); gestiCur.push({ tool: 'intenzione', params: { perche: it.idea }, kept: true, delta: 0 }, ...op.passi) }
+      } catch (e) { log(`Opera saltata: ${e instanceof Error ? e.message : e}`) }
     }
     if (!sheet) {
       const chiS = (schedaAperta as Turno | null)?.chi ?? tReg?.chi ?? null
