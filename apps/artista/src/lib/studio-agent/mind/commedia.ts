@@ -62,7 +62,9 @@ const conQualita = (f: Fatto, R: Regola) => R.k === 'parola' ? f.parole.includes
 
 /** un frammento sentito: due o tre righe, tutte vere. Se una regola viene creduta, a volte nasce un nome */
 /** la biblioteca, vista dalla commedia: chi è una persona nominata (se qualcuno l'ha cercato), e il modo di segnare un vuoto */
-export type BibCommedia = { chiEra: (nome: string) => string | undefined; segnala: (voce: string, nome: string, chi: string) => void; ragiona?: (A: string, B: string, C: string | undefined, voce: string, r: () => number) => { chi: string; testo: string }[] | null }
+export type BibCommedia = { chiEra: (nome: string) => string | undefined; segnala: (voce: string, nome: string, chi: string) => void; ragiona?: (A: string, B: string, C: string | undefined, voce: string, r: () => number) => { chi: string; testo: string }[] | null
+  /** discutere su tutto quello che si è letto: regole tirate fuori dai casi, conclusioni nuove, previsioni su di sé */
+  discuti?: (A: string, B: string, C: string | undefined, r: () => number) => { righe: { chi: string; testo: string }[]; regola?: { testo: string; credono: string[]; casi: number; contro: number } } | null }
 // le letture che toccano chi decide cosa esce: chi ha una tavola rimasta sul banco ci si riconosce
 const ESCLUSI = /chi decide|censura|esclus|merito|ignorat|rifiutat|nessuno se ne accorge|pubblicare|premio|nobel|proibit|uscire|cancellare/
 
@@ -95,7 +97,12 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
     const f = mossa === 'notizia' ? mieA.filter(x => x.v === 'notizia').at(-1)! : mossa === 'lettura' ? mieA.filter(x => x.v === 'lettura').at(-Math.ceil(r() * Math.min(2, mieA.filter(x => x.v === 'lettura').length)))! : mieA.filter(x => x.v !== 'notizia' && x.v !== 'lettura').sort((x, y) => (y.v === 'opera' ? 1 : 0) - (x.v === 'opera' ? 1 : 0) || y.g - x.g)[Math.floor(r() * Math.min(2, mieA.length))]
     if (!f) return null
     // la lettura si ragiona: le tesi della voce, legate come dicono i dati, e chi ascolta risponde con quello che sa
-    const ragionato = f.v === 'lettura' && o.bib?.ragiona && f.a.voce ? o.bib.ragiona(A, B, C, f.a.voce, r) : null
+    // una volta su due non si parla della voce sola: si discute su tutto quello che uno ha letto, e si tira fuori qualcosa di nuovo
+    const disc = f.v === 'lettura' && o.bib?.discuti && r() < 0.5 ? o.bib.discuti(A, B, C, r) : null
+    if (disc?.regola && disc.regola.credono.length >= 2 && r() < 0.35 && !K.culti.some(c => c.dogma === disc.regola!.testo)) {
+      const ws = disc.regola.testo.toLowerCase().match(/[a-zàèéìòù]{5,}/g)?.filter(w => !/^(quando|qualcuno|qualcosa|quello|viene|altro|allora|ogni|volta)$/.test(w)) ?? []
+      if (ws.length) { const b = battezza(r, ws.slice(0, 3)); K.culti.push({ nome: b.nome, tipo: b.tipo, radice: ws.slice(0, 2), dogma: disc.regola.testo, fondatore: A, seguaci: disc.regola.credono, nato: g, da: 'discussione' }); nome2 = b.nome } }
+    const ragionato = disc?.righe ?? (f.v === 'lettura' && o.bib?.ragiona && f.a.voce ? o.bib.ragiona(A, B, C, f.a.voce, r) : null)
     // se no si racconta a modo di chi parla: il taglio dipende dal registro, il mazzo abbassa quelli usati da poco
     if (f.v === 'lettura' && o.bib?.ragiona && !ragionato) return null // niente da ragionare: meglio tacere che riempire
     const taglio = f.v === 'lettura' && !ragionato ? scegliTaglio(K, f, RA, r) : undefined

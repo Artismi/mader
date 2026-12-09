@@ -171,6 +171,7 @@ export type Discorso =
   | { k: 'perché'; f: Frase; r: Frase; certezza?: number }
   | { k: 'anche se'; f: Frase; ma: Frase }
   | { k: 'se'; se: Frase; allora: Frase }
+  | { k: 'quando'; se: Frase; allora: Frase }
   | { k: 'come'; f: Frase; es: string }
   | { k: 'domanda'; f: Frase; su?: 'chi' | 'cosa' | 'perché' | 'sì' }
   | { k: 'quindi'; da: Frase; f: Frase }
@@ -196,6 +197,7 @@ export function dici(d: Discorso, r: () => number, persona?: Persona): string {
     case 'perché': t = r() < 0.65 ? `${incertezza(d.certezza, r)}${F(d.f)}, perché ${F(d.r)}` : `${r() < 0.5 ? 'siccome' : 'visto che'} ${F(d.r)}, ${F(d.f)}`; break
     case 'anche se': t = r() < 0.5 ? `${F(d.f)}, anche se ${F(d.ma)}` : `anche se ${F(d.ma)}, ${F(d.f)}`; break
     case 'se': t = `se ${F(d.se)}, ${r() < 0.4 ? 'allora ' : ''}${F(d.allora)}`; break
+    case 'quando': t = r() < 0.7 ? `${r() < 0.5 ? 'quando' : 'ogni volta che'} ${F(d.se)}, ${F(d.allora)}` : `${F(d.allora)}, quando ${F(d.se)}`; break
     case 'come': t = `${F(d.f)}: ${d.es}`; break
     case 'domanda': {
       const f = d.f
