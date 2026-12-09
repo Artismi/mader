@@ -113,7 +113,7 @@ export function segnala(B: Biblioteca, l: Omit<Lacuna, 'id' | 'da' | 'g' | 'tent
   return x
 }
 /** cosa cercare oggi: i vuoti segnati da più persone, poi i più vecchi; chi ha fallito tre volte aspetta */
-export const daCercare = (B: Biblioteca, n: number, g = 0) => B.lacune.filter(l => l.tentativi < 3 || g - (l.ultimo ?? l.g) >= 5).sort((a, b) => b.da.length - a.da.length || a.g - b.g).slice(0, n)
+export const daCercare = (B: Biblioteca, n: number, g = 0) => B.lacune.filter(l => !l.voce.startsWith('cop-') && (l.tentativi < 3 || g - (l.ultimo ?? l.g) >= 5)).sort((a, b) => b.da.length - a.da.length || a.g - b.g).slice(0, n)
 
 /** dal testo trovato fuori, la definizione: la prima frase, senza parentesi, solo se parla davvero di quello che si cercava */
 export function estratto(testo: string | undefined, q: string): string | null {
