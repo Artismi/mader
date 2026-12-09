@@ -3,6 +3,7 @@
  * gli ridà la memoria, e chiama queste funzioni: qualche studio, una sequenza, poi prepara il post
  * (per ogni tavola scelta: l'immagine e il suo pezzo di musica; il video lo monta ffmpeg fuori dal browser).
  */
+import { occhi, piaceA, ama, vistoDa } from './eyes/occhioDi'
 import { viviGiornata, vitaPerIlSito } from './mind/vita'
 import * as T from './transport'
 import { addestra, esito as esitoReel, type Giudice, type Tratti } from './mind/giudice'
@@ -459,7 +460,9 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
     // le raccolte: chi ne ha voglia mette mano alle tavole vecchie (deposito, moodboard, aree tematiche, riordini)
     { const Vr = (S.citta as unknown as { vita?: Parameters<typeof curaRaccolte>[0] & { popolo?: { id: string; nome: string }[] } }).vita
       if (Vr) { const nomeDi = (id: string) => S.citta!.abitanti.find(a => a.id === id)?.nome ?? Vr.popolo?.find(a => a.id === id)?.nome ?? id
-        for (const t of curaRaccolte(Vr, works as never, rng(st.day * 613 + S.citta.giorno), nomeDi, st.day)) oggi.push({ fase: 'archivio', chi: 'raccolte', tipo: 'raccolte', testo: t } as never) } }
+        const W = new Map(works.map(w => [w.id, w])), Ov = (o: { id: string }) => vistoDa(W.get(o.id) as never)
+        const occhio = { piace: (id: string, o: { id: string }) => { const O = occhi(st)[id], v = Ov(o); return O?.amate.length && v ? piaceA(O, v) : undefined }, ama: (id: string, o: { id: string }) => { const v = Ov(o); if (v) ama(st, id, v) } }
+        for (const t of curaRaccolte(Vr, works as never, rng(st.day * 613 + S.citta.giorno), nomeDi, st.day, occhio)) oggi.push({ fase: 'archivio', chi: 'raccolte', tipo: 'raccolte', testo: t } as never) } }
     for (const t of lavoraRedazione(S.citta as never, Tt, oggi as never, rng(st.day * 131 + S.citta.giorno))) oggi.push({ fase: 'archivio', chi: (S.citta as unknown as { palinsesto?: { narratore: { id: string } } }).palinsesto?.narratore.id ?? 'archivio', tipo: 'redazione', testo: t } as never)
     v.push(...oggi); quante++
     if (performance.now() - t0 > 150000) break

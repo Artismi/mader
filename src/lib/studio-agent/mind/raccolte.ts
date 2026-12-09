@@ -61,7 +61,10 @@ function disponi(R: Raccolta, M: Mano, r: () => number) {
 type Atto = 'deposita' | 'ripesca' | 'moodboard' | 'area' | 'aggiungi' | 'togli' | 'riordina' | 'rinomina' | 'cura'
 
 /** un giorno di raccolte: qualcuno, quando gli va, mette mano alle tavole vecchie. Ritorna le righe per la cronaca */
-export function curaRaccolte(V: VitaR, opere: OperaR[], r: () => number, nomeDi: (id: string) => string, giornoAgente: number): string[] {
+/** l'occhio di ognuno (eyes/occhioDi.ts), se chi chiama ce l'ha: sceglie le tavole per le moodboard al posto delle misure del
+ *  gusto, e quello che uno mette nella sua moodboard lo insegna al suo occhio. Le moodboard sono la faccia visibile dell'occhio */
+export type OcchioR = { piace: (id: string, o: OperaR) => number | undefined; ama: (id: string, o: OperaR) => void }
+export function curaRaccolte(V: VitaR, opere: OperaR[], r: () => number, nomeDi: (id: string) => string, giornoAgente: number, occhio?: OcchioR): string[] {
   const R = (V.raccolte ??= { raccolte: [], deposito: {} }), out: string[] = []
   if (opere.length < 20) return out
   const vecchie = opere.filter(o => o.day <= giornoAgente - 15)
@@ -89,7 +92,7 @@ export function curaRaccolte(V: VitaR, opere: OperaR[], r: () => number, nomeDi:
     const sue = Object.entries(v.argomenti ?? {}).filter(([k]) => /^[a-zàèéìòù]{4,}$/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k)
     const scegli = (n: number, tema?: string) => {
       const pool = campione(r, vecchie.filter(o => !R.deposito[o.id]), 160)
-      return [...new Map(pool.map(o => [o.id, o])).values()].map(o => ({ o, w: piace(M, o) + (tema && parolaDi(o) === tema ? 0.5 : 0) + (o.interest ?? 0.4) * 0.2 + r() * 0.15 * (1 + g.curiosita) }))
+      return [...new Map(pool.map(o => [o.id, o])).values()].map(o => ({ o, w: (occhio?.piace(id, o) ?? piace(M, o)) + (tema && parolaDi(o) === tema ? 0.5 : 0) + (o.interest ?? 0.4) * 0.2 + r() * 0.15 * (1 + g.curiosita) }))
         .sort((a, b) => b.w - a.w).slice(0, n)
     }
     if (atto === 'deposita') {
@@ -145,6 +148,7 @@ export function curaRaccolte(V: VitaR, opere: OperaR[], r: () => number, nomeDi:
       const gia = new Set(X.tavole.map(t => t.id))
       const nuove = scegli(3, X.tema).filter(x => !gia.has(x.o.id)).slice(0, 1 + Math.floor(r() * 3))
       if (nuove.length) {
+        if (X.tipo === 'moodboard' && X.autore === id) for (const x of nuove) occhio?.ama(id, x.o)
         for (const x of nuove) X.tavole.push({ id: x.o.id, x: 0, y: 0, s: 0, rot: 0, da: id, perche: X.tema && parolaDi(x.o) === X.tema ? `parla di «${X.tema}»` : 'ci sta bene' })
         X.g = V.giorno; X.storia.push({ g: V.giorno, chi: id, fa: `aggiunge ${nuove.length}` }); disponi(X, M, r)
         if (atto === 'aggiungi') out.push(`${nome} aggiunge ${nuove.length} ${nuove.length > 1 ? 'tavole' : 'tavola'} ${a_(X.nome)}.`)

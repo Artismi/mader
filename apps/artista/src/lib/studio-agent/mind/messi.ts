@@ -32,7 +32,7 @@ const gu = (chi: AlLavoro, k: string) => chi.mano.gusto[k] ?? 0.45
 const piace = (chi: AlLavoro, f: Features) => { let s = 0, n = 0; for (const k of Object.keys(AFFINI)) if (typeof f[k] === 'number') { s += Math.abs(f[k] - gu(chi, k)); n++ } return n ? 1 - s / n : 0.5 }
 /** come lo vede lui: con il suo occhio (le immagini che ama); chi non ne ha ancora uno guarda con i numeri del suo gusto */
 export const vedi = (st: AgentState, chi: AlLavoro, v: Visto) => { const o = occhi(st)[chi.id]; return o?.amate.length ? piaceA(o, v) : piace(chi, v.f) }
-const visto = (st: AgentState, s: Sheet, it: Intention): { v: Visto; score: number } => { const l = look(st, s, it); return { v: { words: l.words, palette: palette(rasterize(flatten(s, 0.25))), f: { ...l.f } }, score: l.score } }
+export const visto = (st: AgentState, s: Sheet, it: Intention): { v: Visto; score: number } => { const l = look(st, s, it); return { v: { words: l.words, palette: palette(rasterize(flatten(s, 0.25))), f: { ...l.f } }, score: l.score } }
 const dist = (a: Features, b: Features) => { let s = 0, n = 0; for (const k of Object.keys(AFFINI)) if (typeof a[k] === 'number' && typeof b[k] === 'number') { s += Math.abs(a[k] - b[k]); n++ } return n ? s / n : 0.5 }
 
 /** quanto spesso uno ricerca invece di fare una tavola: chi è curioso e ostinato, e chi ha ordine (il metodo) */
