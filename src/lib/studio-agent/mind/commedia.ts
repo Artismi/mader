@@ -70,6 +70,9 @@ export type BibCommedia = { chiEra: (nome: string) => string | undefined; segnal
   studio?: (A: string, B: string, r: () => number) => { chi: string; testo: string }[] | null
   /** il tema dello studio aperto di qualcuno, se ne ha uno */
   studioAperto?: (A: string) => string | undefined
+  /** la ricerca artistica di qualcuno: cosa gli occupa la mente, e come ne parla */
+  ricerca?: (A: string) => { k: string; perché: string; forza: number } | undefined
+  parlaRicerca?: (A: string, B: string, r: () => number) => { chi: string; testo: string }[] | null
   /** la propria storia letta con un caso: «la Redazione ha lasciato la mia tavola sul banco, come Haacke…» */
   analogia?: (A: string, B: string, r: () => number) => { chi: string; testo: string }[] | null }
 // le letture che toccano chi decide cosa esce: chi ha una tavola rimasta sul banco ci si riconosce
@@ -89,13 +92,14 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   const tema = o.bib?.studioAperto?.(A), cand: Omit<Contenuto, 'detto'>[] = []
   for (const f of mieA) {
     const su = `«${f.parole.slice(0, 2).join(' e ')}»`
-    if (f.v === 'opera') cand.push({ k: 'f' + f.id, tipo: 'tavola', fatto: f.id, da: f.g, irrisolto: f.esito === 'resta', forza: f.esito === 'resta' ? 1 : f.esito === 'esce' ? 0.8 : 0.5, perché: f.esito === 'resta' ? `La mia tavola su ${su} è rimasta sul banco.` : f.esito === 'esce' ? `La mia tavola su ${su} è uscita.` : `Ho fatto una tavola su ${su}.` })
+    if (f.v === 'opera') cand.push({ k: 'f' + f.id, tipo: 'tavola', fatto: f.id, da: f.g, irrisolto: f.esito === 'resta', forza: f.esito === 'resta' ? 1 : f.esito === 'esce' ? 0.8 : 0.5, perché: f.esito === 'resta' ? `La Redazione ha lasciato dentro la mia opera su ${su}.` : f.esito === 'esce' ? `La Redazione ha portato fuori la mia opera su ${su}.` : `Ho fatto un'opera su ${su}.` })
     else if (f.v === 'gesto') cand.push({ k: 'f' + f.id, tipo: 'gesto', fatto: f.id, da: f.g, forza: 0.5, perché: f.testo ? `Ho fatto un gesto: ${f.testo.slice(0, 80)}` : 'Ho fatto un gesto.' })
     else if (f.v === 'discussione') cand.push({ k: 'f' + f.id, tipo: 'discussione', fatto: f.id, da: f.g, forza: 0.25, perché: `Ho discusso di ${su}.` })
     else if (f.v === 'lettura') cand.push({ k: 'f' + f.id, tipo: 'lettura', fatto: f.id, da: f.g, forza: 0.4 + (RA === 'pedante' || RA === 'serio' ? 0.3 : 0), perché: `Ho letto ${f.a.nome ? `«${f.a.nome}»` : su}.` })
     else if (f.v === 'notizia') cand.push({ k: 'f' + f.id, tipo: 'notizia', fatto: f.id, da: f.g, forza: 0.3, perché: `Ho sentito una notizia su ${su}.` })
   }
-  if (regA.length) cand.push({ k: 'regola:' + regA[0].k + ':' + regA[0].v, tipo: 'regola', da: g, forza: 0.4 + (RA === 'profeta' ? 0.5 : 0), perché: `Credo di aver capito cosa ${regA[0].esce ? 'fa uscire una tavola' : 'lascia una tavola sul banco'}: ${regA[0].v}.` })
+  if (regA.length) cand.push({ k: 'regola:' + regA[0].k + ':' + regA[0].v, tipo: 'regola', da: g, forza: 0.4 + (RA === 'profeta' ? 0.5 : 0), perché: `Credo di aver capito cosa ${regA[0].esce ? 'fa uscire un\'opera' : 'lascia un\'opera dentro'}: ${regA[0].v}.` })
+  const ric = o.bib?.ricerca?.(A); if (ric) cand.push({ k: ric.k, tipo: 'ricerca', da: g, forza: ric.forza, irrisolto: true, perché: ric.perché })
   if (tema) cand.push({ k: 'studio:' + tema, tipo: 'studio', da: g, forza: 0.5 + ((tA as { curioso?: number } | undefined)?.curioso ?? 0) * 0.3, perché: `Voglio capire «${tema}».` })
   const SA = (K.spazi ??= {})[A] = aggiorna(K.spazi[A], g, cand)
   const puo = (c: Contenuto) => c.tipo !== 'studio' || !!o.bib?.studio
@@ -103,6 +107,7 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   if (fuocoA) {
     const c = fuocoA, fx = c.fatto !== undefined ? mieA.find(x => x.id === c.fatto) : undefined
     if (c.tipo === 'tavola' && fx?.esito && o.bib?.analogia) { const an = o.bib.analogia(A, B, r); if (an?.length) { for (const x of an) righe.push(x); mossa = 'analogia' } }
+    if (!mossa && c.tipo === 'ricerca' && o.bib?.parlaRicerca) { const pr = o.bib.parlaRicerca(A, B, r); if (pr?.length) { for (const x of pr) righe.push(x); mossa = 'ricerca' } }
     if (!mossa && c.tipo === 'studio') { const st = o.bib!.studio!(A, B, r); if (st?.length) { for (const x of st) righe.push(x); mossa = 'studio' } }
     if (!mossa && (c.tipo === 'tavola' || c.tipo === 'gesto' || c.tipo === 'discussione') && fx) { mossa = 'racconto'; forzato = fx }
     if (!mossa && c.tipo === 'lettura' && fx) { mossa = 'lettura'; forzato = fx }
@@ -116,12 +121,12 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   for (const k of Object.keys(pesi)) pesi[k] /= 1 + K.usate.slice(-6).filter(u => u === k).length
   const tot = Object.values(pesi).reduce((a, b) => a + b, 0); if (!tot && !mossa) return null
   let t = r() * tot; if (!mossa) for (const [k, w] of Object.entries(pesi)) if ((t -= w) <= 0) { mossa = k; break }
-  if (mossa === 'studio' || mossa === 'analogia') { /* già detto */ }
+  if (mossa === 'studio' || mossa === 'analogia' || mossa === 'ricerca') { /* già detto */ }
   else if (mossa === 'regola') {
     const R = regA[Math.floor(r() * Math.min(3, regA.length))]
     dice(A, diceRegola(R, RA === 'pedante'))
     const ce = controesempio(F, R, B), conferma = mieB.find(f => f.v === 'opera' && conQualita(f, R) && (f.esito === 'esce') === R.esce)
-    if (ce) { dice(B, `La mia era ${racconta(ce, nome).replace(/^Ho fatto una tavola /, '').replace(/\.\s.*$/, '')}. ${ce.esito === 'esce' ? 'È uscita.' : 'È rimasta sul banco.'}`); toccati.push(ce.id)
+    if (ce) { dice(B, `La mia era ${racconta(ce, nome).replace(/^Ho fatto un'opera /, '').replace(/\.\s.*$/, '')}. ${ce.esito === 'esce' ? 'È uscita.' : 'È rimasta dentro.'}`); toccati.push(ce.id)
       dice(A, (tA?.testardo ?? 0) > 0.5 ? `${quante(R.si).replace(/^./, c => c.toUpperCase())} su ${quante(R.n + 1)}, allora.` : 'Allora non vale.')
       // davanti al controesempio, chi segue il culto di quella regola a volte se ne va
       const c = K.culti.find(x => x.regola === `${R.k}=${R.v}`); if (c) for (const id of o.gente) if (c.seguaci.includes(id) && id !== c.fondatore && r() > (o.tr(id)?.testardo ?? 0.5)) c.seguaci = c.seguaci.filter(s => s !== id)

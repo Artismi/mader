@@ -134,16 +134,16 @@ const VOGLIE: Record<Tema, [string, string][]> = {
   ironia: [['sfottere', 'essere_visti'], ['fare la parodia', 'rovesciare']],
 }
 const MEZZI: Record<string, Mezzo[]> = {
-  essere_visti: [{ m: 'una mostra in lavanderia, con le tavole appese ad asciugare', tipo: 'onesto', passi: 3 }, { m: 'cento copie stampate e lasciate sui tram', tipo: 'rischioso', passi: 3, serve: 'stampare' }, { m: 'un account falso che mette like a se stesso', tipo: 'losco', passi: 2 }, { m: 'una processione con le tavole in testa', tipo: 'assurdo', passi: 2 }],
-  rovesciare: [{ m: 'una tavola a cento mani che dice il contrario del feed', tipo: 'onesto', passi: 4 }, { m: 'ripubblicare le cose scartate con un altro nome', tipo: 'losco', passi: 2 }, { m: 'appendere le tavole a testa in giù finché qualcuno se ne accorge', tipo: 'assurdo', passi: 2 }],
-  fermare: [{ m: 'una settimana senza pubblicare niente', tipo: 'onesto', passi: 3 }, { m: 'pubblicare tutti insieme la stessa tavola bianca', tipo: 'assurdo', passi: 2 }],
+  essere_visti: [{ m: 'una mostra in lavanderia, con le opere appese ad asciugare', tipo: 'onesto', passi: 3 }, { m: 'cento copie stampate e lasciate sui tram', tipo: 'rischioso', passi: 3, serve: 'stampare' }, { m: 'un account falso che mette like a se stesso', tipo: 'losco', passi: 2 }, { m: 'una processione con le opere in testa', tipo: 'assurdo', passi: 2 }],
+  rovesciare: [{ m: 'un\'opera a cento mani che dice il contrario del feed', tipo: 'onesto', passi: 4 }, { m: 'ripubblicare le cose scartate con un altro nome', tipo: 'losco', passi: 2 }, { m: 'appendere le opere a testa in giù finché qualcuno se ne accorge', tipo: 'assurdo', passi: 2 }],
+  fermare: [{ m: 'una settimana senza pubblicare niente', tipo: 'onesto', passi: 3 }, { m: 'pubblicare tutti insieme la stessa opera bianca', tipo: 'assurdo', passi: 2 }],
   sparire: [{ m: 'firmare con un altro nome', tipo: 'onesto', passi: 1 }, { m: 'lavorare solo di notte, nel retro', tipo: 'assurdo', passi: 2 }],
-  avere_riparo: [{ m: 'un archivio di tavole in una scatola da scarpe', tipo: 'onesto', passi: 2 }, { m: 'nascondere le tavole buone dentro quelle brutte', tipo: 'losco', passi: 2 }],
-  dare: [{ m: 'una tavola per ognuno, lasciata sotto la porta', tipo: 'onesto', passi: 3 }, { m: 'regalare tavole al Contatore', tipo: 'assurdo', passi: 1 }],
-  essere_grandi: [{ m: 'una tavola lunga quanto la via', tipo: 'onesto', passi: 4, serve: 'carta lunga' }, { m: 'proiettare una tavola sul muro della biblioteca', tipo: 'rischioso', passi: 3, serve: 'proiettore' }, { m: 'dichiarare grande una tavola piccola, ufficialmente', tipo: 'assurdo', passi: 1 }],
-  stare_in_aria: [{ m: 'un aquilone fatto con le tavole scartate', tipo: 'assurdo', passi: 3 }, { m: 'appendere tutto al filo dei panni del cortile', tipo: 'onesto', passi: 2 }],
-  andare_lontano: [{ m: 'spedire una tavola per posta a un indirizzo inventato', tipo: 'assurdo', passi: 2 }],
-  durare: [{ m: 'copiare a mano le tavole che piacciono', tipo: 'onesto', passi: 4 }, { m: 'un registro delle cose che nessuno ha pubblicato', tipo: 'onesto', passi: 3 }],
+  avere_riparo: [{ m: 'un archivio di opere in una scatola da scarpe', tipo: 'onesto', passi: 2 }, { m: 'nascondere le opere buone dentro quelle brutte', tipo: 'losco', passi: 2 }],
+  dare: [{ m: 'un\'opera per ognuno, lasciata sotto la porta', tipo: 'onesto', passi: 3 }, { m: 'regalare opere al Contatore', tipo: 'assurdo', passi: 1 }],
+  essere_grandi: [{ m: 'un\'opera lunga quanto la via', tipo: 'onesto', passi: 4, serve: 'carta lunga' }, { m: 'proiettare un\'opera sul muro della biblioteca', tipo: 'rischioso', passi: 3, serve: 'proiettore' }, { m: 'dichiarare grande un\'opera piccola, ufficialmente', tipo: 'assurdo', passi: 1 }],
+  stare_in_aria: [{ m: 'un aquilone fatto con le opere scartate', tipo: 'assurdo', passi: 3 }, { m: 'appendere tutto al filo dei panni del cortile', tipo: 'onesto', passi: 2 }],
+  andare_lontano: [{ m: 'spedire un\'opera per posta a un indirizzo inventato', tipo: 'assurdo', passi: 2 }],
+  durare: [{ m: 'copiare a mano le opere che piacciono', tipo: 'onesto', passi: 4 }, { m: 'un registro delle cose che nessuno ha pubblicato', tipo: 'onesto', passi: 3 }],
 }
 const RUOLI = ['chi disegna', 'chi tiene la cassa', 'chi fa il palo', 'chi lo racconta', 'chi porta la colla', 'chi ci crede di più']
 

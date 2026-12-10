@@ -55,10 +55,10 @@ export function conversa(o: {
     const dis = Math.max(...bs.map(z => Math.abs(x.w - z) * (z !== 0 ? 1 : 0.3)))
     // quello che uno ha provato sulla sua pelle da poco ha voglia di essere raccontato
     const vissuto = x.da === 'corpo' && o.giorno - x.g <= 2 && !/^(letto|cucina|catino|tavolata)\|/.test(k) ? 2.2 : 1 // (che il letto toglie il sonno non fa notizia)
-    cand.push({ p, v: (dis * 2 + Math.abs(x.w) * x.c * 0.6 + (b !== 0 ? 0.3 : 0)) * (p.r === 'vale' ? 1.2 : 0.8) * vissuto / (1 + (detti[p.s] ?? 0) * 0.9) * (0.6 + r() * 0.8), tema: p.s.startsWith('tavola:') ? `la tavola «${breve(p.s.slice(7))}»` : p.s })
+    cand.push({ p, v: (dis * 2 + Math.abs(x.w) * x.c * 0.6 + (b !== 0 ? 0.3 : 0)) * (p.r === 'vale' ? 1.2 : 0.8) * vissuto / (1 + (detti[p.s] ?? 0) * 0.9) * (0.6 + r() * 0.8), tema: p.s.startsWith('tavola:') ? `l'opera «${breve(p.s.slice(7))}»` : p.s })
   }
   for (const sp of o.spunti) {
-    if (sp.tipo === 'tavola') { for (const g of gente) guarda(M(g), sp.testo, sp.parole, o.giorno, r, g.id); const v = pesa(M(A), { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, r).s; cand.push({ p: { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, v: (0.7 + Math.abs(v)) * (0.6 + r() * 0.8) / (1 + (detti[sp.testo] ?? 0)), apre: pick(r, [`Sono passat${(A as Ab & { fem?: boolean }).fem ? 'a' : 'o'} davanti a «${breve(sp.testo)}».`, `Hai visto «${breve(sp.testo)}»?`, `Ci penso da stamattina, a «${breve(sp.testo)}».`]), tema: `la tavola «${breve(sp.testo)}»` }) }
+    if (sp.tipo === 'tavola') { for (const g of gente) guarda(M(g), sp.testo, sp.parole, o.giorno, r, g.id); const v = pesa(M(A), { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, r).s; cand.push({ p: { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, v: (0.7 + Math.abs(v)) * (0.6 + r() * 0.8) / (1 + (detti[sp.testo] ?? 0)), apre: pick(r, [`Sono passat${(A as Ab & { fem?: boolean }).fem ? 'a' : 'o'} davanti a «${breve(sp.testo)}».`, `Hai visto «${breve(sp.testo)}»?`, `Ci penso da stamattina, a «${breve(sp.testo)}».`]), tema: `l'opera «${breve(sp.testo)}»` }) }
     else for (const w of sp.parole.slice(0, 2)) cand.push({ p: { s: w, r: 'vale', o: 'bene' }, v: 0.5 * (0.6 + r() * 0.8) / (1 + (detti[w] ?? 0)), apre: sp.tipo === 'fuori' ? `Hai letto? «${sp.testo}».` : `Hai visto ${sp.testo}?`, tema: w })
   }
   if (!cand.length) return null
@@ -72,7 +72,7 @@ export function conversa(o: {
   const iniziali = Object.fromEntries(gente.map(g => [g.id, pesa(M(g), T0.p, r).s]))
   const maxT = 3 + Math.floor(r() * 3) + gente.length + Math.floor(Math.abs(iniziali[A.id] - iniziali[B.id]) * 3)
   const citate = new Set<string>()
-  const ripulisci = (t: string) => { t = t.replace(/la tavola «([^»]+)»|«([^»]+)»/g, (m, a, b) => { const k = a ?? b; if (!citate.has(k)) { citate.add(k); return m } return a ? 'quella tavola' : m }); return t.replace(/([?.!]) ([a-zàèéìòù])/g, (_m, p, c) => p + ' ' + c.toUpperCase()) }
+  const ripulisci = (t: string) => { t = t.replace(/l'opera «([^»]+)»|«([^»]+)»/g, (m, a, b) => { const k = a ?? b; if (!citate.has(k)) { citate.add(k); return m } return a ? "quell'opera" : m }); return t.replace(/([?.!]) ([a-zàèéìòù])/g, (_m, p, c) => p + ' ' + c.toUpperCase()) }
   const di = (X: Ab, a: Ab | null, atto: string, testo: string, R: Ragione | null) => { turni.push({ chi: X.id, a: a?.id, atto, testo: ripulisci(cap(testo.replace(/\s+/g, ' ').replace(/ ([,.:?])/g, '$1').replace(/([,:])([,.])/g, '$2').trim())), pensa: traccia(R, M(X)) || undefined }); nTurni++ }
   // ascoltare: tutti tranne chi parla pesano quello che sentono e un po' cambiano
   const ascoltano = (X: Ab, p: Prop, w: number, R: Ragione | null) => {

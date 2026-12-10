@@ -179,7 +179,7 @@ export function guarda(M: Mente, titolo: string, parole: string[], g: number, r:
 export const breve = (t: string) => { const x = t.replace(/^\d+\/\d+\s*·\s*/, ''); const ws = x.split(' '); return ws.length > 7 ? ws.slice(0, 6).join(' ').replace(/[,;:]$/, '') + '…' : x }
 export const aNp = (x: string) => prep(A_, '', x).trim()
 export function np(x: string) {
-  if (x.startsWith('tavola:')) return `la tavola «${breve(x.slice(7))}»`
+  if (x.startsWith('tavola:')) return `l'opera «${breve(x.slice(7))}»`
   if (/^[a-z]+:/.test(x)) return np(x.replace(/^[a-z]+:/, '')) // un'etichetta interna («motivo:voronoi») non si dice
   if (ART[x] !== undefined) return ART[x] + x
   return /^[a-zàèéìòù]+$/.test(x) ? art(x) + x : `«${x}»`

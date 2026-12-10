@@ -4,7 +4,7 @@
 // La forza cala coi giorni e cala quando se ne è parlato (ci si sazia), ma una cosa irrisolta (una tavola rimasta sul banco)
 // non scende sotto una soglia finché è recente: torna in mente. Lo spazio non sa fare niente da solo: sceglie quale delle capacità
 // che ci sono già (raccontare, leggere con un caso, sostenere una regola, studiare) usare adesso, e ricorda perché.
-export type Tipo = 'tavola' | 'gesto' | 'discussione' | 'lettura' | 'regola' | 'notizia' | 'studio'
+export type Tipo = 'tavola' | 'gesto' | 'discussione' | 'lettura' | 'regola' | 'notizia' | 'studio' | 'ricerca'
 export type Contenuto = { k: string; tipo: Tipo; forza: number; perché: string; da: number; detto: number; irrisolto?: boolean; fatto?: number }
 export type Spazio = { g: number; dentro: Contenuto[]; sotto: Contenuto[]; visti: string[]; diario: { g: number; testo: string }[] }
 

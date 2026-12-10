@@ -39,7 +39,7 @@ export const quante = (n: number) => NUM[n] ?? String(n)
 
 /** il fatto detto da chi l'ha fatto */
 export function racconta(f: Fatto, nome: (id: string) => string): string {
-  if (f.v === 'opera') return `Ho fatto una tavola su «${elenco(f.parole.slice(0, 2))}», ${LUCE[f.a.luce] ?? ''}${f.a.materia ? `, materia ${f.a.materia}` : ''}. ${f.esito === 'esce' ? 'È uscita.' : f.esito === 'resta' ? 'È rimasta sul banco.' : ''}`.replace(/ ,/g, ',').replace(/,\s*\./g, '.').replace(/,\s*,/g, ',').trim()
+  if (f.v === 'opera') return `Ho fatto un'opera su «${elenco(f.parole.slice(0, 2))}», ${LUCE[f.a.luce] ?? ''}${f.a.materia ? `, materia ${f.a.materia}` : ''}. ${f.esito === 'esce' ? 'La Redazione l\'ha portata fuori.' : f.esito === 'resta' ? 'La Redazione l\'ha lasciata dentro.' : ''}`.replace(/ ,/g, ',').replace(/,\s*\./g, '.').replace(/,\s*,/g, ',').trim()
   if (f.v === 'discussione') return `Ho discusso ${art(f.parole[0], 'di')} con ${elenco((f.con ?? []).map(nome))}. ${f.esito ? `${f.esito.charAt(0).toUpperCase()}${f.esito.slice(1)}.` : ''}`.trim()
   if (f.v === 'gesto') return f.testo ?? `Ho lasciato «${f.parole[0]}» su un muro.`
   if (f.v === 'lettura') return lettura(f)
@@ -91,7 +91,7 @@ function lettura(f: Fatto): string { return raccontaLettura(f, 'pieno') }
 export function breve(f: Fatto, nome: (id: string) => string): string {
   if (f.v === 'lettura') return `Io ho letto ${f.a.tipo === 'concetto' ? `di «${f.a.nome}»` : `«${f.a.nome}»`}${f.a.quando && f.a.tipo === 'caso' ? `, ${f.a.quando}` : ''}.`
   if (f.v !== 'opera') return racconta(f, nome)
-  return `Io su «${elenco(f.parole.slice(0, 2))}», ${LUCE[f.a.luce] ?? ''}. ${f.esito === 'esce' ? 'Uscita.' : f.esito === 'resta' ? 'Rimasta sul banco.' : ''}`.replace(/, \./, '.').trim()
+  return `Io su «${elenco(f.parole.slice(0, 2))}», ${LUCE[f.a.luce] ?? ''}. ${f.esito === 'esce' ? 'Portata fuori.' : f.esito === 'resta' ? 'Rimasta dentro.' : ''}`.replace(/, \./, '.').trim()
 }
 /** le domande che un fatto permette, ognuna con la sua risposta vera */
 export function domande(f: Fatto, nome: (id: string) => string): [string, string][] {
@@ -144,7 +144,7 @@ export function regole(F: Fatti, conosce: (f: Fatto) => boolean, minimo: number)
   }
   return out.sort((a, b) => b.si / b.n - a.si / a.n || b.n - a.n)
 }
-export const diceRegola = (R: Regola, conto: boolean) => `Le tavole ${qualita(R.k, R.v)} ${R.esce ? 'escono' : 'restano sul banco'}.${conto ? ` ${quante(R.si).replace(/^./, c => c.toUpperCase())} su ${quante(R.n)}.` : ''}`
+export const diceRegola = (R: Regola, conto: boolean) => `Le opere ${qualita(R.k, R.v)} ${R.esce ? 'escono' : 'restano dentro'}.${conto ? ` ${quante(R.si).replace(/^./, c => c.toUpperCase())} su ${quante(R.n)}.` : ''}`
 /** il controesempio: un fatto di chi ascolta che ha la qualità e l'esito contrario */
 export function controesempio(F: Fatti, R: Regola, chi: string): Fatto | undefined {
   return F.l.filter(f => f.v === 'opera' && f.chi === chi && f.esito && (f.esito === 'esce') !== R.esce && (R.k === 'parola' ? f.parole.includes(R.v) : R.k === 'strumento' ? (f.a.strumenti ?? '').split(', ').includes(R.v) : f.a[R.k] === R.v)).at(-1)

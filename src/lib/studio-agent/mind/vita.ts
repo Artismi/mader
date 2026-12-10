@@ -16,8 +16,9 @@ import { commedia, leggi, type Commedia } from './commedia'
 import { registra, type Fatti } from './fatti'
 import { art } from '../voice/lingua'
 import { ragionaLettura, discuti } from './ragiona'
+import { type Arte, spinteDi, nutri, ferita, nasce as nasceRicerca, ricercaDi, giornoDiRicerca, parlaDiRicerca } from './arte'
 import { analogia as analogiaDaiCasi, analogie as analogieDaiCasi, tuttiICasi } from './lezioni'
-import { nocciolo, apriStudio, studioDi, studiaInBiblioteca, maturaStudi, espertoDi, capitoloDi, primaFrase, voce as voceDi, consulta as consultaBiblioteca, tesiDi, casiLegati, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
+import { tutte as tutteLeVoci, nocciolo, apriStudio, studioDi, studiaInBiblioteca, maturaStudi, espertoDi, capitoloDi, primaFrase, voce as voceDi, consulta as consultaBiblioteca, tesiDi, casiLegati, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
 import { nuovaIntelligenza, nasceIdea, ascolta, giornoIntelligenza, trattiDi, type Intelligenza } from './intelligenza'
 import { STOP } from '../reader/tokenize'
 import { nomeDelFiglio, soprannomi, rinomina, type Nomi } from './nomi'
@@ -90,7 +91,7 @@ export type VitaAb = {
   mano?: Mano // il suo modo di fare tavole: firma, gusto, strumenti, metodi, quanto sa (mani.ts)
 }
 export type TracciaSpazio = { id: string; tipo: Traccia; luogo: string; x: number; y: number; chi: string[]; dal: number; ultimo: number; volte: number; int?: Interesse; colore?: string; parola?: string; nome?: string }
-export type Vita = { biblioteca?: Biblioteca; fatti?: Fatti; commedia?: Commedia; pensa?: Intelligenza; raccolte?: import('./raccolte').Raccolte; mostra?: Mostra[]; conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number; cervello?: number }
+export type Vita = { arte?: Arte; biblioteca?: Biblioteca; fatti?: Fatti; commedia?: Commedia; pensa?: Intelligenza; raccolte?: import('./raccolte').Raccolte; mostra?: Mostra[]; conversazioni?: Conversazione[]; popolo?: Abitante[]; gesti?: Gesto[]; atti?: { chi: string; ogg: string; luogo: string; q?: number; h: number }[]; fuori?: { t: string; s: string; g: number; detto?: number }[]; luoghi: Luogo[]; ab: Record<string, VitaAb>; tracce: TracciaSpazio[]; vie: Record<string, number>; giorno: number; cronaca: { g: number; testo: string }[]; aria?: Record<string, number[]>; nati?: number; cervello?: number }
 
 const su = (x: string) => x.replace(/^il /, 'sul ').replace(/^lo /, 'sullo ').replace(/^la /, 'sulla ').replace(/^l'/, "sull'").replace(/^i /, 'sui ').replace(/^gli /, 'sugli ').replace(/^le /, 'sulle ')
 const IN: Record<string, string> = { 'la piazza': 'in piazza', 'la biblioteca': 'in biblioteca', 'la bottega': 'in bottega', "l'officina": 'in officina', "l'archivio": 'in archivio', "l'assemblea": "all'assemblea", 'il guardaroba': 'in guardaroba' }
@@ -247,7 +248,7 @@ export type Gesto = { chi: string; verbo: string; strumento?: string; filtro?: s
 // cosa tira verso cosa: gli interessi verso strumenti e verbi (preferenze, non ruoli)
 const INT_STR: Partial<Record<Interesse, string[]>> = { carta: ['taglia', 'ripeti'], stampa: ['pattern', 'grana', 'ricetta'], colore: ['materia', 'fondo', 'shader'], luce: ['luce', 'shader', 'metashader'], crescita: ['albero', 'muffa', 'semina', 'cristallo'], terra: ['tettonica', 'materia', 'fondo'], cosmo: ['universo', 'fotocosmo', 'acqua'], parola: ['scrivi', 'traccia'], misura: ['geometria', 'disponi' as string, 'cristallo'], tessuto: ['pattern', 'ripeti'], memoria: ['togli', 'schiaccia', 'grana'], cammino: ['traccia', 'acqua'] }
 const INT_VERBO: Partial<Record<Interesse, string[]>> = { carta: ['incolla'], stampa: ['stende', 'incornicia'], colore: ['dipinge'], luce: ['proietta'], crescita: ['semina', 'coltiva'], terra: ['stende', 'solleva'], cosmo: ['proietta', 'stende'], parola: ['scrive'], misura: ['solleva', 'raddrizza', 'accosta'], tessuto: ['incornicia', 'stende'], memoria: ['scrive', 'solleva', 'raddrizza'], cammino: ['semina', 'scrive'] }
-const SUPP_DETTO = (s: Supporto, L: Luogo) => ({ tavola: `su una tavola, ${a_(L.nome)}`, aria: `su un piano nuovo, sospeso ${a_(L.nome)}`, muro: `sul muro, ${a_(L.nome)}`, suolo: `per terra, ${a_(L.nome)}`, cornici: `delle tavole, ${a_(L.nome)}`, sala: `le tavole, ${a_(L.nome)}` })[s]
+const SUPP_DETTO = (s: Supporto, L: Luogo) => ({ tavola: `su un foglio, ${a_(L.nome)}`, aria: `su un piano nuovo, sospeso ${a_(L.nome)}`, muro: `sul muro, ${a_(L.nome)}`, suolo: `per terra, ${a_(L.nome)}`, cornici: `delle tavole, ${a_(L.nome)}`, sala: `le tavole, ${a_(L.nome)}` })[s]
 function gesto(V: Vita, C: Citta, T: Territorio, a: Abitante, L: Luogo, h: number, r: () => number, affollato: number): Gesto | null {
   const v = V.ab[a.id], ch = a.carattere, w: Record<string, number> = {}
   for (const k of Object.keys(VERBI)) w[k] = 0.3
@@ -710,17 +711,19 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
           analogia: (A: string, B2: string, rr: () => number) => {
             const f = F.l.filter(x => x.chi === A && x.v === 'opera' && x.esito && V.giorno - x.g <= 3).pop(); if (!f) return null
             const ignorata = f.esito === 'resta' && (f.visti ?? 0) <= 2 && rr() < 0.5
-            const evento = ignorata ? { chiave: "la gente:colpire:l'opera", frase: 'nessuno ha guardato la mia tavola' }
-              : f.esito === 'resta' ? { chiave: "il potere:colpire:l'opera", frase: 'la Redazione ha lasciato la mia tavola sul banco' }
-              : { chiave: "il potere:premiare:l'opera", frase: 'la Redazione ha scelto la mia tavola' }
+            const evento = ignorata ? { chiave: "la gente:colpire:l'opera", frase: 'nessuno ha guardato la mia opera' }
+              : f.esito === 'resta' ? { chiave: "il potere:colpire:l'opera", frase: 'la Redazione ha lasciato dentro la mia opera' }
+              : { chiave: "il potere:premiare:l'opera", frase: 'la Redazione ha portato fuori la mia opera' }
             // chi non conosce un caso che gli somigli va a cercarlo: in biblioteca, tra i casi, qualcuno a cui è successo lo stesso
             let lettiA = Bb.letti[A] ?? [], cercato = ''
             if (!analogieDaiCasi(lettiA, evento.chiave).length) { const c = analogieDaiCasi(tuttiICasi(), evento.chiave); if (!c.length) return null
               const id = c[Math.floor(rr() * c.length)].caso; (Bb.letti[A] ??= []).push(id); lettiA = Bb.letti[A]; cercato = id }
-            const righe = analogiaDaiCasi({ A, B: B2, evento, lettiA: cercato ? [cercato] : lettiA, lettiB: Bb.letti[B2] ?? [], citta: { potere: 'la Redazione', opera: 'la mia tavola', gente: 'la gente' }, r: rr })
+            const righe = analogiaDaiCasi({ A, B: B2, evento, lettiA: cercato ? [cercato] : lettiA, lettiB: Bb.letti[B2] ?? [], citta: { potere: 'la Redazione', opera: 'la mia opera', gente: 'la gente' }, r: rr })
             if (righe && cercato) righe[0] = { ...righe[0], testo: `Sono andato in biblioteca a cercare chi c'era passato prima di me. ${righe[0].testo}` }
             return righe },
           studioAperto: (A: string) => studioDi(Bb, A)?.tema,
+          ricerca: (A: string) => { const R = V.arte && ricercaDi(V.arte, A); return R ? { k: 'ricerca:' + R.id, perché: `Sto lavorando ${R.tema.match(/^[aeiouàèéìòù]/i) ? "all'" : 'a '}${R.tema}: ${R.desiderio.replace(/^./, x => x.toLowerCase())}.`, forza: 0.45 + 0.45 * spinteDi(V.arte!, A).ambizione } : undefined },
+          parlaRicerca: (A: string, B2: string, rr: () => number) => V.arte ? parlaDiRicerca(V.arte, A, B2, { letti: id => Bb.letti[id] ?? [], voce: id => voceDi(Bb, id), r: rr }) : null,
           studio: (A: string, B2: string, rr: () => number) => { const S = studioDi(Bb, A); if (!S) return null
             const righe = [{ chi: A, testo: S.domanda.endsWith('?') ? S.domanda : `Sto cercando di capire «${S.tema}».` }], esp = espertoDi(Bb, S.tema)
             const sua = (Bb.letti[B2] ?? []).map(id => voceDi(Bb, id)).find(v => v && (v.parole ?? []).some(p => p.startsWith(S.tema.slice(0, 5))))
@@ -784,6 +787,15 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     const G = giornoIntelligenza(V.pensa, { culti: V.commedia?.culti, g: V.giorno, r, nome: nomeDi, corpo: id => V.ab[id]?.corpo, qDi, presente: id => !!V.ab[id]?.oggi?.some(o => !o.luogo.startsWith('casa:')), qNome: q => T.quartieri.find(Q => Q.id === q)?.nome ?? String(q) })
     for (const t of G.cronaca) V.cronaca.push({ g: V.giorno, testo: t })
     if (V.biblioteca) for (const t of maturaStudi(V.biblioteca, V.giorno, nomeDi)) { V.cronaca.push({ g: V.giorno, testo: t }); verbale.push({ fase: 'biblioteca', chi: 'biblioteca', tipo: 'studio', testo: t }) }
+    // la ricerca artistica: le spinte si nutrono dei fatti del giorno, un'ossessione può nascere, chi ne ha una ci lavora
+    if (V.biblioteca && fondoPronto()) { const Ar = V.arte ??= { spinte: {}, ricerche: [], n: 0 }, Bb2 = V.biblioteca, spazi = V.commedia?.spazi ?? {}
+      for (const f of (V.fatti?.l ?? []).filter(f => f.v === 'opera' && f.g === V.giorno && f.esito)) { const a = C.abitanti.find(x => x.id === f.chi); const S = spinteDi(Ar, f.chi, a?.carattere); if (f.esito === 'esce') nutri(S, 'ambizione', 0.1); else ferita(S, a?.carattere) }
+      for (const a of C.abitanti) { const v = V.ab[a.id]; if (!v) continue
+        const temi = [...Object.entries(v.argomenti ?? {}).map(([tema, w]) => ({ tema, forza: w / 3 })), ...(spazi[a.id]?.dentro ?? []).flatMap(c => [...c.perché.matchAll(/«([^»]+)»/g)].flatMap(m => m[1].split(/ e /)).map(tema => ({ tema, forza: c.forza })))]
+        const nata = nasceRicerca(Ar, a.id, V.giorno, temi, r, a.carattere)
+        if (nata) { V.cronaca.push({ g: V.giorno, testo: `${nomeDi(a.id)}: «${nata.desiderio}.»` }); verbale.push({ fase: 'biblioteca', chi: a.id, tipo: 'ricerca', testo: `${nomeDi(a.id)} si mette in testa una cosa: ${nata.desiderio.replace(/^./, x => x.toLowerCase())}.` }) }
+        const R = ricercaDi(Ar, a.id); if (!R) continue
+        for (const t of giornoDiRicerca(Ar, R, { voci: () => tutteLeVoci(Bb2), tesiDi: id => tesiDi(Bb2, id), studia: (chi, tema, domanda) => !!apriStudio(Bb2, chi, tema, domanda, 'ricerca', V.giorno), nome: nomeDi, r, g: V.giorno }, a.carattere)) { V.cronaca.push({ g: V.giorno, testo: t }); verbale.push({ fase: 'biblioteca', chi: a.id, tipo: 'ricerca', testo: t }) } } }
     // le imprese finite diventano casi delle Cronache di Copibolo (il mito nasce lo stesso giorno)
     if (fondoPronto()) for (const M of V.pensa.miti.filter(m => m.g === V.giorno && m.volte === 0)) { const [gr, mezzo] = M.testo.split(': ')
       scriviCronaca(V.biblioteca ??= nuovaBiblioteca(), { t: 'caso', nome: `L'impresa ${art(gr, 'di')}`, quando: `giorno ${V.giorno}`, dove: 'Copibolo', chi: M.chi.map(nomeDi), fatto: `${gr.charAt(0).toUpperCase() + gr.slice(1)} fa questo: ${mezzo}.`, poi: G.cronaca.find(t => t.includes(mezzo))?.split(`${mezzo}. `)[1], parole: mezzo.toLowerCase().match(/[a-zàèéìòù]{5,}/g)?.slice(0, 4) ?? [] }) }
@@ -885,7 +897,7 @@ function compi(V: Vita, C: Citta, a: Abitante, p: Progetto, r: () => number, tav
     const arg = p.tipo === 'ricreare' ? (p.label.match(/«(.+)»/)?.[1] ?? '') : Object.entries(v.argomenti).filter(([w]) => !B || (V.ab[B.id]?.argomenti[w] ?? 0) > 0).sort((x, y) => y[1] - x[1])[0]?.[0] ?? Object.entries(v.argomenti).sort((x, y) => y[1] - x[1])[0]?.[0]
     if (sts.length && arg && !(Cb.bottega ??= []).some(c => c.stato === 'in attesa' && c.giorno === C.giorno)) {
       Cb.bottega.push({ id: `v${C.giorno}.${Cb.bottega.length}`, giorno: C.giorno, autore: a.id, nome: a.nome, con: B?.nome, parola: arg, strumenti: sts.slice(0, 6), perche: `nata ${a_(L.nome)}: ${p.label}`, stato: 'in attesa' })
-      parla(a.id, L.id === 'bottega' ? `Quello che abbiamo fatto qui diventa una tavola su «${arg}».` : `Quello che abbiamo fatto ${a_(L.nome)} lo porto in bottega: una tavola su «${arg}».`, 'bottega')
+      parla(a.id, L.id === 'bottega' ? `Quello che abbiamo fatto qui diventa un'opera su «${arg}».` : `Quello che abbiamo fatto ${a_(L.nome)} lo porto in bottega: un'opera su «${arg}».`, 'bottega')
     }
   }
 }
