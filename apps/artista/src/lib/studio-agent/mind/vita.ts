@@ -16,7 +16,7 @@ import { commedia, leggi, type Commedia } from './commedia'
 import { registra, type Fatti } from './fatti'
 import { art } from '../voice/lingua'
 import { ragionaLettura, discuti } from './ragiona'
-import { type Arte, spinteDi, nutri, ferita, nasce as nasceRicerca, ricercaDi, giornoDiRicerca, parlaDiRicerca } from './arte'
+import { type Arte, riordina as riordinaRicerche, spinteDi, nutri, ferita, nasce as nasceRicerca, ricercaDi, giornoDiRicerca, parlaDiRicerca } from './arte'
 import { analogia as analogiaDaiCasi, analogie as analogieDaiCasi, tuttiICasi } from './lezioni'
 import { tutte as tutteLeVoci, nocciolo, apriStudio, studioDi, studiaInBiblioteca, maturaStudi, espertoDi, capitoloDi, primaFrase, voce as voceDi, consulta as consultaBiblioteca, tesiDi, casiLegati, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
 import { nuovaIntelligenza, nasceIdea, ascolta, giornoIntelligenza, trattiDi, type Intelligenza } from './intelligenza'
@@ -789,6 +789,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     if (V.biblioteca) for (const t of maturaStudi(V.biblioteca, V.giorno, nomeDi)) { V.cronaca.push({ g: V.giorno, testo: t }); verbale.push({ fase: 'biblioteca', chi: 'biblioteca', tipo: 'studio', testo: t }) }
     // la ricerca artistica: le spinte si nutrono dei fatti del giorno, un'ossessione può nascere, chi ne ha una ci lavora
     if (V.biblioteca && fondoPronto()) { const Ar = V.arte ??= { spinte: {}, ricerche: [], n: 0 }, Bb2 = V.biblioteca, spazi = V.commedia?.spazi ?? {}
+      riordinaRicerche(Ar, V.giorno)
       for (const f of (V.fatti?.l ?? []).filter(f => f.v === 'opera' && f.g === V.giorno && f.esito)) { const a = C.abitanti.find(x => x.id === f.chi); const S = spinteDi(Ar, f.chi, a?.carattere); if (f.esito === 'esce') nutri(S, 'ambizione', 0.1); else ferita(S, a?.carattere) }
       for (const a of C.abitanti) { const v = V.ab[a.id]; if (!v) continue
         const temi = [...Object.entries(v.argomenti ?? {}).map(([tema, w]) => ({ tema, forza: w / 3 })), ...(spazi[a.id]?.dentro ?? []).flatMap(c => [...c.perché.matchAll(/«([^»]+)»/g)].flatMap(m => m[1].split(/ e /)).map(tema => ({ tema, forza: c.forza })))]

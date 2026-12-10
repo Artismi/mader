@@ -133,3 +133,18 @@ export function parlaDiRicerca(A: Arte, a: string, b: string, o: { letti: (id: s
   else righe.push({ chi: b, testo: `E perché proprio ${il}?` }, { chi: a, testo: spinteDi(A, a).ambizione > spinteDi(A, a).curiosita ? `Perché nessuno l'ha mai fatto bene.` : `Perché non lo capisco.` })
   return righe
 }
+
+/** mettere ordine nelle ricerche nate con regole vecchie: parti rifatte (le cose astratte non hanno «cappello» e «chiusa»),
+ *  il desiderio accordato, e su un tema inseguito da troppi restano i due più avanti (gli altri lasciano) */
+export function riordina(A: Arte, g: number): string[] {
+  const out: string[] = []
+  for (const R of A.ricerche.filter(x => x.stato === 'viva')) {
+    const giuste = partiDi(R.tema)
+    if (giuste.join() !== R.parti.map(p => p.nome).join() && R.parti.every(p => p.fatta < 0.5)) { R.parti = giuste.map(nome => ({ nome, fatta: 0, idee: [] })); R.generiche = giuste[0] === 'forma' }
+    R.desiderio = R.desiderio.replace(/com'è fatt[oa] /, `com'è ${genere(R.tema).g === 'f' ? 'fatta' : 'fatto'} `)
+  }
+  const perTema = new Map<string, RicercaArte[]>()
+  for (const R of A.ricerche.filter(x => x.stato === 'viva')) perTema.set(R.tema, [...(perTema.get(R.tema) ?? []), R])
+  for (const [tema, rs] of perTema) if (rs.length > 2) for (const R of rs.sort((a, b) => b.fonti.length + b.versioni.length * 5 - a.fonti.length - a.versioni.length * 5).slice(2)) { R.stato = 'lasciata'; R.ultimo = g }
+  return out
+}
