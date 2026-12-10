@@ -63,7 +63,7 @@ async function get(url: string, opts: { ms?: number; ttlDays?: number } = {}): P
   throw new Error(`429 ${url} (troppe richieste)`)
 }
 
-export interface RawReading { url: string; source: string; title: string; text: string; kind: 'wiki' | 'rss' | 'pagina'; links?: string[] }
+export interface RawReading { url: string; source: string; title: string; text: string; kind: 'wiki' | 'rss' | 'pagina'; links?: string[]; /** l'immagine dell'articolo, se c'è (copertina del feed o og:image) */ immagine?: string }
 
 const decode = (s: string) => s
   .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
@@ -184,12 +184,14 @@ export async function rss(url: string, n = 3): Promise<RawReading[]> {
     const title = decode((it.match(/<title[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i)?.[1] ?? '').trim())
     const link = (it.match(/<link[^>]*href="([^"]+)"/i)?.[1] ?? it.match(/<link[^>]*>([\s\S]*?)<\/link>/i)?.[1] ?? '').trim()
     const desc = decode((it.match(/<(description|summary|content:encoded|content)[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/\1>/i)?.[2] ?? '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
-    if (title) out.push({ url: link || url, source, title, text: desc, kind: 'rss' })
+    // l'immagine dell'articolo: media:content / media:thumbnail / enclosure, o la prima <img> del contenuto
+    const raw = it.match(/<media:(?:content|thumbnail)[^>]*url="([^"]+)"/i)?.[1] ?? it.match(/<enclosure[^>]*url="([^"]+)"[^>]*type="image/i)?.[1] ?? decode(it).match(/<img[^>]*src="(https?:[^"]+)"/i)?.[1]
+    if (title) out.push({ url: link || url, source, title, text: desc, kind: 'rss', ...(raw ? { immagine: decode(raw) } : {}) })
   }
   const picked = out.sort(() => Math.random() - 0.5).slice(0, n)
   for (const p of picked) {
     if (!/^https?:/.test(p.url) || p.text.length > 1500) continue
-    try { const t = htmlToText(await get(p.url, { ttlDays: 30 })); if (t.text.length > p.text.length) p.text = t.text } catch { /* resta il sommario */ }
+    try { const html = await get(p.url, { ttlDays: 30 }), t = htmlToText(html); if (t.text.length > p.text.length) p.text = t.text; if (!p.immagine) { const og = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]+)"/i)?.[1]; if (og) p.immagine = decode(og) } } catch { /* resta il sommario */ }
   }
   return picked
 }

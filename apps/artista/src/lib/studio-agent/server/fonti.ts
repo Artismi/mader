@@ -39,6 +39,59 @@ const RIVISTE: Record<string, string> = {
   'Scienza in Rete': 'https://www.scienzainrete.it/rss.xml',
   'minima&moralia': 'https://www.minimaetmoralia.it/wp/feed/',
   'Nazione Indiana': 'https://www.nazioneindiana.com/feed/',
+  // arte e design
+  'Hyperallergic': 'https://hyperallergic.com/feed/',
+  'e-flux': 'https://www.e-flux.com/rss/',
+  'Dezeen': 'https://www.dezeen.com/feed/',
+  'designboom': 'https://www.designboom.com/feed/',
+  'Colossal': 'https://www.thisiscolossal.com/feed/',
+  'Abitare': 'https://www.abitare.it/feed/',
+  'Juliet Art Magazine': 'https://www.juliet-artmagazine.com/feed/',
+  'Exibart': 'https://www.exibart.com/feed/',
+  // grafica e decorazione
+  "It's Nice That": 'https://www.itsnicethat.com/rss',
+  'Eye on Design (AIGA)': 'https://eyeondesign.aiga.org/feed/',
+  'PRINT': 'https://www.printmag.com/feed/',
+  'Creative Review': 'https://www.creativereview.co.uk/feed/',
+  'The Public Domain Review': 'https://publicdomainreview.org/rss.xml',
+  'Fonts In Use': 'https://fontsinuse.com/rss',
+  // filosofia
+  'Aeon': 'https://aeon.co/feed.rss',
+  'Psyche': 'https://psyche.co/feed.rss',
+  'Noema': 'https://www.noemamag.com/feed/',
+  'Le parole e le cose': 'https://www.leparoleelecose.it/?feed=rss2',
+  // scienza e informatica
+  'Quanta Magazine': 'https://www.quantamagazine.org/feed/',
+  'Ars Technica': 'https://feeds.arstechnica.com/arstechnica/index',
+  'Hacker News': 'https://hnrss.org/frontpage',
+  'Wired Italia': 'https://www.wired.it/feed/rss',
+  // sociologia
+  'Public Books': 'https://www.publicbooks.org/feed/',
+  'The Conversation': 'https://theconversation.com/global/articles.atom',
+  'Il lavoro culturale': 'https://www.lavoroculturale.org/feed/',
+  // politica
+  'Jacobin Italia': 'https://jacobinitalia.it/feed/',
+  'Jacobin': 'https://jacobin.com/feed',
+  'Valigia Blu': 'https://www.valigiablu.it/feed/',
+  'DINAMOpress': 'https://www.dinamopress.it/feed/',
+  'openDemocracy': 'https://www.opendemocracy.net/en/feed/',
+  // indipendenti, autoprodotte, anarchiche
+  'Umanità Nova': 'https://umanitanova.org/feed/',
+  'A – Rivista anarchica': 'https://www.arivista.org/feed/',
+  'CrimethInc.': 'https://crimethinc.com/feed',
+  'Freedom News': 'https://freedomnews.org.uk/feed/',
+  'Infoaut': 'https://www.infoaut.org/feed',
+  'Giap (Wu Ming)': 'https://www.wumingfoundation.com/giap/feed/',
+}
+/** l'area di ogni rivista: chi cerca può scegliere da dove leggere */
+export const AREE: Record<string, string[]> = {
+  'arte e design': ['Artribune', 'Doppiozero', 'Hyperallergic', 'e-flux', 'Dezeen', 'designboom', 'Colossal', 'Abitare', 'Juliet Art Magazine', 'Exibart'],
+  'grafica e decorazione': ["It's Nice That", 'Eye on Design (AIGA)', 'PRINT', 'Creative Review', 'The Public Domain Review', 'Fonts In Use'],
+  filosofia: ['Aeon', 'Psyche', 'Noema', 'Le parole e le cose', 'minima&moralia', 'Il Tascabile'],
+  'scienza e informatica': ['Quanta Magazine', 'Ars Technica', 'Hacker News', 'Wired Italia', 'Le Scienze', 'Scienza in Rete'],
+  sociologia: ['Public Books', 'The Conversation', 'Il lavoro culturale', 'cheFare'],
+  politica: ['Internazionale', 'Il Post', 'Jacobin Italia', 'Jacobin', 'Valigia Blu', 'DINAMOpress', 'openDemocracy'],
+  'indipendenti e anarchiche': ['Umanità Nova', 'A – Rivista anarchica', 'CrimethInc.', 'Freedom News', 'Infoaut', 'Giap (Wu Ming)', 'Nazione Indiana'],
 }
 
 export type Fonte = { id: string; nome: string; tipo: 'enciclopedia' | 'classici' | 'scienza' | 'immagini' | 'rivista' | 'lessico'; cerca: (q: string, n: number) => Promise<RawReading[]> }
@@ -71,6 +124,33 @@ export const FONTI: Fonte[] = [
     id: 'arxiv', nome: 'arXiv', tipo: 'scienza', cerca: async (q, n) => {
       const x = await testo(`https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(q)}&max_results=${n}`)
       return [...x.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(m => R(m[1].match(/<id>(.*?)<\/id>/)?.[1] ?? 'https://arxiv.org', 'arXiv', m[1].match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '', m[1].match(/<summary>([\s\S]*?)<\/summary>/)?.[1] ?? ''))
+    },
+  },
+  // le collezioni dei musei con immagini libere: grafica, decorazione, illustrazione storica (e riferimenti per il disegno)
+  {
+    id: 'met', nome: 'The Met', tipo: 'immagini', cerca: async (q, n) => {
+      const j = await json(`https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&q=${encodeURIComponent(q)}`)
+      const out: RawReading[] = []
+      for (const id of (j?.objectIDs ?? []).slice(0, n * 3)) { if (out.length >= n) break
+        const o = await json(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`); if (!o?.isPublicDomain || !o.primaryImageSmall) continue
+        out.push({ ...R(o.objectURL, 'The Met', `${o.title}${o.artistDisplayName ? ` — ${o.artistDisplayName}` : ''}${o.objectDate ? ` (${o.objectDate})` : ''}`, [o.objectName, o.medium, o.culture, o.period, o.classification].filter(Boolean).join('. ')), immagine: o.primaryImageSmall }) }
+      return out
+    },
+  },
+  {
+    id: 'artic', nome: 'Art Institute of Chicago', tipo: 'immagini', cerca: async (q, n) => {
+      const j = await json(`https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(q)}&limit=${n * 2}&fields=id,title,artist_display,date_display,image_id,is_public_domain,medium_display,classification_title,description`)
+      return (j?.data ?? []).filter((a: any) => a.is_public_domain && a.image_id).slice(0, n).map((a: any) => ({ ...R(`https://www.artic.edu/artworks/${a.id}`, 'Art Institute of Chicago', `${a.title}${a.artist_display ? ` — ${a.artist_display.split('\n')[0]}` : ''}`, [a.date_display, a.medium_display, a.classification_title, a.description].filter(Boolean).join('. ')), immagine: `https://www.artic.edu/iiif/2/${a.image_id}/full/600,/0/default.jpg` }))
+    },
+  },
+  // i testi anarchici: una biblioteca con la ricerca
+  {
+    id: 'anarchistlibrary', nome: 'The Anarchist Library', tipo: 'classici', cerca: async (q, n) => {
+      const h = await testo(`https://theanarchistlibrary.org/search?query=${encodeURIComponent(q)}`)
+      const link = [...new Set([...h.matchAll(/href="(\/library\/[^"#?]+)"/g)].map(m => m[1]))].slice(0, n)
+      const out: RawReading[] = []
+      for (const l of link) { const p = await page(`https://theanarchistlibrary.org${l}`).catch(() => null); if (p) out.push({ ...p, source: 'The Anarchist Library' }) }
+      return out
     },
   },
   ...Object.entries(RIVISTE).map(([nome, url]) => ({

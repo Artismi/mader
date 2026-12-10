@@ -40,7 +40,11 @@ export type Lettura = { url?: string; source?: string; title?: string; text?: st
 export type Cerca = (fonte: string, q: string, n: number) => Promise<Lettura[]>
 // il catalogo (lo stesso del server: server/fonti.ts)
 export const CATALOGO = ['wiki-it', 'wiki-en', 'wiki-fr', 'wiki-de', 'wiki-es', 'wikisource', 'wikizionario', 'wikiquote', 'commons', 'openlibrary', 'gutenberg', 'archive', 'arxiv',
-  'rivista:Il Post', 'rivista:Internazionale', 'rivista:Doppiozero', 'rivista:Il Tascabile', 'rivista:cheFare', 'rivista:Artribune', 'rivista:Le Scienze', 'rivista:Scienza in Rete', 'rivista:minima&moralia', 'rivista:Nazione Indiana']
+  'rivista:Il Post', 'rivista:Internazionale', 'rivista:Doppiozero', 'rivista:Il Tascabile', 'rivista:cheFare', 'rivista:Artribune', 'rivista:Le Scienze', 'rivista:Scienza in Rete', 'rivista:minima&moralia', 'rivista:Nazione Indiana',
+  // arte e design, grafica e decorazione, filosofia, scienza e informatica, sociologia, politica, indipendenti e anarchiche
+  "rivista:Hyperallergic", "rivista:e-flux", "rivista:Dezeen", "rivista:designboom", "rivista:Colossal", "rivista:Abitare", "rivista:Juliet Art Magazine", "rivista:Exibart", "rivista:It's Nice That", "rivista:Eye on Design (AIGA)", "rivista:PRINT", "rivista:Creative Review", "rivista:The Public Domain Review", "rivista:Fonts In Use", "rivista:Aeon", "rivista:Psyche", "rivista:Noema", "rivista:Le parole e le cose", "rivista:Quanta Magazine", "rivista:Ars Technica", "rivista:Hacker News", "rivista:Wired Italia", "rivista:Public Books", "rivista:The Conversation", "rivista:Il lavoro culturale", "rivista:Jacobin Italia", "rivista:Jacobin", "rivista:Valigia Blu", "rivista:DINAMOpress", "rivista:openDemocracy", "rivista:Umanità Nova", "rivista:A – Rivista anarchica", "rivista:CrimethInc.", "rivista:Freedom News", "rivista:Infoaut", "rivista:Giap (Wu Ming)",
+  // i musei con immagini libere, e i testi anarchici
+  'met', 'artic', 'anarchistlibrary']
 const SCIENTIFICI = new Set(['alchimista', 'ottico', 'geometra', 'giardiniere'])
 export type Nodo = { id: string; giorno: number; tipo: string; testo: string; chi?: string; vettore: Record<string, number>; legami: string[]; dove?: string[] }
 export type Evento = { tipo: string; testo: string; nucleo?: string; argomento?: string; chi?: string; tema: Record<string, number>; nomi: string[]; tavole?: string[]; peso: number; dati?: any }
@@ -98,7 +102,7 @@ export function tavolozza(a: Abitante, r: () => number) {
   const riviste = CATALOGO.filter(x => x.startsWith('rivista:'))
   const uno = (l: string[]) => l[Math.floor(r() * l.length)]
   if (a.tipo === 'testa') { f.wikisource = 0.6; f[uno(riviste)] = 0.7; f[uno(riviste)] = 0.5; f[uno(['wiki-en', 'wiki-fr', 'wiki-de', 'wiki-es'])] = 0.5 }
-  else if (a.tipo === 'mestiere') { f.commons = 0.7; f['wiki-en'] = 0.5; if (SCIENTIFICI.has(a.id)) f.arxiv = 0.6; if (a.id === 'tipografo' || a.id === 'redattore') { f.wikizionario = 0.7; f.wikiquote = 0.4 } }
+  else if (a.tipo === 'mestiere') { f.commons = 0.7; f[uno(['met', 'artic'])] = 0.5; f[uno(riviste)] = 0.4; f['wiki-en'] = 0.5; if (SCIENTIFICI.has(a.id)) f.arxiv = 0.6; if (a.id === 'tipografo' || a.id === 'redattore') { f.wikizionario = 0.7; f.wikiquote = 0.4 } }
   else if (a.id === 'urbanista') { f[uno(riviste)] = 0.8; f[uno(riviste)] = 0.6; f['wiki-en'] = 0.5 }
   else if (a.id === 'archivio') { f.wikisource = 0.8; f.archive = 0.7; f.gutenberg = 0.5 }
   else if (a.id === 'saggista') for (const x of CATALOGO) f[x] = 0.5 + r() * 0.3
