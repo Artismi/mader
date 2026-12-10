@@ -11,7 +11,7 @@
  */
 import type { Tool, Params } from './tools'
 import { withLayer, fullLayer, newCanvas, type Blend } from './sheet'
-import { caricaCose, immagina, type PezzoImmaginato } from './disegno'
+import { caricaCose, immagina, type PezzoImmaginato, type Cosa } from './disegno'
 
 type Pt = [number, number]
 export type Termine = { k: number; re: number; im: number; r: number; fase: number }
@@ -106,6 +106,72 @@ export async function epicicliDi(cosa: string, N: number, r: () => number, creat
   return fourier(ricampiona(p, 256), N)
 }
 
+
+// ── l'immagine mentale: prima di disegnare, un modello preciso della cosa ──
+// Per ogni parte (la chioma, il tronco; il corpo, l'ala, il becco) la forma non è uno scarabocchio: è il prototipo che nasce dal
+// confronto di molti scarabocchi della stessa parte, allineati (stesso verso, stesso punto di partenza) e messi in media tra i
+// più simili tra loro, poi ripuliti dai cerchi piccoli. È un'idea della parte, non il disegno di qualcuno. Le parti stanno dove
+// stanno di solito, grandi quanto di solito; chi immagina le sposta e le esagera secondo la sua creatività.
+const area = (p: Pt[]) => p.reduce((a, q, i) => { const n = p[(i + 1) % p.length]; return a + q[0] * n[1] - n[0] * q[1] }, 0) / 2
+function allinea(p: Pt[], chiuso: boolean, M = 64): Pt[] {
+  if (chiuso) {
+    let q = ricampiona(p, M); if (area(q) < 0) q = q.reverse()
+    const cx = q.reduce((a, v) => a + v[0], 0) / M, cy = q.reduce((a, v) => a + v[1], 0) / M
+    const i0 = q.reduce((b, v, i) => (Math.abs(Math.atan2(v[1] - cy, v[0] - cx) + Math.PI / 2) < Math.abs(Math.atan2(q[b][1] - cy, q[b][0] - cx) + Math.PI / 2) ? i : b), 0)
+    return [...q.slice(i0), ...q.slice(0, i0)]
+  }
+  // aperta: dall'estremo più a sinistra (o più in alto), a passi uguali lungo il tratto
+  const a = p[0], b = p[p.length - 1], dritta = a[0] + a[1] * 0.3 <= b[0] + b[1] * 0.3 ? p : p.slice().reverse()
+  const L: number[] = [0]; for (let i = 1; i < dritta.length; i++) L.push(L[i - 1] + Math.hypot(dritta[i][0] - dritta[i - 1][0], dritta[i][1] - dritta[i - 1][1]))
+  const tot = L[L.length - 1] || 1, out: Pt[] = []; let j = 1
+  for (let n = 0; n < M; n++) { const s = (n / (M - 1)) * tot; while (j < L.length - 1 && L[j] < s) j++; const f = (s - L[j - 1]) / ((L[j] - L[j - 1]) || 1); out.push([dritta[j - 1][0] + (dritta[j][0] - dritta[j - 1][0]) * f, dritta[j - 1][1] + (dritta[j][1] - dritta[j - 1][1]) * f]) }
+  return out
+}
+const dist = (a: Pt[], b: Pt[]) => a.reduce((s, p, i) => s + Math.hypot(p[0] - b[i][0], p[1] - b[i][1]), 0) / a.length
+/** il prototipo di una parte: la media dei suoi esempi più simili tra loro (il centro della famiglia, non un esempio) */
+export function prototipo(esempi: number[][][], chiuso: boolean, r: () => number, creativita = 0.4): Pt[] {
+  const forme = esempi.filter(e => e[0]?.length > 2).map(e => allinea(e[0].map((x, i) => [x, e[1][i]] as Pt), chiuso))
+  if (!forme.length) return []
+  const centro = forme.reduce((b, f) => (forme.reduce((s, g) => s + dist(f, g), 0) < forme.reduce((s, g) => s + dist(b, g), 0) ? f : b), forme[0])
+  // i vicini del centro; con più creatività si allarga la famiglia (e si va verso forme meno tipiche)
+  const k = Math.max(2, Math.round(3 + creativita * 3)), vicini = forme.slice().sort((a, b) => dist(a, centro) - dist(b, centro)).slice(0, k)
+  const peso = vicini.map((_, i) => i === 0 ? 1.5 : 0.5 + r() * creativita)
+  const tot = peso.reduce((a, b) => a + b, 0)
+  return centro.map((_, i) => [vicini.reduce((s, f, j) => s + f[i][0] * peso[j], 0) / tot, vicini.reduce((s, f, j) => s + f[i][1] * peso[j], 0) / tot] as Pt)
+}
+export type ParteMentale = { pts: Pt[]; chiuso: boolean; peso: number }
+/** l'immagine mentale di una cosa: le sue parti, ognuna col suo prototipo, al suo posto e della sua grandezza */
+export function immagineMentale(c: Cosa, r: () => number, creativita = 0.4): ParteMentale[] {
+  const g = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r())
+  const out: ParteMentale[] = []
+  for (const p of c.parti.slice().sort((a, b) => b.freq - a.freq)) {
+    if (p.freq < 0.3 || r() > p.freq + 0.25) continue
+    const chiuso = p.chiuso > 0.45, pr = prototipo(p.esempi, chiuso, r, creativita); if (pr.length < 3) continue
+    const w = Math.max(0.03, p.w * (1 + g() * (p.sdw / Math.max(0.05, p.w)) * creativita * 0.6)), h = Math.max(0.03, p.h * (1 + g() * (p.sdh / Math.max(0.05, p.h)) * creativita * 0.6))
+    const cx = p.cx + g() * p.sdx * creativita * 0.5, cy = p.cy + g() * p.sdy * creativita * 0.5
+    out.push({ pts: pr.map(([x, y]) => [cx + (x - 0.5) * w, cy + (y - 0.5) * h] as Pt), chiuso, peso: p.freq })
+  }
+  return out
+}
+/** i cerchi di ogni parte: una catena per parte (una linea aperta si percorre andata e ritorno), con la complessità scelta */
+export function epicicliMentali(parti: ParteMentale[], N: number): { T: Termine[]; chiuso: boolean }[] {
+  return parti.map(p => ({ chiuso: p.chiuso, T: fourier(p.chiuso ? ricampiona(p.pts, 256) : ricampiona([...p.pts, ...p.pts.slice().reverse()], 256), Math.max(2, Math.round(N * (0.5 + p.peso * 0.5)))) }))
+}
+/** disegna l'immagine mentale con i suoi cerchi: le parti al loro posto, nello stesso foglio */
+export function disegnaMentale(C: { T: Termine[]; chiuso: boolean }[], S: number, colore: string, o: { macchina?: boolean; t?: number; spessore?: number; accento?: string; pieno?: string } = {}): HTMLCanvasElement {
+  const cv = newCanvas(S, S), g = cv.getContext('2d')!, P = (p: Pt): Pt => [S * 0.08 + p[0] * S * 0.84, S * 0.08 + p[1] * S * 0.84]
+  g.lineCap = 'round'; g.lineJoin = 'round'
+  for (const { T, chiuso } of C) {
+    const pts = traccia(T, 500)
+    if (o.macchina) { const c = catena(T, o.t ?? 0.37); g.strokeStyle = o.accento ?? colore; g.globalAlpha = 0.3; g.lineWidth = Math.max(1, S * 0.002)
+      for (let i = 2; i < c.length && i < 60; i++) { const [x0, y0] = P(c[i - 1]); g.beginPath(); g.arc(x0, y0, T[i - 1].r * S * 0.84, 0, Math.PI * 2); g.stroke() } g.globalAlpha = 1 }
+    g.beginPath(); pts.forEach((p, i) => { const [x, y] = P(p); if (i) g.lineTo(x, y); else g.moveTo(x, y) })
+    if (chiuso && o.pieno) { g.fillStyle = o.pieno; g.fill() }
+    g.strokeStyle = colore; g.lineWidth = S * (o.spessore ?? 0.006); g.stroke()
+  }
+  return cv
+}
+
 /** lo strumento: una cosa disegnata con N cerchi; chi cerca semplicità ne usa pochi, chi cerca il dettaglio tanti */
 export const epicicli: Tool = {
   id: 'epicicli', label: 'cerchi che ruotano (Fourier)', nature: 'struttura',
@@ -119,8 +185,8 @@ export const epicicli: Tool = {
   apply: async (s, p: Params, c) => {
     const C = await caricaCose(), nomi = Object.keys(C); if (!nomi.length) return s
     const cosa = C[p.cosa as string] ? p.cosa as string : nomi[Math.floor((p.seme as number) * nomi.length)]
-    const T = await epicicliDi(cosa, p.N as number, c.r); if (!T) return s
-    const S = Math.min(s.W, s.H), img = disegnaEpicicli(T, S, c.tone.ink, { macchina: p.macchina as boolean, t: p.t as number, accento: c.tone.acc, ruota: p.ruota as number })
+    const parti = immagineMentale(C[cosa], c.r, 0.3 + c.r() * 0.4); if (!parti.length) return s
+    const S = Math.min(s.W, s.H), img = disegnaMentale(epicicliMentali(parti, p.N as number), S, c.tone.ink, { macchina: p.macchina as boolean, t: p.t as number, accento: c.tone.acc, pieno: c.r() < 0.4 ? c.tone.acc : undefined })
     const big = newCanvas(s.W, s.H); big.getContext('2d')!.drawImage(img, (s.W - S) / 2, (s.H - S) / 2)
     return withLayer(s, fullLayer(s, `ep${Date.now().toString(36)}${Math.floor(c.r() * 1e4)}`, 'epicicli', big, p.blend as Blend, p.alpha as number))
   },
