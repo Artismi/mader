@@ -12,6 +12,7 @@
 import type { Tool, Params } from './tools'
 import { withLayer, fullLayer, newCanvas, type Blend } from './sheet'
 import { caricaCose, immagina, type PezzoImmaginato, type Cosa } from './disegno'
+import { guarda, studiatiDi, immagineDaStudi } from './riferimenti'
 
 type Pt = [number, number]
 export type Termine = { k: number; re: number; im: number; r: number; fase: number }
@@ -183,10 +184,19 @@ export const epicicli: Tool = {
     return { N, macchina: c.r() < 0.45, t: c.r(), ruota: (c.r() - 0.5) * 0.6, seme: c.r(), cosa: c.intention.word, blend: ['source-over', 'multiply', 'screen'][Math.floor(c.r() * 3)], alpha: 0.6 + c.r() * 0.4 }
   },
   apply: async (s, p: Params, c) => {
-    const C = await caricaCose(), nomi = Object.keys(C); if (!nomi.length) return s
-    const cosa = C[p.cosa as string] ? p.cosa as string : nomi[Math.floor((p.seme as number) * nomi.length)]
-    const parti = immagineMentale(C[cosa], c.r, 0.3 + c.r() * 0.4); if (!parti.length) return s
-    const S = Math.min(s.W, s.H), img = disegnaMentale(epicicliMentali(parti, p.N as number), S, c.tone.ink, { macchina: p.macchina as boolean, t: p.t as number, accento: c.tone.acc, pieno: c.r() < 0.4 ? c.tone.acc : undefined })
+    // prima si guarda: se della cosa si sono studiati riferimenti (o si trovano adesso), l'immagine mentale nasce da lì;
+    // altrimenti dagli scarabocchi, che dicono almeno quali parti ha e dove stanno
+    const cosa0 = String(p.cosa ?? ''), cr = 0.3 + c.r() * 0.4
+    let studi = cosa0 ? studiatiDi(cosa0) : []
+    if (cosa0 && studi.length < 2 && c.r() < 0.5) studi = await guarda(cosa0, cosa0).catch(() => studi)
+    let parti = studi.length ? immagineDaStudi(studi, p.N as number, c.r, cr) : []
+    if (!parti.length) {
+      const C = await caricaCose(), nomi = Object.keys(C); if (!nomi.length) return s
+      const cosa = C[cosa0] ? cosa0 : nomi[Math.floor((p.seme as number) * nomi.length)]
+      const pm = immagineMentale(C[cosa], c.r, cr); if (!pm.length) return s
+      parti = epicicliMentali(pm, p.N as number)
+    }
+    const S = Math.min(s.W, s.H), img = disegnaMentale(parti, S, c.tone.ink, { macchina: p.macchina as boolean, t: p.t as number, accento: c.tone.acc, pieno: c.r() < 0.4 ? c.tone.acc : undefined })
     const big = newCanvas(s.W, s.H); big.getContext('2d')!.drawImage(img, (s.W - S) / 2, (s.H - S) / 2)
     return withLayer(s, fullLayer(s, `ep${Date.now().toString(36)}${Math.floor(c.r() * 1e4)}`, 'epicicli', big, p.blend as Blend, p.alpha as number))
   },

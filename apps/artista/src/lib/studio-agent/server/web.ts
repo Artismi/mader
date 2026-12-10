@@ -249,3 +249,36 @@ export async function fetchShader(url: string): Promise<string | null> {
   if (t.length > 40000) return null
   return /gl_FragColor|mainImage|fragColor/.test(t) ? t : null
 }
+
+// ── i riferimenti visivi: immagini cercate online quando servono (Openverse: illustrazioni con licenza libera, molte da
+// Wikimedia Commons). Non si tengono le immagini: chi le guarda ne ricava la struttura (contorno, linee, colori) e poi
+// costruisce la sua versione. Poche richieste, lente, con la cache: le fonti limitano chi chiede troppo. ──
+export interface Riferimento { id: string; titolo: string; url: string; miniatura: string; licenza: string; autore?: string; fonte: string }
+/** la miniatura che la fonte sa dare: per Wikimedia una larghezza standard (le altre sono rifiutate), altrimenti quella di Openverse */
+function miniaturaDi(url: string, id: string): string {
+  const m = url.match(/^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/([0-9a-f])\/([0-9a-f]{2})\/([^/?#]+)$/)
+  if (m) { const f = m[3], png = /\.(svg|tiff?|gif)$/i.test(f) ? '.png' : ''; return `https://upload.wikimedia.org/wikipedia/commons/thumb/${m[1]}/${m[2]}/${f}/500px-${f}${png}` }
+  return `https://api.openverse.org/v1/images/${id}/thumb/`
+}
+export async function cercaImmagini(q: string, n = 4): Promise<Riferimento[]> {
+  const prova = async (cat: string) => JSON.parse(await get(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${Math.min(20, n * 3)}${cat}`, { ttlDays: 30, ms: 20000 })) as { results?: { id: string; title?: string; url: string; license: string; creator?: string; provider?: string; source?: string }[] }
+  let d = await prova('&category=illustration'); if (!(d.results ?? []).length) d = await prova('')
+  return (d.results ?? []).filter(x => /\.(png|jpe?g|svg|gif|webp)$/i.test(x.url) || x.provider !== 'wikimedia').slice(0, n)
+    .map(x => ({ id: x.id, titolo: x.title ?? '', url: x.url, miniatura: miniaturaDi(x.url, x.id), licenza: x.license, autore: x.creator, fonte: x.provider ?? x.source ?? '' }))
+}
+/** i byte di una miniatura (solo dalle fonti permesse) */
+export async function immagine(u: string): Promise<{ dati: ArrayBuffer; tipo: string } | null> {
+  if (!/^https:\/\/(upload\.wikimedia\.org|api\.openverse\.org)\//.test(u)) return null
+  const host = new URL(u).host
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await throttle(host, async () => {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000)
+      try { const res = await fetch(u, { headers: { 'User-Agent': UA, Accept: 'image/*' }, signal: ctl.signal, redirect: 'follow' }); return { status: res.status, retry: Number(res.headers.get('retry-after') ?? 0), tipo: res.headers.get('content-type') ?? '', dati: res.ok ? await res.arrayBuffer() : null } }
+      finally { clearTimeout(t) }
+    })
+    if (r.status === 200 && r.dati && r.tipo.startsWith('image/')) return { dati: r.dati, tipo: r.tipo }
+    if (r.status === 429 || r.status === 503) { await new Promise(res => setTimeout(res, Math.min(30, r.retry || 3 * 2 ** attempt) * 1000)); continue }
+    return null
+  }
+  return null
+}
