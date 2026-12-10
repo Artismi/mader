@@ -336,3 +336,17 @@ export function ingleseCome(word: string, categorie: Set<string>): string | null
   for (const i of senses(word)) if (categorie.has(String(data.syn[i][1]))) { const e = en[i]?.replace(/\(.*?\)/g, '').trim(); if (e) return e }
   return null
 }
+/** la categoria di una parola inglese (dal lessico all'indietro): per capire di cosa parla il titolo di un'immagine */
+let enCat: Map<string, string> | null = null
+export function categoriaInglese(word: string): string | null {
+  if (!data || !en) return null
+  if (!enCat) { enCat = new Map(); en.forEach((e, i) => { if (!e || data!.syn[i][2] !== 'n') return; for (const w of e.toLowerCase().replace(/\(.*?\)/g, '').split(/[,;]/)) { const k = w.trim(); if (k && !enCat!.has(k)) enCat!.set(k, String(data!.syn[i][1])) } }) }
+  const w = word.toLowerCase(); return enCat.get(w) ?? enCat.get(w.replace(/s$/, '')) ?? null
+}
+/** un titolo parla davvero di questa cosa? (se nomina un oggetto e la cosa è un animale, è un oggetto con un animale sopra) */
+export function titoloParlaDi(titolo: string, cosaEn: string, categoriaCosa: string): boolean {
+  const t = titolo.toLowerCase(); if (!t.includes(cosaEn.toLowerCase())) return false
+  if (categoriaCosa === 'oggetto') return true
+  for (const w of t.split(/[^a-zà-ù]+/)) { if (!w || w === cosaEn.toLowerCase()) continue; const c = categoriaInglese(w); if (c === 'oggetto') return false }
+  return true
+}
