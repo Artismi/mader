@@ -7,10 +7,11 @@
  */
 import { newCanvas } from './sheet'
 import { contornoDaImmagine, ricampiona, fourier, type Termine } from './epicicli'
+import { vedi, struttura, type ParteVista, type Visto } from './vedere'
 
 type Pt = [number, number]
 export type Riferimento = { id: string; titolo: string; url: string; miniatura: string; licenza: string; autore?: string; fonte: string }
-export type Studiato = { id: string; cosa: string; contorno: Pt[]; linee: Pt[][]; colori: string[]; aspetto: number; titolo: string; autore?: string; licenza: string; fonte: string }
+export type Studiato = { id: string; cosa: string; contorno: Pt[]; linee: Pt[][]; parti?: ParteVista[]; colori: string[]; aspetto: number; titolo: string; autore?: string; licenza: string; fonte: string }
 
 const NOTI = new Map<string, Studiato[]>()
 /** quello che si è già studiato (si salva nella memoria e si riprende) */
@@ -56,14 +57,16 @@ function colori(cv: HTMLCanvasElement, k = 4): string[] {
 /** studiare un'immagine: la struttura, non la copia */
 export async function studia(R: Riferimento, cosa: string): Promise<Studiato | null> {
   const cv = await carica(R.miniatura); if (!cv) return null
-  const contorno = contornoDaImmagine(cv, 0.5, 200); if (contorno.length < 20) return null
+  // guardare: il soggetto e le sue parti (anche su un quadro o una foto); se è una scena e non una cosa, non serve
+  const V = vedi(cv, cv.width, cv.height)
+  const contorno = V?.soggetto ?? contornoDaImmagine(cv, 0.5, 200); if (contorno.length < 20) return null
   const xs = contorno.map(p => p[0]), ys = contorno.map(p => p[1])
   // il giudizio su un riferimento: non è un riquadro (un'icona chiusa in una cornice), non è un puntino, non è un filo
   const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), area = Math.abs(contorno.reduce((a, q, i) => { const n = contorno[(i + 1) % contorno.length]; return a + q[0] * n[1] - n[0] * q[1] }, 0) / 2)
   const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = ys.reduce((a, b) => a + b, 0) / ys.length, rag = contorno.map(p => Math.hypot(p[0] - cx, p[1] - cy)), rm = rag.reduce((a, b) => a + b, 0) / rag.length
   if (Math.sqrt(rag.reduce((a, b) => a + (b - rm) ** 2, 0) / rag.length) / rm < 0.04) return null // un cerchio perfetto: un bollo, non la cosa
   if (w * h < 0.04 || area < 0.03 || area / (w * h) > 0.86 || Math.max(w / h, h / w) > 4) return null
-  return { id: R.id, cosa, contorno, linee: lineeInterne(cv), colori: colori(cv), aspetto: (Math.max(...xs) - Math.min(...xs)) / Math.max(0.01, Math.max(...ys) - Math.min(...ys)), titolo: R.titolo, autore: R.autore, licenza: R.licenza, fonte: R.fonte }
+  return { id: R.id, cosa, contorno, parti: V?.parti, linee: V?.linee.length ? V.linee : lineeInterne(cv), colori: colori(cv), aspetto: (Math.max(...xs) - Math.min(...xs)) / Math.max(0.01, Math.max(...ys) - Math.min(...ys)), titolo: R.titolo, autore: R.autore, licenza: R.licenza, fonte: R.fonte }
 }
 /** cercare e studiare quando serve: se di una cosa si sa già abbastanza non si cerca di nuovo */
 export async function guarda(cosa: string, q: string, quanti = 3): Promise<Studiato[]> {
@@ -77,6 +80,10 @@ export async function guarda(cosa: string, q: string, quanti = 3): Promise<Studi
 export function immagineDaStudi(St: Studiato[], N: number, r: () => number, creativita = 0.4): { T: Termine[]; chiuso: boolean }[] {
   if (!St.length) return []
   const g = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r())
+  // se le cose viste hanno parti, l'immagine mentale è la loro struttura assemblata (le parti che tornano, al loro posto)
+  const conParti = St.filter(x => (x.parti?.length ?? 0) > 1)
+  if (conParti.length >= 2) { const P = struttura(conParti.map(x => ({ soggetto: x.contorno, parti: x.parti!, linee: x.linee }) as unknown as Visto))
+    if (P.length > 1) return P.map(p => ({ chiuso: true, T: fourier(ricampiona(p.pts, 200), Math.max(4, Math.round(N * (0.4 + p.peso * 0.6)))) })) }
   const base = St[Math.floor(r() * St.length)]
   const cambia = (T: Termine[]) => T.map(t => t.k === 0 ? t : (() => { const rr = t.r * Math.max(0.3, 1 + g() * 0.18 * creativita * Math.min(2, Math.abs(t.k) / 3)), f = t.fase + g() * 0.25 * creativita; return { ...t, r: rr, fase: f, re: rr * Math.cos(f), im: rr * Math.sin(f) } })())
   const out = [{ chiuso: true, T: cambia(fourier(ricampiona(base.contorno, 256), N)) }]
