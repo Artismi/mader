@@ -83,7 +83,7 @@ function radice(inf: string) {
   return { c: c as 'are' | 'ere' | 'ire', st }
 }
 /** il presente (e le altre forme semplici) di un verbo qualunque */
-const PREFISSI = new Set(['ri', 'dis', 'con', 'ot', 'man', 'sos', 'at', 'sot', 'de', 'pro', 'tra', 'com', 'sor', 'pre', 'ap', 'in', 'tras', 'sod', 'contra', 'sop', 'sovra', 'ab', 'ac', 'af', 'am', 'as', 'e', 'es', 'ritra', 'intro', 'ri-'])
+const PREFISSI = new Set(['ri', 'dis', 'con', 'ot', 'man', 'sos', 'at', 'sot', 'de', 'pro', 'tra', 'com', 'sor', 'pre', 'ap', 'in', 'tras', 'sod', 'contra', 'sop', 'sovra', 'ab', 'ac', 'af', 'am', 'as', 'e', 'es', 'ritra', 'intro', 'appar', 'ri-'])
 const prefisso = (inf: string) => { if (IRR[inf]) return null; for (const k of Object.keys(IRR)) if (k.length > 3 && inf.length > k.length && inf.endsWith(k) && PREFISSI.has(inf.slice(0, -k.length))) return { pre: inf.slice(0, -k.length), k }; return null }
 export function coniuga(inf: string, p: Persona, t: Exclude<Tempo, 'pp' | 'inf'>): string {
   const pf = prefisso(inf); if (pf && (pf.k === 'fare' || pf.k.slice(-3) !== 'are')) { const x = coniuga(pf.k, p, t); return pf.pre + (x === 'fa' || x === 'sta' || x === 'dà' ? x.replace(/a$/, 'à') : x) } // contenere come tenere, attrarre come trarre
@@ -142,7 +142,11 @@ const pers = (s: Frase['sogg']): { p: Persona; g: 'm' | 'f'; pl: boolean } => {
   if (!s) return { p: '3s', g: 'm', pl: false }
   if (typeof s === 'string') return { p: s, g: 'm', pl: s === '1p' || s === '3p' }
   const testa0 = s.t.replace(/^(il|lo|la|i|gli|le|un|una|uno)\s+|^(l'|un')/i, ''), g = genere(testa0), pl = !!s.pl || !!s.p3 || / e /.test(s.t) || /^(i|gli|le|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|cento|mille|migliaia|milioni|molti|molte|tanti|tante|pochi|poche|alcuni|alcune|tutti|tutte) /.test(s.t) || ((s.det === 'det' || s.det === 'ind' || !s.det) && g.n === 'p')
-  return { p: pl ? '3p' : '3s', g: g.g, pl }
+  // l'articolo detto vale più del lessico: «il sale» è uno, «le immagini» sono femminili
+  const ar = s.t.match(/^(il|lo|la|i|gli|le|un|una|uno|un')\s*/i)?.[1].toLowerCase()
+  const plA = ar ? ['i', 'gli', 'le'].includes(ar) : undefined, gA = ar ? (['la', 'le', 'una', "un'"].includes(ar) ? 'f' : ar === 'le' ? 'f' : 'm') as 'm' | 'f' : undefined
+  const pl2 = plA === undefined ? pl : (plA || / e /.test(s.t) || !!s.pl || !!s.p3)
+  return { p: pl2 ? '3p' : '3s', g: gA ?? g.g, pl: pl2 }
 }
 
 /** la frase semplice: il soggetto si dice se è un gruppo nominale (il pronome si sottintende, come in italiano) */

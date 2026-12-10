@@ -66,7 +66,9 @@ export type BibCommedia = { chiEra: (nome: string) => string | undefined; segnal
   /** discutere su tutto quello che si è letto: regole tirate fuori dai casi, conclusioni nuove, previsioni su di sé */
   discuti?: (A: string, B: string, C: string | undefined, r: () => number) => { righe: { chi: string; testo: string }[]; regola?: { testo: string; credono: string[]; casi: number; contro: number }; studia?: { chi: string; tema: string; domanda: string } } | null
   /** chi sta studiando ne parla: la sua domanda, e quello che l'altro sa o gli consiglia */
-  studio?: (A: string, B: string, r: () => number) => { chi: string; testo: string }[] | null }
+  studio?: (A: string, B: string, r: () => number) => { chi: string; testo: string }[] | null
+  /** la propria storia letta con un caso: «la Redazione ha lasciato la mia tavola sul banco, come Haacke…» */
+  analogia?: (A: string, B: string, r: () => number) => { chi: string; testo: string }[] | null }
 // le letture che toccano chi decide cosa esce: chi ha una tavola rimasta sul banco ci si riconosce
 const ESCLUSI = /chi decide|censura|esclus|merito|ignorat|rifiutat|nessuno se ne accorge|pubblicare|premio|nobel|proibit|uscire|cancellare/
 
@@ -82,13 +84,16 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   // chi sta studiando qualcosa a volte ne parla, prima di tutto il resto
   const st = o.bib?.studio && r() < 0.3 ? o.bib.studio(A, B, r) : null
   if (st?.length) { for (const x of st) righe.push(x); mossa = 'studio' }
+  // chi ha appena avuto una tavola scelta o lasciata sul banco la legge con i casi che conosce
+  const an = !mossa && o.bib?.analogia && mieA.some(f => f.v === 'opera') && r() < 0.5 / (1 + K.usate.slice(-6).filter(u => u === 'analogia').length) ? o.bib.analogia(A, B, r) : null
+  if (an?.length) { for (const x of an) righe.push(x); mossa = 'analogia' }
   // la mossa d'apertura: un fatto suo, una regola in cui crede, una notizia letta; il mazzo abbassa quelle usate da poco
   // si racconta volentieri un'opera o un gesto; una discussione raccontata è più povera, pesa meno
   const pesi: Record<string, number> = { racconto: mieA.some(f => f.v === 'opera' || f.v === 'gesto') ? 2 : mieA.some(f => f.v === 'discussione') ? 0.4 : 0, lettura: mieA.some(f => f.v === 'lettura') ? 1.5 + (RA === 'pedante' || RA === 'serio' ? 0.8 : 0) : 0, regola: regA.length ? 1 + (RA === 'profeta' ? 1.5 : 0) + (RA === 'pedante' ? 1 : 0) : 0, notizia: mieA.some(f => f.v === 'notizia') ? 1 : 0 }
   for (const k of Object.keys(pesi)) pesi[k] /= 1 + K.usate.slice(-6).filter(u => u === k).length
   const tot = Object.values(pesi).reduce((a, b) => a + b, 0); if (!tot && !mossa) return null
   let t = r() * tot; if (!mossa) for (const [k, w] of Object.entries(pesi)) if ((t -= w) <= 0) { mossa = k; break }
-  if (mossa === 'studio') { /* già detto */ }
+  if (mossa === 'studio' || mossa === 'analogia') { /* già detto */ }
   else if (mossa === 'regola') {
     const R = regA[Math.floor(r() * Math.min(3, regA.length))]
     dice(A, diceRegola(R, RA === 'pedante'))

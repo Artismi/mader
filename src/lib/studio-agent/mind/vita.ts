@@ -16,6 +16,7 @@ import { commedia, leggi, type Commedia } from './commedia'
 import { registra, type Fatti } from './fatti'
 import { art } from '../voice/lingua'
 import { ragionaLettura, discuti } from './ragiona'
+import { analogia as analogiaDaiCasi } from './lezioni'
 import { nocciolo, apriStudio, studioDi, studiaInBiblioteca, maturaStudi, espertoDi, capitoloDi, primaFrase, voce as voceDi, consulta as consultaBiblioteca, tesiDi, casiLegati, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
 import { nuovaIntelligenza, nasceIdea, ascolta, giornoIntelligenza, trattiDi, type Intelligenza } from './intelligenza'
 import { STOP } from '../reader/tokenize'
@@ -705,6 +706,14 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         const Bb = V.biblioteca, bib = Bb ? { chiEra: (n: string) => chiEra(Bb, n), segnala: (vid: string, n: string, chi: string) => { segnala(Bb, { voce: vid, campo: 'chi', q: n }, chi, V.giorno) },
           // ragionare su una voce letta: le tesi della voce e di quelle che ognuno ha letto, i fatti suoi recenti, il carattere
           ragiona: (A: string, B2: string, C2: string | undefined, vid: string, rr: () => number) => ragionaLettura({ A, B: B2, C: C2, voce: vid, r: rr, tesiDi: id => tesiDi(Bb, id), conosce: id => Bb.letti[id] ?? [], fattiDi: id => F.l.filter(x => x.chi === id && V.giorno - x.g <= 5 && x.v === 'opera').slice(-3), tr: id => trattiDi(I, id, V.ab[id]?.corpo), esempiDi: id => casiLegati(Bb, id) }),
+          // la propria tavola letta con i casi: chi è rimasto sul banco ci trova chi c'è rimasto prima, e cosa ne è venuto
+          analogia: (A: string, B2: string, rr: () => number) => {
+            const f = F.l.filter(x => x.chi === A && x.v === 'opera' && x.esito && V.giorno - x.g <= 3).pop(); if (!f) return null
+            const ignorata = f.esito === 'resta' && (f.visti ?? 0) <= 2 && rr() < 0.5
+            const evento = ignorata ? { chiave: "la gente:colpire:l'opera", frase: 'nessuno ha guardato la mia tavola' }
+              : f.esito === 'resta' ? { chiave: "il potere:colpire:l'opera", frase: 'la Redazione ha lasciato la mia tavola sul banco' }
+              : { chiave: "il potere:premiare:l'opera", frase: 'la Redazione ha scelto la mia tavola' }
+            return analogiaDaiCasi({ A, B: B2, evento, lettiA: Bb.letti[A] ?? [], lettiB: Bb.letti[B2] ?? [], citta: { potere: 'la Redazione', opera: 'la mia tavola', gente: 'la gente' }, r: rr }) },
           studio: (A: string, B2: string, rr: () => number) => { const S = studioDi(Bb, A); if (!S) return null
             const righe = [{ chi: A, testo: S.domanda.endsWith('?') ? S.domanda : `Sto cercando di capire «${S.tema}».` }], esp = espertoDi(Bb, S.tema)
             const sua = (Bb.letti[B2] ?? []).map(id => voceDi(Bb, id)).find(v => v && (v.parole ?? []).some(p => p.startsWith(S.tema.slice(0, 5))))
