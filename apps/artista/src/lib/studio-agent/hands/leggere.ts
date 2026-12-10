@@ -11,6 +11,7 @@
  */
 import { newCanvas } from './sheet'
 import { partiStrutturali, type ParteVista } from './vedere'
+import { ritaglia } from './ritaglio'
 
 type Pt = [number, number]
 export type Zona = { id: number; area: number; cx: number; cy: number; colore: string; L: number; a: number; b: number; trama: number; volume: { forza: number; luce: string } | null; profondita: number; piano: number; davantiA: number[]; bordo: boolean; contorno: Pt[] }
@@ -136,7 +137,29 @@ export function leggi(src: CanvasImageSource, w: number, h: number, soglia = 0.1
   // il soggetto: la cosa più grande e più centrale, davanti
   const prof = (c: Cosa) => c.zone.reduce((s2, q) => s2 + zone[q].profondita * zone[q].area, 0) / c.area
   const voto = (c: Cosa) => c.area * (1.2 - Math.hypot(c.cx - 0.5, c.cy - 0.5)) * (1.3 - prof(c))
-  const sc = cose.slice().sort((a, b) => voto(b) - voto(a))[0]
+  let sc: Cosa | undefined = cose.slice().sort((a, b) => voto(b) - voto(a))[0]
+  // il ritaglio: la sagoma del soggetto si rifinisce con un taglio di grafo, partendo dalla cosa trovata (un po' allargata)
+  // o, se non c'è o è quasi tutto il quadro, dal centro dell'inquadratura
+  { // due partenze (la cosa trovata, e il centro dell'inquadratura): si tiene il ritaglio dal contorno più netto
+    const partenze: Uint8Array[] = []
+    if (sc && sc.area < 0.75) { const f = new Uint8Array(N * N), set = new Set(sc.zone); for (let i2 = 0; i2 < N * N; i2++) if (set.has(mappa[i2])) { const x = i2 % N, y = (i2 / N) | 0; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N) f[Y * N + X] = 1 } } partenze.push(f) }
+    { const f = new Uint8Array(N * N); for (let y = oy + Math.round(H * 0.08); y < oy + H - Math.round(H * 0.04); y++) for (let x = ox + Math.round(W * 0.12); x < ox + W - Math.round(W * 0.12); x++) f[y * N + x] = 1; partenze.push(f) }
+    const netto = (M2: Uint8Array) => { let c = 0, n2 = 0, quadroN = 0, area3 = 0; for (let i2 = 0; i2 < N * N; i2++) { if (!M2[i2]) continue; area3++; const x = i2 % N, y = (i2 / N) | 0; if (x <= ox + 1 || y <= oy + 1 || x >= ox + W - 2) quadroN++ // il bordo di sotto no: le cose ci poggiano
+        for (const j of [i2 + 1, i2 - 1, i2 + N, i2 - N]) if (j >= 0 && j < N * N && !M2[j]) { n2++; c += Math.hypot(P[i2][0] - P[j][0], (P[i2][1] - P[j][1]) * 1.5, (P[i2][2] - P[j][2]) * 1.5) } }
+      return area3 < W * H * 0.02 || area3 > W * H * 0.9 ? -1 : (c / Math.max(1, n2)) * (1 - Math.min(0.9, quadroN / Math.max(1, Math.sqrt(area3)) * 0.5)) * (0.6 + 0.4 * Math.sqrt(area3 / (W * H))) }
+    const Mr = partenze.map(f => ritaglia(P, N, f, { ox, oy, W, H })).reduce((a, b) => netto(b) > netto(a) ? b : a)
+    // la macchia più grande, coi buchi chiusi
+    const lab2 = new Int32Array(N * N).fill(-1); let migliore = -1, area2 = 0
+    for (let i2 = 0; i2 < N * N; i2++) if (Mr[i2] && lab2[i2] < 0) { let n2 = 0; const st3 = [i2]; lab2[i2] = i2; while (st3.length) { const j = st3.pop()!; n2++; const x = j % N, y = (j / N) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy, q = Y * N + X; if (X >= 0 && Y >= 0 && X < N && Y < N && Mr[q] && lab2[q] < 0) { lab2[q] = i2; st3.push(q) } } } if (n2 > area2) { area2 = n2; migliore = i2 } }
+    if (migliore >= 0 && area2 > W * H * 0.02) {
+      const fuori = new Uint8Array(N * N), stk: number[] = []; for (let x = 0; x < N; x++) stk.push(x, (N - 1) * N + x); for (let y = 0; y < N; y++) stk.push(y * N, y * N + N - 1)
+      while (stk.length) { const i2 = stk.pop()!; if (fuori[i2] || lab2[i2] === migliore) continue; fuori[i2] = 1; const x = i2 % N, y = (i2 / N) | 0; if (x > 0) stk.push(i2 - 1); if (x < N - 1) stk.push(i2 + 1); if (y > 0) stk.push(i2 - N); if (y < N - 1) stk.push(i2 + N) }
+      const pieno = new Uint8Array(N * N); let n3 = 0, sx = 0, sy = 0; for (let i2 = 0; i2 < N * N; i2++) if (!fuori[i2]) { pieno[i2] = 1; n3++; sx += i2 % N; sy += (i2 / N) | 0 }
+      const zoneDentro = [...new Set([...Array(N * N).keys()].filter(i2 => pieno[i2] && mappa[i2] >= 0).map(i2 => mappa[i2]))].filter(z => { let a3 = 0, d3 = 0; for (let i2 = 0; i2 < N * N; i2++) if (mappa[i2] === z) { a3++; if (pieno[i2]) d3++ } return d3 > a3 * 0.6 })
+      const area = n3 / (W * H), s0 = pieno.findIndex(v => v === 1)
+      const nuova: Cosa = { zone: zoneDentro, parti: zoneDentro.filter(z => zone[z].area >= area * 0.08).sort((a, b) => zone[b].area - zone[a].area), dettagli: zoneDentro.filter(z => zone[z].area < area * 0.08), area, cx: (sx / n3 - ox) / W, cy: (sy / n3 - oy) / H, contorno: bordo((x, y) => x >= 0 && y >= 0 && x < N && y < N && !!pieno[y * N + x], s0 % N, (s0 / N) | 0), struttura: partiStrutturali(pieno, N) }
+      if (sc) cose.splice(cose.indexOf(sc), 1, nuova); else cose.push(nuova)
+      sc = nuova } }
   const sg = sc ? zone[sc.parti[0] ?? sc.zone[0]] : null
   for (const z of zone) { const s0 = acc[z.id].s0; z.contorno = bordo((x, y) => x >= 0 && y >= 0 && x < N && y < N && mappa[y * N + x] === z.id, s0 % N, (s0 / N) | 0) }
   const campo = !sc ? 'nessun soggetto' : sc.area > 0.35 ? 'primo piano' : sc.area > 0.1 ? 'campo medio' : 'campo lungo'
