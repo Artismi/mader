@@ -12,7 +12,7 @@
 import { newCanvas } from './sheet'
 import { evolvi, type Albero } from './metashader'
 import { rendi } from './codiceVivo'
-import { guarda, immagineDaStudi, studiatiDi } from './riferimenti'
+import { guarda, immagineDaStudi, studiatiDi, provaADisegnare, type Quaderno } from './riferimenti'
 import { caricaCose, immagina } from './disegno'
 import { disegnaMentale, immagineMentale, epicicliMentali } from './epicicli'
 import { filtra, FILTRI } from './filtri'
@@ -20,7 +20,7 @@ import type { Arte, RicercaArte, Parte } from '../mind/arte'
 import { spinteDi } from '../mind/arte'
 
 type Lavoro = Parte & { img?: string; alberi?: Albero[]; voto?: number }
-type RicercaM = RicercaArte & { parti: Lavoro[]; alberi?: Albero[]; colori?: string[]; immagine?: string }
+type RicercaM = RicercaArte & { parti: Lavoro[]; alberi?: Albero[]; colori?: string[]; immagine?: string; quaderni?: Record<string, Quaderno> }
 const TONO: [string, string, string] = ['#ebe6dc', '#141414', '#e3361b']
 
 const carica = (src: string): Promise<HTMLImageElement | null> => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src })
@@ -57,24 +57,30 @@ async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: 
     const e = evolvi(r, colori, { semi, pop: 8, generazioni: 2 + Math.round(amb * 3) })
     let cv = rendi(e.codice, S, S, r() * 20, r() * 10); if (!cv) return null
     // lo shader è la materia della cosa: cresce dentro la sua sagoma (dai riferimenti studiati, o dall'idea che ne ha)
-    const sag = await sagomaDi(R.generiche ? R.tema : p.nome, R.tema, r, ingl, S)
+    // figura o astratto: decide il gusto (cresce con quello che ha giudicato riuscito)
+    const gu = ((A.gusto ??= {})[R.chi] ??= {}) as Record<string, number>, figura = r() < (gu.figura ?? 1) / ((gu.figura ?? 1) + (gu.astratto ?? 1))
+    ;(p as Lavoro & { via?: string }).via = figura ? 'figura' : 'astratto'
+    const sag = figura ? await sagomaDi(R.generiche ? R.tema : p.nome, R.tema, r, ingl, S) : null
     if (sag) { const m = newCanvas(S, S), g = m.getContext('2d')!; g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(sag.pieno, 0, 0); g.globalCompositeOperation = 'source-over'; g.drawImage(sag.bordo, 0, 0); cv = m }
     p.alberi = [...(p.alberi ?? []), e.albero].slice(-3); R.alberi = [...(R.alberi ?? []), e.albero].slice(-4)
-    return { cv, detto: `${art(p.nome)} con uno shader ${semi.length ? 'riscritto' : 'nuovo'} (${e.nodi} nodi, ${e.generazioni} generazioni${preso ? `, incrociato con quello di ${nome(preso.chi)}` : ''})${sag ? `, dentro la sagoma ${sag.da}` : ''}` }
+    return { cv, detto: `${art(p.nome)} con uno shader ${semi.length ? 'riscritto' : 'nuovo'} (${e.nodi} nodi, ${e.generazioni} generazioni${preso ? `, incrociato con quello di ${nome(preso.chi)}` : ''})${sag ? `, dentro la sagoma ${sag.da}` : ', astratto'}` }
   }
   if (idea.mezzo === 'disegno') {
     // prima si guarda: la parte, o la cosa intera se la parte è un aspetto (forma, movimento, senso)
     const cosa = R.generiche ? R.tema : p.nome
     let studi = studiatiDi(cosa)
     if (studi.length < 2) studi = await guarda(cosa, ingl(cosa), 3).catch(() => studi)
-    const N = Math.round(6 + amb * 50)
-    let parti = studi.length ? immagineDaStudi(studi, N, r, 0.3 + (1 - amb) * 0.3) : []
+    // il quaderno: si impara a disegnare la cosa prova dopo prova, confrontando con quello che si è visto
+    const Q = ((R.quaderni ??= {})[cosa] ??= { cosa, prove: 0, abilita: 0.05, tentativi: [] }), Sp = spinteDi(A, R.chi)
+    const pr = studi.length ? provaADisegnare(Q, studi, r, { ambizione: amb, curiosita: Sp.curiosita, stile: Math.min(1, Sp.curiosita * 0.6 + (1 - amb) * 0.4), g: R.ultimo }) : null
+    let parti = pr?.parti ?? [], N = pr ? (pr.cerchi - 1) / 2 : Math.round(6 + amb * 50)
     if (!parti.length) { const C = await caricaCose(), c = C[cosa] ?? C[R.tema]; if (c) parti = epicicliMentali(immagineMentale(c, r, 0.4), N) }
     if (!parti.length) return null
     if (studi[0]?.colori.length && !R.colori) R.colori = studi[0].colori
     const cv = disegnaMentale(parti, S, colori[1], { pieno: r() < 0.5 ? colori[2] + '55' : undefined, macchina: r() < 0.25 })
+    if (pr) Q.tentativi[Q.tentativi.length - 1].img = piccola(cv, 128)
     const fonti = studi.slice(0, 2).map(s => `${s.autore?.split(/[,(;]/)[0].trim() || s.fonte}, ${s.licenza.toUpperCase()}`)
-    return { cv, detto: `${art(p.nome)} disegnato con ${2 * N + 1} cerchi${fonti.length ? `, dopo aver guardato ${studi.length} riferimenti (${fonti.join('; ')})` : ', dagli scarabocchi'}` }
+    return { cv, detto: `${art(p.nome)} disegnato con ${2 * N + 1} cerchi${pr ? ` (${Q.prove}ª prova, somiglia per il ${Math.round(pr.fedelta * 100)}% a quello che ha visto)` : ''}${fonti.length ? `, dopo aver guardato ${studi.length} riferimenti (${fonti.join('; ')})` : ', dagli scarabocchi'}` }
   }
   const t = idea.testo.includes('—') ? idea.testo : `${idea.testo} — ${R.visione[R.visione.length - 1] ?? R.tema}`
   return { cv: scritta(t, S, colori[1], idea.mezzo === 'deduzione'), detto: `${art(p.nome)} ${idea.mezzo === 'testo' ? 'scritto' : 'dedotto'} sul foglio` }
@@ -116,6 +122,7 @@ export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; n
       const S = spinteDi(A, R.chi), voto = giudica(cv, S.curiosita, S.ambizione), mezzo = p.idee[p.idee.length - 1].mezzo, gu = (A.gusto ??= {})[R.chi] ??= {}
       if (p.img && (p.voto ?? 0) > voto * 1.05) { gu[mezzo] = Math.max(0.1, (gu[mezzo] ?? 1) - 0.1); out.push(`${o.nome(R.chi)} rifà ${art(p.nome)} per ${R.tema}, ma la versione di prima gli piaceva di più: la butta.`); continue }
       gu[mezzo] = Math.min(3, (gu[mezzo] ?? 1) + 0.15); p.voto = voto
+      { const via = (p as Lavoro & { via?: string }).via, G = gu as Record<string, number>; if (via) G[via] = Math.min(3, (G[via] ?? 1) + 0.15) }
       p.img = piccola(cv, 192)
       // la versione: tutte le parti che hanno un'immagine
       const imm = new Map<string, HTMLCanvasElement>()

@@ -262,15 +262,43 @@ function miniaturaDi(url: string, id: string): string {
   if (m) { const f = m[3], png = /\.(svg|tiff?|gif)$/i.test(f) ? '.png' : ''; return `https://upload.wikimedia.org/wikipedia/commons/thumb/${m[1]}/${m[2]}/${f}/500px-${f}${png}` }
   return `https://api.openverse.org/v1/images/${id}/thumb/`
 }
+let ovFermo = 0 // Openverse ci ha chiesto di aspettare: fino a quando
+async function jsonUnaVolta(url: string): Promise<{ status: number; retry: number; j: unknown }> {
+  return throttle(new URL(url).host, async () => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000)
+    try { const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: ctl.signal }); return { status: res.status, retry: Number(res.headers.get('retry-after') ?? 0), j: res.ok ? await res.json() : null } }
+    catch { return { status: 0, retry: 0, j: null } } finally { clearTimeout(t) }
+  })
+}
+/** le immagini di una cosa: Openverse; se non risponde (o ci fa aspettare) i musei con le opere di pubblico dominio */
 export async function cercaImmagini(q: string, n = 4): Promise<Riferimento[]> {
-  const prova = async (cat: string) => JSON.parse(await get(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${Math.min(20, n * 3)}${cat}`, { ttlDays: 30, ms: 20000 })) as { results?: { id: string; title?: string; url: string; license: string; creator?: string; provider?: string; source?: string }[] }
-  let d = await prova('&category=illustration'); if (!(d.results ?? []).length) d = await prova('')
-  return (d.results ?? []).filter(x => /\.(png|jpe?g|svg|gif|webp)$/i.test(x.url) || x.provider !== 'wikimedia').slice(0, n)
-    .map(x => ({ id: x.id, titolo: x.title ?? '', url: x.url, miniatura: miniaturaDi(x.url, x.id), licenza: x.license, autore: x.creator, fonte: x.provider ?? x.source ?? '' }))
+  const ck = `immagini:${q}:${n}`, c = cacheGet(ck, 30); if (c) return JSON.parse(c)
+  let out: Riferimento[] = []
+  if (Date.now() > ovFermo) for (const cat of ['&category=illustration', '']) {
+    const r = await jsonUnaVolta(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${Math.min(20, n * 3)}${cat}`)
+    if (r.status === 429) { ovFermo = Date.now() + Math.max(60, r.retry) * 1000; break }
+    const res = ((r.j as { results?: { id: string; title?: string; url: string; license: string; creator?: string; provider?: string; source?: string }[] } | null)?.results ?? [])
+    out = res.filter(x => /\.(png|jpe?g|svg|gif|webp)$/i.test(x.url) || x.provider !== 'wikimedia').slice(0, n).map(x => ({ id: x.id, titolo: x.title ?? '', url: x.url, miniatura: miniaturaDi(x.url, x.id), licenza: x.license, autore: x.creator, fonte: x.provider ?? x.source ?? '' }))
+    if (out.length) break
+  }
+  if (out.length < n) { // l'Art Institute of Chicago: disegni e stampe prima
+    const r = await jsonUnaVolta(`https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(q)}&query[term][is_public_domain]=true&fields=id,title,artist_title,image_id,classification_title&limit=${n * 3}`)
+    const d = ((r.j as { data?: { id: number; title: string; artist_title?: string; image_id?: string; classification_title?: string }[] } | null)?.data ?? []).filter(a => a.image_id)
+    d.sort((a, b) => Number(/drawing|print|illustrat/i.test(b.classification_title ?? '')) - Number(/drawing|print|illustrat/i.test(a.classification_title ?? '')))
+    out.push(...d.slice(0, n - out.length).map(a => ({ id: 'artic-' + a.id, titolo: a.title, url: `https://www.artic.edu/artworks/${a.id}`, miniatura: `https://www.artic.edu/iiif/2/${a.image_id}/full/400,/0/default.jpg`, licenza: 'cc0', autore: a.artist_title, fonte: 'Art Institute of Chicago' })))
+  }
+  if (out.length < n) { // il Met
+    const r = await jsonUnaVolta(`https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&q=${encodeURIComponent(q)}`)
+    for (const id of ((r.j as { objectIDs?: number[] } | null)?.objectIDs ?? []).slice(0, n * 3)) { if (out.length >= n) break
+      const o = (await jsonUnaVolta(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`)).j as { isPublicDomain?: boolean; primaryImageSmall?: string; title?: string; artistDisplayName?: string; objectURL?: string } | null
+      if (o?.isPublicDomain && o.primaryImageSmall) out.push({ id: 'met-' + id, titolo: o.title ?? '', url: o.objectURL ?? '', miniatura: o.primaryImageSmall, licenza: 'cc0', autore: o.artistDisplayName || undefined, fonte: 'The Met' }) }
+  }
+  if (out.length) cachePut(ck, JSON.stringify(out))
+  return out
 }
 /** i byte di una miniatura (solo dalle fonti permesse) */
 export async function immagine(u: string): Promise<{ dati: ArrayBuffer; tipo: string } | null> {
-  if (!/^https:\/\/(upload\.wikimedia\.org|api\.openverse\.org)\//.test(u)) return null
+  if (!/^https:\/\/(upload\.wikimedia\.org|api\.openverse\.org|www\.artic\.edu|images\.metmuseum\.org)\//.test(u)) return null
   const host = new URL(u).host
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await throttle(host, async () => {

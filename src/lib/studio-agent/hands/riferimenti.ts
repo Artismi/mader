@@ -60,6 +60,8 @@ export async function studia(R: Riferimento, cosa: string): Promise<Studiato | n
   const xs = contorno.map(p => p[0]), ys = contorno.map(p => p[1])
   // il giudizio su un riferimento: non è un riquadro (un'icona chiusa in una cornice), non è un puntino, non è un filo
   const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), area = Math.abs(contorno.reduce((a, q, i) => { const n = contorno[(i + 1) % contorno.length]; return a + q[0] * n[1] - n[0] * q[1] }, 0) / 2)
+  const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = ys.reduce((a, b) => a + b, 0) / ys.length, rag = contorno.map(p => Math.hypot(p[0] - cx, p[1] - cy)), rm = rag.reduce((a, b) => a + b, 0) / rag.length
+  if (Math.sqrt(rag.reduce((a, b) => a + (b - rm) ** 2, 0) / rag.length) / rm < 0.04) return null // un cerchio perfetto: un bollo, non la cosa
   if (w * h < 0.04 || area < 0.03 || area / (w * h) > 0.86 || Math.max(w / h, h / w) > 4) return null
   return { id: R.id, cosa, contorno, linee: lineeInterne(cv), colori: colori(cv), aspetto: (Math.max(...xs) - Math.min(...xs)) / Math.max(0.01, Math.max(...ys) - Math.min(...ys)), titolo: R.titolo, autore: R.autore, licenza: R.licenza, fonte: R.fonte }
 }
@@ -67,7 +69,7 @@ export async function studia(R: Riferimento, cosa: string): Promise<Studiato | n
 export async function guarda(cosa: string, q: string, quanti = 3): Promise<Studiato[]> {
   const gia = studiatiDi(cosa); if (gia.length >= quanti) return gia
   const nuovi: Studiato[] = []
-  for (const R of (await cercaRiferimenti(q, quanti + 5)).filter(R => !gia.some(s => s.id === R.id))) { if (gia.length + nuovi.length >= quanti) break; const s = await studia(R, cosa); if (s) nuovi.push(s) }
+  for (const R of (await cercaRiferimenti(`${q} drawing`, quanti + 5).then(x => x.length ? x : cercaRiferimenti(q, quanti + 5))).filter(R => !gia.some(s => s.id === R.id))) { if (gia.length + nuovi.length >= quanti) break; const s = await studia(R, cosa); if (s) nuovi.push(s) }
   NOTI.set(cosa, [...gia, ...nuovi]); return NOTI.get(cosa)!
 }
 
@@ -84,3 +86,38 @@ export function immagineDaStudi(St: Studiato[], N: number, r: () => number, crea
   for (const l of linee) out.push({ chiuso: true, T: cambia(fourier(ricampiona(l, 128), Math.max(3, Math.round(N * 0.4)))) })
   return out
 }
+
+// ── imparare a disegnare una cosa: il quaderno ──
+// La mano all'inizio trema: pochi cerchi, raggi e fasi che sbandano, nessun dettaglio interno. Ogni prova si confronta con
+// quello che si è studiato (quanto la forma disegnata sta vicina a quella vista); con la pratica l'abilità cresce, la mano
+// si ferma, i cerchi diventano di più e arrivano le linee interne. Quando la mano è sicura, chi ha uno stile se ne allontana
+// apposta: esagera le forme grandi (la deformazione voluta), che è un'altra cosa dal tremolio.
+export type Quaderno = { cosa: string; prove: number; abilita: number; modello?: string; tentativi: { g: number; img?: string; fedelta: number; cerchi: number }[] }
+export function provaADisegnare(Q: Quaderno, St: Studiato[], r: () => number, o: { ambizione: number; curiosita: number; stile: number; g: number }): { parti: { T: Termine[]; chiuso: boolean }[]; fedelta: number; cerchi: number } | null {
+  if (!St.length) return null
+  const g = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r())
+  // si esercita su un modello: lo tiene, e lo cambia solo ogni tanto (la curiosità) o quando non migliora più
+  const fermo = Q.tentativi.length >= 4 && Q.tentativi.slice(-4).every((t, i, a) => i === 0 || t.fedelta <= a[0].fedelta + 0.02)
+  if (!Q.modello || !St.some(x => x.id === Q.modello) || r() < o.curiosita * 0.08 || (fermo && r() < 0.5)) Q.modello = St[Math.floor(r() * St.length)].id
+  const ab = Q.abilita, base = St.find(x => x.id === Q.modello)!, trema = 1 - ab
+  const N = Math.max(3, Math.round(3 + ab * 60 * (0.5 + o.ambizione)))
+  const vero = fourier(ricampiona(base.contorno, 256), N)
+  // lo stile: solo quando la mano è sicura, e solo sulle forme grandi (k piccoli)
+  const stile = ab > 0.55 ? o.stile * (ab - 0.55) * 2 : 0
+  const mano = (T: Termine[]) => T.map(t => { if (t.k === 0) return t
+    const rr = t.r * Math.max(0.2, 1 + g() * 0.6 * trema * (Math.abs(t.k) === 1 ? 0.25 : 1) + (Math.abs(t.k) === 2 ? stile * 0.5 : 0)), f = t.fase + g() * 1.1 * trema * Math.min(1.5, Math.abs(t.k) / 2)
+    return { ...t, r: rr, fase: f, re: rr * Math.cos(f), im: rr * Math.sin(f) } })
+  const fatto = mano(vero), parti = [{ chiuso: true, T: fatto }]
+  if (ab > 0.4) for (const l of base.linee.filter(() => r() < ab)) parti.push({ chiuso: true, T: mano(fourier(ricampiona(l, 128), Math.max(3, Math.round(N * 0.4)))) })
+  // la fedeltà: quanto il tracciato sta vicino a quello visto (stesso parametro, perché viene dagli stessi cerchi)
+  const a = tracciato(fatto), b = tracciato(fourier(ricampiona(base.contorno, 256), 80))
+  const xs = b.map(p => p[0]), ys = b.map(p => p[1]), dim = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1
+  const d = a.reduce((s, p, i) => s + Math.hypot(p[0] - b[i][0], p[1] - b[i][1]), 0) / a.length / dim
+  const fedelta = +Math.max(0, 1 - d * 3.5).toFixed(3)
+  // imparare: si impara più in fretta da curiosi, e di più quando la prova è andata meglio della precedente
+  const prima = Q.tentativi[Q.tentativi.length - 1]?.fedelta ?? 0
+  Q.abilita = Math.min(1, ab + (0.05 + 0.06 * o.curiosita) * (1 - ab) * (fedelta >= prima ? 1.4 : 0.7)); Q.prove++
+  Q.tentativi.push({ g: o.g, fedelta, cerchi: 2 * N + 1 }); Q.tentativi = Q.tentativi.slice(-8)
+  return { parti, fedelta, cerchi: 2 * N + 1 }
+}
+const tracciato = (T: Termine[]) => Array.from({ length: 200 }, (_, i) => { let x = 0, y = 0; for (const c of T) { const a = c.fase + 2 * Math.PI * c.k * (i / 200); x += c.r * Math.cos(a); y += c.r * Math.sin(a) } return [x, y] as Pt })
