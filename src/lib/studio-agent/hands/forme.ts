@@ -73,12 +73,13 @@ export function pulisciSagoma(M0: Uint8Array, N: number): Uint8Array {
   for (let i = 0; i < N * N; i++) if (!out[i] && h.lab[i] >= 0 && !h.tocca[h.lab[i]] && h.dim[h.lab[i]] < tot * 0.04) out[i] = 1
   return out
 }
-export function capisci(M0: Uint8Array, N: number): Forma {
+export function capisci(M0: Uint8Array, N: number, o: { correggi?: boolean } = {}): Forma {
   let n = 0, sx = 0, sy = 0; for (let i = 0; i < N * N; i++) if (M0[i]) { n++; sx += i % N; sy += (i / N) | 0 }
   const cx = sx / Math.max(1, n), cy = sy / Math.max(1, n), sim = simmetrie(M0, N, cx, cy)
   // la correzione: una simmetria forte (sopra il 85%) vuol dire che le differenze sono della foto, non della cosa
   let M = M0
-  if (sim.valore > 0.85) { M = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { if (!M0[i]) continue; const x = i % N - cx, y = ((i / N) | 0) - cy
+  // (una figura viva non si corregge: un leone di tre quarti non è simmetrico, e la foto non sbaglia)
+  if (o.correggi !== false && sim.valore > 0.85) { M = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { if (!M0[i]) continue; const x = i % N - cx, y = ((i / N) | 0) - cy
       const altre: Pt[] = sim.tipo === 'speculare' ? [[x * Math.cos(2 * sim.angolo) + y * Math.sin(2 * sim.angolo), x * Math.sin(2 * sim.angolo) - y * Math.cos(2 * sim.angolo)]] : Array.from({ length: sim.ordine - 1 }, (_, k) => { const t = 2 * Math.PI * (k + 1) / sim.ordine; return [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)] as Pt })
       let voti = 1; for (const [X, Y] of altre) { const xx = Math.round(X + cx), yy = Math.round(Y + cy); if (xx >= 0 && yy >= 0 && xx < N && yy < N && M0[yy * N + xx]) voti++ }
       if (voti * 2 > altre.length + 1) M[i] = 1 }

@@ -54,3 +54,29 @@ export function proporzioneFascia(M: Uint8Array, N: number, fascia: [number, num
   for (let y = y0; y <= y1; y++) { let l = -1, r = -1; for (let x = 0; x < N; x++) if (M[y * N + x]) { if (l < 0) l = x; r = x } if (l >= 0) { s += (r - l + 1) / 2; n++ } }
   return n ? (2 * Math.PI * s / n) / Math.max(1, y1 - y0) : 3
 }
+
+/** togliere quello che c'era su una fascia della cosa (il decoro vecchio): la si ridipinge col colore della cosa sfocato
+ *  (la luce resta, il disegno sparisce), sfocando solo dentro la sagoma, e si chiude la fascia con due righe incise.
+ *  Restituisce il colore medio della fascia (serve per scegliere i colori di quello che ci va sopra). */
+export function pulisciFascia(dest: CanvasRenderingContext2D, M: Uint8Array, N: number, S: number, fascia: [number, number], o: { righe?: boolean } = {}): [number, number, number] {
+  const k = S / N, img = dest.getImageData(0, 0, S, S), d = img.data
+  let top = N, bot = 0; for (let i = 0; i < N * N; i++) if (M[i]) { const y = (i / N) | 0; if (y < top) top = y; if (y > bot) bot = y }
+  const Y0 = (top + (bot - top) * fascia[0]) * k, Y1 = (top + (bot - top) * fascia[1]) * k, dentro = (X: number, Y: number) => M[Math.min(N - 1, Math.floor(Y / k)) * N + Math.min(N - 1, Math.floor(X / k))]
+  // sfocatura normalizzata (solo i pixel della cosa contano), su una banda un po' più alta della fascia
+  const r = Math.max(3, Math.round(S / 28)), ya = Math.max(0, Math.floor(Y0 - r)), yb = Math.min(S, Math.ceil(Y1 + r)), H = yb - ya
+  const acc = new Float32Array(S * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < S; x++) { const m = dentro(x, y + ya) ? 1 : 0, i = ((y + ya) * S + x) * 4, j = (y * S + x) * 4; acc[j] = d[i] * m; acc[j + 1] = d[i + 1] * m; acc[j + 2] = d[i + 2] * m; acc[j + 3] = m }
+  const pass = (A: Float32Array, oriz: boolean) => { const B = new Float32Array(A.length); for (let y = 0; y < H; y++) for (let x = 0; x < S; x++) { const s = [0, 0, 0, 0]; for (let t = -r; t <= r; t++) { const X = oriz ? x + t : x, Yy = oriz ? y : y + t; if (X < 0 || X >= S || Yy < 0 || Yy >= H) continue; const j = (Yy * S + X) * 4; for (let q = 0; q < 4; q++) s[q] += A[j + q] } const j = (y * S + x) * 4; for (let q = 0; q < 4; q++) B[j + q] = s[q] } return B }
+  let B = pass(pass(acc, true), false); B = pass(pass(B.map(v => v / (2 * r + 1) ** 2), true), false)
+  const media = [0, 0, 0]; let n = 0
+  for (let Y = Math.ceil(Y0); Y < Y1; Y++) for (let X = 0; X < S; X++) { if (!dentro(X, Y)) continue; const j = ((Y - ya) * S + X) * 4, w = B[j + 3] || 1, i = (Y * S + X) * 4
+    // ai bordi della fascia si sfuma (così non si vede la toppa)
+    const f = Math.min(1, (Y - Y0) / 3, (Y1 - Y) / 3)
+    for (let q = 0; q < 3; q++) { const v = B[j + q] / w; d[i + q] = d[i + q] * (1 - f) + v * f; media[q] += v } n++ }
+  dest.putImageData(img, 0, 0)
+  const m = media.map(v => v / Math.max(1, n)) as [number, number, number]
+  if (o.righe !== false) { dest.strokeStyle = `rgb(${m.map(v => Math.round(v * 0.6)).join(',')})`; dest.lineWidth = Math.max(1, S / 260)
+    for (const Y of [Y0 + 2, Y1 - 2]) { let l = -1, rr = -1; for (let X = 0; X < S; X++) if (dentro(X, Y)) { if (l < 0) l = X; rr = X } if (l < 0) continue
+      // la riga gira attorno al vaso: vista un po' dall'alto è un arco
+      const c = (l + rr) / 2, hw = (rr - l) / 2; dest.beginPath(); for (let X = l + 1; X < rr; X++) { const t = (X - c) / hw, yy = Y + Math.sqrt(Math.max(0, 1 - t * t)) * hw * 0.06; X === l + 1 ? dest.moveTo(X, yy) : dest.lineTo(X, yy) } dest.stroke() } }
+  return m
+}

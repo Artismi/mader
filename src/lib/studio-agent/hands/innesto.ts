@@ -12,10 +12,13 @@ export function sagomaDaDisegno(src: CanvasImageSource, w: number, h: number, N 
   const k = N / Math.max(w, h); g.drawImage(src, (N - w * k) / 2, (N - h * k) / 2, w * k, h * k); const img = g.getImageData(0, 0, N, N), d = img.data
   const ink = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) ink[i] = d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2] < 3 * 150 ? 1 : 0
   // le linee si chiudono un poco (un contorno disegnato a mano ha dei buchi)
-  const chiuso = new Uint8Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0; for (let dy = -1; dy <= 1 && !v; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N && ink[Y * N + X]) { v = 1; break } } chiuso[y * N + x] = v }
+  const rc = Math.max(1, Math.round(N / 90)), chiuso = new Uint8Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0; for (let dy = -rc; dy <= rc && !v; dy++) for (let dx = -rc; dx <= rc; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N && ink[Y * N + X]) { v = 1; break } } chiuso[y * N + x] = v }
   const fuori = new Uint8Array(N * N), st: number[] = []; for (let i = 0; i < N; i++) for (const j of [i, (N - 1) * N + i, i * N, i * N + N - 1]) if (!chiuso[j] && !fuori[j]) { fuori[j] = 1; st.push(j) }
   while (st.length) { const i = st.pop()!, x = i % N, y = (i / N) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const j = Y * N + X; if (!fuori[j] && !chiuso[j]) { fuori[j] = 1; st.push(j) } } }
-  return { M: Uint8Array.from(fuori, v => v ? 0 : 1), inchiostro: ink, N, img }
+  // si restituisce quello che la chiusura aveva rubato al fondo: la sagoma torna larga quanto il disegno
+  const M = Uint8Array.from(fuori, v => v ? 0 : 1), M2 = Uint8Array.from(M)
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (!M[i]) continue; let bordo = false; for (let dy = -(rc - 1); dy <= rc - 1 && !bordo; dy++) for (let dx = -(rc - 1); dx <= rc - 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= N || Y >= N || (fuori[Y * N + X] && !ink[Y * N + X])) { bordo = true; break } } if (bordo && !ink[i]) M2[i] = 0 }
+  return { M: M2, inchiostro: ink, N, img }
 }
 
 /** le punte libere: dove una parte finisce assottigliandosi dentro la sagoma (non contro qualcosa) */
