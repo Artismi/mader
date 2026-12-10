@@ -180,6 +180,7 @@ export const breve = (t: string) => { const x = t.replace(/^\d+\/\d+\s*·\s*/, '
 export const aNp = (x: string) => prep(A_, '', x).trim()
 export function np(x: string) {
   if (x.startsWith('tavola:')) return `la tavola «${breve(x.slice(7))}»`
+  if (/^[a-z]+:/.test(x)) return np(x.replace(/^[a-z]+:/, '')) // un'etichetta interna («motivo:voronoi») non si dice
   if (ART[x] !== undefined) return ART[x] + x
   return /^[a-zàèéìòù]+$/.test(x) ? art(x) + x : `«${x}»`
 }
@@ -205,7 +206,8 @@ const CONN: Record<Mossa, string[]> = { causa: ['perché', 'visto che', 'dato ch
 /** rendere una ragione: la catena, da quello che si dice al suo perché */
 export function spiega(R: Ragione, r: () => number, nome: (id: string) => string, M?: Mente): string {
   const sg = (q: Prop) => (M?.cr[chiave(q)]?.w ?? 1) >= 0 ? 1 : -1
-  if (R.tipo === 'fiducia') return R.da ? `${pick(r, CONN.fiducia)} ${nome(R.da)}` : ''
+  if (R.tipo === 'fiducia') { if (!R.da) return ''; const c = pick(r, CONN.fiducia), n = nome(R.da), m = n.match(/^(il|lo|la|i|gli|le) (.*)$/), DA: Record<string, string> = { il: 'dal', lo: 'dallo', la: 'dalla', i: 'dai', gli: 'dagli', le: 'dalle' }
+    return c.endsWith(' da') && m ? `${c.slice(0, -3)} ${DA[m[1]]} ${m[2]}` : c.endsWith(' da') && /^l'/.test(n) ? `${c.slice(0, -3)} dal${n}` : `${c} ${n}` }
   if (R.tipo === 'diretto' && R.da?.startsWith('mestiere:')) return pick(r, [`lo sa chiunque fa ${R.da.slice(9)}`, `chi fa ${R.da.slice(9)} lo vede tutti i giorni`, `è il mestiere: ${R.da.slice(9)}`])
   if (R.tipo === 'diretto' && R.da === 'corpo') return pick(r, ['l\'ho provato io', 'l\'ho sentito addosso', 'ci sono passato', 'lo so per esperienza'])
   if (R.tipo === 'diretto' || R.via.length < 2) return ''
