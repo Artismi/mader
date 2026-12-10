@@ -11,6 +11,7 @@ export type Scomposto = { chi: Record<string, string>; ruoli: Record<string, str
 let SC: Record<string, Scomposto> = {}
 export const caricaScomposti = (x: Record<string, Scomposto>) => { SC = x }
 export const scomposto = (id: string) => SC[id]
+export const tuttiICasi = () => Object.keys(SC)
 
 const RUOLI = ['chi agisce', 'il potere', "l'opera", 'la gente', 'il mercato'] as const
 type Ruolo = typeof RUOLI[number]

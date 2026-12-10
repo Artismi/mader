@@ -16,7 +16,7 @@ import { commedia, leggi, type Commedia } from './commedia'
 import { registra, type Fatti } from './fatti'
 import { art } from '../voice/lingua'
 import { ragionaLettura, discuti } from './ragiona'
-import { analogia as analogiaDaiCasi } from './lezioni'
+import { analogia as analogiaDaiCasi, analogie as analogieDaiCasi, tuttiICasi } from './lezioni'
 import { nocciolo, apriStudio, studioDi, studiaInBiblioteca, maturaStudi, espertoDi, capitoloDi, primaFrase, voce as voceDi, consulta as consultaBiblioteca, tesiDi, casiLegati, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
 import { nuovaIntelligenza, nasceIdea, ascolta, giornoIntelligenza, trattiDi, type Intelligenza } from './intelligenza'
 import { STOP } from '../reader/tokenize'
@@ -713,7 +713,13 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
             const evento = ignorata ? { chiave: "la gente:colpire:l'opera", frase: 'nessuno ha guardato la mia tavola' }
               : f.esito === 'resta' ? { chiave: "il potere:colpire:l'opera", frase: 'la Redazione ha lasciato la mia tavola sul banco' }
               : { chiave: "il potere:premiare:l'opera", frase: 'la Redazione ha scelto la mia tavola' }
-            return analogiaDaiCasi({ A, B: B2, evento, lettiA: Bb.letti[A] ?? [], lettiB: Bb.letti[B2] ?? [], citta: { potere: 'la Redazione', opera: 'la mia tavola', gente: 'la gente' }, r: rr }) },
+            // chi non conosce un caso che gli somigli va a cercarlo: in biblioteca, tra i casi, qualcuno a cui è successo lo stesso
+            let lettiA = Bb.letti[A] ?? [], cercato = ''
+            if (!analogieDaiCasi(lettiA, evento.chiave).length) { const c = analogieDaiCasi(tuttiICasi(), evento.chiave); if (!c.length) return null
+              const id = c[Math.floor(rr() * c.length)].caso; (Bb.letti[A] ??= []).push(id); lettiA = Bb.letti[A]; cercato = id }
+            const righe = analogiaDaiCasi({ A, B: B2, evento, lettiA: cercato ? [cercato] : lettiA, lettiB: Bb.letti[B2] ?? [], citta: { potere: 'la Redazione', opera: 'la mia tavola', gente: 'la gente' }, r: rr })
+            if (righe && cercato) righe[0] = { ...righe[0], testo: `Sono andato in biblioteca a cercare chi c'era passato prima di me. ${righe[0].testo}` }
+            return righe },
           studio: (A: string, B2: string, rr: () => number) => { const S = studioDi(Bb, A); if (!S) return null
             const righe = [{ chi: A, testo: S.domanda.endsWith('?') ? S.domanda : `Sto cercando di capire «${S.tema}».` }], esp = espertoDi(Bb, S.tema)
             const sua = (Bb.letti[B2] ?? []).map(id => voceDi(Bb, id)).find(v => v && (v.parole ?? []).some(p => p.startsWith(S.tema.slice(0, 5))))
@@ -722,7 +728,9 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
             else if (S.appunti.length) { const ap = S.appunti[S.appunti.length - 1]; righe.push({ chi: A, testo: ap.voce ? primaFrase(ap.testo) : `Ho letto che ${nocciolo(ap.testo).replace(/^./, c => c.toLowerCase())}` }) }
             return righe.length > 1 ? righe : null },
           discuti: (A: string, B2: string, C2: string | undefined, rr: () => number) => discuti({ A, B: B2, C: C2, r: rr, tesiDi: id => tesiDi(Bb, id), conosce: id => [...(Bb.letti[id] ?? []), ...(((Bb as Biblioteca & { studi?: { chi: string; id: string }[] }).studi ?? []).filter(s => s.chi === id).map(s => 'studio:' + s.id))], fattiDi: id => F.l.filter(x => x.chi === id && V.giorno - x.g <= 5 && x.v === 'opera').slice(-3), tr: id => trattiDi(I, id, V.ab[id]?.corpo), detti: (Bb as Biblioteca & { sostenuti?: Record<string, string[]> }).sostenuti ??= {} }) } : undefined
-        if (r() < 0.5) { const fr = commedia(K, { gente: cv.chi, ab: id => V.ab[id], tr: id => trattiDi(I, id, V.ab[id]?.corpo), nome: nomeDi, luogo: L.nome, g: V.giorno, r, F, bib })
+        const fresca = (id: string) => F.l.some(x => x.chi === id && x.v === 'opera' && x.esito && V.giorno - x.g <= 3) // chi ha una tavola appena giudicata ha qualcosa in testa
+        const gente = [...cv.chi].sort((x, y) => Number(fresca(y)) - Number(fresca(x)))
+        if (r() < 0.5) { const fr = commedia(K, { gente, ab: id => V.ab[id], tr: id => trattiDi(I, id, V.ab[id]?.corpo), nome: nomeDi, luogo: L.nome, g: V.giorno, r, F, bib })
           if (fr?.studia && Bb && apriStudio(Bb, fr.studia.chi, fr.studia.tema, fr.studia.domanda, 'discussione', V.giorno)) verbale.push({ fase: 'biblioteca', chi: fr.studia.chi, tipo: 'studio', testo: `${nomeDi(fr.studia.chi)} vuole capire «${fr.studia.tema}»: comincia a studiare.` })
           if (fr) { verbale.push({ fase: faseDi(L), chi: fr.chi[0], a: fr.chi[1], tipo: 'commedia', testo: leggi(fr, nomeDi) }); if (fr.nome) { const c = K.culti.find(x => x.nome === fr.nome)!; V.cronaca.push({ g: V.giorno, testo: `${nomeDi(c.fondatore)} e ${c.seguaci.filter(x => x !== c.fondatore).map(nomeDi).join(', ')} fondano ${c.nome}: «${c.dogma}» (${L.nome}).` })
             // la città si scrive in biblioteca: il culto diventa un concetto delle Cronache di Copibolo, con la sua regola come definizione
