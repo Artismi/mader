@@ -9,9 +9,9 @@ import { newCanvas } from './sheet'
 import type { Lettura } from './leggere'
 
 type Pt = [number, number]
-export type Strato = { id: number; nome: string; path: Pt[]; colore: string; profondita: number; piano: number; trama: number; direzione: number; area: number; nascosto?: boolean; dx?: number; dy?: number; scala?: number }
+export type Strato = { id: number; nome: string; path: Pt[]; colore: string; profondita: number; piano: number; trama: number; direzione: number; area: number; /** da dove viene la luce (radianti), se la macchia ha volume */ luce?: number; volume?: number; nascosto?: boolean; dx?: number; dy?: number; scala?: number }
 export type Scena = { strati: Strato[]; sfondo: string; mosse: string[] }
-export type Stile = 'piatto' | 'carta' | 'linea' | 'trama' | 'esploso'
+export type Stile = 'piatto' | 'carta' | 'linea' | 'trama' | 'esploso' | 'ricco'
 
 /** semplificare un contorno (Douglas-Peucker): tiene i punti che contano */
 export function semplifica(p: Pt[], eps = 0.004): Pt[] {
@@ -27,7 +27,7 @@ export function vettorizza(L: Lettura): Scena {
   const { ox, oy, W, H } = L.quadro, N = L.N
   const norm = (q: Pt): Pt => [(q[0] * N - ox) / W, (q[1] * N - oy) / H]
   const sog = new Set(L.cose[0]?.zone ?? []), parti = new Set(L.cose[0]?.parti ?? [])
-  const strati: Strato[] = L.zone.filter(z => z.contorno.length > 6 && z.area > 0.002).map(z => ({ id: z.id, nome: sog.has(z.id) ? (parti.has(z.id) ? 'parte del soggetto' : 'dettaglio del soggetto') : z.bordo ? 'fondo' : 'cosa', path: semplifica(z.contorno.map(norm), 0.003), colore: z.colore, profondita: z.profondita - (sog.has(z.id) ? 0.3 : 0), piano: z.piano, trama: z.trama, direzione: z.direzione, area: z.area }))
+  const strati: Strato[] = L.zone.filter(z => z.contorno.length > 6 && z.area > 0.002).map(z => ({ id: z.id, nome: sog.has(z.id) ? (parti.has(z.id) ? 'parte del soggetto' : 'dettaglio del soggetto') : z.bordo ? 'fondo' : 'cosa', path: semplifica(z.contorno.map(norm), 0.003), colore: z.colore, profondita: z.profondita - (sog.has(z.id) ? 0.3 : 0), piano: z.piano, trama: z.trama, direzione: z.direzione, area: z.area, ...(z.volume ? { luce: ({ 'da destra': 0, 'dal basso': Math.PI / 2, 'da sinistra': Math.PI, "dall'alto": -Math.PI / 2 } as Record<string, number>)[z.volume.luce] ?? -2.3, volume: z.volume.forza } : {}) }))
   // la sagoma intera del soggetto, come foglio di base sotto le sue zone (così resta intero anche dove le zone hanno buchi)
   const C = L.cose[0]
   // il colore del foglio di base: la media delle zone del soggetto, pesata per grandezza (non la zona più grande, che può essere un riflesso)
@@ -59,6 +59,23 @@ export function rendi(S: Scena, stile: Stile, w = 640, h = 640, r: () => number 
     g.beginPath(); s.path.forEach((q, i) => { const x = (c[0] + (q[0] - c[0]) * k + (s.dx ?? 0)) * w + ox, y = (c[1] + (q[1] - c[1]) * k + (s.dy ?? 0)) * h + oy; if (i) g.lineTo(x, y); else g.moveTo(x, y) }); g.closePath() }
   for (const s of S.strati) { if (s.nascosto) continue
     if (stile === 'piatto') { traccia(s); g.fillStyle = s.colore; g.fill() }
+    else if (stile === 'ricco') { // la macchia viva: la sua luce, la grana, i segni della sua trama, sovrapposta con un po' di trasparenza
+      const xs = s.path.map(q => q[0]), ys = s.path.map(q => q[1]), x0 = Math.min(...xs) * w, x1 = Math.max(...xs) * w, y0 = Math.min(...ys) * h, y1 = Math.max(...ys) * h, cx = (x0 + x1) / 2 + (s.dx ?? 0) * w, cy = (y0 + y1) / 2 + (s.dy ?? 0) * h, R = Math.max(x1 - x0, y1 - y0) / 2 + 1
+      const a = s.luce ?? -2.3, forza = Math.min(1, (s.volume ?? 0.3) * 0.8 + 0.25)
+      const gr = g.createLinearGradient(cx + Math.cos(a) * R, cy + Math.sin(a) * R, cx - Math.cos(a) * R, cy - Math.sin(a) * R)
+      gr.addColorStop(0, scuro(s.colore, 1 + 0.45 * forza)); gr.addColorStop(0.5, s.colore); gr.addColorStop(1, scuro(s.colore, 1 - 0.45 * forza))
+      g.save(); g.globalAlpha = s.nome === 'fondo' ? 1 : 0.92; traccia(s); g.fillStyle = gr; g.fill(); g.clip()
+      // la grana: puntini chiari e scuri sparsi, più fitti dove la superficie è agitata
+      const fitta = Math.min(1, 0.15 + s.trama * 10), quanti = Math.round((x1 - x0) * (y1 - y0) * 0.02 * fitta)
+      for (let k = 0; k < quanti; k++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.12)'; g.fillRect(x0 + r() * (x1 - x0) + (s.dx ?? 0) * w, y0 + r() * (y1 - y0) + (s.dy ?? 0) * h, 1.2, 1.2) }
+      // i segni della trama: tratti corti nella direzione letta (fitti e scuri dove la trama è forte), onde se è molto agitata
+      if (s.trama > 0.015) { g.strokeStyle = scuro(s.colore, 0.55); g.globalAlpha = Math.min(0.7, 0.2 + s.trama * 6); g.lineWidth = 0.9
+        const passo = Math.max(3, 12 - s.trama * 90), d = s.direzione, ux = Math.cos(d), uy = Math.sin(d), lung = passo * 1.6
+        for (let y = y0; y < y1; y += passo) for (let x = x0; x < x1; x += passo) { const jx = x + (r() - 0.5) * passo + (s.dx ?? 0) * w, jy = y + (r() - 0.5) * passo + (s.dy ?? 0) * h
+          g.beginPath(); if (s.trama > 0.06) { g.moveTo(jx - ux * lung / 2, jy - uy * lung / 2); g.quadraticCurveTo(jx + uy * 2, jy - ux * 2, jx + ux * lung / 2, jy + uy * lung / 2) } else { g.moveTo(jx - ux * lung / 2, jy - uy * lung / 2); g.lineTo(jx + ux * lung / 2, jy + uy * lung / 2) } g.stroke() } }
+      g.restore()
+      // il bordo: un filo appena più scuro, come il taglio della carta o il segno del pennello
+      traccia(s); g.strokeStyle = scuro(s.colore, 0.7); g.globalAlpha = 0.5; g.lineWidth = 0.8; g.stroke(); g.globalAlpha = 1 }
     else if (stile === 'linea') { traccia(s); g.strokeStyle = '#1a1a1a'; g.lineWidth = s.nome.includes('soggetto') ? 1.8 : 0.8; g.stroke() }
     else if (stile === 'carta') { // ogni strato è un foglio ritagliato, sollevato sopra quello dietro: un'ombra e il bordo chiaro del taglio
       g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 6; g.shadowOffsetX = 2; g.shadowOffsetY = 3; traccia(s); g.fillStyle = s.colore; g.fill(); g.restore()
@@ -132,3 +149,29 @@ export function svg(S: Scena, W = 640, H = 640): { codice: string; conti: Record
   const codice = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, `  <rect width="${W}" height="${H}" fill="${S.sfondo}"/>`, gruppo('fondo', fondo), ...[2, 1, 0].map(pi => gruppo(`piano-${['primo', 'medio', 'lontano'][pi]}`, cose.filter(s => s.piano === pi))), gruppo('soggetto', sog), '</svg>'].filter(Boolean).join('\n')
   return { codice, conti }
 }
+
+// ── il gioco con le macchie: le stesse mosse per qualunque immagine ──
+/** la caricatura di una macchia: le sue sporgenze spinte oltre (i cerchi di Fourier oltre il primo, ingranditi) */
+export function caricaturaMacchia(S: Scena, id: number, quanto: number) { const s = S.strati.find(x => x.id === id); if (!s || s.path.length < 6) return
+  const n = s.path.length, c = s.path.reduce((a, q) => [a[0] + q[0] / n, a[1] + q[1] / n], [0, 0])
+  // ogni punto si allontana o si avvicina al centro di più quanto più si discosta dalla distanza media: le sporgenze crescono
+  const d = s.path.map(q => Math.hypot(q[0] - c[0], q[1] - c[1])), m = d.reduce((a, b) => a + b, 0) / n
+  s.path = s.path.map((q, i) => { const k = (m + (d[i] - m) * (1 + quanto * 2)) / (d[i] || 1e-9); return [c[0] + (q[0] - c[0]) * k, c[1] + (q[1] - c[1]) * k] as Pt }); S.mosse.push(`esagero la macchia ${id}`) }
+/** i motivi: macchie che si somigliano per forma e colore (una famiglia), trovate e non dichiarate */
+export function motivi(S: Scena): Strato[][] { const firma = (s: Strato) => { const xs = s.path.map(q => q[0]), ys = s.path.map(q => q[1]); return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), ...hex(s.colore).map(v => v / 255)] }
+  const fam: Strato[][] = []; for (const s of S.strati.filter(x => x.nome !== 'fondo' && x.area < 0.1)) { const f = firma(s), g0 = fam.find(F => { const h0 = firma(F[0]); return Math.abs(h0[0] - f[0]) < 0.04 && Math.abs(h0[1] - f[1]) < 0.04 && Math.hypot(h0[2] - f[2], h0[3] - f[3], h0[4] - f[4]) < 0.12 }); if (g0) g0.push(s); else fam.push([s]) }
+  return fam.filter(F => F.length > 1).sort((a, b) => b.length - a.length) }
+/** ripetere un motivo: copie della macchia sparse vicino, come una decorazione che si propaga */
+export function ripetiMotivo(S: Scena, id: number, volte: number, r: () => number) { const s = S.strati.find(x => x.id === id); if (!s) return
+  for (let k = 0; k < volte; k++) S.strati.push({ ...s, id: 10000 + S.strati.length, path: s.path.map(q => [...q] as Pt), dx: (s.dx ?? 0) + (r() - 0.5) * 0.35, dy: (s.dy ?? 0) + (r() - 0.5) * 0.35, scala: (s.scala ?? 1) * (0.6 + r() * 0.6) }); S.mosse.push(`ripeto la macchia ${id} ${volte} volte`) }
+/** scambiare i colori tra macchie (come un'altra luce, un altro giorno) */
+export function scambiaColori(S: Scena, r: () => number) { const ss = S.strati.filter(x => x.nome !== 'fondo'), c = ss.map(x => x.colore).sort(() => r() - 0.5); ss.forEach((x, i) => { x.colore = c[i] }); S.mosse.push('scambio i colori delle macchie') }
+/** la rima: una macchia prende la forma di una macchia di un'altra immagine che le somiglia (la metafora fatta di macchie) */
+export function rima(S: Scena, id: number, altra: Scena) { const s = S.strati.find(x => x.id === id); if (!s) return
+  const asp = (p: Pt[]) => { const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return (Math.max(...xs) - Math.min(...xs)) / Math.max(1e-3, Math.max(...ys) - Math.min(...ys)) }
+  const b = altra.strati.filter(x => x.nome !== 'fondo' && x.path.length > 6).reduce((m, x) => Math.abs(asp(x.path) - asp(s.path)) < Math.abs(asp(m.path) - asp(s.path)) ? x : m, altra.strati[0]); if (!b) return
+  const cs = s.path.reduce((a, q) => [a[0] + q[0] / s.path.length, a[1] + q[1] / s.path.length], [0, 0]), cb = b.path.reduce((a, q) => [a[0] + q[0] / b.path.length, a[1] + q[1] / b.path.length], [0, 0])
+  const ws = Math.max(...s.path.map(q => Math.abs(q[0] - cs[0]))), wb = Math.max(...b.path.map(q => Math.abs(q[0] - cb[0]))) || 1e-3, k = ws / wb
+  s.path = b.path.map(q => [cs[0] + (q[0] - cb[0]) * k, cs[1] + (q[1] - cb[1]) * k] as Pt); S.mosse.push(`la macchia ${id} prende la forma di una macchia dell'altra immagine`) }
+/** specchiare una macchia rispetto al centro della scena (una simmetria che non c'era) */
+export function specchiaMacchia(S: Scena, id: number) { const s = S.strati.find(x => x.id === id); if (!s) return; S.strati.push({ ...s, id: 20000 + S.strati.length, path: s.path.map(([x, y]) => [1 - x, y] as Pt) }); S.mosse.push(`specchio la macchia ${id}`) }

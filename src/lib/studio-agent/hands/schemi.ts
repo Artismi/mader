@@ -68,3 +68,21 @@ export function disegnaVaso(V: Vaso, S: number, colore: string, o: { scuro?: str
   g.beginPath(); g.ellipse(cx, Y(V.bocca.y), R(V.bocca.rx), R(V.bocca.ry), 0, 0, Math.PI * 2); g.fillStyle = o.scuro ?? '#222'; g.fill(); g.stroke()
   return cv
 }
+
+// ── capire per inventare: il vaso capito è un insieme di numeri con cui giocare ──
+// Lo schema non pulisce soltanto: dà le manopole. Il profilo, l'imboccatura e le anse si possono esagerare (la caricatura:
+// quello che rende QUESTO vaso diverso dal vaso medio, spinto oltre), incrociare (la pancia di uno e il collo di un altro),
+// rompere (la simmetria rotta apposta), prendere da un'altra cosa (la metafora: il profilo di un cavallo, di un cervello),
+// ripetere (impilati, uno dentro l'altro). Quanto spingere lo decide la creatività di chi disegna.
+const campiona = (V: Vaso, n = 48) => Array.from({ length: n }, (_, i) => { const y = V.top + (V.bottom - V.top) * i / (n - 1); const p = V.profilo.reduce((b, q) => Math.abs(q.y - y) < Math.abs(b.y - y) ? q : b); return p.r / Math.max(1, (V.bottom - V.top)) })
+const daRaggi = (base: Vaso, R: number[]): Vaso => { const h = base.bottom - base.top; return { ...base, profilo: R.map((r, i) => ({ y: base.top + h * i / (R.length - 1), r: Math.max(0.5, r * h) })), bocca: { ...base.bocca, rx: Math.max(1, R[0] * h), ry: Math.max(1, R[0] * h * 0.22) } } }
+export function caricatura(V: Vaso, tutti: Vaso[], quanto: number): Vaso { const m = tutti.map(x => campiona(x)), med = m[0].map((_, i) => m.reduce((a, x) => a + x[i], 0) / m.length), mio = campiona(V); return daRaggi(V, mio.map((r, i) => med[i] + (r - med[i]) * (1 + quanto * 2.5))) }
+export function incrocia(A: Vaso, B: Vaso, dove = 0.45): Vaso { const a = campiona(A), b = campiona(B), n = a.length, k = Math.round(n * dove); return { ...daRaggi(A, a.map((r, i) => i < k ? b[i] * (a[k] / Math.max(1e-3, b[k])) : r)), ansa: B.ansa } }
+export function metafora(V: Vaso, M: Uint8Array, N: number): Vaso { const righe: number[] = []; for (let y = 0; y < N; y++) { let l = -1, r = -1; for (let x = 0; x < N; x++) if (M[y * N + x]) { if (l < 0) l = x; r = x } if (l >= 0) righe.push((r - l + 1) / 2) } const h = righe.length || 1, R = Array.from({ length: 48 }, (_, i) => (righe[Math.floor(i / 47 * (h - 1))] ?? 1) / h); return { ...daRaggi(V, R), ansa: null } }
+/** la simmetria rotta: il lato sinistro di un vaso, il destro di un altro */
+export function disegnaRotto(A: Vaso, B: Vaso, S: number, colore: string, scuro: string): HTMLCanvasElement {
+  const cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d')!, a = campiona(A), b = campiona(B), n = a.length, H = S * 0.8, cx = S / 2, y0 = S * 0.1
+  g.beginPath(); a.forEach((r, i) => i ? g.lineTo(cx - r * H, y0 + H * i / (n - 1)) : g.moveTo(cx - r * H, y0)); for (let i = n - 1; i >= 0; i--) g.lineTo(cx + b[i] * H, y0 + H * i / (n - 1)); g.closePath()
+  const gr = g.createLinearGradient(cx - H * 0.4, 0, cx + H * 0.4, 0); gr.addColorStop(0, scuro); gr.addColorStop(0.35, colore); gr.addColorStop(1, scuro); g.fillStyle = gr; g.fill(); g.strokeStyle = '#141414'; g.lineWidth = 1.2; g.stroke()
+  return cv
+}
