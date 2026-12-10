@@ -58,13 +58,16 @@ export async function studia(R: Riferimento, cosa: string): Promise<Studiato | n
   const cv = await carica(R.miniatura); if (!cv) return null
   const contorno = contornoDaImmagine(cv, 0.5, 200); if (contorno.length < 20) return null
   const xs = contorno.map(p => p[0]), ys = contorno.map(p => p[1])
+  // il giudizio su un riferimento: non è un riquadro (un'icona chiusa in una cornice), non è un puntino, non è un filo
+  const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), area = Math.abs(contorno.reduce((a, q, i) => { const n = contorno[(i + 1) % contorno.length]; return a + q[0] * n[1] - n[0] * q[1] }, 0) / 2)
+  if (w * h < 0.04 || area < 0.03 || area / (w * h) > 0.86 || Math.max(w / h, h / w) > 4) return null
   return { id: R.id, cosa, contorno, linee: lineeInterne(cv), colori: colori(cv), aspetto: (Math.max(...xs) - Math.min(...xs)) / Math.max(0.01, Math.max(...ys) - Math.min(...ys)), titolo: R.titolo, autore: R.autore, licenza: R.licenza, fonte: R.fonte }
 }
 /** cercare e studiare quando serve: se di una cosa si sa già abbastanza non si cerca di nuovo */
 export async function guarda(cosa: string, q: string, quanti = 3): Promise<Studiato[]> {
   const gia = studiatiDi(cosa); if (gia.length >= quanti) return gia
   const nuovi: Studiato[] = []
-  for (const R of (await cercaRiferimenti(q, quanti + 2)).filter(R => !gia.some(s => s.id === R.id))) { if (gia.length + nuovi.length >= quanti) break; const s = await studia(R, cosa); if (s) nuovi.push(s) }
+  for (const R of (await cercaRiferimenti(q, quanti + 5)).filter(R => !gia.some(s => s.id === R.id))) { if (gia.length + nuovi.length >= quanti) break; const s = await studia(R, cosa); if (s) nuovi.push(s) }
   NOTI.set(cosa, [...gia, ...nuovi]); return NOTI.get(cosa)!
 }
 

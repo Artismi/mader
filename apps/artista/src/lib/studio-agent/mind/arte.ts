@@ -34,6 +34,8 @@ export function spinteDi(A: Arte, id: string, c?: Partial<Carattere>): Spinte {
 export function nutri(S: Spinte, k: 'curiosita' | 'ambizione', d: number) { S[k] = cl(S[k] + d) }
 /** un colpo all'ambizione: chi è testardo raddoppia, chi è malinconico si arrende un po' */
 export function ferita(S: Spinte, c?: Partial<Carattere>) { const t = c?.testardo ?? 0.3, m = c?.malinconico ?? 0.3; nutri(S, 'ambizione', t > 0.6 ? 0.05 : -0.08 - 0.08 * m) }
+/** «com'è fatto il cervello», «com'è fatta la memoria», «come sono fatte le forbici» */
+const comeFatto = (w: string) => { const G = genere(w), pl = G.n === 'p'; return pl ? `come sono ${G.g === 'f' ? 'fatte' : 'fatti'}` : `com'è ${G.g === 'f' ? 'fatta' : 'fatto'}` }
 const ritorna = (S: Spinte) => { S.curiosita += (S.base[0] - S.curiosita) * 0.05; S.ambizione += (S.base[1] - S.ambizione) * 0.05 }
 
 export const ricercaDi = (A: Arte, id: string) => A.ricerche.find(x => x.chi === id && x.stato === 'viva')
@@ -47,7 +49,7 @@ function partiDi(tema: string): string[] {
   return p.length >= 2 ? p : ['forma', 'movimento', 'senso']
 }
 /** una cosa che si può voler rappresentare: un nome che il lessico conosce */
-export const rappresentabile = (w: string) => /^[a-zàèéìòù]{4,}$/.test(w) && known(w) && posDi(w).has('n')
+export const rappresentabile = (w: string) => /^[a-zàèéìòù]{4,}$/.test(w) && !/^(tavol|opera|ricerca|redazione)/.test(w) && known(w) && posDi(w).has('n')
 
 /** può nascere un'ossessione: un tema che torna (con la sua forza) e le spinte che bastano */
 export function nasce(A: Arte, chi: string, g: number, temi: { tema: string; forza: number }[], r: () => number, c?: Partial<Carattere>): RicercaArte | undefined {
@@ -60,7 +62,7 @@ export function nasce(A: Arte, chi: string, g: number, temi: { tema: string; for
   // nasce di rado: le spinte devono essere forti tutte e due, e ogni giorno ne nascono poche in tutta la città
   if (!t || r() > Math.pow(S.curiosita * S.ambizione, 1.5) * Math.min(1, t.forza) * 0.35) return undefined
   const il = art(t.tema, 'det')
-  const desiderio = S.ambizione > S.curiosita + 0.15 ? `Voglio fare ${il} che nessuno ha mai fatto` : S.curiosita > S.ambizione + 0.15 ? `Voglio capire com'è ${genere(t.tema).g === 'f' ? 'fatta' : 'fatto'} ${il}, e farlo vedere` : `Voglio trovare il modo di rappresentare ${il}`
+  const desiderio = S.ambizione > S.curiosita + 0.15 ? `Voglio fare ${il} che nessuno ha mai fatto` : S.curiosita > S.ambizione + 0.15 ? `Voglio capire ${comeFatto(t.tema)} ${il}, e farlo vedere` : `Voglio trovare il modo di rappresentare ${il}`
   const R: RicercaArte = { id: 'ar' + (++A.n), chi, tema: t.tema, desiderio, nata: g, stato: 'viva', parti: partiDi(t.tema).map(nome => ({ nome, fatta: 0, idee: [] })), generiche: partiDi(t.tema)[0] === 'forma', visione: [], fonti: [], fame: Math.round(5 + S.curiosita * 45), versioni: [], ultimo: g }
   A.ricerche.push(R); if (A.ricerche.length > 300) A.ricerche.splice(0, A.ricerche.length - 300)
   return R
@@ -143,7 +145,8 @@ export function riordina(A: Arte, g: number): string[] {
   for (const R of A.ricerche.filter(x => x.stato === 'viva')) {
     const giuste = partiDi(R.tema)
     if (giuste.join() !== R.parti.map(p => p.nome).join() && R.parti.every(p => p.fatta < 0.5)) { R.parti = giuste.map(nome => ({ nome, fatta: 0, idee: [] })); R.generiche = giuste[0] === 'forma' }
-    R.desiderio = R.desiderio.replace(/com'è fatt[oa] /, `com'è ${genere(R.tema).g === 'f' ? 'fatta' : 'fatto'} `)
+    R.desiderio = R.desiderio.replace(/(com'è|come sono) fatt[oaie] /, `${comeFatto(R.tema)} `)
+    if (!rappresentabile(R.tema)) { R.stato = 'lasciata'; R.ultimo = g } // la tavola non è una cosa da rappresentare: è solo il formato d'uscita
   }
   const perTema = new Map<string, RicercaArte[]>()
   for (const R of A.ricerche.filter(x => x.stato === 'viva')) perTema.set(R.tema, [...(perTema.get(R.tema) ?? []), R])

@@ -36,6 +36,15 @@ function scritta(testo: string, S: number, colore: string, corsivo: boolean): HT
   return cv
 }
 
+/** la sagoma di una cosa: piena (per farci crescere dentro uno shader) e col suo bordo; dai riferimenti, se ce ne sono */
+async function sagomaDi(cosa: string, tema: string, r: () => number, ingl: (w: string) => string, S: number): Promise<{ pieno: HTMLCanvasElement; bordo: HTMLCanvasElement; da: string } | null> {
+  let studi = studiatiDi(cosa); if (studi.length < 2) studi = await guarda(cosa, ingl(cosa), 3).catch(() => studi)
+  let parti = studi.length ? immagineDaStudi(studi, 40, r, 0.3).slice(0, 1) : [], da = studi.length ? `studiata da ${studi.length} riferimenti` : ''
+  if (!parti.length) { const C = await caricaCose(), c = C[cosa] ?? C[tema]; if (c) { parti = epicicliMentali(immagineMentale(c, r, 0.3), 30).filter(x => x.chiuso); da = 'immaginata' } }
+  if (!parti.length) return null
+  return { pieno: disegnaMentale(parti, S, '#000', { pieno: '#000' }), bordo: disegnaMentale(parti, S, '#141414', { spessore: 0.004 }), da }
+}
+
 /** fare una parte: ritorna l'immagine e cosa si è fatto, in parole */
 async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: string) => string, ingl: (w: string) => string): Promise<{ cv: HTMLCanvasElement; detto: string } | null> {
   const idea = p.idee[p.idee.length - 1]; if (!idea) return null
@@ -46,9 +55,12 @@ async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: 
     const preso = altri.length && r() < 0.3 ? altri[Math.floor(r() * altri.length)] : undefined
     const semi = [...(p.alberi ?? []), ...(R.alberi ?? []).slice(-2), ...(preso ? preso.alberi!.slice(-1) : [])].slice(-5)
     const e = evolvi(r, colori, { semi, pop: 8, generazioni: 2 + Math.round(amb * 3) })
-    const cv = rendi(e.codice, S, S, r() * 20, r() * 10); if (!cv) return null
+    let cv = rendi(e.codice, S, S, r() * 20, r() * 10); if (!cv) return null
+    // lo shader è la materia della cosa: cresce dentro la sua sagoma (dai riferimenti studiati, o dall'idea che ne ha)
+    const sag = await sagomaDi(R.generiche ? R.tema : p.nome, R.tema, r, ingl, S)
+    if (sag) { const m = newCanvas(S, S), g = m.getContext('2d')!; g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(sag.pieno, 0, 0); g.globalCompositeOperation = 'source-over'; g.drawImage(sag.bordo, 0, 0); cv = m }
     p.alberi = [...(p.alberi ?? []), e.albero].slice(-3); R.alberi = [...(R.alberi ?? []), e.albero].slice(-4)
-    return { cv, detto: `${art(p.nome)} con uno shader ${semi.length ? 'riscritto' : 'nuovo'} (${e.nodi} nodi, ${e.generazioni} generazioni${preso ? `, incrociato con quello di ${nome(preso.chi)}` : ''})` }
+    return { cv, detto: `${art(p.nome)} con uno shader ${semi.length ? 'riscritto' : 'nuovo'} (${e.nodi} nodi, ${e.generazioni} generazioni${preso ? `, incrociato con quello di ${nome(preso.chi)}` : ''})${sag ? `, dentro la sagoma ${sag.da}` : ''}` }
   }
   if (idea.mezzo === 'disegno') {
     // prima si guarda: la parte, o la cosa intera se la parte è un aspetto (forma, movimento, senso)
