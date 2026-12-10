@@ -6,7 +6,7 @@
 // sul foglio.
 import type { Parti } from './parti'
 type Pt = [number, number]
-export type ManoDisegno = { /** quanto la mano trema */ tremito: number; /** quanto semplifica il contorno (0 fedele, 1 sintetico) */ sintesi: number; /** quanto pesa il segno */ peso: number; /** quanto è fitto il tratteggio (0 rado, 1 fitto) */ fitto: number; /** quante volte cerca la linea prima di fissarla */ ricerca: number; /** quanto si allontana dal vero nelle ombre (0 segue il chiaroscuro, 1 lo inventa) */ invenzione: number; inchiostro: string; carta: string; velature?: string[] }
+export type ManoDisegno = { /** quanto la mano trema */ tremito: number; /** quanto semplifica il contorno (0 fedele, 1 sintetico) */ sintesi: number; /** quanto pesa il segno */ peso: number; /** quanto è fitto il tratteggio (0 rado, 1 fitto) */ fitto: number; /** quante volte cerca la linea prima di fissarla */ ricerca: number; /** quanto si allontana dal vero nelle ombre (0 segue il chiaroscuro, 1 lo inventa) */ invenzione: number; inchiostro: string; carta: string; velature?: string[]; /** il tipo di segno della mano: penna (netto), pennello (si gonfia e si asciuga), carbone (grana larga) */ segno?: 'penna' | 'pennello' | 'carbone'; /** senza foglio sotto (per comporre più figure) */ trasparente?: boolean }
 
 const liscia = (P: Pt[], w: number, chiuso = true): Pt[] => { const n = P.length; return P.map((_, i) => { let x = 0, y = 0, c = 0; for (let j = -w; j <= w; j++) { const k = chiuso ? (i + j + n) % n : Math.max(0, Math.min(n - 1, i + j)); x += P[k][0]; y += P[k][1]; c++ } return [x / c, y / c] }) }
 function contorno(M: Uint8Array, N: number): Pt[] {
@@ -17,20 +17,24 @@ function contorno(M: Uint8Array, N: number): Pt[] {
   return out
 }
 
-/** un tratto: una linea con la pressione che sale e cala, appena mossa dalla mano */
+/** un tratto: una linea con la pressione che sale e cala, appena mossa dalla mano; il segno cambia con lo strumento */
 function tratto(g: CanvasRenderingContext2D, P: Pt[], k: number, peso: number, mano: ManoDisegno, r: () => number, alfa = 1) {
-  if (P.length < 2) return; const n = P.length, ox = (r() - 0.5) * mano.tremito, oy = (r() - 0.5) * mano.tremito
-  g.globalAlpha = alfa
-  for (let i = 1; i < n; i++) { const t = i / (n - 1), pr = Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.6, w = Math.max(0.3, peso * (0.35 + 0.65 * pr))
-    const a = P[i - 1], b = P[i], j = mano.tremito * 0.35; g.lineWidth = w * k
-    g.beginPath(); g.moveTo((a[0] + ox + (r() - 0.5) * j) * k, (a[1] + oy + (r() - 0.5) * j) * k); g.lineTo((b[0] + ox + (r() - 0.5) * j) * k, (b[1] + oy + (r() - 0.5) * j) * k); g.stroke() }
+  if (P.length < 2) return; const n = P.length, ox = (r() - 0.5) * mano.tremito, oy = (r() - 0.5) * mano.tremito, st = mano.segno ?? 'penna'
+  // il pennello: più carico all'inizio (una goccia), si gonfia nelle curve lente e si asciuga in fondo
+  if (st === 'pennello' && peso > 0.6 && r() < 0.35) { g.globalAlpha = alfa * 0.8; g.beginPath(); g.arc((P[0][0] + ox) * k, (P[0][1] + oy) * k, peso * k * 0.9, 0, 7); g.fillStyle = g.strokeStyle as string; g.fill() }
+  for (let i = 1; i < n; i++) { const t = i / (n - 1), pr = Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.6, a = P[i - 1], b = P[i], j = mano.tremito * 0.35
+    let w = Math.max(0.3, peso * (0.35 + 0.65 * pr)), al = alfa
+    if (st === 'pennello') { const c = i > 1 ? Math.abs(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(a[1] - P[i - 2][1], a[0] - P[i - 2][0])) : 0; w *= 1.3 + Math.min(1, c * 3) * 0.8 - t * 0.7; al *= 0.95 - t * 0.35 }
+    const x1 = (a[0] + ox + (r() - 0.5) * j) * k, y1 = (a[1] + oy + (r() - 0.5) * j) * k, x2 = (b[0] + ox + (r() - 0.5) * j) * k, y2 = (b[1] + oy + (r() - 0.5) * j) * k
+    if (st === 'carbone') { for (let q = 0; q < 3; q++) { g.globalAlpha = al * (0.18 + r() * 0.22); g.lineWidth = Math.max(0.4, w * k * (0.6 + r() * 0.9)); const d = (r() - 0.5) * w * k * 1.2; g.beginPath(); g.moveTo(x1 + d, y1 - d); g.lineTo(x2 + d, y2 - d); g.stroke() } continue }
+    g.globalAlpha = Math.max(0.05, al); g.lineWidth = w * k; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke() }
   g.globalAlpha = 1
 }
 
 /** disegnare: P le parti capite, tono la luce del riferimento (0 scuro, 1 chiaro) nella stessa griglia, segni i segni interni */
 export function disegnaAMano(P: Parti, tono: Float32Array, segni: { pts: Pt[]; w: number[] }[], mano: ManoDisegno, S: number, r: () => number): HTMLCanvasElement {
   const N = P.N, k = S / N, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d')!
-  g.fillStyle = mano.carta; g.fillRect(0, 0, S, S); g.strokeStyle = mano.inchiostro; g.lineCap = 'round'; g.lineJoin = 'round'
+  if (!mano.trasparente) { g.fillStyle = mano.carta; g.fillRect(0, 0, S, S) } g.strokeStyle = mano.inchiostro; g.lineCap = 'round'; g.lineJoin = 'round'
   // il tono visto da lontano (masse, non pixel); se la mano inventa, spinto verso una luce sua (dall'alto a sinistra)
   const T = new Float32Array(N * N), rr = 3; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (!P.M[i]) continue; let s = 0, c = 0; for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N && P.M[Y * N + X]) { s += tono[Y * N + X]; c++ } } T[i] = s / c }
   if (mano.invenzione > 0) for (const p of P.parti) for (let i = 0; i < N * N; i++) if (P.lab[i] === p.id) { const dx = (i % N - p.c[0]) / (p.a || 1), dy = (((i / N) | 0) - p.c[1]) / (p.a || 1), luce = 0.5 + 0.5 * (-dx * 0.6 - dy * 0.8); T[i] = T[i] * (1 - mano.invenzione) + luce * mano.invenzione }

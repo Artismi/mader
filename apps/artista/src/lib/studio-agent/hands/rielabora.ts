@@ -5,7 +5,7 @@
 import { capisciConDettagli, ridisegnaTutto } from './dettagli'
 import { capisciParti, posaParti, type Parti } from './parti'
 import { ridisegna, rendiRidisegno } from './ridisegna'
-import { relationsOf, inglese } from '../reader/concepts'
+import { relationsOf, inglese, categorieNome, chiRimandaA } from '../reader/concepts'
 import { concreto } from '../mind/arte'
 type Pt = [number, number]
 export type Abitante = { nome: string; interessi: Record<string, number>; gusto: Record<string, number> }
@@ -93,3 +93,50 @@ export async function lavora(A: Abitante, T: Attrezzi, r: () => number, S = 520)
   return { opera, diario, soggetto, trama }
 }
 export type { Pt }
+
+// ── disegnare la propria ricerca: più figure viste dello stesso soggetto → figure proprie → una scena, a mano ──
+import { monta, componiScena, disegnaScena, type Vista } from './costruisci'
+import type { ManoDisegno } from './amano'
+/** la mano di un abitante dal suo gusto: lo strumento, il peso, la ricerca della linea (la stessa persona ha sempre la sua mano) */
+export function manoDi(g: Record<string, number>, tav: string[]): ManoDisegno {
+  const segno = (g.contrasto ?? 0.5) > 0.62 && (g.saturazione ?? 0.5) > 0.5 ? 'pennello' : (g.densita ?? 0.5) > 0.5 && (g.complessita ?? 0.5) < 0.5 ? 'carbone' : 'penna'
+  return { segno, tremito: 0.2 + (g.squilibrio ?? 0.4) * 0.9, sintesi: Math.max(0, 0.8 - (g.complessita ?? 0.5)), peso: 0.7 + (g.contrasto ?? 0.5) * 1.1, fitto: 0.2 + (g.densita ?? 0.5) * 0.9, ricerca: 1 + Math.round((g.complessita ?? 0.5) * 2), invenzione: (g.diagonali ?? 0.4) * 0.6, inchiostro: tav[0], carta: tav[tav.length - 1], velature: (g.saturazione ?? 0.5) > 0.5 ? tav.slice(1, -1) : undefined }
+}
+export async function disegnaRicerca(A: Abitante, T: Attrezzi, r: () => number, S = 640): Promise<{ opera: HTMLCanvasElement; diario: string[]; visti: HTMLImageElement[] }> {
+  const diario: string[] = [], g = A.gusto, int = Object.entries(A.interessi).sort((a, b) => b[1] - a[1]).map(e => e[0])
+  const visti2 = new Set<string>(), strada: { w: string; da: string }[] = []
+  for (const p of int.slice(0, 4)) { strada.push({ w: p, da: '' }); for (const t of relationsOf(p, 3)) if (t.b && !visti2.has(t.b)) { visti2.add(t.b); strada.push({ w: t.b, da: p }) } }
+  for (const x of strada.slice()) if (concreto(x.w)) for (const t of relationsOf(x.w, 1)) if (t.b && !visti2.has(t.b)) { visti2.add(t.b); strada.push({ w: t.b, da: x.w }) }
+  // e all'indietro: le cose che appartengono alle sue passioni o ne sono tipi e parti (la cucina ha pentole, il cosmo ha stelle)
+  for (const x of strada.slice(0, 40)) for (const t of chiRimandaA(x.w, 40)) if (t.b && !visti2.has(t.b)) { visti2.add(t.b); strada.push({ w: t.b, da: x.w }) }
+  // si disegna una cosa che ha un corpo: un animale, un oggetto, una pianta, un corpo, un cibo (non un luogo, una sostanza, un'idea)
+  const FIG = new Set(['animale', 'oggetto', 'corpo', 'pianta', 'cibo'])
+  const candidati = strada.filter(x => categorieNome(x.w).slice(0, 1).some(c => FIG.has(c)) && inglese(x.w)).sort(() => r() - 0.5).slice(0, 12)
+  diario.push(`dalle mie passioni (${int.slice(0, 4).join(', ')}) penso a: ${candidati.map(c => c.w).join(', ')}`)
+  // per ogni soggetto possibile, cerca più figure: ne servono almeno tre per farsene un'idea propria
+  const soggetti: { w: string; viste: Vista[]; imgs: HTMLImageElement[] }[] = []
+  for (const c of candidati) { if (soggetti.length >= 2) break; const en = inglese(c.w)!
+    // si tengono solo le immagini che parlano davvero di quella cosa (il nome nel titolo), non quelle che dicono «drawing»
+    const parola = en.toLowerCase().split(/\s+/).pop()!, tutte = [...await T.cerca(en + ' drawing'), ...await T.cerca(en)]
+    const ris = tutte.filter((x, i) => x.titolo.toLowerCase().includes(parola) && tutte.findIndex(y => y.url === x.url) === i), viste: Vista[] = [], imgs: HTMLImageElement[] = []
+    for (const x of ris.slice(0, 24)) { if (viste.length >= 4) break; const im = await T.carica(x.url); if (!im) continue; const f = await figuraDa(im); if (!f || f.P.parti.length < 3) continue
+      const N = f.G.N, tono = new Float32Array(N * N); const cimg = document.createElement('canvas'); cimg.width = cimg.height = N; const cg = cimg.getContext('2d')!; cg.fillStyle = '#fff'; cg.fillRect(0, 0, N, N); const k = N / Math.max(im.naturalWidth, im.naturalHeight); cg.drawImage(im, (N - im.naturalWidth * k) / 2, (N - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k)
+      const d = cg.getImageData(0, 0, N, N).data; for (let i = 0; i < N * N; i++) tono[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255
+      viste.push({ P: f.P, tono, segni: f.D.segni, nome: `«${x.titolo.replace(/^File:/, '').slice(0, 40)}»` }); imgs.push(im) }
+    diario.push(`cerco «${c.w}» (${en})${c.da ? `, ci arrivo da ${c.da}` : ''}: ${ris.length} immagini, ne capisco ${viste.length}`)
+    if (viste.length >= 3) soggetti.push({ w: c.w, viste, imgs }) }
+  if (!soggetti.length) { diario.push('non ho visto abbastanza per farmene un\'idea: oggi guardo e basta'); const c = document.createElement('canvas'); c.width = c.height = S; return { opera: c, diario, visti: [] } }
+  // le figure proprie: per ogni soggetto, due o tre montate mescolando le figure viste (quanto mescola: la sua curiosità di gusto)
+  const mie: Vista[] = []
+  // si mescolano solo figure che si somigliano (stesso numero di parti, circa, e stessa proporzione): un cavaliere non presta il braccio a un elmo
+  const simili = (v: Vista[], b: number) => { const asp = (x: Vista) => { let x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0; const N = x.P.N; for (let i = 0; i < N * N; i++) if (x.P.M[i]) { const a = i % N, c = (i / N) | 0; x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, c); y1 = Math.max(y1, c) } return (x1 - x0) / Math.max(1, y1 - y0) }
+    const ab = asp(v[b]); return v.map((x, i) => ({ x, i })).filter(({ x, i }) => i === b || (Math.abs(x.P.parti.length - v[b].P.parti.length) <= 2 && Math.abs(Math.log(asp(x) / ab)) < 0.35)) }
+  for (const s of soggetti) for (let i = 0; i < 2; i++) { const base0 = Math.floor(r() * s.viste.length), gruppo = simili(s.viste, base0), vv = gruppo.map(x => x.x), base = gruppo.findIndex(x => x.i === base0), m = monta(vv, base, r, { mescola: 0.4 + (g.complessita ?? 0.5) * 0.5, proporzioni: 0.2 + (g.squilibrio ?? 0.4) * 0.6 })
+    mie.push(m.V); diario.push(`faccio ${s.w} a modo mio, partendo da ${vv[base].nome}${m.dice.length ? `; ${m.dice.slice(0, 3).join('; ')}` : ''}`) }
+  // la tavolozza: dalle immagini viste, dosata dal gusto
+  const tav = dosa(tavolozzaDi(soggetti[0].imgs[0]), g).sort((a, b) => { const l = (h: string) => [1, 3, 5].reduce((s, i, j) => s + parseInt(h.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][j], 0); return l(a) - l(b) })
+  const mano = manoDi(g, [tav[0], ...tav.slice(1, -1), '#f4ede0'])
+  const Sc = componiScena(mie, mano, { vuoto: g.vuoto ?? 0.4, squilibrio: g.squilibrio ?? 0.4, terzi: g.terzi ?? 0.5, densita: g.densita ?? 0.5 }, r)
+  diario.push(`compongo: ${Sc.figure.length} figure, la terra al ${Math.round(Sc.orizzonte * 100)}% del foglio; disegno a ${mano.segno}`)
+  return { opera: disegnaScena(Sc, S, r), diario, visti: soggetti.flatMap(s => s.imgs) }
+}

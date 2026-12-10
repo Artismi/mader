@@ -316,3 +316,17 @@ export function tipoDi(word: string): string | null {
   const h = rels(i, 'h')[0]; return h === undefined ? null : lemma(h).replace(/^\(.*\)$/, '') || null
 }
 
+
+// ── all'indietro: chi rimanda a una parola (le cose che appartengono alla cucina, i tipi di un animale, le parti di un tutto) ──
+let rev: Map<number, { i: number; k: Rel }[]> | null = null
+/** le parole che hanno una relazione verso questa (es. «cucina» ← pentola, mestolo: appartengono a; «felino» ← gatto: è un tipo di) */
+export function chiRimandaA(word: string, quanti = 60): Triple[] {
+  if (!data) return []
+  if (!rev) { rev = new Map(); data.syn.forEach((_, i) => { for (const k of KEYS) for (const j of rels(i, k)) { const a = rev!.get(j); if (a) a.push({ i, k }); else rev!.set(j, [{ i, k }]) } }) }
+  const out: Triple[] = [], visti = new Set<string>()
+  for (const s of senses(word).slice(0, 3)) { const giu = [s, ...(hypo?.get(s) ?? [])]
+    for (const t of giu) for (const { i, k } of rev.get(t) ?? []) { const b = lemma(i); if (b === word || visti.has(b)) continue; visti.add(b); out.push({ a: word, rel: k, b }); if (out.length >= quanti) return out }
+    // e i tipi (iponimi) della parola stessa
+    for (const h of hypo?.get(s) ?? []) { const b = lemma(h); if (!visti.has(b)) { visti.add(b); out.push({ a: word, rel: 'h', b }) } } }
+  return out
+}
