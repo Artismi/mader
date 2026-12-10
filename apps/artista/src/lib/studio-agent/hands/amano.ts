@@ -34,8 +34,10 @@ export function disegnaAMano(P: Parti, tono: Float32Array, segni: { pts: Pt[]; w
   // il tono visto da lontano (masse, non pixel); se la mano inventa, spinto verso una luce sua (dall'alto a sinistra)
   const T = new Float32Array(N * N), rr = 3; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (!P.M[i]) continue; let s = 0, c = 0; for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N && P.M[Y * N + X]) { s += tono[Y * N + X]; c++ } } T[i] = s / c }
   if (mano.invenzione > 0) for (const p of P.parti) for (let i = 0; i < N * N; i++) if (P.lab[i] === p.id) { const dx = (i % N - p.c[0]) / (p.a || 1), dy = (((i / N) | 0) - p.c[1]) / (p.a || 1), luce = 0.5 + 0.5 * (-dx * 0.6 - dy * 0.8); T[i] = T[i] * (1 - mano.invenzione) + luce * mano.invenzione }
-  // le velature: una macchia di colore leggera per parte, dove non è chiarissimo (sotto le linee)
-  if (mano.velature?.length) { g.globalAlpha = 0.28; for (const p of P.parti) { g.fillStyle = mano.velature[p.id % mano.velature.length]; for (let i = 0; i < N * N; i += 2) if (P.lab[i] === p.id && T[i] < 0.85) { g.beginPath(); g.arc((i % N) * k, ((i / N) | 0) * k, k * 1.6, 0, 7); g.fill() } } g.globalAlpha = 1 }
+  // le velature: il colore va col tono (lo scuro prende il colore più scuro della tavolozza), a pennellate larghe e leggere
+  if (mano.velature?.length) { const V = mano.velature; g.globalAlpha = 0.22
+    for (let i = 0; i < N * N; i += 2) { if (!P.M[i] || T[i] > 0.88) continue; const j = Math.min(V.length - 1, Math.floor((1 - T[i]) * V.length)); g.fillStyle = V[V.length - 1 - j]; g.beginPath(); g.arc((i % N) * k, ((i / N) | 0) * k, k * 1.7, 0, 7); g.fill() }
+    g.globalAlpha = 1 }
   // 1. costruzione: per ogni parte, l'asse e un ovale leggero
   g.strokeStyle = mano.inchiostro
   for (const p of P.parti) { const c = Math.cos(p.ang), s = Math.sin(p.ang); tratto(g, [[p.c[0] - c * p.a, p.c[1] - s * p.a], [p.c[0] + c * p.a, p.c[1] + s * p.a]], k, mano.peso * 0.25, mano, r, 0.25)

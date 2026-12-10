@@ -20,7 +20,7 @@ import { caricaCose, immagina } from './disegno'
 import { disegnaMentale, immagineMentale, epicicliMentali } from './epicicli'
 import { filtra, FILTRI } from './filtri'
 import type { Arte, RicercaArte, Parte } from '../mind/arte'
-import { spinteDi } from '../mind/arte'
+import { spinteDi, concreto } from '../mind/arte'
 
 type Lavoro = Parte & { img?: string; alberi?: Albero[]; voto?: number }
 type RicercaM = RicercaArte & { parti: Lavoro[]; alberi?: Albero[]; colori?: string[]; immagine?: string; quaderni?: Record<string, Quaderno> }
@@ -48,11 +48,8 @@ async function sagomaDi(cosa: string, tema: string, r: () => number, ingl: (w: s
   return { pieno: disegnaMentale(parti, S, '#000', { pieno: '#000' }), bordo: disegnaMentale(parti, S, '#141414', { spessore: 0.004 }), da }
 }
 
-/** fare una parte: ritorna l'immagine e cosa si è fatto, in parole */
-async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: string) => string, ingl: (w: string) => string): Promise<{ cv: HTMLCanvasElement; detto: string } | null> {
-  const idea = p.idee[p.idee.length - 1]; if (!idea) return null
-  const S = 384, amb = spinteDi(A, R.chi).ambizione, colori = (R.colori?.length ? [TONO[0], R.colori[0], R.colori[1] ?? TONO[2]] : TONO) as [string, string, string]
-  if (idea.mezzo === 'shader') {
+/** lo shader: cresce, si incrocia, e diventa la materia della cosa (dentro la sua sagoma) o resta astratto */
+async function faiShader(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: string) => string, ingl: (w: string) => string, S: number, amb: number, colori: [string, string, string], forza?: 'astratto'): Promise<{ cv: HTMLCanvasElement; detto: string } | null> {
     // la libreria: i suoi alberi per questa parte, poi quelli dell'opera; a volte lo shader di un altro abitante
     const altri = (A.ricerche as RicercaM[]).filter(x => x.chi !== R.chi && x.alberi?.length)
     const preso = altri.length && r() < 0.3 ? altri[Math.floor(r() * altri.length)] : undefined
@@ -61,38 +58,50 @@ async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: 
     let cv = rendi(e.codice, S, S, r() * 20, r() * 10); if (!cv) return null
     // lo shader è la materia della cosa: cresce dentro la sua sagoma (dai riferimenti studiati, o dall'idea che ne ha)
     // figura o astratto: decide il gusto (cresce con quello che ha giudicato riuscito)
-    const gu = ((A.gusto ??= {})[R.chi] ??= {}) as Record<string, number>, figura = r() < (gu.figura ?? 1) / ((gu.figura ?? 1) + (gu.astratto ?? 1))
+    const gu = ((A.gusto ??= {})[R.chi] ??= {}) as Record<string, number>, figura = forza !== 'astratto' && r() < (gu.figura ?? 1) / ((gu.figura ?? 1) + (gu.astratto ?? 1))
     ;(p as Lavoro & { via?: string }).via = figura ? 'figura' : 'astratto'
     const sag = figura ? await sagomaDi(R.generiche ? R.tema : p.nome, R.tema, r, ingl, S) : null
     if (sag) { const m = newCanvas(S, S), g = m.getContext('2d')!; g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(sag.pieno, 0, 0); g.globalCompositeOperation = 'source-over'; g.drawImage(sag.bordo, 0, 0); cv = m }
     p.alberi = [...(p.alberi ?? []), e.albero].slice(-3); R.alberi = [...(R.alberi ?? []), e.albero].slice(-4)
     return { cv, detto: `${art(p.nome)} con uno shader ${semi.length ? 'riscritto' : 'nuovo'} (${e.nodi} nodi, ${e.generazioni} generazioni${preso ? `, incrociato con quello di ${nome(preso.chi)}` : ''})${sag ? `, dentro la sagoma ${sag.da}` : ', astratto'}` }
-  }
+}
+
+/** fare una parte: ritorna l'immagine e cosa si è fatto, in parole */
+async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: string) => string, ingl: (w: string) => string): Promise<{ cv: HTMLCanvasElement; detto: string } | null> {
+  const idea = p.idee[p.idee.length - 1]; if (!idea) return null
+  const S = 384, amb = spinteDi(A, R.chi).ambizione, colori = (R.colori?.length ? [TONO[0], R.colori[0], R.colori[1] ?? TONO[2]] : TONO) as [string, string, string]
+  if (idea.mezzo === 'shader') return faiShader(R, p, A, r, nome, ingl, S, amb, colori)
   if (idea.mezzo === 'disegno') {
     // prima si guarda: la parte, o la cosa intera se la parte è un aspetto (forma, movimento, senso)
     const cosa = R.generiche ? R.tema : p.nome
+    // un concetto (il simbolo, la solitudine, il software) non si disegna guardando: si cerca in astratto
+    if (!concreto(cosa)) return faiShader(R, p, A, r, nome, ingl, S, amb, colori, 'astratto')
     let studi = studiatiDi(cosa)
     // (i riferimenti studiati prima non avevano l'immagine da riguardare: se nessuno ce l'ha, se ne guardano di nuovi)
     if (studi.length < 2 || !studi.some(s => s.miniatura)) studi = await guarda(cosa, ingl(cosa), studi.length + 2).catch(() => studi)
     // come disegnare: a mano (a tratti, da quello che ha capito), a mano con dentro un suo shader, o coi cerchi che ruotano.
     // Lo sceglie il gusto, che cresce con quello che ha giudicato riuscito (nessuna strada è chiusa)
-    const gu = ((A.gusto ??= {})[R.chi] ??= {}) as Record<string, number>, pesi = { amano: gu.amano ?? 2, misto: gu.misto ?? 1, cerchi: gu.cerchi ?? 0.6 }
+    const gu = ((A.gusto ??= {})[R.chi] ??= {}) as Record<string, number>, pesi = { amano: gu.amano ?? 2, misto: gu.misto ?? 1, cerchi: 0 } // (i cerchi restano nel codice ma non si scelgono più: disfano la forma)
     let via = 'cerchi'; { let x = r() * (pesi.amano + pesi.misto + pesi.cerchi); for (const [k, v] of Object.entries(pesi)) { x -= v; if (x <= 0) { via = k; break } } }
-    if (via !== 'cerchi') { const st = studi.find(s => s.miniatura)
-      const cvR = st?.miniatura ? await caricaRiferimento(st.miniatura) : null
+    // si riguardano i riferimenti uno per uno, finché uno si lascia capire come una cosa intera (staccata dai bordi, con parti)
+    if (via !== 'cerchi') for (const st of studi.filter(s => s.miniatura).slice(0, 4)) {
+      const cvR = await caricaRiferimento(st.miniatura!)
       if (cvR) { const C = capisciConDettagli(cvR, cvR.width, cvR.height), N = C.G.N, P = capisciParti(C.G.M, N)
-        let pieno = 0; for (let i = 0; i < N * N; i++) pieno += C.G.M[i]
-        if (P.parti.length >= 2 && pieno > N * N * 0.04 && pieno < N * N * 0.7) {
+        let pieno = 0, tocca = 0; for (let i = 0; i < N * N; i++) if (C.G.M[i]) { pieno++; const x = i % N, y = (i / N) | 0; if (x < 2 || y < 2 || x > N - 3 || y > N - 3) tocca++ }
+        if (tocca > N * 0.6) continue
+        if (P.parti.length >= 3 && pieno > N * N * 0.04 && pieno < N * N * 0.6) {
           const Sp = spinteDi(A, R.chi), tono = new Float32Array(N * N); for (let i = 0; i < N * N; i++) tono[i] = (C.img.data[i * 4] * 0.3 + C.img.data[i * 4 + 1] * 0.59 + C.img.data[i * 4 + 2] * 0.11) / 255
           // la mano viene dalle spinte: la curiosità cerca e inventa, l'ambizione insiste nel tratteggio e nel peso
           const mano = { tremito: 0.2 + Sp.curiosita * 0.8, sintesi: Math.max(0, 0.8 - amb * 0.7), peso: 0.8 + amb * 0.8, fitto: 0.3 + amb * 0.7, ricerca: 1 + Math.round(Sp.curiosita * 2), invenzione: Sp.curiosita * 0.5, inchiostro: colori[1], carta: colori[0], velature: R.colori?.length && r() < 0.4 ? R.colori : undefined }
-          let cv = disegnaAMano(P, tono, C.D.segni, mano, S, r), detto = `${art(p.nome)} disegnato a mano, a tratti, da quello che ha capito di ${st!.titolo.slice(0, 50)} (${P.parti.length} parti)`
+          let cv = disegnaAMano(P, tono, C.D.segni, mano, S, r), detto = `${art(p.nome)} disegnato a mano, a tratti, da quello che ha capito di ${st.titolo.slice(0, 50)} (${P.parti.length} parti)`
           if (via === 'misto') { const e = evolvi(r, colori, { semi: (R.alberi ?? []).slice(-2), pop: 6, generazioni: 2 }), sh = rendi(e.codice, S, S, r() * 20, r() * 10)
             if (sh) { const m = newCanvas(S, S), g = m.getContext('2d')!, k = S / N; for (let i = 0; i < N * N; i++) if (C.G.M[i]) { g.fillStyle = '#000'; g.fillRect((i % N) * k, ((i / N) | 0) * k, k + 0.5, k + 0.5) } g.globalCompositeOperation = 'source-in'; g.drawImage(sh, 0, 0)
               const o2 = newCanvas(S, S), g2 = o2.getContext('2d')!; g2.drawImage(cv, 0, 0); g2.globalAlpha = 0.55; g2.globalCompositeOperation = 'multiply'; g2.drawImage(m, 0, 0); cv = o2; R.alberi = [...(R.alberi ?? []), e.albero].slice(-4); detto += `, con dentro un suo shader (${e.nodi} nodi)` } }
           ;(p as Lavoro & { via?: string }).via = via
           const fonti = studi.slice(0, 2).map(s => `${s.autore?.split(/[,(;]/)[0].trim() || s.fonte}, ${s.licenza.toUpperCase()}`)
           return { cv, detto: detto + (fonti.length ? ` (guardando ${fonti.join('; ')})` : '') } } } }
+    // non è riuscito a disegnarla a mano (nessun riferimento leggibile): allora la cerca in astratto, dentro la sua sagoma se c'è
+    { const sh = await faiShader(R, p, A, r, nome, ingl, S, amb, colori); if (sh) return sh }
     ;(p as Lavoro & { via?: string }).via = 'cerchi'
     // il quaderno: si impara a disegnare la cosa prova dopo prova, confrontando con quello che si è visto
     const Q = ((R.quaderni ??= {})[cosa] ??= { cosa, prove: 0, abilita: 0.05, tentativi: [] }), Sp = spinteDi(A, R.chi)
