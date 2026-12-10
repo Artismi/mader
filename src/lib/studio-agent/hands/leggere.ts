@@ -14,7 +14,7 @@ import { partiStrutturali, type ParteVista } from './vedere'
 import { ritaglia } from './ritaglio'
 
 type Pt = [number, number]
-export type Zona = { id: number; area: number; cx: number; cy: number; colore: string; L: number; a: number; b: number; trama: number; volume: { forza: number; luce: string } | null; profondita: number; piano: number; davantiA: number[]; bordo: boolean; contorno: Pt[] }
+export type Zona = { id: number; area: number; cx: number; cy: number; colore: string; L: number; a: number; b: number; trama: number; /** la direzione dei segni della trama (radianti) */ direzione: number; volume: { forza: number; luce: string } | null; profondita: number; piano: number; davantiA: number[]; bordo: boolean; contorno: Pt[] }
 export type Cosa = { zone: number[]; parti: number[]; dettagli: number[]; area: number; cx: number; cy: number; contorno: Pt[]; /** le parti di struttura (collo, corpo, piede…), dalla sagoma intera */ struttura: ParteVista[] }
 export type Lettura = { /** la maschera del soggetto ritagliato (N×N) e dove sta l'immagine nella griglia */ ritaglio?: Uint8Array; quadro: { ox: number; oy: number; W: number; H: number }; cose: Cosa[]; zone: Zona[]; piani: number[][]; orizzonte: number | null; puntoDiVista: string; campo: string; soggetto: number | null; posizione: string; N: number; mappa: Int32Array }
 
@@ -86,8 +86,8 @@ export function leggi(src: CanvasImageSource, w: number, h: number, soglia = 0.1
   for (let i = 0; i < N * N; i++) { if (M[i] < 0) continue; if (!radici.has(M[i])) radici.set(M[i], radici.size); mappa[i] = radici.get(M[i])! }
   const sp: [number, number, number][] = []
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (x + 1 < N) sp.push([0, i, i + 1]); if (y + 1 < N) sp.push([0, i, i + N]) }
-  const Z = radici.size, acc = Array.from({ length: Z }, () => ({ n: 0, x: 0, y: 0, L: 0, a: 0, b: 0, t: 0, xL: 0, yL: 0, xx: 0, yy: 0, bordo: 0, lati: 0, s0: -1, ymax: 0 }))
-  for (let i = 0; i < N * N; i++) { const z = mappa[i]; if (z < 0) continue; const x = i % N, y = (i / N) | 0, q = acc[z], p = P[i]; q.n++; q.x += x; q.y += y; q.L += p[0]; q.a += p[1]; q.b += p[2]; q.t += T[i]; q.xL += x * p[0]; q.yL += y * p[0]; q.xx += x * x; q.yy += y * y; if (q.s0 < 0) q.s0 = i; if (y > q.ymax) q.ymax = y; if (x <= ox || y <= oy || x >= ox + W - 1 || y >= oy + H - 1) { q.bordo++; q.lati |= (x <= ox ? 1 : 0) | (y <= oy ? 2 : 0) | (x >= ox + W - 1 ? 4 : 0) | (y >= oy + H - 1 ? 8 : 0) } }
+  const Z = radici.size, acc = Array.from({ length: Z }, () => ({ n: 0, x: 0, y: 0, L: 0, a: 0, b: 0, t: 0, xL: 0, yL: 0, xx: 0, yy: 0, bordo: 0, lati: 0, s0: -1, ymax: 0, o: [0, 0, 0, 0] }))
+  for (let i = 0; i < N * N; i++) { const z = mappa[i]; if (z < 0) continue; const x = i % N, y = (i / N) | 0, q = acc[z], p = P[i]; q.n++; q.x += x; q.y += y; q.L += p[0]; q.a += p[1]; q.b += p[2]; q.t += T[i]; for (let o2 = 0; o2 < 4; o2++) q.o[o2] += TX[i][1 + o2]; q.xL += x * p[0]; q.yL += y * p[0]; q.xx += x * x; q.yy += y * y; if (q.s0 < 0) q.s0 = i; if (y > q.ymax) q.ymax = y; if (x <= ox || y <= oy || x >= ox + W - 1 || y >= oy + H - 1) { q.bordo++; q.lati |= (x <= ox ? 1 : 0) | (y <= oy ? 2 : 0) | (x >= ox + W - 1 ? 4 : 0) | (y >= oy + H - 1 ? 8 : 0) } }
   // chi tocca chi (per il racchiudere)
   const vicini = Array.from({ length: Z }, () => new Map<number, number>())
   for (const [, i, j] of sp) { const a = mappa[i], b = mappa[j]; if (a >= 0 && b >= 0 && a !== b) { vicini[a].set(b, (vicini[a].get(b) ?? 0) + 1); vicini[b].set(a, (vicini[b].get(a) ?? 0) + 1) } }
@@ -97,7 +97,7 @@ export function leggi(src: CanvasImageSource, w: number, h: number, soglia = 0.1
     const vx = q.xx / n - cx * cx, vy = q.yy / n - cy * cy, gx = vx > 1 ? (q.xL / n - cx * L) / vx : 0, gy = vy > 1 ? (q.yL / n - cy * L) / vy : 0, forza = Math.hypot(gx, gy) * Math.sqrt(n)
     const luce = Math.abs(gx) > Math.abs(gy) ? (gx > 0 ? 'da destra' : 'da sinistra') : (gy > 0 ? 'dal basso' : "dall'alto")
     const rgb = [d[q.s0 * 4], d[q.s0 * 4 + 1], d[q.s0 * 4 + 2]]
-    return { id, area: n / (W * H), cx: (cx - ox) / W, cy: (cy - oy) / H, colore: '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join(''), L, a, b, trama: q.t / n, volume: forza > 0.25 ? { forza: +forza.toFixed(2), luce } : null, profondita: 0, piano: 0, davantiA: [], bordo: q.bordo > 0, contorno: [] }
+    return { id, area: n / (W * H), cx: (cx - ox) / W, cy: (cy - oy) / H, colore: '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join(''), L, a, b, trama: q.t / n, direzione: (() => { const o = q.o, k2 = o.indexOf(Math.max(...o)); return k2 * Math.PI / 4 + Math.PI / 2 })(), volume: forza > 0.25 ? { forza: +forza.toFixed(2), luce } : null, profondita: 0, piano: 0, davantiA: [], bordo: q.bordo > 0, contorno: [] }
   })
   // la profondità: più in basso, più nitida (trama), più satura, più contrastata = più vicina; azzurra e chiara = lontana
   const cMed = zone.reduce((s, z) => s + z.L * z.area, 0)
