@@ -2,9 +2,9 @@
 // Serve un soggetto solo, intero, staccato da un fondo uniforme (la carta di un disegno, il fondale di una foto di museo),
 // che non sia un riquadro (un quadro, una copertina, una pagina) e non sia una scena. Se no, la lascia: meglio guardare
 // meno immagini ma leggibili. Restituisce anche la sagoma, nella griglia N×N, per chi poi la vuole capire.
-export type Giudizio = { ok: boolean; motivo: string; M?: Uint8Array; N: number; fondo?: [number, number, number] }
+export type Giudizio = { ok: boolean; motivo: string; M?: Uint8Array; N: number; fondo?: [number, number, number]; /** se la cosa è dentro un foglio: il foglio (da guardare al posto dell'immagine intera) */ foglio?: HTMLCanvasElement }
 
-export function leggibile(src: CanvasImageSource, w: number, h: number, N = 192): Giudizio {
+export function leggibile(src: CanvasImageSource, w: number, h: number, N = 192, dentro = 0): Giudizio {
   const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true })!
   const k = N / Math.max(w, h), W = Math.round(w * k), H = Math.round(h * k), ox = Math.floor((N - W) / 2), oy = Math.floor((N - H) / 2)
   g.drawImage(src, ox, oy, W, H); const d = g.getImageData(0, 0, N, N).data
@@ -40,7 +40,12 @@ export function leggibile(src: CanvasImageSource, w: number, h: number, N = 192)
   for (let i = 0; i < N * N; i++) if (!est[i]) M[i] = 1
   // un riquadro (un quadro, una pagina, una copertina, una piastrella): la sagoma riempie quasi tutta la sua scatola
   let x0 = N, x1 = 0, y0 = N, y1 = 0, n = 0, tb = 0; for (let i = 0; i < N * N; i++) if (M[i]) { n++; const x = i % N, y = (i / N) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (x <= ox + 1 || x >= ox + W - 2 || y <= oy + 1) tb++ /* (il fondo, dove la cosa poggia, non conta) */ }
-  if (n / ((x1 - x0 + 1) * (y1 - y0 + 1)) > 0.88) return { ok: false, motivo: 'è un riquadro (un quadro, una pagina, una copertina), non una cosa', N }
+  if (n / ((x1 - x0 + 1) * (y1 - y0 + 1)) > 0.88) {
+    // un foglio (un disegno fotografato col suo bordo): si guarda dentro il foglio, una volta
+    if (!dentro && (x1 - x0) > W * 0.4 && (y1 - y0) > H * 0.4) { const m = 0.04, sx = ((x0 - ox) / k) + (x1 - x0) / k * m, sy = ((y0 - oy) / k) + (y1 - y0) / k * m, sw = (x1 - x0) / k * (1 - 2 * m), sh = (y1 - y0) / k * (1 - 2 * m)
+      const c2 = document.createElement('canvas'); c2.width = Math.max(8, Math.round(sw)); c2.height = Math.max(8, Math.round(sh)); c2.getContext('2d')!.drawImage(src, sx, sy, sw, sh, 0, 0, c2.width, c2.height)
+      const G = leggibile(c2, c2.width, c2.height, N, 1); return G.ok ? { ...G, motivo: 'un disegno su un foglio: guardo dentro il foglio', foglio: c2 } : { ...G, motivo: 'un foglio, e dentro: ' + G.motivo } }
+    return { ok: false, motivo: 'è un riquadro (un quadro, una pagina, una copertina), non una cosa', N } }
   // una scena su un tavolo (una natura morta): la cosa occupa tutta la larghezza per molte righe
   { let piene = 0; for (let y = y0; y <= y1; y++) { let l = -1, r2 = -1; for (let x = ox; x < ox + W; x++) if (M[y * N + x]) { if (l < 0) l = x; r2 = x } if (l >= 0 && r2 - l > W * 0.9) piene++ } if (piene > H * 0.12) return { ok: false, motivo: 'è una scena su un piano (una natura morta, un paesaggio), non una cosa sola', N } }
   if (tb > (W + H) * 0.15) return { ok: false, motivo: 'la cosa esce dal quadro: ne vedo un pezzo', N }
