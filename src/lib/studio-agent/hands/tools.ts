@@ -29,6 +29,7 @@ import { newCanvas, withLayer, replaceLayer, fullLayer, flatten, sfuma, type She
 import { runShader } from './shader'
 import { NUOVI } from './tools2'
 import { codiceVivo, rendi as rendiCodice } from './codiceVivo'
+import { epicicli } from './epicicli'
 import { MONDI } from './tools3'
 import { comanda, COMANDATI } from '../mind/comandi'
 import { cosmoTool } from './cosmo'
@@ -541,6 +542,7 @@ const ricettaTool: Tool = {
   },
 }
 TOOLS.push(ricettaTool)
+TOOLS.push(epicicli) // cerchi che ruotano: qualunque cosa ricalcata da una catena di Fourier, col grado di complessità scelto
 TOOLS.push(codiceVivo) // il codice che scrive chi lavora (meta-generatore), se ne sa
 TOOLS.push(fotoCosmo) // il fotografo del cosmo: pianeti veri di stateyour (disponibile solo se il giro ha scattato)
 // il comando (mind/comandi): con qualcuno al lavoro, le proposte degli strumenti di pattern passano dal suo gusto
