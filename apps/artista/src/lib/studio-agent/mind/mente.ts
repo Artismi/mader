@@ -8,6 +8,7 @@
 // Puro: niente DOM, niente rete.
 
 import type { Abitante } from './citta'
+import { genere } from '../voice/lingua'
 
 export type Rel = 'è' | 'porta' | 'serve' | 'con' | 'contro' | 'vale'
 export type Prop = { s: string; r: Rel; o: string }
@@ -59,7 +60,8 @@ const SA: Record<string, K[]> = {
 const ART: Record<string, string> = {}
 const MASCHILI = /^(ritmo|vuoto|bianco|colore|segno|motivo|bordo|gesto|caso|pensiero|potere|senso|carattere|racconto|personaggio|archivio|destino|cielo|simbolo|controllo|errore|rumore|ordine|conflitto|concetto|comune|cambiamento|accumulo|accostamento|ornamento|superfluo|stupore|spazio|equilibrio|bagliore|passaggio|silenzio|mistero|abitare|togliere|oblio|contrasto|potere|stile|tempo|mondo|corpo|limite|nome|fine|mare|fiume|ponte|confine|paesaggio|lavoro)$/
 const MASCH_A = /(ema|amma|ima|oma|igma|eta|ista)$/
-const art = (w: string) => MASCH_A.test(w) && !/^[aeiouàèéìòù]/i.test(w) ? (/^(s[^aeiou]|z|gn|ps|x|y)/i.test(w) ? 'lo ' : 'il ') : /^[aeiouàèéìòù]/i.test(w) ? "l'" : /^(s[^aeiou]|z|gn|ps|x|y)/i.test(w) ? (MASCHILI.test(w) || !/[aà]$|ione$|tà$/.test(w) ? 'lo ' : 'la ') : MASCHILI.test(w) ? 'il ' : /([aà]|ione|ice|ie|tù|tà|ità)$/.test(w) ? 'la ' : 'il '
+const art = (w: string) => { const G = genere(w); if (G.noto && G.n !== 'p') { const v = /^[aeiouàèéìòùh]/i.test(w) && !/^i[aeiou]/i.test(w), sp = /^(s[^aeiouàèéìòù]|z|gn|ps|pn|x|y|i[aeiou])/i.test(w); return v ? "l'" : G.g === 'f' ? 'la ' : sp ? 'lo ' : 'il ' } return artIndovinato(w) }
+const artIndovinato = (w: string) => MASCH_A.test(w) && !/^[aeiouàèéìòù]/i.test(w) ? (/^(s[^aeiou]|z|gn|ps|x|y)/i.test(w) ? 'lo ' : 'il ') : /^[aeiouàèéìòù]/i.test(w) ? "l'" : /^(s[^aeiou]|z|gn|ps|x|y)/i.test(w) ? (MASCHILI.test(w) || !/[aà]$|ione$|tà$/.test(w) ? 'lo ' : 'la ') : MASCHILI.test(w) ? 'il ' : /([aà]|ione|ice|ie|tù|tà|ità)$/.test(w) ? 'la ' : 'il '
 for (const l of Object.values(SA)) for (const [s, , o] of l) for (const w of [s, o]) if (w !== 'bene' && ART[w] === undefined) ART[w] = art(w)
 
 // ── la mente: nasce dai saperi, dagli argomenti, dal carattere; cresce con quello che vive ─────────────────────

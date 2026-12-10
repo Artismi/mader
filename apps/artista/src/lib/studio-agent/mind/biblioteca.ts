@@ -60,6 +60,13 @@ export function quando(v: Voce): string {
   return v.anno < 0 ? `${-v.anno} a.C.` : String(v.anno)
 }
 export const primaFrase = (t?: string) => (t ?? '').split(/(?<=[.!?»])\s+(?=[A-ZÀÈÉÌÒÙ«])/)[0].trim()
+/** il nocciolo di una definizione presa fuori, come la ripete chi l'ha appena letta: la prima frase, senza parentesi,
+ *  fermata alla prima virgola o al primo «che» dopo «è un…» se è lunga («Una lanterna è un qualsiasi dispositivo di illuminazione.») */
+export function nocciolo(t: string): string {
+  let f = primaFrase(t).replace(/\s*\([^)]*\)/g, '').replace(/[.;:]+$/, '').trim()
+  if (f.length > 90) { const m = f.match(/^(.{3,}?\s(?:è|sono)\s.{8,}?)(?:,|;|\s(?:che|il quale|la quale|i quali|le quali|costituit[oaie]|format[oaie]|compost[oaie])\s)/); f = m ? m[1] : f.slice(0, 90).replace(/\s+\S*$/, '') }
+  return f.replace(/\s+(?:qualsiasi|qualunque)\s/, ' ') + '.'
+}
 
 // ── consultare: la voce più vicina a quello che uno ha in testa, oppure un legame dell'ultima letta ──
 export function consulta(B: Biblioteca, chi: string, o: { parole: string[]; r: () => number; g: number }): Voce | undefined {
@@ -238,7 +245,7 @@ export function maturaStudi(B: Biblioteca, g: number, nome: (id: string) => stri
     const rad = radice(s.tema)
     const def = s.appunti.find(a => !a.voce && a.testo.toLowerCase().includes(rad)) ?? s.appunti.find(a => a.testo.toLowerCase().includes(rad)) ?? s.appunti[0]
     const casi = s.appunti.filter(a => a !== def && a.voce).map(a => voce(B, a.voce!)?.nome).filter(Boolean).slice(0, 3) as string[]
-    s.stato = 'concluso'; s.risposta = def.testo
+    s.stato = 'concluso'; s.risposta = def.voce ? def.testo : nocciolo(def.testo)
     const v = cronaca(B, { t: 'concetto', nome: s.tema, def: def.testo, testo: casi.length ? `L'ha studiato ${nome(s.chi)}, partendo da: ${s.domanda} Ha letto ${casi.join(', ')}.` : `L'ha studiato ${nome(s.chi)}, partendo da: ${s.domanda}`, chi: [nome(s.chi)], quando: `giorno ${g}`, parole: [s.tema], legami: s.appunti.map(a => a.voce).filter(Boolean) as string[], fonte: s.appunti.map(a => a.fonte).join('; ') })
     s.voce = v.id; (X.esperti ??= {})[s.tema] = s.chi
     out.push(`${nome(s.chi)} ha finito di studiare «${s.tema}» (${s.appunti.length} appunti, ${s.letti.length} letture${s.cercato.length ? ', e fuori' : ''}): ${def.testo}`)

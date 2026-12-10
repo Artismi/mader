@@ -16,7 +16,7 @@ import { commedia, leggi, type Commedia } from './commedia'
 import { registra, type Fatti } from './fatti'
 import { art } from '../voice/lingua'
 import { ragionaLettura, discuti } from './ragiona'
-import { apriStudio, studioDi, studiaInBiblioteca, maturaStudi, espertoDi, capitoloDi, primaFrase, voce as voceDi, consulta as consultaBiblioteca, tesiDi, casiLegati, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
+import { nocciolo, apriStudio, studioDi, studiaInBiblioteca, maturaStudi, espertoDi, capitoloDi, primaFrase, voce as voceDi, consulta as consultaBiblioteca, tesiDi, casiLegati, fondoPronto, lettiOggi, nuovoGiorno, lacuneDi, segnala, fattoDi, cronaca as scriviCronaca, chiEra, nuovaBiblioteca, bibliotecaPerIlSito, type Biblioteca } from './biblioteca'
 import { nuovaIntelligenza, nasceIdea, ascolta, giornoIntelligenza, trattiDi, type Intelligenza } from './intelligenza'
 import { STOP } from '../reader/tokenize'
 import { nomeDelFiglio, soprannomi, rinomina, type Nomi } from './nomi'
@@ -710,7 +710,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
             const sua = (Bb.letti[B2] ?? []).map(id => voceDi(Bb, id)).find(v => v && (v.parole ?? []).some(p => p.startsWith(S.tema.slice(0, 5))))
             if (sua) righe.push({ chi: B2, testo: primaFrase(sua.t === 'caso' ? sua.fatto : sua.def) })
             else if (esp && esp !== A && esp !== B2) righe.push({ chi: B2, testo: `Chiedilo a ${nomeDi(esp)}: l'ha studiato.` })
-            else if (S.appunti.length) righe.push({ chi: A, testo: S.appunti[S.appunti.length - 1].testo })
+            else if (S.appunti.length) { const ap = S.appunti[S.appunti.length - 1]; righe.push({ chi: A, testo: ap.voce ? primaFrase(ap.testo) : `Ho letto che ${nocciolo(ap.testo).replace(/^./, c => c.toLowerCase())}` }) }
             return righe.length > 1 ? righe : null },
           discuti: (A: string, B2: string, C2: string | undefined, rr: () => number) => discuti({ A, B: B2, C: C2, r: rr, tesiDi: id => tesiDi(Bb, id), conosce: id => [...(Bb.letti[id] ?? []), ...(((Bb as Biblioteca & { studi?: { chi: string; id: string }[] }).studi ?? []).filter(s => s.chi === id).map(s => 'studio:' + s.id))], fattiDi: id => F.l.filter(x => x.chi === id && V.giorno - x.g <= 5 && x.v === 'opera').slice(-3), tr: id => trattiDi(I, id, V.ab[id]?.corpo), detti: (Bb as Biblioteca & { sostenuti?: Record<string, string[]> }).sostenuti ??= {} }) } : undefined
         if (r() < 0.5) { const fr = commedia(K, { gente: cv.chi, ab: id => V.ab[id], tr: id => trattiDi(I, id, V.ab[id]?.corpo), nome: nomeDi, luogo: L.nome, g: V.giorno, r, F, bib })
