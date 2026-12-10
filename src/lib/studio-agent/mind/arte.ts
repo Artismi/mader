@@ -6,8 +6,8 @@
 // (uno shader, un disegno a mano, un testo, una deduzione), e l'opera ha versioni. Dentro Copibolo si parla di opere: la
 // tavola è solo il formato con cui la Redazione porta fuori. Le spinte si nutrono dei fatti: avanzare nutre l'ambizione,
 // trovare nutre la curiosità, essere ignorati ferisce, e il carattere decide se ci si arrende o si raddoppia.
-import { relationsOf, known, posDi } from '../reader/concepts'
-import { art } from '../voice/lingua'
+import { relationsOf, known, posDi, categorieNome } from '../reader/concepts'
+import { art, genere } from '../voice/lingua'
 import { frase } from './parla'
 import { fraseDi, type Tesi } from './ragiona'
 import type { Carattere } from './citta'
@@ -39,7 +39,10 @@ const ritorna = (S: Spinte) => { S.curiosita += (S.base[0] - S.curiosita) * 0.05
 export const ricercaDi = (A: Arte, id: string) => A.ricerche.find(x => x.chi === id && x.stato === 'viva')
 
 /** le parti di una cosa: quelle che il lessico conosce; se non ne conosce, gli aspetti di chi la vuole rappresentare */
+const CONCRETE = new Set(['animale', 'oggetto', 'corpo', 'cibo', 'luogo', 'cosa naturale', 'pianta', 'sostanza', 'forma'])
+export const concreto = (w: string) => categorieNome(w).slice(0, 2).some(c => CONCRETE.has(c))
 function partiDi(tema: string): string[] {
+  if (!concreto(tema)) return ['forma', 'movimento', 'senso']
   const p = [...new Set(relationsOf(tema, 4).filter(t => t.rel === 'p' && t.a === tema).map(t => t.b).filter(b => /^[a-zàèéìòù]+( [a-zàèéìòù]+)?$/.test(b)))].slice(0, 6)
   return p.length >= 2 ? p : ['forma', 'movimento', 'senso']
 }
@@ -49,11 +52,16 @@ export const rappresentabile = (w: string) => /^[a-zàèéìòù]{4,}$/.test(w) 
 /** può nascere un'ossessione: un tema che torna (con la sua forza) e le spinte che bastano */
 export function nasce(A: Arte, chi: string, g: number, temi: { tema: string; forza: number }[], r: () => number, c?: Partial<Carattere>): RicercaArte | undefined {
   if (ricercaDi(A, chi)) return undefined
-  const S = spinteDi(A, chi, c), buoni = temi.filter(t => rappresentabile(t.tema) && !A.ricerche.some(x => x.chi === chi && x.tema === t.tema && g - x.nata < 30))
+  // un'ossessione è personale: pesa meno un tema su cui sono già in tanti; le cose concrete si rappresentano meglio
+  const S = spinteDi(A, chi, c), quanti = (tema: string) => A.ricerche.filter(x => x.stato === 'viva' && x.tema === tema).length
+  const buoni = temi.filter(t => rappresentabile(t.tema) && !A.ricerche.some(x => x.chi === chi && x.tema === t.tema && g - x.nata < 30))
+    .map(t => ({ ...t, forza: t.forza * (concreto(t.tema) ? 1.4 : 0.8) / (1 + quanti(t.tema)) }))
   const t = buoni.sort((a, b) => b.forza - a.forza)[0]
-  if (!t || r() > S.curiosita * S.ambizione * Math.min(1, t.forza) * 1.2) return undefined
+  // nasce di rado: le spinte devono essere forti tutte e due, e ogni giorno ne nascono poche in tutta la città
+  const oggi = A.ricerche.filter(x => x.nata === g).length
+  if (!t || oggi >= 3 || r() > Math.pow(S.curiosita * S.ambizione, 1.5) * Math.min(1, t.forza) * 0.35) return undefined
   const il = art(t.tema, 'det')
-  const desiderio = S.ambizione > S.curiosita + 0.15 ? `Voglio fare ${il} che nessuno ha mai fatto` : S.curiosita > S.ambizione + 0.15 ? `Voglio capire com'è fatto ${il}, e farlo vedere` : `Voglio trovare il modo di rappresentare ${il}`
+  const desiderio = S.ambizione > S.curiosita + 0.15 ? `Voglio fare ${il} che nessuno ha mai fatto` : S.curiosita > S.ambizione + 0.15 ? `Voglio capire com'è ${genere(t.tema).g === 'f' ? 'fatta' : 'fatto'} ${il}, e farlo vedere` : `Voglio trovare il modo di rappresentare ${il}`
   const R: RicercaArte = { id: 'ar' + (++A.n), chi, tema: t.tema, desiderio, nata: g, stato: 'viva', parti: partiDi(t.tema).map(nome => ({ nome, fatta: 0, idee: [] })), generiche: partiDi(t.tema)[0] === 'forma', visione: [], fonti: [], fame: Math.round(5 + S.curiosita * 45), versioni: [], ultimo: g }
   A.ricerche.push(R); if (A.ricerche.length > 300) A.ricerche.splice(0, A.ricerche.length - 300)
   return R
@@ -121,7 +129,7 @@ export function parlaDiRicerca(A: Arte, a: string, b: string, o: { letti: (id: s
   const sua = o.letti(b).map(o.voce).find((v): v is VoceMin => !!v && !R.fonti.includes(v.id) && !!tocca(v, [R.tema, ...R.parti.map(p => p.nome)]))
   const Rb = ricercaDi(A, b)
   if (sua) { const d = (sua.fatto ?? sua.def ?? '').split(/(?<=[.!?])\s/)[0]; righe.push({ chi: b, testo: `Hai letto «${sua.nome}»? ${d}` }); righe.push({ chi: a, testo: 'No. Me lo segno.' }); R.fonti.push(sua.id) }
-  else if (Rb) righe.push({ chi: b, testo: `Io sto su ${art(Rb.tema, 'det')}. ${Rb.desiderio}.` })
+  else if (Rb) righe.push({ chi: b, testo: `Io sto ${art(Rb.tema, 'su')}. ${Rb.desiderio}.` })
   else righe.push({ chi: b, testo: `E perché proprio ${il}?` }, { chi: a, testo: spinteDi(A, a).ambizione > spinteDi(A, a).curiosita ? `Perché nessuno l'ha mai fatto bene.` : `Perché non lo capisco.` })
   return righe
 }
