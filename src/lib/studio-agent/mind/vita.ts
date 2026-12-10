@@ -720,6 +720,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
             const righe = analogiaDaiCasi({ A, B: B2, evento, lettiA: cercato ? [cercato] : lettiA, lettiB: Bb.letti[B2] ?? [], citta: { potere: 'la Redazione', opera: 'la mia tavola', gente: 'la gente' }, r: rr })
             if (righe && cercato) righe[0] = { ...righe[0], testo: `Sono andato in biblioteca a cercare chi c'era passato prima di me. ${righe[0].testo}` }
             return righe },
+          studioAperto: (A: string) => studioDi(Bb, A)?.tema,
           studio: (A: string, B2: string, rr: () => number) => { const S = studioDi(Bb, A); if (!S) return null
             const righe = [{ chi: A, testo: S.domanda.endsWith('?') ? S.domanda : `Sto cercando di capire «${S.tema}».` }], esp = espertoDi(Bb, S.tema)
             const sua = (Bb.letti[B2] ?? []).map(id => voceDi(Bb, id)).find(v => v && (v.parole ?? []).some(p => p.startsWith(S.tema.slice(0, 5))))
