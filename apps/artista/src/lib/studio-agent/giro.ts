@@ -526,7 +526,10 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
       const { lavoraRicerche } = await import('./hands/atelier'), Rf = await import('./hands/riferimenti'), Cn = await import('./reader/concepts')
       await Cn.loadInglese().catch(() => false); Rf.riprendiRiferimenti(Va.arte.riferimenti)
       const nomeDi = (id: string) => S.citta!.abitanti.find(a => a.id === id)?.nome ?? id
-      for (const t of await lavoraRicerche(Va.arte, { g: S.citta.giorno, r: rng(st.day * 389 + S.citta.giorno), nome: nomeDi, ingl: w => Cn.inglese(w) ?? w })) { o.log(t); v.push({ fase: 'bottega', chi: 'atelier', tipo: 'atelier', testo: t } as never) }
+      const { registra } = await import('./mind/fatti'), Vf = Va as unknown as { fatti?: import('./mind/fatti').Fatti }
+      // un'opera tenuta è un fatto della città: chi l'ha fatta ne parla, gli altri la confrontano e la leggono coi casi
+      const fatto = (x: { chi: string; tema: string; parte: string; mezzo: string; testo: string }) => registra(Vf.fatti ??= { n: 0, l: [] }, { g: S.citta!.giorno, v: 'opera', chi: x.chi, parole: [x.tema, x.parte].filter(w => !['forma', 'movimento', 'senso'].includes(w)), a: { mezzo: x.mezzo, idea: x.testo } })
+      for (const t of await lavoraRicerche(Va.arte, { g: S.citta.giorno, r: rng(st.day * 389 + S.citta.giorno), nome: nomeDi, ingl: w => Cn.inglese(w) ?? w, fatto })) { o.log(t); v.push({ fase: 'bottega', chi: 'atelier', tipo: 'atelier', testo: t } as never) }
       Va.arte.riferimenti = Object.fromEntries(Object.entries(Rf.riferimentiNoti()).map(([k, x]) => [k, x.slice(-3)]))
     } catch (e) { o.log(`atelier saltato: ${e instanceof Error ? e.message : e}`) } }
   if ((globalThis as { __officina?: boolean }).__officina && !S.citta.officina?.richieste.length) { // per le prove: un giro d'officina forzato

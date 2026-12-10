@@ -101,7 +101,7 @@ function componi(R: RicercaM, immagini: Map<string, HTMLCanvasElement>, r: () =>
 }
 
 /** il lavoro di oggi: chi ha lavorato (nella mente) a una parte la fa con le mani; al massimo `quanti` in un giro */
-export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; nome: (id: string) => string; ingl?: (w: string) => string; tempo?: number }): Promise<string[]> {
+export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; nome: (id: string) => string; ingl?: (w: string) => string; tempo?: number; fatto?: (x: { chi: string; tema: string; parte: string; mezzo: string; testo: string }) => void }): Promise<string[]> {
   const { r, g } = o, out: string[] = [], ingl = o.ingl ?? ((w: string) => w), t0 = Date.now()
   const oggi = (A.ricerche as RicercaM[]).filter(R => R.stato === 'viva' && R.ultimo >= g - 1 && R.parti.some(p => p.idee.length))
     .sort((a, b) => spinteDi(A, b.chi).ambizione - spinteDi(A, a.chi).ambizione)
@@ -121,6 +121,7 @@ export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; n
       const imm = new Map<string, HTMLCanvasElement>()
       for (const q of R.parti as Lavoro[]) if (q.img) { const i = await carica(q.img); if (i) { const c = newCanvas(192, 192); c.getContext('2d')!.drawImage(i, 0, 0); imm.set(q.nome, c) } }
       R.immagine = piccola(componi(R, imm, r), 320)
+      o.fatto?.({ chi: R.chi, tema: R.tema, parte: p.nome, mezzo, testo: fatto.detto })
       out.push(`${o.nome(R.chi)} lavora ${R.tema.match(/^[aeiouàèéìòù]/i) ? "all'" : 'a '}${R.tema}: ${fatto.detto}${filtro ? `, poi passato col filtro ${filtro}` : ''}.`)
     } catch (e) { out.push(`${o.nome(R.chi)} prova a lavorare a ${R.tema}, ma non gli riesce (${e instanceof Error ? e.message.slice(0, 60) : 'errore'}).`) }
   }
