@@ -58,6 +58,7 @@ const IRR: Record<string, Coniugazione> = {
   vedere: { tema: 'vedr', part: 'visto' }, vivere: { tema: 'vivr', part: 'vissuto' }, cadere: { tema: 'cadr', part: 'caduto' },
 }
 const PART: Record<string, string> = {
+  insistere: 'insistito', invadere: 'invaso', distinguere: 'distinto',
   mettere: 'messo', prendere: 'preso', chiudere: 'chiuso', decidere: 'deciso', perdere: 'perso', vincere: 'vinto', scrivere: 'scritto', leggere: 'letto',
   rompere: 'rotto', distruggere: 'distrutto', muovere: 'mosso', nascondere: 'nascosto', rispondere: 'risposto', chiedere: 'chiesto', accendere: 'acceso',
   nascere: 'nato', crescere: 'cresciuto', conoscere: 'conosciuto', dipendere: 'dipeso', comprendere: 'compreso', assumere: 'assunto', sciogliere: 'sciolto',
@@ -72,9 +73,9 @@ const PART: Record<string, string> = {
 }
 // i verbi che vogliono essere, e quelli in -ire che vanno con -isc-
 // questi vogliono essere solo quando non hanno un oggetto («è finito», ma «ha finito l'opera»)
-const A_VOLTE = new Set(['finire', 'passare', 'crescere', 'cominciare', 'salire', 'scendere', 'aumentare', 'diminuire', 'cambiare'])
-const ESSERE = new Set(['salire', 'scendere', 'insorgere', 'comparire', 'crollare', 'stare', 'riuscire', 'essere', 'andare', 'venire', 'diventare', 'nascere', 'morire', 'restare', 'rimanere', 'uscire', 'entrare', 'cadere', 'sparire', 'scomparire', 'tornare', 'arrivare', 'partire', 'crescere', 'succedere', 'accadere', 'sembrare', 'apparire', 'bastare', 'esistere', 'dipendere', 'mancare', 'piacere', 'durare', 'costare', 'passare', 'finire', 'nascere', 'sopravvivere', 'emergere'])
-const ISC = new Set(['capire', 'finire', 'preferire', 'costruire', 'pulire', 'sparire', 'punire', 'unire', 'colpire', 'ferire', 'gestire', 'impedire', 'restituire', 'suggerire', 'tradire', 'stabilire', 'garantire', 'definire', 'distribuire', 'fornire', 'trasferire', 'istruire', 'obbedire', 'favorire', 'agire', 'reagire', 'svanire', 'scomparire', 'contribuire', 'sostituire', 'riunire', 'arricchire', 'impoverire', 'chiarire', 'esaurire', 'inserire', 'percepire', 'subire', 'zittire', 'proibire', 'smentire', 'custodire', 'condire', 'abolire', 'riferire', 'aderire', 'fallire', 'ricostruire', 'ammonire', 'stupire', 'spedire', 'annerire', 'ingrandire', 'rimpicciolire', 'scolpire', 'gremire', 'ammattire', 'fiorire', 'patire'])
+const A_VOLTE = new Set(['calare', 'servire', 'guarire', 'finire', 'passare', 'crescere', 'cominciare', 'salire', 'scendere', 'aumentare', 'diminuire', 'cambiare'])
+const ESSERE = new Set(['calare', 'servire', 'guarire', 'cambiare', 'salire', 'scendere', 'insorgere', 'comparire', 'crollare', 'stare', 'riuscire', 'essere', 'andare', 'venire', 'diventare', 'nascere', 'morire', 'restare', 'rimanere', 'uscire', 'entrare', 'cadere', 'sparire', 'scomparire', 'tornare', 'arrivare', 'partire', 'crescere', 'succedere', 'accadere', 'sembrare', 'apparire', 'bastare', 'esistere', 'dipendere', 'mancare', 'piacere', 'durare', 'costare', 'passare', 'finire', 'nascere', 'sopravvivere', 'emergere'])
+const ISC = new Set(['guarire', 'capire', 'finire', 'preferire', 'costruire', 'pulire', 'sparire', 'punire', 'unire', 'colpire', 'ferire', 'gestire', 'impedire', 'restituire', 'suggerire', 'tradire', 'stabilire', 'garantire', 'definire', 'distribuire', 'fornire', 'trasferire', 'istruire', 'obbedire', 'favorire', 'agire', 'reagire', 'svanire', 'scomparire', 'contribuire', 'sostituire', 'riunire', 'arricchire', 'impoverire', 'chiarire', 'esaurire', 'inserire', 'percepire', 'subire', 'zittire', 'proibire', 'smentire', 'custodire', 'condire', 'abolire', 'riferire', 'aderire', 'fallire', 'ricostruire', 'ammonire', 'stupire', 'spedire', 'annerire', 'ingrandire', 'rimpicciolire', 'scolpire', 'gremire', 'ammattire', 'fiorire', 'patire'])
 
 const PERS: Persona[] = ['1s', '2s', '3s', '1p', '3p']
 function radice(inf: string) {

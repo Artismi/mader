@@ -38,7 +38,7 @@ export function fraseDi(t: Tesi, tempo: Frase['tempo'] = 'pres'): Frase {
   const v = w.shift()!, prep = w.length && PREP.has(w[w.length - 1]) ? w.pop() as Frase['prep'] : undefined
   const resto = w.join(' ') || undefined
   const sogg = gnDi(t.s), f: Frase = { sogg: sogg.t === 'io' ? '1s' : sogg.t === 'noi' ? '1p' : sogg, v, neg, modo, resto, tempo, prep }
-  if (t.o && /^=(da|in|a|per|senza|di|con|su|tra|come)\b/.test(t.o)) f.resto = [f.resto, t.o.slice(1)].filter(Boolean).join(' ') // un complemento già detto: «in piedi», «da sola»
+  if (t.o && /^=(da|in|a|per|senza|di|con|su|tra|come|(?:de|da|ne|a|su|co)(?:l|llo|lla|i|gli|lle|ll')|sui|col|verso|subito|ancora|sempre|piano|tardi|insieme|apposta)(\b|(?<=')|$)/.test(t.o)) f.resto = [f.resto, t.o.slice(1)].filter(Boolean).join(' ') // un complemento già detto: «in piedi», «da sola»
   else if (t.o) {
     const o = gnDi(prep && /^=(il|lo|la|i|gli|le)\s|^=l'/.test(t.o) ? t.o.slice(1) : t.o) // con la preposizione l'articolo si fonde: «sull'altare»
     if (prep) f.comp = o
