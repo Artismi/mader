@@ -8,8 +8,10 @@
 // di fette (pila.ts), e si può controllare rigirandola: ogni vista rifatta si mette accanto alla foto vera.
 import { leggi } from './leggere'
 import type { Pila } from './pila'
+import { capisci } from './forme'
+import { punteLibere } from './innesto'
 type Pt = [number, number]
-export type Veduta = { righe: Pt[][]; img: ImageData; N: number; top: number; alto: number; asse: number; nome: string; angolo: number; accordo: number }
+export type Veduta = { righe: Pt[][]; img: ImageData; N: number; top: number; alto: number; asse: number; nome: string; angolo: number; accordo: number; /** le punte (pugni, piedi, testa…): altezza e scarto dall'asse */ punte: Pt[]; M: Uint8Array }
 
 /** una foto: la sagoma per righe, normalizzata (alta 1, l'asse passa per il centro della base) */
 export function veduta(src: HTMLImageElement, nome: string, R = 96): Veduta | null {
@@ -28,7 +30,9 @@ export function veduta(src: HTMLImageElement, nome: string, R = 96): Veduta | nu
     while (x < N) { while (x < N && !M[y * N + x]) x++; if (x >= N) break; const l = x; while (x < N && M[y * N + x]) x++; iv.push([(l - asse) / alto, (x - asse) / alto]) }
     righe.push(iv) }
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true })!; g.drawImage(src, q.ox, q.oy, q.W, q.H)
-  return { righe, img: g.getImageData(0, 0, N, N), N, top, alto, asse, nome, angolo: 0, accordo: 0 }
+  // le punte: dove le parti finiscono (sono punti veri della cosa: girandole attorno restano alla stessa altezza)
+  const F = capisci(M, N, { correggi: false }), punte = punteLibere(F).map(L => [(L.p[1] - top) / alto, (L.p[0] - asse) / alto] as Pt).filter(p => p[0] > 0.02 && p[0] < 0.97)
+  return { righe, img: g.getImageData(0, 0, N, N), N, top, alto, asse, nome, angolo: 0, accordo: 0, punte, M }
 }
 
 // (con un poco di tolleranza: la sagoma letta sbaglia di qualche punto)
@@ -42,7 +46,7 @@ function involucro(V: Veduta[], R: number, G: number, E: number): Uint8Array[] {
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = (i + 0.5) / G * 2 * E - E, z = (j + 0.5) / G * 2 * E - E; let ok = 1
       // si tiene se lo ammettono tutte le vedute meno una (una foto sbagliata non deve scavare la cosa)
       let no = 0; for (let k = 0; k < V.length; k++) { const u = x * cs[k][0] + z * cs[k][1]; if (!dentro(V[k].righe[r], u)) no++ }
-      ok = no <= (V.length >= 4 ? 1 : 0) ? 1 : 0; f[j * G + i] = ok }
+      ok = no === 0 ? 1 : 0; f[j * G + i] = ok }
     out.push(f) }
   return out
 }
@@ -60,11 +64,15 @@ function accordo(F: Uint8Array[], v: Veduta, G: number, E: number): number {
 export function capisciVolume(V0: Veduta[], o: { G?: number; passi?: number } = {}): { V: Veduta[]; scartate: string[]; dice: string[]; fette: Uint8Array[]; G: number; E: number } {
   const G = o.G ?? 40, passi = o.passi ?? 24, R = V0[0].righe.length, dice: string[] = []
   const E = Math.max(...V0.flatMap(v => v.righe.flatMap(iv => iv.flatMap(p => Math.abs(p[0]) > Math.abs(p[1]) ? [Math.abs(p[0])] : [Math.abs(p[1])])))) * 1.05
-  // si parte supponendo che le foto girino attorno in ordine, a passi uguali
-  let V = V0.map((v, i) => ({ ...v, angolo: i * 2 * Math.PI / V0.length }))
+  // gli angoli: dalle punte seguite da una foto all'altra; le foto le cui punte non stanno sulle onde delle altre sono fuori
+  const AP = angoliDaPunte(V0); dice.push(AP.dice)
+  let V = V0.map((v, i) => ({ ...v, angolo: AP.angoli[i] }))
+  const fuori = V.filter((_, i) => AP.errore[i] > 0.06).map(v => v.nome)
+  if (fuori.length && fuori.length <= V.length - 3) { dice.push(`le punte di ${fuori.join(', ')} non tornano con le altre: fuori`); V = V.filter(v => !fuori.includes(v.nome)) }
   const tot = (W: Veduta[]) => { const F = involucro(W, R, G, E); return W.reduce((s, v) => s + accordo(F, v, G, E), 0) / W.length }
-  for (let giro = 0; giro < 3; giro++) for (let k = 1; k < V.length; k++) { let best = V[k].angolo, bs = -1
-    for (let p = 0; p < passi; p++) { const a = p * 2 * Math.PI / passi; const W = V.map((v, j) => j === k ? { ...v, angolo: a } : v), s = tot(W); if (s > bs) { bs = s; best = a } }
+  // poi si ritoccano di poco con le sagome (entro un passo)
+  for (let giro = 0; giro < 1; giro++) for (let k = 1; k < V.length; k++) { let best = V[k].angolo, bs = -1
+    for (const dp of [-1, 0, 1]) { const a = V[k].angolo + dp * 2 * Math.PI / passi; const W = V.map((v, j) => j === k ? { ...v, angolo: a } : v), s = tot(W); if (s > bs) { bs = s; best = a } }
     V[k] = { ...V[k], angolo: best } }
   // il giudizio: una veduta che, anche all'angolo migliore, non si lascia rifare (meno del 60%) non è della stessa cosa
   // vista allo stesso modo; via, e si ricomincia senza
@@ -75,6 +83,28 @@ export function capisciVolume(V0: Veduta[], o: { G?: number; passi?: number } = 
   if (scartate.length) dice.push(`lascio fuori ${scartate.join(', ')}: non è la stessa cosa vista allo stesso modo (un dettaglio, o vista da troppo in alto)`)
   dice.push(`rifacendola girata, le sagome tornano: ${V.map(v => Math.round(v.accordo * 100) + '%').join(', ')}`)
   return { V, scartate, dice, fette: F, G, E }
+}
+
+/** gli angoli dalle punte: una punta della cosa, girando, resta alla stessa altezza e il suo scarto dall'asse fa un'onda
+ *  u(θ) = x·cosθ + z·sinθ. Si cercano gli angoli per cui ogni punta, seguita da una foto all'altra, sta su una sola onda:
+ *  così il davanti e il dietro si distinguono (la stessa punta sta a destra davanti, a sinistra dietro). */
+export function angoliDaPunte(V: Veduta[], passi = 36): { angoli: number[]; errore: number[]; dice: string } {
+  const n = V.length, ang = V.map((_, i) => i * 2 * Math.PI / n)
+  // le tracce: si parte dalle punte della prima foto; nelle altre, la punta più vicina in altezza (entro 4%)
+  const tracce = V[0].punte.map(p => ({ h: p[0] }))
+  const err = (A: number[]) => { let tot = 0, cnt = 0; const per = new Array(n).fill(0), pc = new Array(n).fill(0)
+    for (const t of tracce) { const obs: { k: number; u: number }[] = []
+      V.forEach((v, k) => { let b: Pt | null = null, bd = 0.04; for (const p of v.punte) { const d = Math.abs(p[0] - t.h); if (d < bd) { bd = d; b = p } } if (b) obs.push({ k, u: b[1] }) })
+      if (obs.length < 3) continue
+      // x, z ai minimi quadrati
+      let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0; for (const o of obs) { const c = Math.cos(A[o.k]), s = Math.sin(A[o.k]); a11 += c * c; a12 += c * s; a22 += s * s; b1 += c * o.u; b2 += s * o.u }
+      const det = a11 * a22 - a12 * a12; if (Math.abs(det) < 1e-6) continue; const x = (a22 * b1 - a12 * b2) / det, z = (a11 * b2 - a12 * b1) / det
+      for (const o of obs) { const e = (x * Math.cos(A[o.k]) + z * Math.sin(A[o.k]) - o.u) ** 2; tot += e; cnt++; per[o.k] += e; pc[o.k]++ } }
+    return { m: cnt ? tot / cnt : 1, per: per.map((e, k) => pc[k] ? Math.sqrt(e / pc[k]) : 1) } }
+  for (let giro = 0; giro < 4; giro++) for (let k = 1; k < n; k++) { let best = ang[k], be = Infinity
+    for (let p = 0; p < passi; p++) { const A = ang.slice(); A[k] = p * 2 * Math.PI / passi; const e = err(A).m; if (e < be) { be = e; best = A[k] } } ang[k] = best }
+  const E = err(ang)
+  return { angoli: ang, errore: E.per, dice: `seguo ${tracce.length} punte da una foto all'altra; scarto medio ${(Math.sqrt(E.m) * 100).toFixed(1)}% dell'altezza` }
 }
 
 /** le fette colorate per la pila: ogni punto del bordo prende il colore dalla veduta che lo guarda più di fronte */
