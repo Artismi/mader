@@ -16,7 +16,7 @@ import { ritaglia } from './ritaglio'
 type Pt = [number, number]
 export type Zona = { id: number; area: number; cx: number; cy: number; colore: string; L: number; a: number; b: number; trama: number; /** la direzione dei segni della trama (radianti) */ direzione: number; volume: { forza: number; luce: string } | null; profondita: number; piano: number; davantiA: number[]; bordo: boolean; contorno: Pt[] }
 export type Cosa = { zone: number[]; parti: number[]; dettagli: number[]; area: number; cx: number; cy: number; contorno: Pt[]; /** le parti di struttura (collo, corpo, piede…), dalla sagoma intera */ struttura: ParteVista[] }
-export type Lettura = { /** la maschera del soggetto ritagliato (N×N) e dove sta l'immagine nella griglia */ ritaglio?: Uint8Array; quadro: { ox: number; oy: number; W: number; H: number }; cose: Cosa[]; zone: Zona[]; piani: number[][]; orizzonte: number | null; puntoDiVista: string; campo: string; soggetto: number | null; posizione: string; N: number; mappa: Int32Array }
+export type Lettura = { /** la maschera del soggetto ritagliato (N×N) e dove sta l'immagine nella griglia */ ritaglio?: Uint8Array; /** la stessa, con i buchi (l'occhiello di un'ansa) */ grezzo?: Uint8Array; quadro: { ox: number; oy: number; W: number; H: number }; cose: Cosa[]; zone: Zona[]; piani: number[][]; orizzonte: number | null; puntoDiVista: string; campo: string; soggetto: number | null; posizione: string; N: number; mappa: Int32Array }
 
 const N = 192
 const lab = (r: number, g: number, b: number): [number, number, number] => { const f = (x: number) => { x /= 255; return x > 0.04 ? ((x + 0.055) / 1.055) ** 2.4 : x / 12.92 }; const R = f(r), G = f(g), B = f(b), l = Math.cbrt(0.41 * R + 0.54 * G + 0.05 * B), m = Math.cbrt(0.21 * R + 0.68 * G + 0.11 * B), s = Math.cbrt(0.09 * R + 0.28 * G + 0.63 * B); return [0.21 * l + 0.79 * m - 0.004 * s, 1.98 * l - 2.43 * m + 0.45 * s, 0.03 * l + 0.78 * m - 0.81 * s] }
@@ -137,7 +137,7 @@ export function leggi(src: CanvasImageSource, w: number, h: number, soglia = 0.1
   // il soggetto: la cosa più grande e più centrale, davanti
   const prof = (c: Cosa) => c.zone.reduce((s2, q) => s2 + zone[q].profondita * zone[q].area, 0) / c.area
   const voto = (c: Cosa) => c.area * (1.2 - Math.hypot(c.cx - 0.5, c.cy - 0.5)) * (1.3 - prof(c))
-  let ritaglio: Uint8Array | undefined
+  let ritaglio: Uint8Array | undefined, grezzo: Uint8Array | undefined
   let sc: Cosa | undefined = cose.slice().sort((a, b) => voto(b) - voto(a))[0]
   // il ritaglio: la sagoma del soggetto si rifinisce con un taglio di grafo, partendo dalla cosa trovata (un po' allargata)
   // o, se non c'è o è quasi tutto il quadro, dal centro dell'inquadratura
@@ -160,11 +160,11 @@ export function leggi(src: CanvasImageSource, w: number, h: number, soglia = 0.1
       const area = n3 / (W * H), s0 = pieno.findIndex(v => v === 1)
       const nuova: Cosa = { zone: zoneDentro, parti: zoneDentro.filter(z => zone[z].area >= area * 0.08).sort((a, b) => zone[b].area - zone[a].area), dettagli: zoneDentro.filter(z => zone[z].area < area * 0.08), area, cx: (sx / n3 - ox) / W, cy: (sy / n3 - oy) / H, contorno: bordo((x, y) => x >= 0 && y >= 0 && x < N && y < N && !!pieno[y * N + x], s0 % N, (s0 / N) | 0), struttura: partiStrutturali(pieno, N) }
       if (sc) cose.splice(cose.indexOf(sc), 1, nuova); else cose.push(nuova)
-      sc = nuova; ritaglio = pieno } }
+      sc = nuova; ritaglio = pieno; grezzo = Uint8Array.from(lab2, v => v === migliore ? 1 : 0) } }
   const sg = sc ? zone[sc.parti[0] ?? sc.zone[0]] : null
   for (const z of zone) { const s0 = acc[z.id].s0; z.contorno = bordo((x, y) => x >= 0 && y >= 0 && x < N && y < N && mappa[y * N + x] === z.id, s0 % N, (s0 / N) | 0) }
   const campo = !sc ? 'nessun soggetto' : sc.area > 0.35 ? 'primo piano' : sc.area > 0.1 ? 'campo medio' : 'campo lungo'
   const terzi = (v: number) => v < 0.4 ? 'a sinistra' : v > 0.6 ? 'a destra' : 'al centro'
   if (sc) { cose.splice(cose.indexOf(sc), 1); cose.unshift(sc) }
-  return { ritaglio, quadro: { ox, oy, W, H }, cose, zone, piani, orizzonte: oriz === null ? null : +oriz.toFixed(2), puntoDiVista: oriz === null ? 'nessun orizzonte' : oriz < 0.35 ? "dall'alto" : oriz > 0.65 ? 'dal basso' : "all'altezza degli occhi", campo, soggetto: sg?.id ?? null, posizione: sg ? `${terzi(sg.cx)}, ${sg.cy < 0.4 ? 'in alto' : sg.cy > 0.6 ? 'in basso' : 'a metà'}` : '', N, mappa }
+  return { ritaglio, grezzo, quadro: { ox, oy, W, H }, cose, zone, piani, orizzonte: oriz === null ? null : +oriz.toFixed(2), puntoDiVista: oriz === null ? 'nessun orizzonte' : oriz < 0.35 ? "dall'alto" : oriz > 0.65 ? 'dal basso' : "all'altezza degli occhi", campo, soggetto: sg?.id ?? null, posizione: sg ? `${terzi(sg.cx)}, ${sg.cy < 0.4 ? 'in alto' : sg.cy > 0.6 ? 'in basso' : 'a metà'}` : '', N, mappa }
 }
