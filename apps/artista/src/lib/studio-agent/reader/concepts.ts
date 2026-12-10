@@ -330,3 +330,9 @@ export function chiRimandaA(word: string, quanti = 60): Triple[] {
     for (const h of hypo?.get(s) ?? []) { const b = lemma(h); if (!visti.has(b)) { visti.add(b); out.push({ a: word, rel: 'h', b }) } } }
   return out
 }
+/** la parola inglese nel senso che ha una di queste categorie (per «cavallo» l'animale, non il pezzo degli scacchi) */
+export function ingleseCome(word: string, categorie: Set<string>): string | null {
+  if (!data || !en) return null
+  for (const i of senses(word)) if (categorie.has(String(data.syn[i][1]))) { const e = en[i]?.replace(/\(.*?\)/g, '').trim(); if (e) return e }
+  return null
+}

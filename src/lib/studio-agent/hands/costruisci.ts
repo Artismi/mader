@@ -34,7 +34,7 @@ export function monta(viste: Vista[], base: number, r: () => number, o: { mescol
   return { V: { P: { ...B.P, M, lab, parti }, tono, segni, nome: 'mia' }, dice }
 }
 
-export type Scena = { figure: { V: Vista; x: number; y: number; scala: number; specchio: boolean; mano: ManoDisegno }[]; orizzonte: number; carta: string; inchiostro: string }
+export type Scena = { figure: { V: Vista; x: number; y: number; scala: number; specchio: boolean; mano: ManoDisegno }[]; orizzonte: number; carta: string; inchiostro: string; vuoto?: number }
 /** comporre: dal vuoto e dall'equilibrio che vuole, quante figure, dove, quanto grandi; la terra e le ombre a mano */
 export function componiScena(figure: Vista[], mano: ManoDisegno, gusto: { vuoto: number; squilibrio: number; terzi: number; densita: number }, r: () => number): Scena {
   const n = Math.max(1, Math.min(figure.length, 1 + Math.round(gusto.densita * 3 * (1 - gusto.vuoto)))), orizzonte = 0.55 + r() * 0.2, F: Scena['figure'] = []
@@ -42,8 +42,13 @@ export function componiScena(figure: Vista[], mano: ManoDisegno, gusto: { vuoto:
     // dove: sui terzi o al centro; lo squilibrio sposta tutto da una parte
     const terzo = gusto.terzi > 0.55 ? (r() < 0.5 ? 1 / 3 : 2 / 3) : 0.5, x = Math.min(0.85, Math.max(0.15, terzo + (r() - 0.5) * 0.25 + (gusto.squilibrio - 0.4) * 0.3 * (i ? -1 : 1)))
     F.push({ V: figure[i % figure.length], x, y: lontana ? orizzonte + 0.05 : 0.9 + r() * 0.05, scala, specchio: r() < 0.5, mano }) }
+  // le figure si guardano: chi sta a sinistra si volta a destra e viceversa (il davanti di una figura: dove sta la sua parte più alta)
+  const davanti = (V: Vista) => { const N = V.P.N; let top = N, tx = 0, sx = 0, n = 0; for (let i = 0; i < N * N; i++) if (V.P.M[i]) { const x = i % N, y = (i / N) | 0; sx += x; n++; if (y < top) { top = y; tx = x } } return Math.sign(tx - sx / Math.max(1, n)) || 1 }
+  if (F.length > 1) { const cx = F.reduce((s, f) => s + f.x, 0) / F.length; for (const f of F) { const verso = davanti(f.V), vuole = f.x < cx ? 1 : -1; f.specchio = verso !== vuole } }
+  // una davanti e una dietro: la seconda un poco sovrapposta alla prima, più piccola e più su (più lontana)
+  if (F.length > 1 && gusto.densita > 0.45) { F[1].x = F[0].x + (F[0].x < 0.5 ? 0.22 : -0.22); F[1].scala = F[0].scala * 0.72; F[1].y = Math.min(F[0].y, orizzonte + 0.12) }
   F.sort((a, b) => a.y - b.y)
-  return { figure: F, orizzonte, carta: mano.carta, inchiostro: mano.inchiostro }
+  return { figure: F, orizzonte, carta: mano.carta, inchiostro: mano.inchiostro, vuoto: gusto.vuoto }
 }
 export function disegnaScena(Sc: Scena, S: number, r: () => number): HTMLCanvasElement {
   const cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d')!; g.fillStyle = Sc.carta; g.fillRect(0, 0, S, S)
@@ -51,6 +56,9 @@ export function disegnaScena(Sc: Scena, S: number, r: () => number): HTMLCanvasE
   // la terra: qualche tratto orizzontale verso l'orizzonte (più fitti vicino), a mano
   const oy = Sc.orizzonte * S; g.globalAlpha = 0.5; g.lineWidth = 1.1; g.beginPath(); g.moveTo(S * 0.04, oy); for (let x = 0; x <= S; x += 12) g.lineTo(S * 0.04 + x * 0.92, oy + (r() - 0.5) * 2); g.stroke()
   for (let q = 0; q < 26; q++) { const t = q / 26, y = oy + (S - oy) * t * t, x0 = r() * S * 0.8, l = 20 + r() * 70 * (0.3 + t); g.globalAlpha = 0.15 + t * 0.25; g.lineWidth = 0.6 + t; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + l, y + (r() - 0.5) * 2); g.stroke() }
+  // il fondo, se non vuole il vuoto: un profilo lontano (colline o case) e qualche segno verticale, leggeri
+  if ((Sc.vuoto ?? 0.5) < 0.45) { g.globalAlpha = 0.35; g.lineWidth = 1; g.beginPath(); let y = oy - 10 - r() * 30; g.moveTo(0, y); for (let x = 0; x <= S; x += 8) { y += (r() - 0.5) * 6; y = Math.min(oy - 4, Math.max(oy - 80, y)); g.lineTo(x, y) } g.stroke()
+    for (let q = 0; q < 14; q++) { const x = r() * S, h = 10 + r() * 40; g.globalAlpha = 0.18 + r() * 0.2; g.beginPath(); g.moveTo(x, oy - 2); g.lineTo(x + (r() - 0.5) * 3, oy - h); g.stroke() } }
   g.globalAlpha = 1
   for (const f of Sc.figure) { const N = f.V.P.N, size = S * f.scala, fig = disegnaAMano(f.V.P, f.V.tono, f.V.segni, { ...f.mano, trasparente: true }, Math.round(size), r)
     // dove poggia: il fondo della sagoma sta sulla y scelta

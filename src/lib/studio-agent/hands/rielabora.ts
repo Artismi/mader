@@ -5,7 +5,7 @@
 import { capisciConDettagli, ridisegnaTutto } from './dettagli'
 import { capisciParti, posaParti, type Parti } from './parti'
 import { ridisegna, rendiRidisegno } from './ridisegna'
-import { relationsOf, inglese, categorieNome, chiRimandaA } from '../reader/concepts'
+import { relationsOf, inglese, categorieNome, chiRimandaA, ingleseCome } from '../reader/concepts'
 import { concreto } from '../mind/arte'
 type Pt = [number, number]
 export type Abitante = { nome: string; interessi: Record<string, number>; gusto: Record<string, number> }
@@ -111,11 +111,11 @@ export async function disegnaRicerca(A: Abitante, T: Attrezzi, r: () => number, 
   for (const x of strada.slice(0, 40)) for (const t of chiRimandaA(x.w, 40)) if (t.b && !visti2.has(t.b)) { visti2.add(t.b); strada.push({ w: t.b, da: x.w }) }
   // si disegna una cosa che ha un corpo: un animale, un oggetto, una pianta, un corpo, un cibo (non un luogo, una sostanza, un'idea)
   const FIG = new Set(['animale', 'oggetto', 'corpo', 'pianta', 'cibo'])
-  const candidati = strada.filter(x => categorieNome(x.w).slice(0, 1).some(c => FIG.has(c)) && inglese(x.w)).sort(() => r() - 0.5).slice(0, 12)
+  const candidati = strada.filter(x => categorieNome(x.w).some(c => FIG.has(c)) && ingleseCome(x.w, FIG)).sort(() => r() - 0.5).slice(0, 12)
   diario.push(`dalle mie passioni (${int.slice(0, 4).join(', ')}) penso a: ${candidati.map(c => c.w).join(', ')}`)
   // per ogni soggetto possibile, cerca più figure: ne servono almeno tre per farsene un'idea propria
   const soggetti: { w: string; viste: Vista[]; imgs: HTMLImageElement[] }[] = []
-  for (const c of candidati) { if (soggetti.length >= 2) break; const en = inglese(c.w)!
+  for (const c of candidati) { if (soggetti.length >= 2) break; const en = ingleseCome(c.w, FIG)!
     // si tengono solo le immagini che parlano davvero di quella cosa (il nome nel titolo), non quelle che dicono «drawing»
     const parola = en.toLowerCase().split(/\s+/).pop()!, tutte = [...await T.cerca(en + ' drawing'), ...await T.cerca(en)]
     const ris = tutte.filter((x, i) => x.titolo.toLowerCase().includes(parola) && tutte.findIndex(y => y.url === x.url) === i), viste: Vista[] = [], imgs: HTMLImageElement[] = []
@@ -129,8 +129,11 @@ export async function disegnaRicerca(A: Abitante, T: Attrezzi, r: () => number, 
   // le figure proprie: per ogni soggetto, due o tre montate mescolando le figure viste (quanto mescola: la sua curiosità di gusto)
   const mie: Vista[] = []
   // si mescolano solo figure che si somigliano (stesso numero di parti, circa, e stessa proporzione): un cavaliere non presta il braccio a un elmo
-  const simili = (v: Vista[], b: number) => { const asp = (x: Vista) => { let x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0; const N = x.P.N; for (let i = 0; i < N * N; i++) if (x.P.M[i]) { const a = i % N, c = (i / N) | 0; x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, c); y1 = Math.max(y1, c) } return (x1 - x0) / Math.max(1, y1 - y0) }
-    const ab = asp(v[b]); return v.map((x, i) => ({ x, i })).filter(({ x, i }) => i === b || (Math.abs(x.P.parti.length - v[b].P.parti.length) <= 2 && Math.abs(Math.log(asp(x) / ab)) < 0.35)) }
+  const forma = (x: Vista) => { const N = x.P.N, G = 32, F = new Uint8Array(G * G); let x0 = N, x1 = 0, y0 = N, y1 = 0; for (let i = 0; i < N * N; i++) if (x.P.M[i]) { const a = i % N, c = (i / N) | 0; x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, c); y1 = Math.max(y1, c) }
+    for (let i = 0; i < N * N; i++) if (x.P.M[i]) { const u = Math.floor(((i % N) - x0) / Math.max(1, x1 - x0 + 1) * G), v = Math.floor((((i / N) | 0) - y0) / Math.max(1, y1 - y0 + 1) * G); F[v * G + u] = 1 } return F }
+  // si mescolano solo figure le cui sagome, messe nella stessa scatola, combaciano (anche allo specchio)
+  const iou = (A: Uint8Array, B: Uint8Array, sp: boolean) => { let a = 0, o = 0; for (let v = 0; v < 32; v++) for (let u = 0; u < 32; u++) { const x = A[v * 32 + u], y = B[v * 32 + (sp ? 31 - u : u)]; if (x && y) a++; if (x || y) o++ } return o ? a / o : 0 }
+  const simili = (v: Vista[], b: number) => { const fb = forma(v[b]); return v.map((x, i) => ({ x, i })).filter(({ x, i }) => i === b || Math.max(iou(fb, forma(x), false), iou(fb, forma(x), true)) > 0.62) }
   for (const s of soggetti) for (let i = 0; i < 2; i++) { const base0 = Math.floor(r() * s.viste.length), gruppo = simili(s.viste, base0), vv = gruppo.map(x => x.x), base = gruppo.findIndex(x => x.i === base0), m = monta(vv, base, r, { mescola: 0.4 + (g.complessita ?? 0.5) * 0.5, proporzioni: 0.2 + (g.squilibrio ?? 0.4) * 0.6 })
     mie.push(m.V); diario.push(`faccio ${s.w} a modo mio, partendo da ${vv[base].nome}${m.dice.length ? `; ${m.dice.slice(0, 3).join('; ')}` : ''}`) }
   // la tavolozza: dalle immagini viste, dosata dal gusto
