@@ -21,7 +21,7 @@ function distanza(M: Uint8Array, N: number): Float32Array {
   return D
 }
 /** assottigliare fino all'asse (Zhang-Suen) */
-function scheletro(M: Uint8Array, N: number): Uint8Array {
+export function scheletro(M: Uint8Array, N: number): Uint8Array {
   const S = Uint8Array.from(M), nb = (i: number) => { const x = i % N, y = (i / N) | 0, g = (dx: number, dy: number) => { const X = x + dx, Y = y + dy; return X < 0 || Y < 0 || X >= N || Y >= N ? 0 : S[Y * N + X] }; return [g(0, -1), g(1, -1), g(1, 0), g(1, 1), g(0, 1), g(-1, 1), g(-1, 0), g(-1, -1)] }
   for (let cambiato = true, giro = 0; cambiato && giro < 200; giro++) { cambiato = false
     for (const passo of [0, 1]) { const via: number[] = []
@@ -48,7 +48,7 @@ function simmetrie(M: Uint8Array, N: number, cx: number, cy: number): Forma['sim
 export function attraversa(S: Uint8Array, N: number, i: number): number { const x = i % N, y = (i / N) | 0, g = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].map(([dx, dy]) => { const X = x + dx, Y = y + dy; return X >= 0 && Y >= 0 && X < N && Y < N && S[Y * N + X] ? 1 : 0 })
   let t = 0; for (let k = 0; k < 8; k++) if (!g[k] && g[(k + 1) % 8]) t++; return g.every(v => v) ? 0 : t }
 /** i rami dello scheletro, da nodo a nodo, ognuno come lista di punti; ogni punto di linea sta in un ramo solo */
-function ramiDi(S: Uint8Array, N: number): number[][] {
+export function ramiDi(S: Uint8Array, N: number): number[][] {
   const nodo = (i: number) => attraversa(S, N, i) !== 2, visto = new Uint8Array(N * N), rami: number[][] = []
   const vic = (i: number) => { const x = i % N, y = (i / N) | 0, o: number[] = []; for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]]) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N && S[Y * N + X]) o.push(Y * N + X) } return o }
   const cammina = (da: number, j0: number) => { const r = [da, j0]; visto[j0] = 1; let cur = j0

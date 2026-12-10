@@ -201,3 +201,91 @@ export const epicicli: Tool = {
     return withLayer(s, fullLayer(s, `ep${Date.now().toString(36)}${Math.floor(c.r() * 1e4)}`, 'epicicli', big, p.blend as Blend, p.alpha as number))
   },
 }
+
+// ── i rapporti di trasformazione: la stessa forma vista in un altro modo è un'altra mossa semplice sui cerchi ──
+// Ogni cerchio è un numero complesso c_k. Le trasformazioni della forma sono regole esatte sui cerchi:
+//   ruotare di θ        → tutti i cerchi girano della stessa fase θ           (c_k · e^{iθ})
+//   ingrandire di s     → tutti i raggi per s                                 (c_k · s)
+//   spostare            → cambia solo il cerchio fermo                        (c_0 + d)
+//   partire da un altro punto del contorno (τ) → ogni cerchio gira di 2πkτ: fase proporzionale alla velocità
+//   specchiare          → il cerchio k prende il coniugato del cerchio −k
+//   stirare / inclinare → z' = αz + βz̄: ogni cerchio si mescola col suo opposto
+// Invece toccare UN cerchio solo non ruota niente: deforma la forma a quella frequenza (k piccolo = la massa, k grande = i dettagli).
+// Per questo la forma "in sé" sta nei rapporti tra i cerchi, non nelle loro fasi assolute: togliendo rotazione, grandezza,
+// posizione e punto di partenza resta la forma canonica, e due forme si riconoscono uguali anche se girate.
+const T_ = (k: number, re: number, im: number): Termine => ({ k, re, im, r: Math.hypot(re, im), fase: Math.atan2(im, re) })
+const per = (t: Termine, a: number, b: number) => T_(t.k, t.re * a - t.im * b, t.re * b + t.im * a)
+const ordina = (T: Termine[]) => T.sort((a, b) => (a.k === 0 ? -1 : b.k === 0 ? 1 : b.r - a.r))
+const daK = (T: Termine[]) => { const m = new Map<number, Termine>(); for (const t of T) m.set(t.k, t); return m }
+export const ruota = (T: Termine[], th: number) => ordina(T.map(t => t.k ? per(t, Math.cos(th), Math.sin(th)) : t))
+export const scala = (T: Termine[], s: number) => ordina(T.map(t => t.k ? per(t, s, 0) : t))
+export const sposta = (T: Termine[], dx: number, dy: number) => ordina(T.map(t => t.k ? t : T_(0, t.re + dx, t.im + dy)))
+export const partenza = (T: Termine[], tau: number) => ordina(T.map(t => per(t, Math.cos(2 * Math.PI * t.k * tau), Math.sin(2 * Math.PI * t.k * tau))))
+/** la trasformazione lineare [[a,b],[c,d]] sul piano, fatta sui cerchi: z' = αz + βz̄ */
+export function deforma(T: Termine[], a: number, b: number, c: number, d: number): Termine[] {
+  const al: Pt = [(a + d) / 2, (c - b) / 2], be: Pt = [(a - d) / 2, (c + b) / 2], m = daK(T), ks = new Set(T.flatMap(t => [t.k, -t.k]))
+  return ordina([...ks].map(k => { const p = m.get(k) ?? T_(k, 0, 0), q = m.get(-k) ?? T_(-k, 0, 0), qr = q.re, qi = -q.im
+    return T_(k, al[0] * p.re - al[1] * p.im + be[0] * qr - be[1] * qi, al[0] * p.im + al[1] * p.re + be[0] * qi + be[1] * qr) }))
+}
+export const specchia = (T: Termine[]) => deforma(T, 1, 0, 0, -1)
+/** semplificare o esagerare una banda di frequenze: f<1 toglie, f>1 caricatura di quei dettagli */
+export const banda = (T: Termine[], da: number, a: number, f: number) => ordina(T.map(t => Math.abs(t.k) >= da && Math.abs(t.k) <= a ? per(t, f, 0) : t))
+/** imporre una simmetria di ordine n: restano solo i cerchi che la rispettano */
+export const simmetrizza = (T: Termine[], n: number) => ordina(T.filter(t => !t.k || ((t.k - 1) % n + n) % n === 0))
+/** la forma canonica: senza posizione, grandezza, rotazione e punto di partenza (quello che resta è la forma in sé) */
+export function canonica(T: Termine[]): { T: Termine[]; theta: number; phi: number; s: number; c0: Pt } {
+  const m = daK(T), c0: Pt = [m.get(0)?.re ?? 0, m.get(0)?.im ?? 0], p = m.get(1) ?? T_(1, 0, 0), q = m.get(-1) ?? T_(-1, 0, 0)
+  // il verso: se gira al contrario, il cerchio principale è −1; si usa quello più grande dei due come metro
+  const s = Math.max(p.r, q.r) || 1, a1 = p.r >= q.r ? p.fase : q.fase, a2 = p.r >= q.r ? q.fase : p.fase, dir = p.r >= q.r ? 1 : -1
+  // θ + dir·φ = −a1 e θ − dir·φ = −a2  (rotazione θ, partenza φ = 2πτ)
+  const theta = -(a1 + a2) / 2, phi = dir * (-(a1 - a2) / 2)
+  let C = sposta(T, -c0[0], -c0[1]); C = scala(ruota(partenza(C, phi / (2 * Math.PI)), theta), 1 / s)
+  return { T: C, theta, phi, s, c0 }
+}
+const distanzaTermini = (A: Termine[], B: Termine[]) => { const a = daK(A), b = daK(B), ks = new Set([...a.keys(), ...b.keys()]); let d = 0
+  for (const k of ks) { if (!k) continue; const x = a.get(k) ?? T_(k, 0, 0), y = b.get(k) ?? T_(k, 0, 0); d += (x.re - y.re) ** 2 + (x.im - y.im) ** 2 } return Math.sqrt(d) }
+/** confrontare due forme: quanto sono la stessa forma, e con che trasformazione si passa dall'una all'altra */
+export function confronta(A: Termine[], B: Termine[]): { distanza: number; rotazione: number; scala: number; specchiata: boolean; dice: string } {
+  const a = canonica(A), prova = (X: Termine[]) => { const b = canonica(X); let best = { d: Infinity, rot: 0 }
+      // la forma canonica ha un'ambiguità di mezzo giro (φ+π, θ+π): si provano entrambe
+      for (const extra of [0, Math.PI]) { const bb = ruota(partenza(b.T, extra / (2 * Math.PI)), extra), d = distanzaTermini(a.T, bb); if (d < best.d) best = { d, rot: b.theta - a.theta + extra } }
+      return { ...best, s: b.s / a.s } }
+  const dritta = prova(B), sp = prova(specchia(B)), u = sp.d < dritta.d * 0.8 ? { ...sp, specchiata: true } : { ...dritta, specchiata: false }
+  const gradi = Math.round((((-u.rot * 180 / Math.PI) % 360) + 540) % 360 - 180)
+  const dice = u.d < 0.08 ? `la stessa forma${u.specchiata ? ' allo specchio' : ''}${Math.abs(gradi) > 3 ? `, girata di ${gradi}°` : ''}${Math.abs(u.s - 1) > 0.05 ? `, ${u.s > 1 ? 'più grande' : 'più piccola'}` : ''}`
+    : u.d < 0.3 ? `una parente: simile${Math.abs(gradi) > 3 ? `, girata di circa ${gradi}°` : ''}` : 'un\'altra forma'
+  return { distanza: +u.d.toFixed(3), rotazione: gradi, scala: +u.s.toFixed(2), specchiata: u.specchiata, dice }
+}
+/** passare da una forma all'altra: prima si allineano (stessa rotazione e partenza), poi si mescolano i cerchi */
+export function trasforma(A: Termine[], B: Termine[], t: number): Termine[] {
+  const a = canonica(A), b = canonica(B)
+  const cand = [0, Math.PI].map(e => ruota(partenza(b.T, e / (2 * Math.PI)), e)), bb = cand.reduce((x, y) => distanzaTermini(a.T, x) <= distanzaTermini(a.T, y) ? x : y)
+  const ma = daK(a.T), mb = daK(bb), ks = new Set([...ma.keys(), ...mb.keys()])
+  let M = ordina([...ks].map(k => { const x = ma.get(k) ?? T_(k, 0, 0), y = mb.get(k) ?? T_(k, 0, 0); return T_(k, x.re * (1 - t) + y.re * t, x.im * (1 - t) + y.im * t) }))
+  // e si rimette dove stava A, con la grandezza a metà strada
+  M = scala(M, a.s * (1 - t) + b.s * t); M = partenza(ruota(M, -a.theta), -a.phi / (2 * Math.PI)); return sposta(M, a.c0[0], a.c0[1])
+}
+
+// ── le macchie in cerchi: la lettura resta quella a macchie (sagoma, zone interne, dettagli); ogni macchia diventa la sua
+// catena di cerchi, con quanti cerchi le servono per restare fedele. Le trasformazioni si fanno su tutte insieme, attorno a
+// un centro comune, così la cosa resta intera (anche il cerchio fermo di ogni macchia si muove con le altre).
+export type MacchiaInCerchi = { id: number; T: Termine[]; cerchi: number; errore: number }
+const errore = (T: Termine[], z: Pt[]) => { const p = traccia(T, z.length - 1); let e = 0; for (let i = 0; i < z.length; i++) e += Math.hypot(p[i][0] - z[i][0], p[i][1] - z[i][1]); return e / z.length }
+/** i cerchi di una macchia: si aggiungono finché il contorno ripercorso sta entro la precisione (relativa alla macchia) */
+export function cerchiDi(path: Pt[], precisione = 0.03, massimo = 80): { T: Termine[]; cerchi: number; errore: number } {
+  const z = ricampiona(path, 256), xs = z.map(p => p[0]), ys = z.map(p => p[1]), dim = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1
+  const tutti = fourier(z, massimo), zero = tutti.filter(t => !t.k), resto = tutti.filter(t => t.k)
+  let n = 2, T = [...zero, ...resto.slice(0, n)], e = errore(T, z)
+  while (e > precisione * dim && n < resto.length) { n = Math.min(resto.length, Math.ceil(n * 1.4)); T = [...zero, ...resto.slice(0, n)]; e = errore(T, z) }
+  return { T, cerchi: n, errore: e / dim }
+}
+export function macchieInCerchi(strati: { id: number; path: Pt[] }[], precisione = 0.03): MacchiaInCerchi[] {
+  return strati.filter(s => s.path.length >= 6).map(s => ({ id: s.id, ...cerchiDi(s.path, precisione) }))
+}
+/** una trasformazione del piano fatta su tutte le macchie insieme, attorno a un centro */
+export function trasformaInsieme(M: MacchiaInCerchi[], a: number, b: number, c: number, d: number, centro: Pt): MacchiaInCerchi[] {
+  return M.map(m => ({ ...m, T: sposta(deforma(sposta(m.T, -centro[0], -centro[1]), a, b, c, d), centro[0], centro[1]) }))
+}
+export const ruotaInsieme = (M: MacchiaInCerchi[], th: number, centro: Pt) => trasformaInsieme(M, Math.cos(th), -Math.sin(th), Math.sin(th), Math.cos(th), centro)
+/** ogni macchia torna un contorno, da rimettere al posto del suo path */
+export const contorniDa = (M: MacchiaInCerchi[], passi = 160) => new Map(M.map(m => [m.id, traccia(m.T, passi).slice(0, passi)] as [number, Pt[]]))

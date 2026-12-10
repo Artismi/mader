@@ -9,7 +9,7 @@ type Pt = [number, number]
 type Tubo = Forma['tubi'][number]
 export type Ruolo = 'corpo' | 'appoggio' | 'appendice' | 'tramite'
 export type Parte = { t: Tubo; ruolo: Ruolo; /** l'indice del capo libero (0 o fine), -1 se nessuno */ libero: number }
-export type Figura = { parti: Parte[]; N: number; fitto: Float32Array; terra: number; dice: string[]; /** la sagoma capita */ M: Uint8Array; /** a quale parte appartiene ogni punto della sagoma */ chi: Int16Array }
+export type Figura = { parti: Parte[]; N: number; fitto: Float32Array; terra: number; dice: string[]; /** la sagoma capita */ M: Uint8Array; /** a quale parte appartiene ogni punto della sagoma */ chi: Int16Array; /** dove va a finire, nella posa, un punto della figura capita */ muovi?: (p: Pt) => Pt }
 
 const lung = (A: Pt[]) => A.reduce((s, p, i) => i ? s + Math.hypot(p[0] - A[i - 1][0], p[1] - A[i - 1][1]) : 0, 0)
 const media = (a: number[]) => a.reduce((s, v) => s + v, 0) / (a.length || 1)
@@ -80,7 +80,10 @@ export function posa(G: Figura, o: { passo?: number; libere?: number; specchio?:
   const M = new Uint8Array(N * N), chi = new Int16Array(N * N).fill(-1), fitto = new Float32Array(N * N)
   for (let i = 0; i < N * N; i++) { if (!G.M[i] || G.chi[i] < 0) continue; const [X, Y] = muovi(G.chi[i], [i % N, (i / N) | 0])
     for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = Math.round(X - 0.5) + dx, y = Math.round(Y - 0.5) + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue; const j = y * N + x; M[j] = 1; chi[j] = G.chi[i]; fitto[j] = Math.max(fitto[j], G.fitto[i]) } }
-  return { ...G, parti, M, chi, fitto }
+  // per i dettagli: un punto qualunque segue la parte della carne su cui sta (la più vicina, se cade appena fuori)
+  const parteDi = (p: Pt) => { const x0 = Math.round(p[0]), y0 = Math.round(p[1]); for (let rr = 0; rr < 6; rr++) for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) { const x = x0 + dx, y = y0 + dy; if (x >= 0 && y >= 0 && x < N && y < N && G.chi[y * N + x] >= 0) return G.chi[y * N + x] } return -1 }
+  const prima = G.muovi ?? ((p: Pt) => p)
+  return { ...G, parti, M, chi, fitto, muovi: (p: Pt) => { const pi = parteDi(p); const q = pi >= 0 ? muovi(pi, p) : (o.specchio ? [2 * cx - p[0], p[1]] as Pt : p); return prima === undefined ? q : q } }
 }
 
 /** ridisegnare col proprio tratto: la sagoma dalle parti (un contorno unico), il segno interno dove l'originale era fitto */
