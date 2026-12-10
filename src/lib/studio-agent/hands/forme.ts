@@ -96,7 +96,9 @@ export function capisci(M0: Uint8Array, N: number): Forma {
       const a = r[0], z = r[r.length - 1], pa = attraversa(S, N, a) === 1, pz = attraversa(S, N, z) === 1
       if (pa === pz) continue
       const attacco = pa ? z : a, L = r.length
-      if (L < minimo + D[attacco] * 1.3) { for (const k of r) if (k !== attacco) S[k] = 0; tolti++ } }
+      // un dentino del bordo è lungo quanto la differenza di spessore tra attacco e punta: oltre, è una parte vera (una gamba)
+      const punta = pa ? a : z
+      if (L < minimo * 0.5 + (D[attacco] - D[punta]) * 1.1) { for (const k of r) if (k !== attacco) S[k] = 0; tolti++ } }
     if (!tolti) break; rami = ramiDi(S, N) }
   const lis = <T extends number | Pt>(a: T[], w = 3): T[] => a.map((_, q) => { const f = a.slice(Math.max(0, q - w), q + w + 1); return (typeof f[0] === 'number' ? (f as number[]).reduce((s, v) => s + v, 0) / f.length : [(f as Pt[]).reduce((s, v) => s + v[0], 0) / f.length, (f as Pt[]).reduce((s, v) => s + v[1], 0) / f.length]) as T })
   const tubi: Tubo[] = rami.filter(r => r.length >= 3).map(r => ({ asse: lis(r.map(k => [k % N, (k / N) | 0] as Pt)), larghezza: lis(r.map(k => D[k]), 4) }))
