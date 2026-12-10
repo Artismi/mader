@@ -39,7 +39,7 @@ export const quante = (n: number) => NUM[n] ?? String(n)
 
 /** il fatto detto da chi l'ha fatto */
 export function racconta(f: Fatto, nome: (id: string) => string): string {
-  if (f.v === 'opera') return `Ho fatto una tavola su «${elenco(f.parole.slice(0, 2))}», ${LUCE[f.a.luce] ?? ''}${f.a.materia ? `, materia ${f.a.materia}` : ''}. ${f.esito === 'esce' ? 'È uscita.' : f.esito === 'resta' ? 'È rimasta sul banco.' : ''}`.replace(/ ,/g, ',').trim()
+  if (f.v === 'opera') return `Ho fatto una tavola su «${elenco(f.parole.slice(0, 2))}», ${LUCE[f.a.luce] ?? ''}${f.a.materia ? `, materia ${f.a.materia}` : ''}. ${f.esito === 'esce' ? 'È uscita.' : f.esito === 'resta' ? 'È rimasta sul banco.' : ''}`.replace(/ ,/g, ',').replace(/,\s*\./g, '.').replace(/,\s*,/g, ',').trim()
   if (f.v === 'discussione') return `Ho discusso ${art(f.parole[0], 'di')} con ${elenco((f.con ?? []).map(nome))}. ${f.esito ? `${f.esito.charAt(0).toUpperCase()}${f.esito.slice(1)}.` : ''}`.trim()
   if (f.v === 'gesto') return f.testo ?? `Ho lasciato «${f.parole[0]}» su un muro.`
   if (f.v === 'lettura') return lettura(f)
