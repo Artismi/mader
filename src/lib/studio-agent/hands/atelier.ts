@@ -19,7 +19,7 @@ import { filtra, FILTRI } from './filtri'
 import type { Arte, RicercaArte, Parte } from '../mind/arte'
 import { spinteDi } from '../mind/arte'
 
-type Lavoro = Parte & { img?: string; alberi?: Albero[] }
+type Lavoro = Parte & { img?: string; alberi?: Albero[]; voto?: number }
 type RicercaM = RicercaArte & { parti: Lavoro[]; alberi?: Albero[]; colori?: string[]; immagine?: string }
 const TONO: [string, string, string] = ['#ebe6dc', '#141414', '#e3361b']
 
@@ -67,6 +67,16 @@ async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: 
   const t = idea.testo.includes('—') ? idea.testo : `${idea.testo} — ${R.visione[R.visione.length - 1] ?? R.tema}`
   return { cv: scritta(t, S, colori[1], idea.mezzo === 'deduzione'), detto: `${art(p.nome)} ${idea.mezzo === 'testo' ? 'scritto' : 'dedotto'} sul foglio` }
 }
+/** quanto c'è in un'immagine, con gli occhi di chi l'ha fatta: inchiostro, bordi, varietà (il gusto pesa le tre) */
+function giudica(cv: HTMLCanvasElement, cu: number, am: number): number {
+  const S = 96, t = newCanvas(S, S), g = t.getContext('2d', { willReadFrequently: true })!; g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(cv, 0, 0, S, S)
+  const d = g.getImageData(0, 0, S, S).data, L = (i: number) => (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 765
+  let ink = 0, bordi = 0; const h = new Array(8).fill(0)
+  for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) { const i = y * S + x, l = L(i); ink += 1 - l; bordi += Math.abs(l - L(i + 1)) + Math.abs(l - L(i + S)); h[Math.min(7, Math.floor(l * 8))]++ }
+  const n = (S - 2) ** 2, ent = -h.reduce((a, c) => c ? a + (c / n) * Math.log2(c / n) : a, 0) / 3
+  const pieno = ink / n, equilibrio = 1 - Math.abs(pieno - 0.35) * 2
+  return +(equilibrio * (1 - am * 0.3) + Math.min(1, bordi / n * 6) * (0.3 + am * 0.4) + ent * (0.2 + cu * 0.4)).toFixed(3)
+}
 const art = (w: string) => (/^[aeiouàèéìòù]/i.test(w) ? "l'" : /^(s[^aeiou]|z|gn|ps)/i.test(w) ? 'lo ' : /a$|ione$|tà$/.test(w) ? 'la ' : 'il ') + w
 
 /** comporre la versione: le parti fatte, ognuna nel suo posto */
@@ -79,16 +89,21 @@ function componi(R: RicercaM, immagini: Map<string, HTMLCanvasElement>, r: () =>
 }
 
 /** il lavoro di oggi: chi ha lavorato (nella mente) a una parte la fa con le mani; al massimo `quanti` in un giro */
-export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; nome: (id: string) => string; ingl?: (w: string) => string; quanti?: number }): Promise<string[]> {
-  const { r, g } = o, out: string[] = [], ingl = o.ingl ?? ((w: string) => w)
+export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; nome: (id: string) => string; ingl?: (w: string) => string; tempo?: number }): Promise<string[]> {
+  const { r, g } = o, out: string[] = [], ingl = o.ingl ?? ((w: string) => w), t0 = Date.now()
   const oggi = (A.ricerche as RicercaM[]).filter(R => R.stato === 'viva' && R.ultimo >= g - 1 && R.parti.some(p => p.idee.length))
-    .sort((a, b) => spinteDi(A, b.chi).ambizione - spinteDi(A, a.chi).ambizione).slice(0, o.quanti ?? 3)
+    .sort((a, b) => spinteDi(A, b.chi).ambizione - spinteDi(A, a.chi).ambizione)
   for (const R of oggi) {
+    if (Date.now() - t0 > (o.tempo ?? 120000)) { out.push(`L'atelier chiude per oggi: ${oggi.length - oggi.indexOf(R)} continuano domani.`); break }
     const p = R.parti.slice().sort((a, b) => (b.idee[b.idee.length - 1]?.g ?? -1) - (a.idee[a.idee.length - 1]?.g ?? -1))[0] as Lavoro
     try {
       const fatto = await fai(R, p, A, r, o.nome, ingl); if (!fatto) continue
       let cv = fatto.cv, filtro = ''
       if (r() < 0.3 && FILTRI.length) { const f = FILTRI[Math.floor(r() * FILTRI.length)]; try { const x = filtra(cv, f); if (x) { cv = x; filtro = f } } catch { /* il filtro non va: resta com'era */ } }
+      // il giudizio: la tiene se la trova migliore di quella di prima (o se è la prima), altrimenti la butta e ci riprova
+      const S = spinteDi(A, R.chi), voto = giudica(cv, S.curiosita, S.ambizione), mezzo = p.idee[p.idee.length - 1].mezzo, gu = (A.gusto ??= {})[R.chi] ??= {}
+      if (p.img && (p.voto ?? 0) > voto * 1.05) { gu[mezzo] = Math.max(0.1, (gu[mezzo] ?? 1) - 0.1); out.push(`${o.nome(R.chi)} rifà ${art(p.nome)} per ${R.tema}, ma la versione di prima gli piaceva di più: la butta.`); continue }
+      gu[mezzo] = Math.min(3, (gu[mezzo] ?? 1) + 0.15); p.voto = voto
       p.img = piccola(cv, 192)
       // la versione: tutte le parti che hanno un'immagine
       const imm = new Map<string, HTMLCanvasElement>()

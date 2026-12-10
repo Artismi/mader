@@ -17,7 +17,7 @@ export type Mezzo = 'shader' | 'disegno' | 'testo' | 'deduzione'
 export type Idea = { g: number; mezzo: Mezzo; testo: string; da?: string }
 export type Parte = { nome: string; fatta: number; idee: Idea[] }
 export type RicercaArte = { id: string; chi: string; tema: string; desiderio: string; nata: number; stato: 'viva' | 'finita' | 'lasciata'; parti: Parte[]; visione: string[]; fonti: string[]; fame: number; versioni: { g: number; n: number; testo: string }[]; ultimo: number; generiche?: boolean }
-export type Arte = { spinte: Record<string, Spinte>; ricerche: RicercaArte[]; n: number }
+export type Arte = { spinte: Record<string, Spinte>; ricerche: RicercaArte[]; n: number; /** il gusto per i mezzi: cresce con quello che uno giudica riuscito */ gusto?: Record<string, Partial<Record<Mezzo, number>>> }
 type VoceMin = { id: string; nome: string; t: string; def?: string; fatto?: string; testo?: string; parole?: string[] }
 
 const cl = (x: number) => Math.max(0.05, Math.min(1, x))
@@ -58,8 +58,7 @@ export function nasce(A: Arte, chi: string, g: number, temi: { tema: string; for
     .map(t => ({ ...t, forza: t.forza * (concreto(t.tema) ? 1.4 : 0.8) / (1 + quanti(t.tema)) }))
   const t = buoni.sort((a, b) => b.forza - a.forza)[0]
   // nasce di rado: le spinte devono essere forti tutte e due, e ogni giorno ne nascono poche in tutta la città
-  const oggi = A.ricerche.filter(x => x.nata === g).length
-  if (!t || oggi >= 3 || r() > Math.pow(S.curiosita * S.ambizione, 1.5) * Math.min(1, t.forza) * 0.35) return undefined
+  if (!t || r() > Math.pow(S.curiosita * S.ambizione, 1.5) * Math.min(1, t.forza) * 0.35) return undefined
   const il = art(t.tema, 'det')
   const desiderio = S.ambizione > S.curiosita + 0.15 ? `Voglio fare ${il} che nessuno ha mai fatto` : S.curiosita > S.ambizione + 0.15 ? `Voglio capire com'è ${genere(t.tema).g === 'f' ? 'fatta' : 'fatto'} ${il}, e farlo vedere` : `Voglio trovare il modo di rappresentare ${il}`
   const R: RicercaArte = { id: 'ar' + (++A.n), chi, tema: t.tema, desiderio, nata: g, stato: 'viva', parti: partiDi(t.tema).map(nome => ({ nome, fatta: 0, idee: [] })), generiche: partiDi(t.tema)[0] === 'forma', visione: [], fonti: [], fame: Math.round(5 + S.curiosita * 45), versioni: [], ultimo: g }
@@ -96,7 +95,10 @@ export function giornoDiRicerca(A: Arte, R: RicercaArte, ctx: Ctx, c?: Partial<C
   // lavorare: la parte più indietro, con un mezzo; l'idea viene da una lettura che la tocca, se c'è
   if (r() < 0.35 + 0.5 * S.ambizione) {
     const p = R.parti.slice().sort((a, b) => a.fatta - b.fatta)[0]
-    const mezzi: Mezzo[] = ['shader', 'disegno', 'testo', 'deduzione'], mezzo = mezzi[Math.floor(r() * mezzi.length)]
+    // il mezzo: quello che gli piace (il gusto cresce con quello che ha giudicato riuscito); la curiosità a volte ne prova un altro
+    const mezzi: Mezzo[] = ['shader', 'disegno', 'testo', 'deduzione'], gu = (A.gusto ??= {})[R.chi] ??= {}
+    const pesi = mezzi.map(m => r() < S.curiosita * 0.3 ? 1 : Math.max(0.05, gu[m] ?? 1)), tot = pesi.reduce((a, b) => a + b, 0)
+    let q = r() * tot, mezzo: Mezzo = mezzi[0]; for (let i = 0; i < mezzi.length; i++) if ((q -= pesi[i]) <= 0) { mezzo = mezzi[i]; break }
     const fonte = R.fonti.map(id => ctx.voci().find(v => v.id === id)).filter((v): v is VoceMin => !!v && !!tocca(v, R.generiche ? [R.tema] : [p.nome, R.tema])).sort(() => r() - 0.5).pop()
     const tesi = fonte ? ctx.tesiDi(fonte.id)[0] : undefined
     const lp = art(p.nome, 'det')
@@ -145,6 +147,10 @@ export function riordina(A: Arte, g: number): string[] {
   }
   const perTema = new Map<string, RicercaArte[]>()
   for (const R of A.ricerche.filter(x => x.stato === 'viva')) perTema.set(R.tema, [...(perTema.get(R.tema) ?? []), R])
-  for (const [tema, rs] of perTema) if (rs.length > 2) for (const R of rs.sort((a, b) => b.fonti.length + b.versioni.length * 5 - a.fonti.length - a.versioni.length * 5).slice(2)) { R.stato = 'lasciata'; R.ultimo = g }
+  // nessuno è obbligato a lasciare: chi vede un altro molto più avanti sullo stesso tema giudica lui. Chi ha poca ambizione
+  // e non è testardo può lasciare; gli altri continuano (a volte proprio per superarlo)
+  const avanti = (R: RicercaArte) => R.fonti.length + R.versioni.length * 5
+  for (const [, rs] of perTema) if (rs.length > 1) { const primo = rs.reduce((a, b) => avanti(b) > avanti(a) ? b : a)
+    for (const R of rs) if (R !== primo && avanti(primo) > avanti(R) * 2 + 5) { const S = spinteDi(A, R.chi); if (S.ambizione < 0.3 && Math.random() < 0.2) { R.stato = 'lasciata'; R.ultimo = g; out.push(`lascia ${R.tema}: qualcuno è molto più avanti`) } else if (S.ambizione > 0.6) nutri(S, 'ambizione', 0.02) } }
   return out
 }
