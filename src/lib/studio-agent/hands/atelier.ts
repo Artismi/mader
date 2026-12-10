@@ -12,7 +12,10 @@
 import { newCanvas } from './sheet'
 import { evolvi, type Albero } from './metashader'
 import { rendi } from './codiceVivo'
-import { guarda, immagineDaStudi, studiatiDi, provaADisegnare, type Quaderno } from './riferimenti'
+import { guarda, immagineDaStudi, studiatiDi, provaADisegnare, caricaRiferimento, type Quaderno } from './riferimenti'
+import { capisciConDettagli } from './dettagli'
+import { capisciParti } from './parti'
+import { disegnaAMano } from './amano'
 import { caricaCose, immagina } from './disegno'
 import { disegnaMentale, immagineMentale, epicicliMentali } from './epicicli'
 import { filtra, FILTRI } from './filtri'
@@ -69,7 +72,28 @@ async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: 
     // prima si guarda: la parte, o la cosa intera se la parte è un aspetto (forma, movimento, senso)
     const cosa = R.generiche ? R.tema : p.nome
     let studi = studiatiDi(cosa)
-    if (studi.length < 2) studi = await guarda(cosa, ingl(cosa), 3).catch(() => studi)
+    // (i riferimenti studiati prima non avevano l'immagine da riguardare: se nessuno ce l'ha, se ne guardano di nuovi)
+    if (studi.length < 2 || !studi.some(s => s.miniatura)) studi = await guarda(cosa, ingl(cosa), studi.length + 2).catch(() => studi)
+    // come disegnare: a mano (a tratti, da quello che ha capito), a mano con dentro un suo shader, o coi cerchi che ruotano.
+    // Lo sceglie il gusto, che cresce con quello che ha giudicato riuscito (nessuna strada è chiusa)
+    const gu = ((A.gusto ??= {})[R.chi] ??= {}) as Record<string, number>, pesi = { amano: gu.amano ?? 2, misto: gu.misto ?? 1, cerchi: gu.cerchi ?? 0.6 }
+    let via = 'cerchi'; { let x = r() * (pesi.amano + pesi.misto + pesi.cerchi); for (const [k, v] of Object.entries(pesi)) { x -= v; if (x <= 0) { via = k; break } } }
+    if (via !== 'cerchi') { const st = studi.find(s => s.miniatura)
+      const cvR = st?.miniatura ? await caricaRiferimento(st.miniatura) : null
+      if (cvR) { const C = capisciConDettagli(cvR, cvR.width, cvR.height), N = C.G.N, P = capisciParti(C.G.M, N)
+        let pieno = 0; for (let i = 0; i < N * N; i++) pieno += C.G.M[i]
+        if (P.parti.length >= 2 && pieno > N * N * 0.04 && pieno < N * N * 0.7) {
+          const Sp = spinteDi(A, R.chi), tono = new Float32Array(N * N); for (let i = 0; i < N * N; i++) tono[i] = (C.img.data[i * 4] * 0.3 + C.img.data[i * 4 + 1] * 0.59 + C.img.data[i * 4 + 2] * 0.11) / 255
+          // la mano viene dalle spinte: la curiosità cerca e inventa, l'ambizione insiste nel tratteggio e nel peso
+          const mano = { tremito: 0.2 + Sp.curiosita * 0.8, sintesi: Math.max(0, 0.8 - amb * 0.7), peso: 0.8 + amb * 0.8, fitto: 0.3 + amb * 0.7, ricerca: 1 + Math.round(Sp.curiosita * 2), invenzione: Sp.curiosita * 0.5, inchiostro: colori[1], carta: colori[0], velature: R.colori?.length && r() < 0.4 ? R.colori : undefined }
+          let cv = disegnaAMano(P, tono, C.D.segni, mano, S, r), detto = `${art(p.nome)} disegnato a mano, a tratti, da quello che ha capito di ${st!.titolo.slice(0, 50)} (${P.parti.length} parti)`
+          if (via === 'misto') { const e = evolvi(r, colori, { semi: (R.alberi ?? []).slice(-2), pop: 6, generazioni: 2 }), sh = rendi(e.codice, S, S, r() * 20, r() * 10)
+            if (sh) { const m = newCanvas(S, S), g = m.getContext('2d')!, k = S / N; for (let i = 0; i < N * N; i++) if (C.G.M[i]) { g.fillStyle = '#000'; g.fillRect((i % N) * k, ((i / N) | 0) * k, k + 0.5, k + 0.5) } g.globalCompositeOperation = 'source-in'; g.drawImage(sh, 0, 0)
+              const o2 = newCanvas(S, S), g2 = o2.getContext('2d')!; g2.drawImage(cv, 0, 0); g2.globalAlpha = 0.55; g2.globalCompositeOperation = 'multiply'; g2.drawImage(m, 0, 0); cv = o2; R.alberi = [...(R.alberi ?? []), e.albero].slice(-4); detto += `, con dentro un suo shader (${e.nodi} nodi)` } }
+          ;(p as Lavoro & { via?: string }).via = via
+          const fonti = studi.slice(0, 2).map(s => `${s.autore?.split(/[,(;]/)[0].trim() || s.fonte}, ${s.licenza.toUpperCase()}`)
+          return { cv, detto: detto + (fonti.length ? ` (guardando ${fonti.join('; ')})` : '') } } } }
+    ;(p as Lavoro & { via?: string }).via = 'cerchi'
     // il quaderno: si impara a disegnare la cosa prova dopo prova, confrontando con quello che si è visto
     const Q = ((R.quaderni ??= {})[cosa] ??= { cosa, prove: 0, abilita: 0.05, tentativi: [] }), Sp = spinteDi(A, R.chi)
     const pr = studi.length ? provaADisegnare(Q, studi, r, { ambizione: amb, curiosita: Sp.curiosita, stile: Math.min(1, Sp.curiosita * 0.6 + (1 - amb) * 0.4), g: R.ultimo }) : null

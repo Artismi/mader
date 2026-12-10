@@ -11,7 +11,7 @@ import { vedi, struttura, type ParteVista, type Visto } from './vedere'
 
 type Pt = [number, number]
 export type Riferimento = { id: string; titolo: string; url: string; miniatura: string; licenza: string; autore?: string; fonte: string }
-export type Studiato = { id: string; cosa: string; contorno: Pt[]; linee: Pt[][]; parti?: ParteVista[]; colori: string[]; aspetto: number; titolo: string; autore?: string; licenza: string; fonte: string }
+export type Studiato = { id: string; cosa: string; contorno: Pt[]; linee: Pt[][]; parti?: ParteVista[]; colori: string[]; aspetto: number; titolo: string; autore?: string; licenza: string; fonte: string; /** l'immagine piccola, per riguardarla quando si disegna (non si tiene, si ricarica) */ miniatura?: string }
 
 const NOTI = new Map<string, Studiato[]>()
 /** quello che si è già studiato (si salva nella memoria e si riprende) */
@@ -22,6 +22,8 @@ export const studiatiDi = (cosa: string) => NOTI.get(cosa) ?? []
 export async function cercaRiferimenti(q: string, n = 3): Promise<Riferimento[]> {
   try { const r = await fetch(`/api/studio-agent/read?mode=immagini&q=${encodeURIComponent(q)}&n=${n}`); return r.ok ? await r.json() : [] } catch { return [] }
 }
+/** riguardare un riferimento (l'immagine passa dal server, si legge e non si tiene) */
+export const caricaRiferimento = (u: string) => carica(u)
 async function carica(u: string): Promise<HTMLCanvasElement | null> {
   try {
     const r = await fetch(`/api/studio-agent/immagine?u=${encodeURIComponent(u)}`); if (!r.ok) return null
@@ -66,7 +68,7 @@ export async function studia(R: Riferimento, cosa: string): Promise<Studiato | n
   const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = ys.reduce((a, b) => a + b, 0) / ys.length, rag = contorno.map(p => Math.hypot(p[0] - cx, p[1] - cy)), rm = rag.reduce((a, b) => a + b, 0) / rag.length
   if (Math.sqrt(rag.reduce((a, b) => a + (b - rm) ** 2, 0) / rag.length) / rm < 0.04) return null // un cerchio perfetto: un bollo, non la cosa
   if (w * h < 0.04 || area < 0.03 || area / (w * h) > 0.86 || Math.max(w / h, h / w) > 4) return null
-  return { id: R.id, cosa, contorno, parti: V?.parti, linee: V?.linee.length ? V.linee : lineeInterne(cv), colori: colori(cv), aspetto: (Math.max(...xs) - Math.min(...xs)) / Math.max(0.01, Math.max(...ys) - Math.min(...ys)), titolo: R.titolo, autore: R.autore, licenza: R.licenza, fonte: R.fonte }
+  return { id: R.id, miniatura: R.miniatura, cosa, contorno, parti: V?.parti, linee: V?.linee.length ? V.linee : lineeInterne(cv), colori: colori(cv), aspetto: (Math.max(...xs) - Math.min(...xs)) / Math.max(0.01, Math.max(...ys) - Math.min(...ys)), titolo: R.titolo, autore: R.autore, licenza: R.licenza, fonte: R.fonte }
 }
 /** cercare e studiare quando serve: se di una cosa si sa già abbastanza non si cerca di nuovo */
 export async function guarda(cosa: string, q: string, quanti = 3): Promise<Studiato[]> {
