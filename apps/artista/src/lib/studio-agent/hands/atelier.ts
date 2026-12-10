@@ -1,0 +1,101 @@
+/**
+ * L'atelier: le mani al servizio della ricerca artistica di ognuno (mind/arte.ts). Chi oggi ha lavorato a una parte della
+ * sua opera la fa davvero, con il mezzo che ha scelto:
+ *  - SHADER: scrive codice. Riparte dagli alberi che ha già scritto per questa opera (la sua libreria), a volte prende lo
+ *    shader di un altro abitante e lo incrocia col suo, lo fa evolvere qualche generazione (mutazioni, incroci, semplificazioni)
+ *    e tiene il migliore: un albero nuovo, scritto in GLSL, che resta nella sua libreria;
+ *  - DISEGNO: prima guarda. Cerca riferimenti della parte (o della cosa intera), li studia senza tenerli, costruisce
+ *    l'immagine mentale e la disegna con i cerchi che ruotano, con la complessità che la sua ambizione chiede;
+ *  - TESTO e DEDUZIONE: la frase della sua visione, composta sul foglio.
+ * A volte passa il risultato in un filtro. Le parti fatte si compongono nella versione dell'opera, che si salva piccola.
+ */
+import { newCanvas } from './sheet'
+import { evolvi, type Albero } from './metashader'
+import { rendi } from './codiceVivo'
+import { guarda, immagineDaStudi, studiatiDi } from './riferimenti'
+import { caricaCose, immagina } from './disegno'
+import { disegnaMentale, immagineMentale, epicicliMentali } from './epicicli'
+import { filtra, FILTRI } from './filtri'
+import type { Arte, RicercaArte, Parte } from '../mind/arte'
+import { spinteDi } from '../mind/arte'
+
+type Lavoro = Parte & { img?: string; alberi?: Albero[] }
+type RicercaM = RicercaArte & { parti: Lavoro[]; alberi?: Albero[]; colori?: string[]; immagine?: string }
+const TONO: [string, string, string] = ['#ebe6dc', '#141414', '#e3361b']
+
+const carica = (src: string): Promise<HTMLImageElement | null> => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src })
+const piccola = (cv: HTMLCanvasElement, S = 320) => { const t = newCanvas(S, S), g = t.getContext('2d')!; g.fillStyle = TONO[0]; g.fillRect(0, 0, S, S); g.drawImage(cv, 0, 0, S, S); return t.toDataURL('image/webp', 0.72) }
+
+function scritta(testo: string, S: number, colore: string, corsivo: boolean): HTMLCanvasElement {
+  const cv = newCanvas(S, S), g = cv.getContext('2d')!, parole = testo.replace(/^[^—]*—\s*/, '').replace(/[«»]/g, '').split(/\s+/)
+  const corpo = Math.round(S * 0.075); g.font = `${corsivo ? 'italic ' : ''}${corpo}px Georgia, serif`; g.fillStyle = colore; g.textBaseline = 'top'
+  const righe: string[] = []; let riga = ''
+  for (const w of parole) { const prova = riga ? riga + ' ' + w : w; if (g.measureText(prova).width > S * 0.8 && riga) { righe.push(riga); riga = w } else riga = prova }
+  if (riga) righe.push(riga)
+  righe.slice(0, 8).forEach((l, i) => g.fillText(l, S * 0.1, S * 0.12 + i * corpo * 1.3))
+  return cv
+}
+
+/** fare una parte: ritorna l'immagine e cosa si è fatto, in parole */
+async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: string) => string, ingl: (w: string) => string): Promise<{ cv: HTMLCanvasElement; detto: string } | null> {
+  const idea = p.idee[p.idee.length - 1]; if (!idea) return null
+  const S = 384, amb = spinteDi(A, R.chi).ambizione, colori = (R.colori?.length ? [TONO[0], R.colori[0], R.colori[1] ?? TONO[2]] : TONO) as [string, string, string]
+  if (idea.mezzo === 'shader') {
+    // la libreria: i suoi alberi per questa parte, poi quelli dell'opera; a volte lo shader di un altro abitante
+    const altri = (A.ricerche as RicercaM[]).filter(x => x.chi !== R.chi && x.alberi?.length)
+    const preso = altri.length && r() < 0.3 ? altri[Math.floor(r() * altri.length)] : undefined
+    const semi = [...(p.alberi ?? []), ...(R.alberi ?? []).slice(-2), ...(preso ? preso.alberi!.slice(-1) : [])].slice(-5)
+    const e = evolvi(r, colori, { semi, pop: 8, generazioni: 2 + Math.round(amb * 3) })
+    const cv = rendi(e.codice, S, S, r() * 20, r() * 10); if (!cv) return null
+    p.alberi = [...(p.alberi ?? []), e.albero].slice(-3); R.alberi = [...(R.alberi ?? []), e.albero].slice(-4)
+    return { cv, detto: `${art(p.nome)} con uno shader ${semi.length ? 'riscritto' : 'nuovo'} (${e.nodi} nodi, ${e.generazioni} generazioni${preso ? `, incrociato con quello di ${nome(preso.chi)}` : ''})` }
+  }
+  if (idea.mezzo === 'disegno') {
+    // prima si guarda: la parte, o la cosa intera se la parte è un aspetto (forma, movimento, senso)
+    const cosa = R.generiche ? R.tema : p.nome
+    let studi = studiatiDi(cosa)
+    if (studi.length < 2) studi = await guarda(cosa, ingl(cosa), 3).catch(() => studi)
+    const N = Math.round(6 + amb * 50)
+    let parti = studi.length ? immagineDaStudi(studi, N, r, 0.3 + (1 - amb) * 0.3) : []
+    if (!parti.length) { const C = await caricaCose(), c = C[cosa] ?? C[R.tema]; if (c) parti = epicicliMentali(immagineMentale(c, r, 0.4), N) }
+    if (!parti.length) return null
+    if (studi[0]?.colori.length && !R.colori) R.colori = studi[0].colori
+    const cv = disegnaMentale(parti, S, colori[1], { pieno: r() < 0.5 ? colori[2] + '55' : undefined, macchina: r() < 0.25 })
+    const fonti = studi.slice(0, 2).map(s => `${s.autore?.split(/[,(;]/)[0].trim() || s.fonte}, ${s.licenza.toUpperCase()}`)
+    return { cv, detto: `${art(p.nome)} disegnato con ${2 * N + 1} cerchi${fonti.length ? `, dopo aver guardato ${studi.length} riferimenti (${fonti.join('; ')})` : ', dagli scarabocchi'}` }
+  }
+  const t = idea.testo.includes('—') ? idea.testo : `${idea.testo} — ${R.visione[R.visione.length - 1] ?? R.tema}`
+  return { cv: scritta(t, S, colori[1], idea.mezzo === 'deduzione'), detto: `${art(p.nome)} ${idea.mezzo === 'testo' ? 'scritto' : 'dedotto'} sul foglio` }
+}
+const art = (w: string) => (/^[aeiouàèéìòù]/i.test(w) ? "l'" : /^(s[^aeiou]|z|gn|ps)/i.test(w) ? 'lo ' : /a$|ione$|tà$/.test(w) ? 'la ' : 'il ') + w
+
+/** comporre la versione: le parti fatte, ognuna nel suo posto */
+function componi(R: RicercaM, immagini: Map<string, HTMLCanvasElement>, r: () => number): HTMLCanvasElement {
+  const S = 512, cv = newCanvas(S, S), g = cv.getContext('2d')!
+  g.fillStyle = TONO[0]; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'multiply'
+  const fatte = R.parti.filter(p => immagini.has(p.nome)), n = fatte.length, col = Math.ceil(Math.sqrt(n)), lato = S / col
+  fatte.forEach((p, i) => { const x = (i % col) * lato, y = Math.floor(i / col) * lato, j = (r() - 0.5) * lato * 0.15; g.drawImage(immagini.get(p.nome)!, x + j, y - j, lato * 1.05, lato * 1.05) })
+  return cv
+}
+
+/** il lavoro di oggi: chi ha lavorato (nella mente) a una parte la fa con le mani; al massimo `quanti` in un giro */
+export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; nome: (id: string) => string; ingl?: (w: string) => string; quanti?: number }): Promise<string[]> {
+  const { r, g } = o, out: string[] = [], ingl = o.ingl ?? ((w: string) => w)
+  const oggi = (A.ricerche as RicercaM[]).filter(R => R.stato === 'viva' && R.ultimo >= g - 1 && R.parti.some(p => p.idee.length))
+    .sort((a, b) => spinteDi(A, b.chi).ambizione - spinteDi(A, a.chi).ambizione).slice(0, o.quanti ?? 3)
+  for (const R of oggi) {
+    const p = R.parti.slice().sort((a, b) => (b.idee[b.idee.length - 1]?.g ?? -1) - (a.idee[a.idee.length - 1]?.g ?? -1))[0] as Lavoro
+    try {
+      const fatto = await fai(R, p, A, r, o.nome, ingl); if (!fatto) continue
+      let cv = fatto.cv, filtro = ''
+      if (r() < 0.3 && FILTRI.length) { const f = FILTRI[Math.floor(r() * FILTRI.length)]; try { const x = filtra(cv, f); if (x) { cv = x; filtro = f } } catch { /* il filtro non va: resta com'era */ } }
+      p.img = piccola(cv, 192)
+      // la versione: tutte le parti che hanno un'immagine
+      const imm = new Map<string, HTMLCanvasElement>()
+      for (const q of R.parti as Lavoro[]) if (q.img) { const i = await carica(q.img); if (i) { const c = newCanvas(192, 192); c.getContext('2d')!.drawImage(i, 0, 0); imm.set(q.nome, c) } }
+      R.immagine = piccola(componi(R, imm, r), 320)
+      out.push(`${o.nome(R.chi)} lavora ${R.tema.match(/^[aeiouàèéìòù]/i) ? "all'" : 'a '}${R.tema}: ${fatto.detto}${filtro ? `, poi passato col filtro ${filtro}` : ''}.`)
+    } catch (e) { out.push(`${o.nome(R.chi)} prova a lavorare a ${R.tema}, ma non gli riesce (${e instanceof Error ? e.message.slice(0, 60) : 'errore'}).`) }
+  }
+  return out
+}

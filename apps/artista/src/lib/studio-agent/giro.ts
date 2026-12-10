@@ -519,6 +519,16 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
     if (performance.now() - t0 > 150000) break
   }
   o.log(`la città ha vissuto ${quante} giornate in questo giro`)
+  // l'atelier: chi oggi ha lavorato (nella mente) a una parte della sua opera la fa con le mani (shader, disegno con i
+  // riferimenti guardati online, testo), e l'opera ha una versione nuova; quello che si è studiato dalle immagini resta
+  { const Va = (S.citta as unknown as { vita?: { arte?: import('./mind/arte').Arte & { riferimenti?: Record<string, import('./hands/riferimenti').Studiato[]> } } }).vita
+    if (Va?.arte) try {
+      const { lavoraRicerche } = await import('./hands/atelier'), Rf = await import('./hands/riferimenti'), Cn = await import('./reader/concepts')
+      await Cn.loadInglese().catch(() => false); Rf.riprendiRiferimenti(Va.arte.riferimenti)
+      const nomeDi = (id: string) => S.citta!.abitanti.find(a => a.id === id)?.nome ?? id
+      for (const t of await lavoraRicerche(Va.arte, { g: S.citta.giorno, r: rng(st.day * 389 + S.citta.giorno), nome: nomeDi, ingl: w => Cn.inglese(w) ?? w })) { o.log(t); v.push({ fase: 'bottega', chi: 'atelier', tipo: 'atelier', testo: t } as never) }
+      Va.arte.riferimenti = Object.fromEntries(Object.entries(Rf.riferimentiNoti()).map(([k, x]) => [k, x.slice(-3)]))
+    } catch (e) { o.log(`atelier saltato: ${e instanceof Error ? e.message : e}`) } }
   if ((globalThis as { __officina?: boolean }).__officina && !S.citta.officina?.richieste.length) { // per le prove: un giro d'officina forzato
     const m = S.citta.abitanti.filter(a => a.tipo === 'mestiere'), a = m[Math.floor(Math.random() * m.length)]
     S.citta.officina ??= { richieste: [], esiti: [], tenuti: [] }
