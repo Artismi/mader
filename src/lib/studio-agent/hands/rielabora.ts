@@ -3,7 +3,8 @@
 // lavora con le mani (girare una parte, toglierla, farla crescere, vestirla con quello che ha trovato altrove) scelti e
 // dosati dal suo gusto. La tavolozza e le trame vengono dalle immagini della sua ricerca. Racconta cosa ha fatto e perché.
 import { capisciConDettagli, ridisegnaTutto } from './dettagli'
-import { capisciParti, posaParti, type Parti } from './parti'
+import { capisciParti, posaParti, inPosa, type Parti } from './parti'
+import { leggibile } from './sguardo'
 import { ridisegna, rendiRidisegno } from './ridisegna'
 import { relationsOf, inglese, categorieNome, chiRimandaA, ingleseCome } from '../reader/concepts'
 import { concreto } from '../mind/arte'
@@ -104,38 +105,41 @@ export function manoDi(g: Record<string, number>, tav: string[]): ManoDisegno {
 }
 export async function disegnaRicerca(A: Abitante, T: Attrezzi, r: () => number, S = 640): Promise<{ opera: HTMLCanvasElement; diario: string[]; visti: HTMLImageElement[] }> {
   const diario: string[] = [], g = A.gusto, int = Object.entries(A.interessi).sort((a, b) => b[1] - a[1]).map(e => e[0])
+  // vicino alla passione: le cose che le appartengono, che ne sono parti o tipi (un passo solo nel lessico), poi quelle a cui rimanda
   const visti2 = new Set<string>(), strada: { w: string; da: string }[] = []
-  for (const p of int.slice(0, 4)) { strada.push({ w: p, da: '' }); for (const t of relationsOf(p, 3)) if (t.b && !visti2.has(t.b)) { visti2.add(t.b); strada.push({ w: t.b, da: p }) } }
-  for (const x of strada.slice()) if (concreto(x.w)) for (const t of relationsOf(x.w, 1)) if (t.b && !visti2.has(t.b)) { visti2.add(t.b); strada.push({ w: t.b, da: x.w }) }
-  // e all'indietro: le cose che appartengono alle sue passioni o ne sono tipi e parti (la cucina ha pentole, il cosmo ha stelle)
-  for (const x of strada.slice(0, 40)) for (const t of chiRimandaA(x.w, 40)) if (t.b && !visti2.has(t.b)) { visti2.add(t.b); strada.push({ w: t.b, da: x.w }) }
+  for (const p of int.slice(0, 4)) { strada.push({ w: p, da: '' }); for (const t of chiRimandaA(p, 60)) if (t.b && !visti2.has(t.b)) { visti2.add(t.b); strada.push({ w: t.b, da: p }) }
+    for (const t of relationsOf(p, 2)) if (t.b && !visti2.has(t.b)) { visti2.add(t.b); strada.push({ w: t.b, da: p }) } }
   // si disegna una cosa che ha un corpo: un animale, un oggetto, una pianta, un corpo, un cibo (non un luogo, una sostanza, un'idea)
   const FIG = new Set(['animale', 'oggetto', 'corpo', 'pianta', 'cibo'])
-  const candidati = strada.filter(x => categorieNome(x.w).some(c => FIG.has(c)) && ingleseCome(x.w, FIG)).sort(() => r() - 0.5).slice(0, 12)
+  // prima la passione stessa, cercata nei musei (sanno cosa le appartiene: «cucina» dà pentole e brocche), poi le cose vicine nel lessico
+  const passioni = int.slice(0, 3).map(p => ({ w: p, da: '', en: inglese(p) })).filter(x => x.en)
+  const vicine = strada.filter(x => x.da && categorieNome(x.w).some(c => FIG.has(c)) && ingleseCome(x.w, FIG)).sort(() => r() - 0.5).slice(0, 8).map(x => ({ ...x, en: ingleseCome(x.w, FIG) }))
+  const candidati = [...passioni, ...vicine]
   diario.push(`dalle mie passioni (${int.slice(0, 4).join(', ')}) penso a: ${candidati.map(c => c.w).join(', ')}`)
   // per ogni soggetto possibile, cerca più figure: ne servono almeno tre per farsene un'idea propria
   const soggetti: { w: string; viste: Vista[]; imgs: HTMLImageElement[] }[] = []
-  for (const c of candidati) { if (soggetti.length >= 2) break; const en = ingleseCome(c.w, FIG)!
+  for (const c of candidati) { if (soggetti.length >= 2) break; const en = c.en!
     // si tengono solo le immagini che parlano davvero di quella cosa (il nome nel titolo), non quelle che dicono «drawing»
     const parola = en.toLowerCase().split(/\s+/).pop()!, tutte = [...await T.cerca(en + ' drawing'), ...await T.cerca(en)]
-    const ris = tutte.filter((x, i) => x.titolo.toLowerCase().includes(parola) && tutte.findIndex(y => y.url === x.url) === i), viste: Vista[] = [], imgs: HTMLImageElement[] = []
-    for (const x of ris.slice(0, 24)) { if (viste.length >= 4) break; const im = await T.carica(x.url); if (!im) continue; const f = await figuraDa(im); if (!f || f.P.parti.length < 3) continue
-      const N = f.G.N, tono = new Float32Array(N * N); const cimg = document.createElement('canvas'); cimg.width = cimg.height = N; const cg = cimg.getContext('2d')!; cg.fillStyle = '#fff'; cg.fillRect(0, 0, N, N); const k = N / Math.max(im.naturalWidth, im.naturalHeight); cg.drawImage(im, (N - im.naturalWidth * k) / 2, (N - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k)
-      const d = cg.getImageData(0, 0, N, N).data; for (let i = 0; i < N * N; i++) tono[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255
+    const ris = tutte.filter((x, i) => (c.da === '' || x.titolo.toLowerCase().includes(parola)) && tutte.findIndex(y => y.url === x.url) === i), viste: Vista[] = [], imgs: HTMLImageElement[] = []
+    for (const x of ris.slice(0, 24)) { if (viste.length >= 4) break; const im = await T.carica(x.url); if (!im) continue
+      // lo sguardo: una cosa sola, intera, su un fondo uniforme; se no la lascia
+      const sg = leggibile(im, im.naturalWidth, im.naturalHeight); if (!sg.ok) continue
+      const C = capisciConDettagli(im, im.naturalWidth, im.naturalHeight, 256, { M: sg.M!, N: sg.N }), P = capisciParti(C.G.M, C.G.N); if (P.parti.length < 2) continue
+      const f = { G: C.G, D: C.D, P }, N = C.G.N, tono = new Float32Array(N * N); for (let i = 0; i < N * N; i++) tono[i] = (C.img.data[i * 4] * 0.3 + C.img.data[i * 4 + 1] * 0.59 + C.img.data[i * 4 + 2] * 0.11) / 255
       viste.push({ P: f.P, tono, segni: f.D.segni, nome: `«${x.titolo.replace(/^File:/, '').slice(0, 40)}»` }); imgs.push(im) }
     diario.push(`cerco «${c.w}» (${en})${c.da ? `, ci arrivo da ${c.da}` : ''}: ${ris.length} immagini, ne capisco ${viste.length}`)
-    if (viste.length >= 3) soggetti.push({ w: c.w, viste, imgs }) }
+    if (viste.length >= 2) soggetti.push({ w: c.w, viste, imgs }) }
   if (!soggetti.length) { diario.push('non ho visto abbastanza per farmene un\'idea: oggi guardo e basta'); const c = document.createElement('canvas'); c.width = c.height = S; return { opera: c, diario, visti: [] } }
-  // le figure proprie: per ogni soggetto, due o tre montate mescolando le figure viste (quanto mescola: la sua curiosità di gusto)
+  // le figure proprie: ognuna da una figura vista bene, intera, nella posa che sceglie lui (la curiosità gira le parti,
+  // lo squilibrio le fa crescere o calare); le altre figure viste gli dicono quanto può osare (non le incolla)
   const mie: Vista[] = []
-  // si mescolano solo figure che si somigliano (stesso numero di parti, circa, e stessa proporzione): un cavaliere non presta il braccio a un elmo
-  const forma = (x: Vista) => { const N = x.P.N, G = 32, F = new Uint8Array(G * G); let x0 = N, x1 = 0, y0 = N, y1 = 0; for (let i = 0; i < N * N; i++) if (x.P.M[i]) { const a = i % N, c = (i / N) | 0; x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, c); y1 = Math.max(y1, c) }
-    for (let i = 0; i < N * N; i++) if (x.P.M[i]) { const u = Math.floor(((i % N) - x0) / Math.max(1, x1 - x0 + 1) * G), v = Math.floor((((i / N) | 0) - y0) / Math.max(1, y1 - y0 + 1) * G); F[v * G + u] = 1 } return F }
-  // si mescolano solo figure le cui sagome, messe nella stessa scatola, combaciano (anche allo specchio)
-  const iou = (A: Uint8Array, B: Uint8Array, sp: boolean) => { let a = 0, o = 0; for (let v = 0; v < 32; v++) for (let u = 0; u < 32; u++) { const x = A[v * 32 + u], y = B[v * 32 + (sp ? 31 - u : u)]; if (x && y) a++; if (x || y) o++ } return o ? a / o : 0 }
-  const simili = (v: Vista[], b: number) => { const fb = forma(v[b]); return v.map((x, i) => ({ x, i })).filter(({ x, i }) => i === b || Math.max(iou(fb, forma(x), false), iou(fb, forma(x), true)) > 0.62) }
-  for (const s of soggetti) for (let i = 0; i < 2; i++) { const base0 = Math.floor(r() * s.viste.length), gruppo = simili(s.viste, base0), vv = gruppo.map(x => x.x), base = gruppo.findIndex(x => x.i === base0), m = monta(vv, base, r, { mescola: 0.4 + (g.complessita ?? 0.5) * 0.5, proporzioni: 0.2 + (g.squilibrio ?? 0.4) * 0.6 })
-    mie.push(m.V); diario.push(`faccio ${s.w} a modo mio, partendo da ${vv[base].nome}${m.dice.length ? `; ${m.dice.slice(0, 3).join('; ')}` : ''}`) }
+  // si piega solo quello che ha membra (un animale, un corpo, una pianta); un oggetto non si piega: cambia solo di proporzioni
+  const vivo = (w: string) => categorieNome(w).some(c => c === 'animale' || c === 'corpo' || c === 'pianta')
+  for (const s2 of soggetti) for (const [j, v] of s2.viste.slice(0, 2).entries()) { const ang: Record<number, number> = {}, sc: Record<number, number> = {}
+    for (const q of v.P.parti) if (q.madre >= 0 && vivo(s2.w)) { if (r() < 0.5 + (g.diagonali ?? 0.4) * 0.5) ang[q.id] = (r() - 0.5) * (0.4 + (g.diagonali ?? 0.4)); if (r() < (g.squilibrio ?? 0.4) * 0.5) sc[q.id] = 0.8 + r() * 0.5 }
+    const X = inPosa(v.P, v.tono, v.segni, ang, sc); mie.push({ P: X.P, tono: X.tono, segni: X.segni, nome: v.nome })
+    diario.push(`disegno ${s2.w} ${j ? 'ancora, da un\'altra' : 'guardando'} ${v.nome}, ${Object.keys(ang).length ? `girando ${Object.keys(ang).length} parti a modo mio` : 'com\'è'}`) }
   // la tavolozza: dalle immagini viste, dosata dal gusto
   const tav = dosa(tavolozzaDi(soggetti[0].imgs[0]), g).sort((a, b) => { const l = (h: string) => [1, 3, 5].reduce((s, i, j) => s + parseInt(h.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][j], 0); return l(a) - l(b) })
   const mano = manoDi(g, [tav[0], ...tav.slice(1, -1), '#f4ede0'])

@@ -17,13 +17,15 @@ export type Dettagli = { segni: Segno[]; toni: Tono[]; tipo: 'disegno' | 'immagi
 /** su carta? il bordo è chiaro e uniforme */
 function suCarta(d: Uint8ClampedArray, W: number, H: number) { let s = 0, s2 = 0, n = 0; for (let x = 0; x < W; x++) for (const y of [0, 1, H - 2, H - 1]) { const i = (y * W + x) * 4, v = (d[i] + d[i + 1] + d[i + 2]) / 3; s += v; s2 += v * v; n++ } const m = s / n; return m > 225 && Math.sqrt(Math.max(0, s2 / n - m * m)) < 14 }
 
-export function capisciConDettagli(src: HTMLImageElement | HTMLCanvasElement, w: number, h: number, N = 256): { G: Figura; D: Dettagli; img: ImageData; dice: string[] } {
+export function capisciConDettagli(src: HTMLImageElement | HTMLCanvasElement, w: number, h: number, N = 256, sagoma?: { M: Uint8Array; N: number }): { G: Figura; D: Dettagli; img: ImageData; dice: string[] } {
   const dice: string[] = []
   const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true })!; g.fillStyle = '#fff'; g.fillRect(0, 0, N, N)
   const k = N / Math.max(w, h), ox = (N - w * k) / 2, oy = (N - h * k) / 2; g.drawImage(src, ox, oy, w * k, h * k); const img = g.getImageData(0, 0, N, N)
   const carta = suCarta(img.data, N, N)
   let M: Uint8Array, ink: Uint8Array
-  if (carta) { const S = sagomaDaDisegno(src, w, h, N); M = S.M; ink = S.inchiostro; dice.push('è un disegno su carta: la sagoma è quello che il fondo non raggiunge') }
+  // se lo sguardo ha già trovato la sagoma (una cosa sola, intera, su un fondo uniforme), si usa quella
+  if (sagoma) { M = new Uint8Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) M[y * N + x] = sagoma.M[Math.floor(y * sagoma.N / N) * sagoma.N + Math.floor(x * sagoma.N / N)]; ink = carta ? sagomaDaDisegno(src, w, h, N).inchiostro : new Uint8Array(N * N); dice.push('la sagoma è quella che ha visto lo sguardo') }
+  else if (carta) { const S = sagomaDaDisegno(src, w, h, N); M = S.M; ink = S.inchiostro; dice.push('è un disegno su carta: la sagoma è quello che il fondo non raggiunge') }
   else { const L = leggi(src, w, h), Nl = L.N; M = new Uint8Array(N * N); const R = L.ritaglio ?? L.grezzo
     // la lettura a macchie ha la sua griglia: la si riporta su questa (stesso centro, stessa scala)
     if (R) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = Math.floor(x * Nl / N), Y = Math.floor(y * Nl / N); M[y * N + x] = R[Y * Nl + X] }
