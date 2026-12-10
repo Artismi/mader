@@ -85,3 +85,11 @@ export function posaParti(P: Parti, angoli: Record<number, number>, scale: Recor
   const M = new Uint8Array(N * N), lab = new Int16Array(N * N).fill(-1); for (let i = 0; i < N * N; i++) { if (P.lab[i] < 0) continue; const [X, Y] = applica(P.lab[i], [i % N, (i / N) | 0]); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = Math.round(X - 0.5) + dx, y = Math.round(Y - 0.5) + dy; if (x >= 0 && y >= 0 && x < N && y < N) { M[y * N + x] = 1; lab[y * N + x] = P.lab[i] } } }
   return { M, lab, muovi: (p: Pt) => applica(parteDi(p), p) }
 }
+
+/** la posa applicata a tutto quello che si è capito: la sagoma, le parti, il tono e i segni (per disegnare nella posa nuova) */
+export function inPosa(P: Parti, tono: Float32Array, segni: { pts: Pt[]; w: number[] }[], angoli: Record<number, number>, scale: Record<number, number> = {}): { P: Parti; tono: Float32Array; segni: { pts: Pt[]; w: number[] }[] } {
+  const N = P.N, Q = posaParti(P, angoli, scale), T = new Float32Array(N * N).fill(1)
+  for (let i = 0; i < N * N; i++) { if (P.lab[i] < 0) continue; const [X, Y] = Q.muovi([i % N, (i / N) | 0]); for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = Math.round(X - 0.5) + dx, y = Math.round(Y - 0.5) + dy; if (x >= 0 && y >= 0 && x < N && y < N) T[y * N + x] = tono[i] } }
+  const parti = P.parti.map(p => ({ ...p, c: Q.muovi(p.c), giunto: p.giunto ? Q.muovi(p.giunto) : null, ang: p.ang + (angoli[p.id] ?? 0) }))
+  return { P: { ...P, M: Q.M, lab: Q.lab, parti }, tono: T, segni: segni.map(s => ({ pts: s.pts.map(Q.muovi), w: s.w })) }
+}

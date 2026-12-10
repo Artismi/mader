@@ -14,7 +14,7 @@ import { evolvi, type Albero } from './metashader'
 import { rendi } from './codiceVivo'
 import { guarda, immagineDaStudi, studiatiDi, provaADisegnare, caricaRiferimento, type Quaderno } from './riferimenti'
 import { capisciConDettagli } from './dettagli'
-import { capisciParti } from './parti'
+import { capisciParti, inPosa } from './parti'
 import { disegnaAMano } from './amano'
 import { caricaCose, immagina } from './disegno'
 import { disegnaMentale, immagineMentale, epicicliMentali } from './epicicli'
@@ -93,7 +93,11 @@ async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: 
           const Sp = spinteDi(A, R.chi), tono = new Float32Array(N * N); for (let i = 0; i < N * N; i++) tono[i] = (C.img.data[i * 4] * 0.3 + C.img.data[i * 4 + 1] * 0.59 + C.img.data[i * 4 + 2] * 0.11) / 255
           // la mano viene dalle spinte: la curiosità cerca e inventa, l'ambizione insiste nel tratteggio e nel peso
           const mano = { tremito: 0.2 + Sp.curiosita * 0.8, sintesi: Math.max(0, 0.8 - amb * 0.7), peso: 0.8 + amb * 0.8, fitto: 0.3 + amb * 0.7, ricerca: 1 + Math.round(Sp.curiosita * 2), invenzione: Sp.curiosita * 0.5, inchiostro: colori[1], carta: colori[0], velature: R.colori?.length && r() < 0.4 ? R.colori : undefined }
-          let cv = disegnaAMano(P, tono, C.D.segni, mano, S, r), detto = `${art(p.nome)} disegnato a mano, a tratti, da quello che ha capito di ${st.titolo.slice(0, 50)} (${P.parti.length} parti)`
+          // la posa la decide lui: la curiosità gira le parti libere attorno ai giunti, l'ambizione ne fa crescere qualcuna
+          const ang: Record<number, number> = {}, sc: Record<number, number> = {}
+          for (const q of P.parti) if (q.madre >= 0) { if (r() < Sp.curiosita) ang[q.id] = (r() - 0.5) * 1.2 * Sp.curiosita; if (r() < amb * 0.4) sc[q.id] = 1 + (r() - 0.3) * amb * 0.6 }
+          const X = Object.keys(ang).length || Object.keys(sc).length ? inPosa(P, tono, C.D.segni, ang, sc) : { P, tono, segni: C.D.segni }
+          let cv = disegnaAMano(X.P, X.tono, X.segni, mano, S, r), detto = `${art(p.nome)} disegnato a mano, a tratti, da quello che ha capito di ${st.titolo.slice(0, 50)} (${P.parti.length} parti${Object.keys(ang).length ? `, ${Object.keys(ang).length} girate a modo suo` : ''})`
           if (via === 'misto') { const e = evolvi(r, colori, { semi: (R.alberi ?? []).slice(-2), pop: 6, generazioni: 2 }), sh = rendi(e.codice, S, S, r() * 20, r() * 10)
             if (sh) { const m = newCanvas(S, S), g = m.getContext('2d')!, k = S / N; for (let i = 0; i < N * N; i++) if (C.G.M[i]) { g.fillStyle = '#000'; g.fillRect((i % N) * k, ((i / N) | 0) * k, k + 0.5, k + 0.5) } g.globalCompositeOperation = 'source-in'; g.drawImage(sh, 0, 0)
               const o2 = newCanvas(S, S), g2 = o2.getContext('2d')!; g2.drawImage(cv, 0, 0); g2.globalAlpha = 0.55; g2.globalCompositeOperation = 'multiply'; g2.drawImage(m, 0, 0); cv = o2; R.alberi = [...(R.alberi ?? []), e.albero].slice(-4); detto += `, con dentro un suo shader (${e.nodi} nodi)` } }
