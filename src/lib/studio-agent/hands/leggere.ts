@@ -10,12 +10,14 @@
  *  - INQUADRATURA: l'orizzonte (la linea orizzontale più forte e lunga) e dove sta, quanto prende il soggetto, dove sta.
  */
 import { newCanvas } from './sheet'
+import { partiStrutturali, type ParteVista } from './vedere'
 
 type Pt = [number, number]
 export type Zona = { id: number; area: number; cx: number; cy: number; colore: string; L: number; a: number; b: number; trama: number; volume: { forza: number; luce: string } | null; profondita: number; piano: number; davantiA: number[]; bordo: boolean; contorno: Pt[] }
-export type Lettura = { zone: Zona[]; piani: number[][]; orizzonte: number | null; puntoDiVista: string; campo: string; soggetto: number | null; posizione: string; N: number; mappa: Int32Array }
+export type Cosa = { zone: number[]; parti: number[]; dettagli: number[]; area: number; cx: number; cy: number; contorno: Pt[]; /** le parti di struttura (collo, corpo, piede…), dalla sagoma intera */ struttura: ParteVista[] }
+export type Lettura = { cose: Cosa[]; zone: Zona[]; piani: number[][]; orizzonte: number | null; puntoDiVista: string; campo: string; soggetto: number | null; posizione: string; N: number; mappa: Int32Array }
 
-const N = 96
+const N = 192
 const lab = (r: number, g: number, b: number): [number, number, number] => { const f = (x: number) => { x /= 255; return x > 0.04 ? ((x + 0.055) / 1.055) ** 2.4 : x / 12.92 }; const R = f(r), G = f(g), B = f(b), l = Math.cbrt(0.41 * R + 0.54 * G + 0.05 * B), m = Math.cbrt(0.21 * R + 0.68 * G + 0.11 * B), s = Math.cbrt(0.09 * R + 0.28 * G + 0.63 * B); return [0.21 * l + 0.79 * m - 0.004 * s, 1.98 * l - 2.43 * m + 0.45 * s, 0.03 * l + 0.78 * m - 0.81 * s] }
 function bordo(dentro: (x: number, y: number) => boolean, sx: number, sy: number): Pt[] {
   const V: Pt[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], out: Pt[] = [[sx / N, sy / N]]; let cx = sx, cy = sy, dir = 6
@@ -23,32 +25,68 @@ function bordo(dentro: (x: number, y: number) => boolean, sx: number, sy: number
   return out
 }
 
-export function leggi(src: CanvasImageSource, w: number, h: number, K = 0.2): Lettura {
-  // l'immagine piccola, un po' ammorbidita (il rumore fine non deve fare zone)
+export function leggi(src: CanvasImageSource, w: number, h: number, soglia = 0.12): Lettura {
+  // 1. guardare grande; la luce e la tinta di ogni punto
   const k = N / Math.max(w, h), cv = newCanvas(N, N), g = cv.getContext('2d', { willReadFrequently: true })!
   const W = Math.round(w * k), H = Math.round(h * k), ox = Math.round((N - W) / 2), oy = Math.round((N - H) / 2)
-  g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); g.filter = 'blur(0.6px)'; g.drawImage(src, ox, oy, W, H); g.filter = 'none'
-  const d = g.getImageData(0, 0, N, N).data, P: [number, number, number][] = [], dentroQuadro = (x: number, y: number) => x >= ox && y >= oy && x < ox + W && y < oy + H
-  for (let i = 0; i < N * N; i++) P.push(lab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]))
-  // la trama: quanto varia la luce intorno (3x3)
-  const T = new Float32Array(N * N)
-  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { let s = 0, s2 = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = P[(y + dy) * N + x + dx][0]; s += v; s2 += v * v } T[y * N + x] = Math.sqrt(Math.max(0, s2 / 9 - (s / 9) ** 2)) }
-  // la distanza tra vicini: la tinta pesa più della luce (le ombre e le sfumature non spezzano); nelle zone agitate si è più tolleranti
-  const diff = (i: number, j: number) => Math.hypot((P[i][0] - P[j][0]) * 0.45, (P[i][1] - P[j][1]) * 1.6, (P[i][2] - P[j][2]) * 1.6) / (1 + 6 * Math.min(T[i], T[j]))
-  // crescita delle zone: si uniscono i vicini simili (union-find sugli spigoli dal più simile, con una soglia che dipende dalla zona)
-  const par = new Int32Array(N * N).map((_, i) => i), dim = new Int32Array(N * N).fill(1), inner = new Float32Array(N * N)
-  const find = (x: number): number => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x] } return x }
-  const sp: [number, number, number][] = []
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (!dentroQuadro(x, y)) continue; const i = y * N + x; if (x + 1 < N && dentroQuadro(x + 1, y)) sp.push([diff(i, i + 1), i, i + 1]); if (y + 1 < N && dentroQuadro(x, y + 1)) sp.push([diff(i, i + N), i, i + N]) }
-  sp.sort((a, b) => a[0] - b[0])
-  // quanto una zona tollera al suo bordo (Felzenszwalb e Huttenlocher): la sua varietà interna più K diviso la sua grandezza
-  for (const [w0, i, j] of sp) { const a = find(i), b = find(j); if (a === b) continue; if (w0 <= Math.min(inner[a] + K / dim[a], inner[b] + K / dim[b])) { par[b] = a; dim[a] += dim[b]; inner[a] = Math.max(inner[a], inner[b], w0) } }
-  // le zone piccole finiscono nella vicina più simile
-  for (const [, i, j] of sp) { const a = find(i), b = find(j); if (a !== b && (dim[a] < 20 || dim[b] < 20)) { if (dim[a] >= dim[b]) { par[b] = a; dim[a] += dim[b] } else { par[a] = b; dim[b] += dim[a] } } }
+  g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); g.drawImage(src, ox, oy, W, H)
+  const d = g.getImageData(0, 0, N, N).data, R0: [number, number, number][] = [], dentroQuadro = (x: number, y: number) => x >= ox && y >= oy && x < ox + W && y < oy + H
+  for (let i = 0; i < N * N; i++) R0.push(lab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]))
+  // la trama, dall'immagine vera: energia dei segni e loro direzione (quattro orientamenti), in un intorno 5x5
+  const gxA = new Float32Array(N * N), gyA = new Float32Array(N * N)
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; gxA[i] = R0[i + 1][0] - R0[i - 1][0]; gyA[i] = R0[i + N][0] - R0[i - N][0] }
+  const TX = Array.from({ length: N * N }, () => new Float32Array(5)), T = new Float32Array(N * N)
+  for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) { const t = TX[y * N + x]
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const j = (y + dy) * N + x + dx, m = Math.hypot(gxA[j], gyA[j]); t[0] += m; const o = Math.floor(((Math.atan2(gyA[j], gxA[j]) + Math.PI) / Math.PI * 4) % 4); t[1 + o] += m }
+    for (let q = 0; q < 5; q++) t[q] /= 25; T[y * N + x] = t[0] }
+  // 2. calmare la trama tenendo i bordi (filtro bilaterale, due passate): dentro una zona il rumore si attenua, i contorni no
+  let P = R0.map(p => [...p] as [number, number, number])
+  for (let pass = 0; pass < 2; pass++) { const Q = P.map(p => [...p] as [number, number, number])
+    for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) { const i = y * N + x; let wS = 0, a0 = 0, a1 = 0, a2 = 0
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const j = (y + dy) * N + x + dx, dc = (P[i][0] - P[j][0]) ** 2 + (P[i][1] - P[j][1]) ** 2 * 3 + (P[i][2] - P[j][2]) ** 2 * 3, wgt = Math.exp(-(dx * dx + dy * dy) / 8 - dc / 0.004); wS += wgt; a0 += P[j][0] * wgt; a1 += P[j][1] * wgt; a2 += P[j][2] * wgt }
+      Q[i] = [a0 / wS, a1 / wS, a2 / wS] }
+    P = Q }
+  // 3. i superpixel (SLIC): piccole zone compatte che seguono i contorni veri
+  const S = 10, cs: { x: number; y: number; l: number; a: number; b: number }[] = []
+  for (let y = oy + S / 2; y < oy + H; y += S) for (let x = ox + S / 2; x < ox + W; x += S) { const i = Math.round(y) * N + Math.round(x); cs.push({ x, y, l: P[i][0], a: P[i][1], b: P[i][2] }) }
+  const lb = new Int32Array(N * N).fill(-1), dist = new Float32Array(N * N)
+  for (let it = 0; it < 6; it++) { dist.fill(1e9)
+    cs.forEach((c, ci) => { for (let y = Math.max(oy, Math.round(c.y - S)); y < Math.min(oy + H, c.y + S); y++) for (let x = Math.max(ox, Math.round(c.x - S)); x < Math.min(ox + W, c.x + S); x++) { const i = y * N + x, p = P[i]
+      const dc = (p[0] - c.l) ** 2 + ((p[1] - c.a) ** 2 + (p[2] - c.b) ** 2) * 3, ds = ((x - c.x) ** 2 + (y - c.y) ** 2) / (S * S), D = dc / 0.01 + ds * 0.6; if (D < dist[i]) { dist[i] = D; lb[i] = ci } } })
+    const acc0 = cs.map(() => [0, 0, 0, 0, 0, 0]); for (let i = 0; i < N * N; i++) { const c = lb[i]; if (c < 0) continue; const q = acc0[c]; q[0] += i % N; q[1] += (i / N) | 0; q[2] += P[i][0]; q[3] += P[i][1]; q[4] += P[i][2]; q[5]++ }
+    acc0.forEach((q, ci) => { if (q[5]) cs[ci] = { x: q[0] / q[5], y: q[1] / q[5], l: q[2] / q[5], a: q[3] / q[5], b: q[4] / q[5] } }) }
+  for (let y = oy; y < oy + H; y++) for (let x = ox; x < ox + W; x++) { const i = y * N + x; if (lb[i] < 0) lb[i] = x > ox ? lb[i - 1] : 0 }
+  // 4. unire: ogni volta le due zone vicine più simili (tinta più che luce, trama, e un confine debole tra loro), finché il
+  //    confine diventa un bordo vero
+  const nz = cs.length, st = Array.from({ length: nz }, () => ({ n: 0, l: 0, a: 0, b: 0, t: new Float64Array(5) })), adj = Array.from({ length: nz }, () => new Map<number, { n: number; g: number }>())
+  for (let i = 0; i < N * N; i++) { const z = lb[i]; if (z < 0) continue; const q = st[z]; q.n++; q.l += P[i][0]; q.a += P[i][1]; q.b += P[i][2]; for (let t = 0; t < 5; t++) q.t[t] += TX[i][t] }
+  const lato = (i: number, j: number) => { const a = lb[i], b = lb[j]; if (a < 0 || b < 0 || a === b) return; const gg = Math.hypot(P[i][0] - P[j][0], (P[i][1] - P[j][1]) * 1.7, (P[i][2] - P[j][2]) * 1.7); for (const [u, v] of [[a, b], [b, a]]) { const e = adj[u].get(v) ?? { n: 0, g: 0 }; e.n++; e.g += gg; adj[u].set(v, e) } }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (x + 1 < N) lato(i, i + 1); if (y + 1 < N) lato(i, i + N) }
+  const vivo = new Uint8Array(nz).fill(1), dove = new Int32Array(nz).map((_, i) => i)
+  const costo = (a: number, b: number) => { const A = st[a], B = st[b], e = adj[a].get(b)!
+    const col = Math.hypot((A.l / A.n - B.l / B.n) * 0.5, (A.a / A.n - B.a / B.n) * 1.7, (A.b / A.n - B.b / B.n) * 1.7)
+    let tx = 0; const ea = A.t[0] / A.n, eb = B.t[0] / B.n; for (let t = 1; t < 5; t++) { const pa = A.t[t] / (A.t[0] || 1), pb = B.t[t] / (B.t[0] || 1); tx += Math.abs(pa - pb) } tx = tx * 0.5 * Math.min(1, (ea + eb) * 10) + Math.abs(ea - eb) * 2
+    const conf = e.g / e.n, piccolo = Math.min(A.n, B.n) < S * S * 1.5 ? 0.6 : 1
+    // in una zona agitata (trama) il colore conta meno: le foglie restano una chioma
+    const agitata = Math.min(1, Math.min(ea, eb) * 12)
+    return (col * (1 - 0.5 * agitata) + tx * 0.6 + conf * 0.8) * piccolo }
+  for (;;) { let best = Infinity, ba = -1, bb = -1
+    for (let a = 0; a < nz; a++) if (vivo[a]) for (const b of adj[a].keys()) if (b > a && vivo[b]) { const c = costo(a, b); if (c < best) { best = c; ba = a; bb = b } }
+    if (ba < 0 || best > soglia) break
+    // b entra in a
+    const A = st[ba], B = st[bb]; A.n += B.n; A.l += B.l; A.a += B.a; A.b += B.b; for (let t = 0; t < 5; t++) A.t[t] += B.t[t]; vivo[bb] = 0; dove[bb] = ba
+    for (const [v, e] of adj[bb]) { if (v === ba) continue; const x = adj[ba].get(v) ?? { n: 0, g: 0 }; x.n += e.n; x.g += e.g; adj[ba].set(v, x); const y2 = adj[v].get(ba) ?? { n: 0, g: 0 }; y2.n += e.n; y2.g += e.g; adj[v].set(ba, y2); adj[v].delete(bb) }
+    adj[ba].delete(bb); adj[bb].clear() }
+  const radice = (z: number) => { while (dove[z] !== z) z = dove[z]; return z }
+  // 5. i bordi lisciati: ogni punto va con la maggioranza dei vicini (due passate)
+  let M = new Int32Array(N * N).fill(-1); for (let i = 0; i < N * N; i++) if (lb[i] >= 0) M[i] = radice(lb[i])
+  for (let pass = 0; pass < 2; pass++) { const M2 = M.slice(); for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (M[i] < 0) continue; const c = new Map<number, number>(); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = M[i + dy * N + dx]; if (v >= 0) c.set(v, (c.get(v) ?? 0) + 1) } let mv = M[i], mc = 0; for (const [v, n] of c) if (n > mc) { mc = n; mv = v } if (mc >= 5) M2[i] = mv } M = M2 }
   const radici = new Map<number, number>(), mappa = new Int32Array(N * N).fill(-1)
-  for (let i = 0; i < N * N; i++) { const y = (i / N) | 0, x = i % N; if (!dentroQuadro(x, y)) continue; const r = find(i); if (!radici.has(r)) radici.set(r, radici.size); mappa[i] = radici.get(r)! }
-  const Z = radici.size, acc = Array.from({ length: Z }, () => ({ n: 0, x: 0, y: 0, L: 0, a: 0, b: 0, t: 0, xL: 0, yL: 0, xx: 0, yy: 0, bordo: 0, s0: -1, ymax: 0 }))
-  for (let i = 0; i < N * N; i++) { const z = mappa[i]; if (z < 0) continue; const x = i % N, y = (i / N) | 0, q = acc[z], p = P[i]; q.n++; q.x += x; q.y += y; q.L += p[0]; q.a += p[1]; q.b += p[2]; q.t += T[i]; q.xL += x * p[0]; q.yL += y * p[0]; q.xx += x * x; q.yy += y * y; if (q.s0 < 0) q.s0 = i; if (y > q.ymax) q.ymax = y; if (x <= ox || y <= oy || x >= ox + W - 1 || y >= oy + H - 1) q.bordo++ }
+  for (let i = 0; i < N * N; i++) { if (M[i] < 0) continue; if (!radici.has(M[i])) radici.set(M[i], radici.size); mappa[i] = radici.get(M[i])! }
+  const sp: [number, number, number][] = []
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (x + 1 < N) sp.push([0, i, i + 1]); if (y + 1 < N) sp.push([0, i, i + N]) }
+  const Z = radici.size, acc = Array.from({ length: Z }, () => ({ n: 0, x: 0, y: 0, L: 0, a: 0, b: 0, t: 0, xL: 0, yL: 0, xx: 0, yy: 0, bordo: 0, lati: 0, s0: -1, ymax: 0 }))
+  for (let i = 0; i < N * N; i++) { const z = mappa[i]; if (z < 0) continue; const x = i % N, y = (i / N) | 0, q = acc[z], p = P[i]; q.n++; q.x += x; q.y += y; q.L += p[0]; q.a += p[1]; q.b += p[2]; q.t += T[i]; q.xL += x * p[0]; q.yL += y * p[0]; q.xx += x * x; q.yy += y * y; if (q.s0 < 0) q.s0 = i; if (y > q.ymax) q.ymax = y; if (x <= ox || y <= oy || x >= ox + W - 1 || y >= oy + H - 1) { q.bordo++; q.lati |= (x <= ox ? 1 : 0) | (y <= oy ? 2 : 0) | (x >= ox + W - 1 ? 4 : 0) | (y >= oy + H - 1 ? 8 : 0) } }
   // chi tocca chi (per il racchiudere)
   const vicini = Array.from({ length: Z }, () => new Map<number, number>())
   for (const [, i, j] of sp) { const a = mappa[i], b = mappa[j]; if (a >= 0 && b >= 0 && a !== b) { vicini[a].set(b, (vicini[a].get(b) ?? 0) + 1); vicini[b].set(a, (vicini[b].get(a) ?? 0) + 1) } }
@@ -74,11 +112,35 @@ export function leggi(src: CanvasImageSource, w: number, h: number, K = 0.2): Le
   let oriz: number | null = null, best = 0
   for (let y = oy + 3; y < oy + H - 3; y++) { let s = 0; for (let x = ox; x < ox + W; x++) s += Math.abs(P[(y + 1) * N + x][0] - P[(y - 1) * N + x][0]); s /= W; if (s > best) { best = s; oriz = (y - oy) / H } }
   if (best < 0.06) oriz = null
-  // il soggetto: la zona del primo piano più grande che non è il fondo (non tocca molto i bordi), meglio se al centro
-  const cand = zone.filter(z => z.area > 0.02 && z.area < 0.6).sort((a, b) => (a.profondita + (a.bordo ? 0.3 : 0) + Math.hypot(a.cx - 0.5, a.cy - 0.5) * 0.4 - a.area) - (b.profondita + (b.bordo ? 0.3 : 0) + Math.hypot(b.cx - 0.5, b.cy - 0.5) * 0.4 - b.area))
-  const sg = cand[0] ?? null
+  // le cose: lo sfondo sono le zone che toccano il quadro e quelle simili attaccate a loro; ogni gruppo di zone collegate
+  // che non è sfondo è una cosa intera. Dentro la cosa, le zone grandi sono le parti, le piccole sono dettagli (decorazioni,
+  // trame, riflessi): stanno dentro e non la spezzano
+  // lo sfondo tocca il quadro su più lati, o per un tratto lungo; una cosa appoggiata sul bordo di sotto non è sfondo
+  const lati = (z: Zona) => { const l = acc[z.id].lati; return (l & 1) + ((l >> 1) & 1) + ((l >> 2) & 1) + ((l >> 3) & 1) }
+  const sfondo = new Set(zone.filter(z => z.bordo && z.area > 0.015 && (lati(z) >= 2 || acc[z.id].bordo > (W + H) * 0.35)).map(z => z.id))
+  const simile = (a: Zona, b: Zona) => Math.hypot((a.L - b.L) * 0.6, (a.a - b.a) * 1.7, (a.b - b.b) * 1.7) < 0.07
+  for (let cambiato = true; cambiato;) { cambiato = false; for (const z of zone) if (!sfondo.has(z.id) && [...vicini[z.id].keys()].some(v => sfondo.has(v) && simile(z, zone[v]))) { sfondo.add(z.id); cambiato = true } }
+  const visto = new Set<number>(), cose: Cosa[] = []
+  for (const z of zone) { if (sfondo.has(z.id) || visto.has(z.id)) continue; const gr: number[] = [], st2 = [z.id]; visto.add(z.id)
+    while (st2.length) { const q = st2.pop()!; gr.push(q); for (const v of vicini[q].keys()) if (!sfondo.has(v) && !visto.has(v)) { visto.add(v); st2.push(v) } }
+    const area = gr.reduce((s2, q) => s2 + zone[q].area, 0); if (area < 0.01) continue
+    const cx = gr.reduce((s2, q) => s2 + zone[q].cx * zone[q].area, 0) / area, cy = gr.reduce((s2, q) => s2 + zone[q].cy * zone[q].area, 0) / area
+    const parti = gr.filter(q => zone[q].area >= area * 0.08).sort((a, b) => zone[b].area - zone[a].area), dettagli = gr.filter(q => !parti.includes(q))
+    cose.push({ zone: gr, parti, dettagli, area, cx, cy, contorno: [], struttura: [] }) }
+  for (const c of cose) { const dentro = new Uint8Array(N * N), set = new Set(c.zone); for (let i2 = 0; i2 < N * N; i2++) if (set.has(mappa[i2])) dentro[i2] = 1
+    const fuori = new Uint8Array(N * N), stk: number[] = []; for (let x = 0; x < N; x++) stk.push(x, (N - 1) * N + x); for (let y = 0; y < N; y++) stk.push(y * N, y * N + N - 1)
+    while (stk.length) { const i2 = stk.pop()!; if (fuori[i2] || dentro[i2]) continue; fuori[i2] = 1; const x = i2 % N, y = (i2 / N) | 0; if (x > 0) stk.push(i2 - 1); if (x < N - 1) stk.push(i2 + 1); if (y > 0) stk.push(i2 - N); if (y < N - 1) stk.push(i2 + N) }
+    const pieno = new Uint8Array(N * N); for (let i2 = 0; i2 < N * N; i2++) pieno[i2] = fuori[i2] ? 0 : 1
+    if (c.area > 0.03) c.struttura = partiStrutturali(pieno, N)
+    const s0 = fuori.findIndex(v => v === 0); if (s0 >= 0) c.contorno = bordo((x, y) => x >= 0 && y >= 0 && x < N && y < N && !fuori[y * N + x], s0 % N, (s0 / N) | 0) }
+  // il soggetto: la cosa più grande e più centrale, davanti
+  const prof = (c: Cosa) => c.zone.reduce((s2, q) => s2 + zone[q].profondita * zone[q].area, 0) / c.area
+  const voto = (c: Cosa) => c.area * (1.2 - Math.hypot(c.cx - 0.5, c.cy - 0.5)) * (1.3 - prof(c))
+  const sc = cose.slice().sort((a, b) => voto(b) - voto(a))[0]
+  const sg = sc ? zone[sc.parti[0] ?? sc.zone[0]] : null
   for (const z of zone) { const s0 = acc[z.id].s0; z.contorno = bordo((x, y) => x >= 0 && y >= 0 && x < N && y < N && mappa[y * N + x] === z.id, s0 % N, (s0 / N) | 0) }
-  const campo = !sg ? 'nessun soggetto' : sg.area > 0.35 ? 'primo piano' : sg.area > 0.1 ? 'campo medio' : 'campo lungo'
+  const campo = !sc ? 'nessun soggetto' : sc.area > 0.35 ? 'primo piano' : sc.area > 0.1 ? 'campo medio' : 'campo lungo'
   const terzi = (v: number) => v < 0.4 ? 'a sinistra' : v > 0.6 ? 'a destra' : 'al centro'
-  return { zone, piani, orizzonte: oriz === null ? null : +oriz.toFixed(2), puntoDiVista: oriz === null ? 'nessun orizzonte' : oriz < 0.35 ? "dall'alto" : oriz > 0.65 ? 'dal basso' : "all'altezza degli occhi", campo, soggetto: sg?.id ?? null, posizione: sg ? `${terzi(sg.cx)}, ${sg.cy < 0.4 ? 'in alto' : sg.cy > 0.6 ? 'in basso' : 'a metà'}` : '', N, mappa }
+  if (sc) { cose.splice(cose.indexOf(sc), 1); cose.unshift(sc) }
+  return { cose, zone, piani, orizzonte: oriz === null ? null : +oriz.toFixed(2), puntoDiVista: oriz === null ? 'nessun orizzonte' : oriz < 0.35 ? "dall'alto" : oriz > 0.65 ? 'dal basso' : "all'altezza degli occhi", campo, soggetto: sg?.id ?? null, posizione: sg ? `${terzi(sg.cx)}, ${sg.cy < 0.4 ? 'in alto' : sg.cy > 0.6 ? 'in basso' : 'a metà'}` : '', N, mappa }
 }

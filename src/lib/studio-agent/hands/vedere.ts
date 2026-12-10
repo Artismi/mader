@@ -86,6 +86,20 @@ export function vedi(src: CanvasImageSource, w: number, h: number): Visto | null
   let tocca = 0, giroN = 0; for (let x = bx; x < bx + bw; x++) for (const y of [by + 1, by + bh - 2]) { giroN++; if (S[y * N + x]) tocca++ } for (let y = by; y < by + bh; y++) for (const x of [bx + 1, bx + bw - 2]) { giroN++; if (S[y * N + x]) tocca++ }
   if (area > bw * bh * 0.7 || tocca / giroN > 0.3) return null
   const s0 = S.findIndex(v => v === 1), soggetto = bordo((x, y) => x >= 0 && y >= 0 && x < N && y < N && !!S[y * N + x], s0 % N, (s0 / N) | 0, N)
+  const D = spessore(S, N), parti = partiStrutturali(S, N)
+  // 4. le linee interne: i bordi forti dentro la sagoma (lontani dal contorno)
+  const E = new Uint8Array(N * N); let soglE = 0; const gs: number[] = []
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (!S[i] || D[i] < 6) continue; const g = Math.abs(L[i + 1][0] - L[i - 1][0]) + Math.abs(L[i + N][0] - L[i - N][0]); gs.push(g) }
+  gs.sort((a, b) => a - b); soglE = gs[Math.floor(gs.length * 0.85)] ?? 1
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (!S[i] || D[i] < 6) continue; if (Math.abs(L[i + 1][0] - L[i - 1][0]) + Math.abs(L[i + N][0] - L[i - N][0]) > soglE) E[i] = 1 }
+  const ce = componenti(E, N), linee: Pt[][] = []
+  for (const [k, a] of [...ce.aree].sort((x, y) => y[1] - x[1]).slice(0, 12)) { if (a < 12) continue; linee.push(bordo((x, y) => x >= 0 && y >= 0 && x < N && y < N && ce.eti[y * N + x] === k, k % N, (k / N) | 0, N)) }
+  return { soggetto, parti, linee, maschera: S, N, fiducia: +(best / (tot * tot) * 1e3).toFixed(3) }
+}
+
+/** le parti di struttura di una sagoma: i nuclei più spessi e le strozzature che li separano (collo, corpo, piede, anse) */
+export function partiStrutturali(S: Uint8Array, N: number): ParteVista[] {
+  const area = S.reduce((a, b) => a + b, 0); if (!area) return []
   // 2. le parti: nuclei (i punti più spessi, lontani tra loro) e crescita dal più spesso verso il sottile
   const D = spessore(S, N), Dm = Math.max(...D), nuclei: number[] = []
   const ord = [...Array(N * N).keys()].filter(i => S[i] && D[i] > Dm * 0.35).sort((a, b) => D[b] - D[a])
@@ -102,14 +116,7 @@ export function vedi(src: CanvasImageSource, w: number, h: number): Visto | null
   parti.sort((a, b) => b.area - a.area).forEach((p, i) => { if (i === 0) { p.nome = 'il corpo'; return }
     const dx = p.cx - gc[0], dy = p.cy - gc[1], dove = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'in alto' : 'in basso') : (dx < 0 ? 'a sinistra' : 'a destra')
     p.nome = `la parte ${dove}${p.area < 0.08 ? ', piccola' : ''}` })
-  // 4. le linee interne: i bordi forti dentro la sagoma (lontani dal contorno)
-  const E = new Uint8Array(N * N); let soglE = 0; const gs: number[] = []
-  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (!S[i] || D[i] < 6) continue; const g = Math.abs(L[i + 1][0] - L[i - 1][0]) + Math.abs(L[i + N][0] - L[i - N][0]); gs.push(g) }
-  gs.sort((a, b) => a - b); soglE = gs[Math.floor(gs.length * 0.85)] ?? 1
-  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (!S[i] || D[i] < 6) continue; if (Math.abs(L[i + 1][0] - L[i - 1][0]) + Math.abs(L[i + N][0] - L[i - N][0]) > soglE) E[i] = 1 }
-  const ce = componenti(E, N), linee: Pt[][] = []
-  for (const [k, a] of [...ce.aree].sort((x, y) => y[1] - x[1]).slice(0, 12)) { if (a < 12) continue; linee.push(bordo((x, y) => x >= 0 && y >= 0 && x < N && y < N && ce.eti[y * N + x] === k, k % N, (k / N) | 0, N)) }
-  return { soggetto, parti, linee, maschera: S, N, fiducia: +(best / (tot * tot) * 1e3).toFixed(3) }
+  return parti
 }
 
 // ── la struttura: da più cose viste, le parti che tornano, assemblate ──
