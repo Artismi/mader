@@ -20,11 +20,12 @@ const g0 = (g: Gusto, k: string, d = 0.5) => g[k] ?? d
 export type Strumento = { nome: string; pesi: { fm: number; parziali: number; corda: number; rumore: number; grani: number }; rapporto: number; indice: number; parziali: number[]; attacco: number; rilascio: number; luce: number; stonatura: number; ottava: number; pan: number }
 export function strumentoDi(M: Musicista): Strumento {
   const r = rngDa(hash(M.chi + '|' + M.tema)), g = M.gusto
-  const pesi = { fm: r() * (0.3 + g0(g, 'complessita')), parziali: r() * (0.3 + g0(g, 'vuoto')), corda: r() * (0.3 + g0(g, 'contrasto')), rumore: r() * (0.15 + g0(g, 'densita') * 0.5), grani: r() * (0.2 + g0(g, 'squilibrio')) }
+  const pesi = { fm: r() * (0.3 + g0(g, 'complessita')) * 0.7, parziali: r() * (0.5 + g0(g, 'vuoto')), corda: r() * (0.4 + g0(g, 'contrasto')), rumore: r() * g0(g, 'densita') * 0.15, grani: r() * g0(g, 'squilibrio') * 0.3 }
   // le parziali: le lettere del tema, come un'impronta (quanto pesa ogni armonico)
   const parziali = Array.from({ length: 10 }, (_, i) => { const c = M.tema.charCodeAt(i % Math.max(1, M.tema.length)) || 97; return ((c * (i + 3)) % 17) / 17 / (1 + i * (1 - g0(g, 'saturazione')) * 0.6) })
   const nomi = ['vetro', 'legno', 'filo', 'soffio', 'campana', 'pelle', 'sabbia', 'ferro', 'canna', 'nebbia']
-  return { nome: nomi[hash(M.chi) % nomi.length] + ' di ' + M.chi, pesi, rapporto: [0.5, 1, 1.5, 2, 2.01, 3, 3.5, 1.414, 2.76][Math.floor(r() * 9)], indice: 0.5 + r() * 6 * g0(g, 'complessita'),
+  return { nome: nomi[hash(M.chi) % nomi.length] + ' di ' + M.chi, pesi, // i rapporti armonici (che suonano come strumenti) quasi sempre; quelli a campana solo a chi ama la complessità
+    rapporto: r() < 0.15 * g0(g, 'complessita') ? [1.414, 2.76, 3.5][Math.floor(r() * 3)] : [0.5, 1, 2, 3, 1, 2][Math.floor(r() * 6)], indice: 0.3 + r() * 2.2 * g0(g, 'complessita'),
     parziali, attacco: 0.003 + Math.pow(r(), 2) * 0.4 * g0(g, 'vuoto'), rilascio: 0.08 + r() * 1.6 * (1 - g0(g, 'densita') * 0.6), luce: 0.2 + g0(g, 'saturazione') * 0.8, stonatura: r() * 0.012, ottava: Math.floor(r() * 3) - 1, pan: (r() - 0.5) * 1.4 }
 }
 
@@ -60,42 +61,74 @@ const SVILUPPI: Record<string, Gesto> = {
 }
 
 export type Brano = { L: Float32Array; R: Float32Array; sr: number; descrizione: string[] }
-/** comporre e suonare il brano: chi suona, le sezioni (una per opera del discorso) */
+
+// quanto due note stridono insieme (Plomp-Levelt, sugli armonici): per scegliere scale che stanno bene in piedi
+function asprezza(scala: number[]): number { let d = 0
+  for (let i = 0; i < scala.length; i++) for (let j = i + 1; j < scala.length; j++) for (let h = 1; h <= 3; h++) for (let k = 1; k <= 3; k++) {
+    const f1 = 220 * h * Math.pow(2, scala[i] / 12), f2 = 220 * k * Math.pow(2, scala[j] / 12), s = 0.24 / (0.021 * Math.min(f1, f2) + 19), x = Math.abs(f2 - f1) * s
+    d += (Math.exp(-3.5 * x) - Math.exp(-5.75 * x)) / (h * k) }
+  return d / (scala.length * (scala.length - 1) / 2) }
+
+/** comporre e suonare il brano: chi suona, le sezioni (una per opera del discorso). Prima di consegnarlo lo ascoltano:
+ *  se è troppo fitto o troppo aspro, lo rifanno più calmo (fino a tre volte). */
 export function componi(musicisti: Musicista[], sezioni: Sezione[], seme: number, sr = 44100): Brano {
+  let calma = 0, B = scrivi(musicisti, sezioni, seme, sr, calma)
+  for (let prova = 0; prova < 3; prova++) { const a = ascolta(B); if (a.colpiAlSecondo <= 7 && a.acuti <= 0.35) { B.descrizione.push(`lo ascoltano: ${a.colpiAlSecondo.toFixed(1)} colpi al secondo, va bene`); break }
+    calma += 0.35; B = scrivi(musicisti, sezioni, seme + 17 * (prova + 1), sr, calma); B.descrizione.unshift(`l'hanno ascoltato: troppo ${a.colpiAlSecondo > 7 ? 'fitto' : 'aspro'}, lo rifanno più calmo`) }
+  return B
+}
+/** ascoltare: quanti attacchi al secondo (l'energia che sale di colpo) e quanta parte del suono sta negli acuti */
+function ascolta(B: Brano): { colpiAlSecondo: number; acuti: number } {
+  const w = 1024, n = Math.floor(B.L.length / w); let prev = 0, colpi = 0, hi = 0, tot = 0
+  for (let k = 0; k < n; k++) { let e = 0, d = 0; for (let i = k * w + 1; i < (k + 1) * w; i++) { const v = B.L[i] + B.R[i]; e += v * v; const dv = v - (B.L[i - 1] + B.R[i - 1]); d += dv * dv } if (e > prev * 2.2 && e > 1e-4 * w) colpi++; prev = e; hi += d; tot += e * 4 }
+  return { colpiAlSecondo: colpi / (B.L.length / B.sr), acuti: hi / Math.max(1e-9, tot) }
+}
+
+function scrivi(musicisti: Musicista[], sezioni: Sezione[], seme: number, sr: number, calma: number): Brano {
   const r = rngDa(seme), media = (k: string) => musicisti.reduce((s, m) => s + g0(m.gusto, k), 0) / Math.max(1, musicisti.length), descr: string[] = []
-  // la scala: si scelgono insieme quante note e quali (dalle loro opere e dal caso); a volte un quarto di tono
-  const nNote = 5 + Math.floor(r() * 3 + media('complessita') * 2), pool = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].sort(() => r() - 0.5), scala = [0, ...pool.filter(x => x !== 0).slice(0, nNote - 1)].sort((a, b) => a - b)
-  const quarti = r() < media('squilibrio') * 0.4
-  const radice = 110 * Math.pow(2, Math.floor(r() * 12) / 12), bpm = Math.round(56 + r() * 40 + media('densita') * 60 + media('contrasto') * 20), beat = 60 / bpm
-  descr.push(`scala di ${scala.length} note scelta insieme (${scala.join('-')})${quarti ? ', con quarti di tono' : ''}; ${bpm} battiti al minuto`)
-  const freq = (grado: number, ott = 0) => { const n = scala.length, o = Math.floor(grado / n), d = ((grado % n) + n) % n; return radice * Math.pow(2, ott + o + (scala[d] + (quarti && d % 3 === 1 ? 0.5 : 0)) / 12) }
+  // la scala: molte candidate a caso, ordinate per quanto stanno bene insieme; la scelgono fra le più consonanti, tanto più
+  // in là quanto amano lo squilibrio (le scale aspre restano possibili, non sono la regola)
+  // la scala: si impilano quinte (è così che nascono le scale che stanno in piedi: pentatoniche, modi), quante e da dove lo
+  // decide il caso; poi chi ama lo squilibrio può spostare una nota di un semitono (e nascono le scale più strane)
+  const nNote = 5 + Math.floor(r() * 3), parte = Math.floor(r() * 7)
+  let scala = [...new Set(Array.from({ length: nNote }, (_, i) => ((i - parte) * 7 % 12 + 12) % 12))].sort((a, b) => a - b)
+  { const perno = scala[Math.floor(r() * scala.length)]; scala = scala.map(x => (x - perno + 12) % 12).sort((a, b) => a - b) }
+  if (r() < media('squilibrio') * 0.6 * (1 - calma)) { const i = 1 + Math.floor(r() * (scala.length - 1)); scala[i] = (scala[i] + (r() < 0.5 ? 1 : 11)) % 12; scala = [...new Set(scala)].sort((a, b) => a - b) }
+  void asprezza
+  const radice = 98 * Math.pow(2, Math.floor(r() * 12) / 12), bpm = Math.round((64 + r() * 30 + media('densita') * 30) * (1 - calma * 0.25)), beat = 60 / bpm, battuta = beat * 4
+  descr.push(`scala di ${scala.length} note, nata da quinte impilate (${scala.join('-')}); ${bpm} battiti al minuto, in quattro`)
+  const freq = (grado: number, ott = 0) => { const n = scala.length, o = Math.floor(grado / n), d = ((grado % n) + n) % n; return radice * Math.pow(2, ott + o + scala[d] / 12) }
   const strumenti = new Map(musicisti.map(m => [m.chi, strumentoDi(m)]))
   for (const [chi, S] of strumenti) descr.push(`${chi} suona ${S.nome.split(' di ')[0]} (${Object.entries(S.pesi).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]).join(' e ')})`)
   const tot = sezioni.reduce((s, x) => s + x.secondi, 0), L = new Float32Array(Math.ceil((tot + 3) * sr)), R = new Float32Array(L.length)
-  // l'armonia: una camminata di gradi (per terze e quarte, più spesso)
-  let grado = 0, t0 = 0
+  // le parti: chi guida la sezione canta; due accompagnano (il basso sulla radice dell'accordo, un altro sugli accordi
+  // a battiti regolari); chi ha già guidato può dare il ritmo, con un ciclo che sta nella griglia comune
+  let grado = 0, t0 = 0, giro = [0, 3, 4, 0].map(x => x + Math.floor(r() * 2))
   for (const [si, sz] of sezioni.entries()) { const guida = musicisti.find(m => m.chi === sz.chi) ?? musicisti[si % musicisti.length], Sg = strumenti.get(guida.chi)!, fine = t0 + sz.secondi
-    // ritmi: ognuno il suo ciclo (lunghezze 5, 7, 8, 9, 11, 12, 16...), colpi dalla densità del suo gusto e dall'energia della sezione
-    for (const m of musicisti) { if (m === guida) continue; const S = strumenti.get(m.chi)!, rm = rngDa(hash(m.chi) + si * 101), n = [5, 7, 8, 9, 11, 12, 13, 16][Math.floor(rm() * 8)], k = Math.max(1, Math.round(n * (0.15 + g0(m.gusto, 'densita') * 0.5) * (0.5 + sz.energia))), pat = euclide(k, n, Math.floor(rm() * n)), passo = beat / (rm() < 0.5 ? 2 : rm() < 0.5 ? 3 : 4)
-      const ruolo = rm(); let i = 0
-      for (let t = t0; t < fine; t += passo, i++) if (pat[i % n]) { const deg = ruolo < 0.35 ? grado - scala.length : grado + [0, 2, 4][Math.floor(rm() * 3)]; suona(S, { t, dur: passo * (ruolo < 0.35 ? 1.5 : 0.8), f: freq(deg, ruolo < 0.35 ? -1 : 0), vel: 0.4 + rm() * 0.4 * sz.energia, pan: (rm() - 0.5) * 0.4 }, L, R, sr, rm) } }
-    // la guida: il suo motivo, sviluppato frase dopo frase con i gesti che sceglie
-    const mot = motivo(sz.tema || guida.tema), gesti = Object.keys(SVILUPPI), usati: string[] = []; let t = t0 + beat
-    while (t < fine - beat) { const gesto = gesti[Math.floor(r() * gesti.length)], fr = SVILUPPI[gesto](mot, r); usati.push(gesto)
-      let deg = grado + Math.floor(r() * 3)
-      for (const passo of fr) { deg += passo; const d = beat * [0.5, 1, 1, 1.5, 2][Math.floor(r() * 5)] * (gesto === 'allungato' ? 1.5 : 1); if (t + d > fine) break; suona(Sg, { t, dur: d * 0.9, f: freq(deg, 1), vel: 0.6 + r() * 0.35, pan: 0 }, L, R, sr, r); t += d }
-      t += beat * (1 + Math.floor(r() * 2)) // il respiro fra le frasi
-      grado += [2, 3, 4, -2, -3, 5][Math.floor(r() * 6)] }
-    descr.push(`${Math.round(t0)}–${Math.round(fine)}s: guida ${guida.chi} col motivo di «${sz.tema}» (${[...new Set(usati)].slice(0, 4).join(', ')})${sz.legame ? `; si passa con: ${sz.legame}` : ''}`)
-    t0 = fine }
+    const altri = musicisti.filter(m => m !== guida), basso = altri[si % Math.max(1, altri.length)], accordi = altri[(si + 1) % Math.max(1, altri.length)], ritmo = si > 0 && media('densita') > 0.35 + calma ? altri[(si + 2) % Math.max(1, altri.length)] : undefined
+    // l'armonia: un accordo per battuta, su un giro che cambia un poco a ogni sezione
+    if (r() < 0.5) giro = giro.map(x => x + (r() < 0.3 ? [1, -1, 2][Math.floor(r() * 3)] : 0))
+    const accordoA = (t: number) => grado + giro[Math.floor((t - t0) / battuta) % giro.length]
+    if (basso) { const S = strumenti.get(basso.chi)!, rb = rngDa(hash(basso.chi) + si)
+      for (let t = t0; t < fine - 0.1; t += battuta / (rb() < 0.5 ? 1 : 2)) suona(S, { t, dur: battuta * 0.45, f: freq(accordoA(t), -1), vel: 0.55, pan: 0 }, L, R, sr, rb) }
+    if (accordi && accordi !== basso) { const S = strumenti.get(accordi.chi)!, ra = rngDa(hash(accordi.chi) + si * 7), arpeggio = ra() < 0.5
+      for (let t = t0; t < fine - 0.1; t += arpeggio ? beat : battuta) for (const [k, d] of (arpeggio ? [[0, [0, 2, 4, 2][Math.floor((t - t0) / beat) % 4]]] : [[0, 0], [1, 2], [2, 4]]) as [number, number][]) suona(S, { t: t + k * 0.012, dur: arpeggio ? beat * 0.8 : battuta * 0.9, f: freq(accordoA(t) + d), vel: 0.28, pan: (k - 1) * 0.3 }, L, R, sr, ra) }
+    if (ritmo && ritmo !== basso && ritmo !== accordi) { const S = strumenti.get(ritmo.chi)!, rr = rngDa(hash(ritmo.chi) + si * 13), n = [8, 16, 12][Math.floor(rr() * 3)], k = Math.max(2, Math.round(n * (0.2 + g0(ritmo.gusto, 'densita') * 0.3) * (1 - calma))), pat = euclide(k, n, Math.floor(rr() * 3)), passo = battuta / n
+      let i = 0; for (let t = t0; t < fine; t += passo, i++) if (pat[i % n]) suona(S, { t, dur: passo * 0.6, f: freq(accordoA(t) + 4, 1), vel: 0.22 + (i % n === 0 ? 0.15 : 0), pan: 0.5 }, L, R, sr, rr) }
+    // la guida: il motivo della sua opera, per gradi vicini (i salti sono rari), in frasi con un respiro fra l'una e l'altra
+    const mot = motivo(sz.tema || guida.tema).map(x => Math.max(-2, Math.min(2, Math.round(x / 2)))), gesti = Object.keys(SVILUPPI), usati: string[] = []; let t = t0 + beat * 2
+    while (t < fine - battuta) { const gesto = gesti[Math.floor(r() * gesti.length)], fr = SVILUPPI[gesto](mot, r); usati.push(gesto)
+      let deg = accordoA(t) + [0, 2, 4][Math.floor(r() * 3)]
+      for (const [j, passo] of fr.entries()) { deg += passo; const d = beat * (j === fr.length - 1 ? 2 : [1, 1, 2, 0.5][Math.floor(r() * 4)]) * (1 + calma * 0.5); if (t + d > fine) break; suona(Sg, { t, dur: d * 0.92, f: freq(deg, 1), vel: 0.55 + r() * 0.25, pan: 0 }, L, R, sr, r); t += d }
+      t += battuta * (0.5 + r() * (0.5 + calma)) }
+    descr.push(`${Math.round(t0)}–${Math.round(fine)}s: canta ${guida.chi} col motivo di «${sz.tema}» (${[...new Set(usati)].slice(0, 3).join(', ')}); ${basso ? `basso ${basso.chi}` : ''}${accordi && accordi !== basso ? `, accordi ${accordi.chi}` : ''}${ritmo && ritmo !== basso && ritmo !== accordi ? `, ritmo ${ritmo.chi}` : ''}`)
+    grado += [3, 4, -3, 2][Math.floor(r() * 4)]; t0 = fine }
   // lo spazio: un riverbero (pettini e passa-tutto), quanto il vuoto che amano
   const riv = 0.15 + media('vuoto') * 0.45
   for (const ch of [L, R]) { const out = new Float32Array(ch.length), lens = [1557, 1617, 1491, 1422].map(x => Math.round(x * sr / 44100) + (ch === R ? 23 : 0))
     for (const d of lens) { const buf = new Float32Array(d); let p = 0, f = 0; for (let i = 0; i < ch.length; i++) { const y = buf[p]; f = y * 0.8 + f * 0.2; buf[p] = ch[i] + f * 0.84; p = (p + 1) % d; out[i] += y * 0.25 } }
-    // e un filo di passa-basso sull'insieme (l'aria tra gli strumenti e chi ascolta)
-    let lp = 0; const a = 1 - Math.exp(-2 * Math.PI * 7000 / sr)
+    let lp = 0; const a = 1 - Math.exp(-2 * Math.PI * 6500 / sr)
     for (let i = 0; i < ch.length; i++) { lp += a * (ch[i] + out[i] * riv - lp); ch[i] = Math.tanh(lp) * 0.9 } }
-  // la coda: si sfuma
   const fz = Math.floor(2 * sr); for (let i = 0; i < fz; i++) { const k = 1 - i / fz, j = L.length - fz + i; L[j] *= k; R[j] *= k }
   return { L, R, sr, descrizione: descr }
 }
