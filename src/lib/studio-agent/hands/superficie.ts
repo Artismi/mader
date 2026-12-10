@@ -1,0 +1,56 @@
+/**
+ * La superficie in tre dimensioni. Da una sagoma si «gonfia» una superficie (più alta al centro, che scende verso il bordo:
+ * l'altezza come la radice della distanza dal bordo, come un palloncino), poi le normali: dove guarda ogni punto. Da lì la
+ * luce e la curvatura. Un disegno messo sulla superficie la segue: a ogni riga si misura dove la cosa comincia e finisce, e il
+ * disegno si avvolge come su un cilindro (verso i bordi si comprime e scappa dietro), prende la luce della superficie e sparisce
+ * oltre il bordo. Non è incollato: è dipinto sopra la cosa.
+ */
+export type Rilievo = { H: Float32Array; nx: Float32Array; ny: Float32Array; nz: Float32Array; N: number }
+
+/** gonfiare una sagoma (N×N): altezza e normali */
+export function gonfia(M: Uint8Array, N: number): Rilievo {
+  const D = new Float32Array(N * N); for (let i = 0; i < N * N; i++) D[i] = M[i] ? 1e9 : 0
+  const v = (x: number, y: number) => x < 0 || y < 0 || x >= N || y >= N ? 0 : D[y * N + x]
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (D[i]) D[i] = Math.min(D[i], v(x - 1, y) + 1, v(x, y - 1) + 1, v(x - 1, y - 1) + 1.41, v(x + 1, y - 1) + 1.41) }
+  for (let y = N - 1; y >= 0; y--) for (let x = N - 1; x >= 0; x--) { const i = y * N + x; if (D[i]) D[i] = Math.min(D[i], v(x + 1, y) + 1, v(x, y + 1) + 1, v(x + 1, y + 1) + 1.41, v(x - 1, y + 1) + 1.41) }
+  const mx = Math.max(...D) || 1, H = new Float32Array(N * N); for (let i = 0; i < N * N; i++) H[i] = Math.sqrt(D[i] / mx) * mx * 0.9
+  const nx = new Float32Array(N * N), ny = new Float32Array(N * N), nz = new Float32Array(N * N)
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (!M[i]) continue; const dx = (H[i + 1] - H[i - 1]) / 2, dy = (H[i + N] - H[i - N]) / 2, l = Math.hypot(dx, dy, 1); nx[i] = -dx / l; ny[i] = -dy / l; nz[i] = 1 / l }
+  return { H, nx, ny, nz, N }
+}
+
+/** la luce sulla superficie (per vedere che l'ha capita: un rilievo in grigio) */
+export function luceDi(R: Rilievo, M: Uint8Array, S: number, luce: [number, number, number] = [-0.5, -0.6, 0.62]): HTMLCanvasElement {
+  const N = R.N, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d')!, d = g.createImageData(N, N)
+  for (let i = 0; i < N * N; i++) { if (!M[i]) continue; const l = Math.max(0, R.nx[i] * luce[0] + R.ny[i] * luce[1] + R.nz[i] * luce[2]), v = Math.round(40 + 215 * l); d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255 }
+  g.putImageData(d, 0, 0); const out = document.createElement('canvas'); out.width = out.height = S; out.getContext('2d')!.drawImage(cv, 0, 0, S, S); return out
+}
+
+/** avvolgere un disegno sulla superficie: `fascia` dice tra quali altezze (0..1 della sagoma) sta il disegno, `giro` quanto è ruotato */
+export function avvolgi(dest: CanvasRenderingContext2D, M: Uint8Array, N: number, R: Rilievo, disegno: HTMLCanvasElement, o: { S: number; fascia: [number, number]; giro?: number; luce?: [number, number, number]; giri?: number }) {
+  const S = o.S, k = S / N, src = disegno.getContext('2d')!.getImageData(0, 0, disegno.width, disegno.height).data, Wd = disegno.width, Hd = disegno.height
+  let top = N, bot = 0; for (let i = 0; i < N * N; i++) if (M[i]) { const y = (i / N) | 0; if (y < top) top = y; if (y > bot) bot = y }
+  const y0 = top + (bot - top) * o.fascia[0], y1 = top + (bot - top) * o.fascia[1], luce = o.luce ?? [-0.5, -0.6, 0.62], giri = o.giri ?? 1
+  const out = dest.getImageData(0, 0, S, S)
+  for (let Y = 0; Y < S; Y++) { const y = Y / k; if (y < y0 || y > y1) continue; const yy = Math.floor(y)
+    // la riga della cosa: dove comincia e dove finisce (il cilindro di questa altezza)
+    let l = -1, r = -1; for (let x = 0; x < N; x++) if (M[yy * N + x]) { if (l < 0) l = x; r = x } if (l < 0) continue
+    const c = (l + r + 1) / 2, hw = (r - l + 1) / 2, v = (y - y0) / (y1 - y0)
+    for (let X = Math.round(l * k); X < Math.round((r + 1) * k); X++) { const t = (X / k - c) / hw; if (Math.abs(t) >= 1) continue
+      // sulla superficie: l'angolo attorno all'asse (si comprime ai bordi), più il giro
+      const u = ((Math.asin(t) / Math.PI + 0.5) * 0.5 / giri + (o.giro ?? 0)) % 1, sx = Math.floor(((u + 1) % 1) * Wd), sy = Math.floor(v * (Hd - 1)), si = (sy * Wd + sx) * 4
+      const a = src[si + 3] / 255; if (a < 0.05) continue
+      const i = Math.floor(yy) * N + Math.min(N - 1, Math.max(0, Math.floor(X / k))), lam = Math.max(0.15, R.nx[i] * luce[0] + R.ny[i] * luce[1] + R.nz[i] * luce[2]), bordo = Math.sqrt(1 - t * t)
+      const o4 = (Y * S + X) * 4, f = a * Math.min(1, bordo * 1.6)
+      for (let q = 0; q < 3; q++) out.data[o4 + q] = out.data[o4 + q] * (1 - f) + src[si + q] * Math.min(1.25, 0.35 + lam) * f }
+  }
+  dest.putImageData(out, 0, 0)
+}
+
+/** quanto è lunga la circonferenza della fascia rispetto alla sua altezza: per fare un fregio che non si stira */
+export function proporzioneFascia(M: Uint8Array, N: number, fascia: [number, number]): number {
+  let top = N, bot = 0; for (let i = 0; i < N * N; i++) if (M[i]) { const y = (i / N) | 0; if (y < top) top = y; if (y > bot) bot = y }
+  const y0 = Math.round(top + (bot - top) * fascia[0]), y1 = Math.round(top + (bot - top) * fascia[1]); let s = 0, n = 0
+  for (let y = y0; y <= y1; y++) { let l = -1, r = -1; for (let x = 0; x < N; x++) if (M[y * N + x]) { if (l < 0) l = x; r = x } if (l >= 0) { s += (r - l + 1) / 2; n++ } }
+  return n ? (2 * Math.PI * s / n) / Math.max(1, y1 - y0) : 3
+}
