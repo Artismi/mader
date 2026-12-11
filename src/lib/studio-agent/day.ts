@@ -1301,9 +1301,16 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   try {
     const { assemblea, musicaDi, giraAssemblea } = await import('./hands/assemblea')
     const Va = vitaDi(st0) as unknown as { ab?: Record<string, { corpo?: Parameters<typeof manoGeni>[0]; argomenti?: Record<string, number>; rel?: Record<string, { aff?: number }> }>; popolo?: { id: string }[] } | null
-    const ids = [...new Set([chiR?.id, ...(t.autori ?? [])].filter((x): x is string => !!x && !!Va?.ab?.[x]))]
-    // al tavolo vengono anche gli amici di chi cura, se si è in pochi
-    if (chiR && Va?.ab?.[chiR.id]?.rel) for (const [id, x] of Object.entries(Va.ab[chiR.id].rel!).sort((a, b) => (b[1].aff ?? 0) - (a[1].aff ?? 0))) { if (ids.length >= 4) break; if (Va.ab[id] && !ids.includes(id) && (x.aff ?? 0) > 0.2) ids.push(id) }
+    // al tavolo siede chi ha fatto le opere (abitanti veri, con un corpo): niente ruoli che decidono senza aver fatto niente
+    // (curatore, tipografo, redazione, le voci «chi pensa a…»); se si è in pochi vengono gli amici di chi ha fatto, che
+    // portano le loro competenze. (Il vecchio criterio: chi cura più gli autori, e gli amici di chi cura.)
+    const vero = (x: string | undefined): x is string => !!x && /^c\d+-/.test(x) && !!Va?.ab?.[x]?.corpo
+    const ids = [...new Set((t.autori ?? []).filter(vero))]
+    for (const a of [...ids]) if (Va?.ab?.[a]?.rel) for (const [id, x] of Object.entries(Va.ab[a].rel!).sort((p, q) => (q[1].aff ?? 0) - (p[1].aff ?? 0)).slice(0, 2)) { if (ids.length >= 6) break; if (vero(id) && !ids.includes(id) && (x.aff ?? 0) > 0.2) ids.push(id) }
+    // e chi lavora agli stessi temi nella sua ricerca: porta la sua competenza al tavolo
+    { const RA = (Va as unknown as { arte?: { ricerche?: { chi: string; tema: string; stato?: string }[] } })?.arte?.ricerche ?? [], temiT = new Set([t.parola, ...fogli.map(f => f.layers.map(l => String(l.meta?.text ?? '')).join(' '))].join(' ').toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 3))
+      for (const R of RA.filter(R => R.stato === 'viva' && temiT.has(R.tema)).sort(() => r() - 0.5)) { if (ids.length >= 8) break; if (vero(R.chi) && !ids.includes(R.chi)) ids.push(R.chi) } }
+    if (!ids.length && vero(chiR?.id)) ids.push(chiR!.id)
     if (ids.length) {
       const partecipanti = ids.map(id => ({ id, nome: nomeDi(st0, id), geni: Va!.ab![id].corpo ? manoGeni(Va!.ab![id].corpo!) as Record<string, number> : {}, interessi: Va!.ab![id].argomenti ?? {} }))
       const temaDi = (s: Sheet) => { const ws = s.layers.map(l => String(l.meta?.text ?? '')).join(' ').toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 4); return ws.sort((a, b) => b.length - a.length)[0] ?? t.parola }

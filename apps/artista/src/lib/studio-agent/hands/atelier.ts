@@ -147,7 +147,8 @@ function componi(R: RicercaM, immagini: Map<string, HTMLCanvasElement>, r: () =>
 export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; nome: (id: string) => string; ingl?: (w: string) => string; tempo?: number; fatto?: (x: { chi: string; tema: string; parte: string; mezzo: string; testo: string }) => void }): Promise<string[]> {
   const { r, g } = o, out: string[] = [], ingl = o.ingl ?? ((w: string) => w), t0 = Date.now()
   const oggi = (A.ricerche as RicercaM[]).filter(R => R.stato === 'viva' && R.ultimo >= g - 1 && R.parti.some(p => p.idee.length))
-    .sort((a, b) => spinteDi(A, b.chi).ambizione - spinteDi(A, a.chi).ambizione)
+    // a turno: prima chi da più tempo non ci mette le mani (poi, a parità, chi ha più ambizione); così ci lavorano tutti
+    .sort((a, b) => ((a as RicercaM & { mani?: number }).mani ?? -1) - ((b as RicercaM & { mani?: number }).mani ?? -1) || spinteDi(A, b.chi).ambizione - spinteDi(A, a.chi).ambizione)
   for (const R of oggi) {
     if (Date.now() - t0 > (o.tempo ?? 120000)) { out.push(`L'atelier chiude per oggi: ${oggi.length - oggi.indexOf(R)} continuano domani.`); break }
     const p = R.parti.slice().sort((a, b) => (b.idee[b.idee.length - 1]?.g ?? -1) - (a.idee[a.idee.length - 1]?.g ?? -1))[0] as Lavoro
@@ -160,7 +161,7 @@ export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; n
       if (p.img && (p.voto ?? 0) > voto * 1.05) { gu[mezzo] = Math.max(0.1, (gu[mezzo] ?? 1) - 0.1); out.push(`${o.nome(R.chi)} rifà ${art(p.nome)} per ${R.tema}, ma la versione di prima gli piaceva di più: la butta.`); continue }
       gu[mezzo] = Math.min(3, (gu[mezzo] ?? 1) + 0.15); p.voto = voto
       { const via = (p as Lavoro & { via?: string }).via, G = gu as Record<string, number>; if (via) G[via] = Math.min(3, (G[via] ?? 1) + 0.15) }
-      p.img = piccola(cv, 384)
+      p.img = piccola(cv, 384); (R as RicercaM & { mani?: number }).mani = g
       // la versione: tutte le parti che hanno un'immagine
       const imm = new Map<string, HTMLCanvasElement>()
       for (const q of R.parti as Lavoro[]) if (q.img) { const i = await carica(q.img); if (i) { const c = newCanvas(192, 192); c.getContext('2d')!.drawImage(i, 0, 0); imm.set(q.nome, c) } }

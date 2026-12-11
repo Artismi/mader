@@ -58,13 +58,16 @@ export function nasce(A: Arte, chi: string, g: number, temi: { tema: string; for
   const S = spinteDi(A, chi, c), quanti = (tema: string) => A.ricerche.filter(x => x.stato === 'viva' && x.tema === tema).length
   const buoni = temi.filter(t => rappresentabile(t.tema) && !A.ricerche.some(x => x.chi === chi && x.tema === t.tema && g - x.nata < 30))
     .map(t => ({ ...t, forza: t.forza * (concreto(t.tema) ? 1.4 : 0.8) / (1 + quanti(t.tema)) }))
-  const t = buoni.sort((a, b) => b.forza - a.forza)[0]
-  // nasce di rado: le spinte devono essere forti tutte e due, e ogni giorno ne nascono poche in tutta la città
-  if (!t || r() > Math.pow(S.curiosita * S.ambizione, 1.5) * Math.min(1, t.forza) * 0.35) return undefined
+  // nessuno sta a guardare: chi non ha un tema da rappresentare fa una ricerca concettuale (le cose astratte vanno agli
+  // shader e alle parole); le spinte decidono quanto presto, non se. (Prima: nasceva di rado, solo con curiosità e
+  // ambizione forti insieme e solo sulle cose rappresentabili.)
+  const astratti = temi.filter(t => !rappresentabile(t.tema) && !A.ricerche.some(x => x.chi === chi && x.tema === t.tema && g - x.nata < 30)).map(t => ({ ...t, forza: t.forza * 0.7 / (1 + quanti(t.tema)) }))
+  const t = buoni.sort((a, b) => b.forza - a.forza)[0] ?? astratti.sort((a, b) => b.forza - a.forza)[0]
+  if (!t || r() > 0.3 + 0.7 * Math.pow(S.curiosita * S.ambizione, 0.7)) return undefined
   const il = art(t.tema, 'det')
   const desiderio = S.ambizione > S.curiosita + 0.15 ? `Voglio fare ${il} che nessuno ha mai fatto` : S.curiosita > S.ambizione + 0.15 ? `Voglio capire ${comeFatto(t.tema)} ${il}, e farlo vedere` : `Voglio trovare il modo di rappresentare ${il}`
   const R: RicercaArte = { id: 'ar' + (++A.n), chi, tema: t.tema, desiderio, nata: g, stato: 'viva', parti: partiDi(t.tema).map(nome => ({ nome, fatta: 0, idee: [] })), generiche: partiDi(t.tema)[0] === 'forma', visione: [], fonti: [], fame: Math.round(5 + S.curiosita * 45), versioni: [], ultimo: g }
-  A.ricerche.push(R); if (A.ricerche.length > 300) A.ricerche.splice(0, A.ricerche.length - 300)
+  A.ricerche.push(R); if (A.ricerche.length > 700) A.ricerche.splice(0, A.ricerche.length - 700)
   return R
 }
 

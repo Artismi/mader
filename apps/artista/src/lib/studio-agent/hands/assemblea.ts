@@ -7,12 +7,13 @@
 //    ci mettono sopra la loro, a quattro o sei mani;
 //  - poi la MUSICA: il brano già composto, oppure la musica d'insieme (ognuno suona la sua sezione: suono/insieme), la
 //    canzone letta dal titolo (suono/canzone), o la musica in potenza (suono/potenza, dove figura e ritmo sono gli stessi
-//    numeri). Ognuno vota per il suo gusto, il voto si conta, e il verbale dice chi voleva cosa;
+//    numeri). Si decide per consenso, a giri di parola (chi propone, chi obietta, chi si lascia convincere), e il verbale lo racconta;
 //  - le mani a strati: la TAVOLA che si costruisce (hands/animata), l'INCHIOSTRO che rivela prima i neri, la FIGURA di
 //    sabbia che la musica disegna su una lastra che vibra (suono/figura: Chladni, Kirchhoff), il CAMPO dei modi della
 //    musica in potenza (le linee nodali dei suoi numeri), la PAROLA che respira col volume, il RITMO che pulsa sugli
 //    attacchi. Chi aggiunge una mano sceglie anche come si fonde (moltiplica, schiarisce, sovrappone) e quanto pesa.
-// Niente è deciso prima: le propensioni vengono dai geni, le scelte dal voto e dal caso, e il verbale le racconta.
+// Niente è deciso prima e nessuno decide per gli altri: le propensioni vengono dai geni, le scelte dal dialogo, e chi sa fare
+// una mano la insegna a chi la vuole usare.
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
 import type { Sheet } from './sheet'
 import { flatten } from './sheet'
@@ -69,6 +70,40 @@ function vota<K extends string>(P: Partecipante[], scelte: readonly K[], vuole: 
   return { vince, primo, tot }
 }
 
+/** il consenso, non il voto: si parla a giri. Ognuno propone quello che gli sta più a cuore; chi è aperto si sposta un
+ *  poco verso quello che propongono gli altri, chi ha temperamento tiene il punto e obietta. Si chiude quando c'è una
+ *  proposta che nessuno rifiuta (chi non è convinto ma non blocca si fa da parte); se dopo quattro giri non c'è, si
+ *  prende quella che scontenta meno chi è più scontento. Nessuno decide per gli altri. */
+function consensua<K extends string>(P: Partecipante[], scelte: readonly K[], vuole: (p: Partecipante, k: K) => number, r: () => number, nomi: Record<K, string>, nome: (id: string) => string, cosa: string, verbale: string[]) {
+  const pref = new Map(P.map(p => [p.id, Object.fromEntries(scelte.map(k => [k, vuole(p, k) + (r() - 0.5) * 0.15])) as Record<K, number>]))
+  const top = (id: string) => scelte.slice().sort((a, b) => pref.get(id)![b] - pref.get(id)![a])[0]
+  const soglia = (p: Partecipante) => 0.12 + (1 - G(p, 'temperamento')) * 0.25 // quanto lontano dal suo meglio accetta ancora
+  const rifiuta = (p: Partecipante, k: K) => pref.get(p.id)![k] < pref.get(p.id)![top(p.id)] - soglia(p)
+  const righe: string[] = []
+  let scelta: K | null = null
+  for (let giro = 1; giro <= 4 && !scelta; giro++) {
+    const proposte = new Map<K, string[]>(); for (const p of P) { const k = top(p.id); proposte.set(k, [...(proposte.get(k) ?? []), nome(p.id)]) }
+    if (giro === 1) righe.push(`${cap(cosa)}: ${[...proposte.entries()].map(([k, chi]) => `${chi.join(' e ')} ${chi.length > 1 ? 'propongono' : 'propone'} ${nomi[k]}`).join('; ')}`)
+    // una proposta che nessuno rifiuta: tra quelle sul tavolo, la più condivisa
+    const ok = [...proposte.keys()].filter(k => !P.some(p => rifiuta(p, k))).sort((a, b) => P.reduce((s, p) => s + pref.get(p.id)![b], 0) - P.reduce((s, p) => s + pref.get(p.id)![a], 0))
+    if (ok.length) { scelta = ok[0]; break }
+    // le obiezioni, e chi si sposta: aperto chi ha poco temperamento e chi tende a imitare; l'ostinato resta dov'è
+    const obiez = P.flatMap(p => [...proposte.keys()].filter(k => rifiuta(p, k)).map(k => ({ p, k }))).slice(0, 2)
+    for (const { p, k } of obiez) righe.push(`${nome(p.id)} non ci sta su ${nomi[k]}`)
+    const media = Object.fromEntries(scelte.map(k => [k, P.reduce((s, p) => s + pref.get(p.id)![k], 0) / P.length])) as Record<K, number>
+    for (const p of P) { const ap = (1 - G(p, 'temperamento')) * 0.35 + G(p, 'imitazione') * 0.25 + 0.05, m = pref.get(p.id)!, prima = top(p.id)
+      for (const k of scelte) m[k] += (media[k] - m[k]) * ap
+      if (top(p.id) !== prima) righe.push(`${nome(p.id)} cambia idea: ${nomi[top(p.id)]}`) }
+  }
+  const forzata = !scelta
+  if (!scelta) scelta = scelte.slice().sort((a, b) => Math.min(...P.map(p => pref.get(p.id)![b] - pref.get(p.id)![top(p.id)])) - Math.min(...P.map(p => pref.get(p.id)![a] - pref.get(p.id)![top(p.id)])))[0]
+  const daParte = P.filter(p => top(p.id) !== scelta).map(p => nome(p.id))
+  righe.push(forzata ? `Non si arriva a un sì pieno: si sceglie ${nomi[scelta]}, che non scontenta troppo nessuno${daParte.length ? ` (${daParte.join(', ')} ${daParte.length > 1 ? 'si fanno' : 'si fa'} da parte)` : ''}`
+    : `Ci si accorda: ${nomi[scelta]}${daParte.length ? ` (per ${daParte.join(' e ')} non è il meglio, ma non ${daParte.length > 1 ? 'bloccano' : 'blocca'})` : ', tutti d\'accordo'}`)
+  verbale.push(righe.join('. ') + '.')
+  return { vince: scelta, primo: Object.fromEntries(P.map(p => [p.id, top(p.id)])) as Record<string, K> }
+}
+
 export function assemblea(o: { partecipanti: Partecipante[]; fogli: Sheet[]; autori: (string | undefined)[]; temi: string[]; voti: number[]; titolo: string; possibili?: Modo[]; r: () => number }): Decisione {
   const { r } = o, P = o.partecipanti.filter((p, i, l) => l.findIndex(q => q.id === p.id) === i), n = P.length, verbale: string[] = []
   const nome = (id: string) => P.find(p => p.id === id)?.nome ?? id
@@ -77,8 +112,10 @@ export function assemblea(o: { partecipanti: Partecipante[]; fogli: Sheet[]; aut
     const per = new Map<K, string[]>(); for (const [id, k] of Object.entries(v.primo) as [string, K][]) per.set(k, [...(per.get(k) ?? []), nome(id)])
     verbale.push(`${cap(cosa)}: ${[...per.entries()].map(([k, chi]) => `${chi.join(' e ')} ${chi.length > 1 ? 'vogliono' : 'vuole'} ${nomi[k]}`).join('; ')}. Passa ${nomi[v.vince]}.`) }
   const possibili = (o.possibili ?? [...MODI]) as Modo[]
-  const vm = vota(P, possibili, (p, k) => VUOLE_MODO[k](p, n), r); racconta('come', vm, NOMI_MODO)
-  const vs = vota(P, MUSICHE, (p, k) => VUOLE_MUSICA[k](p, n), r); racconta('la musica', vs, NOMI_MUSICA)
+  // (il voto e il suo racconto restano qui sotto, non si usano più: si decide per consenso)
+  void vota; void racconta
+  const vm = possibili.length === 1 ? { vince: possibili[0] } : consensua(P, possibili, (p, k) => VUOLE_MODO[k](p, n), r, NOMI_MODO, nome, 'come', verbale)
+  const vs = consensua(P, MUSICHE, (p, k) => VUOLE_MUSICA[k](p, n), r, NOMI_MUSICA, nome, 'la musica', verbale)
   // l'ordine e le frasi: la riunione (chi porta cosa, il filo dei legami tra i temi)
   const opere: OperaIn[] = o.fogli.map((_, i) => ({ id: String(i), chi: o.autori[i] ?? P[i % n].id, nome: nome(o.autori[i] ?? P[i % n].id), tema: o.temi[i] ?? o.titolo, parte: '', voto: o.voti[i] ?? 0.5, img: '' }))
   const persone: Persona[] = P.map(p => ({ chi: p.id, nome: p.nome, gusto: p.geni, interessi: p.interessi }))
@@ -90,20 +127,29 @@ export function assemblea(o: { partecipanti: Partecipante[]; fogli: Sheet[]; aut
   const mats = Object.keys(MATERIALI), mat = MATERIALI[mats[Math.floor((G(fig, 'contrasto') * 0.7 + r() * 0.3) * mats.length) % mats.length]]
   const lastra: Lastra = { materiale: mat, lato: 0.3 + G(fig, 'vuoto') * 0.2, spessore: 0.0015 + G(fig, 'forza') * 0.002, eccitazione: [0.12 + r() * 0.3, 0.1 + r() * 0.35] }
   // le sezioni: chi ha fatto la tavola la anima con la sua mano preferita; gli altri, se gli va, ci mettono sopra la loro
+  const insegna: string[] = [], rotte: string[] = []
   const sezioni = ordine.map(i => {
     const chi = o.autori[i] && P.some(p => p.id === o.autori[i]) ? o.autori[i]! : P.slice().sort((a, b) => (b.interessi[o.temi[i]] ?? 0) - (a.interessi[o.temi[i]] ?? 0) + (r() - 0.5) * 0.4)[0].id
     const A = P.find(p => p.id === chi)!, basi: Mano[] = ['tavola', 'inchiostro', 'figura', 'campo']
     const base = basi.map(m => ({ m, v: VUOLE_MANO[m](A) + (r() - 0.5) * 0.35 })).sort((a, b) => b.v - a.v)[0].m
     const strati: Strato[] = [{ mano: base, chi, fondi: 'source-over', alfa: 1 }]
     for (const p of P.slice().sort(() => r() - 0.5)) {
-      if (strati.length >= 3) break
+      // la regola delle tre mani: chi ha voglia di novità e testardaggine la può stravolgere e metterci la sua lo stesso
+      const ribelle = G(p, 'novita') > 0.68 && (G(p, 'ostinazione') > 0.6 || G(p, 'temperamento') > 0.7)
+      if (strati.length >= 3 && !(ribelle && strati.length < 5)) break
+      if (strati.length >= 3) rotte.push(`${p.nome} stravolge la regola delle tre mani`)
       const m = MANI.filter(x => x !== base && !strati.some(s => s.mano === x)).map(x => ({ x, v: VUOLE_MANO[x](p) + (r() - 0.5) * 0.3 })).sort((a, b) => b.v - a.v)[0]
       if (!m || m.v < 0.55 + (p.id === chi ? 0.1 : 0)) continue
+      // la competenza si condivide: se al tavolo c'è chi quella mano la sa fare meglio, gliela insegna e la fanno insieme
+      const maestro = P.filter(q => q.id !== p.id).sort((a, b) => VUOLE_MANO[m.x](b) - VUOLE_MANO[m.x](a))[0]
+      if (maestro && VUOLE_MANO[m.x](maestro) > VUOLE_MANO[m.x](p) + 0.08) insegna.push(`${maestro.nome} mostra a ${p.nome} come si fa ${NOMI_MANO[m.x]}`)
       strati.push({ mano: m.x, chi: p.id, fondi: G(p, 'contrasto') > 0.6 ? 'multiply' : G(p, 'saturazione') > 0.6 ? 'screen' : G(p, 'complessita') > 0.6 ? 'overlay' : 'source-over', alfa: 0.35 + G(p, 'forza') * 0.5 })
     }
     return { chi, strati }
   })
   if (vm.vince === 'strati') for (const [k, s] of sezioni.entries()) verbale.push(`Tavola ${k + 1}: ${nome(s.chi)} con ${NOMI_MANO[s.strati[0].mano]}${s.strati.slice(1).map(x => `, ${nome(x.chi)} ci mette ${NOMI_MANO[x.mano]}`).join('')}.`)
+  if (rotte.length) verbale.push(`${[...new Set(rotte)].join('; ')}.`)
+  if (insegna.length) verbale.push(`Ci si insegna: ${[...new Set(insegna)].slice(0, 4).join('; ')}.`)
   const testo = P.some(p => G(p, 'testi') > 0.55)
   return { modo: vm.vince, musica: vs.vince, ordine, frasi, titolo, sezioni, lastra, verbale, testo }
 }
