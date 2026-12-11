@@ -31,6 +31,9 @@ import { disegnaMuffa } from './hands/muffa'
 const lum0 = (h: string) => { const m = h.replace('#', ''); if (m.length < 6) return 0.5; return [0, 2, 4].reduce((a, i, k) => a + [0.2126, 0.7152, 0.0722][k] * parseInt(m.slice(i, i + 2), 16) / 255, 0) }
 import type { ToolCtx } from './hands/tools'
 import { measure, rasterize, palette } from './eyes/measure'
+import { occhioDiRaster } from './eyes/occhio-composto'
+import { loadEnciclopedia } from './reader/enciclopedia'
+import { loadDescrizioni } from './reader/descrizione'
 import { histogram, learn, patches, seedCodebook } from './eyes/visual-words'
 import { addText, embed, freqOf, neighbors, similarity, type Embedding } from './reader/wordspace'
 import { salient, sentences, words } from './reader/tokenize'
@@ -204,6 +207,8 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   { const t0 = Date.now(); aggiornaCollezione(st, st.day); const C0 = (st as AgentState & { collezione?: { cristallo?: object; camera?: object } }).collezione; log(`Collezione dei mondi: ${Object.keys(C0?.cristallo ?? {}).length} cristalli, ${Object.keys(C0?.camera ?? {}).length} camere (${((Date.now() - t0) / 1000).toFixed(1)} s).`) }
   if (await loadConcepts()) log('Ho il lessico: 50.000 parole italiane con i loro legami.')
   await loadInglese()
+  // l'enciclopedia e le descrizioni delle cose (per sapere com'è fatta una cosa e legare quello che si vede alle parole)
+  if (await loadEnciclopedia() && await loadDescrizioni()) log('Ho l\'enciclopedia: com\'è fatta ogni cosa, per concetto.')
   const sc = ensureScuola(st, r)
   await loadGeneri()
 
@@ -471,7 +476,7 @@ async function salvaFoglio(st: AgentState, r: () => number, sheet: Sheet, title:
   if (!st.codebook.length) { const s0 = seedCodebook(ps, r); st.codebook = s0.cb; st.codebookCounts = s0.counts }
   const nov = noveltyOf(st, f, histogram(st.codebook, ps)), progress = Math.min(1, learn(st.codebook, st.codebookCounts, ps) * 5)
   const work = { id: uid(), day: st.day, createdAt: new Date().toISOString(), title, text: '', intention, mood: st.mood, readings: [], gestures,
-    visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R) }, debate: { args: [], accepted: [], verdict: kept ? 'tiene' : 'scarta', verbale: [] },
+    visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R), occhio: occhioDiRaster(R) }, debate: { args: [], accepted: [], verdict: kept ? 'tiene' : 'scarta', verbale: [] },
     interest: interestOf(st, nov, progress), progress, novelty: nov, kept, image: '', tavola: 1, ragione: 'prima' } as unknown as Work
   const saved = await T.saveWork(work, final.toDataURL('image/png'))
   try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(sheet))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
@@ -493,7 +498,7 @@ async function studioDiRicerca(st: AgentState, r: () => number, chi: AlLavoro, i
   const work: Work = {
     id, day: st.day, createdAt: new Date().toISOString(), title: `ricerca · ${pr.tool}${base ? ` sul ${base.el.tool} di ${base.el.nome}` : ''} · «${pr.immagine}» (${pr.poetica})`, text: '', intention: { ...intention }, mood: st.mood, readings: [],
     gestures: pr.righe.map(x => ({ tool: x.tool, params: x.params, kept: x.kept, delta: x.delta })),
-    visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R) },
+    visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R), occhio: occhioDiRaster(R) },
     debate: { args: [], accepted: [], verdict: pr.tiene ? 'tiene' : 'scarta', verbale: [] }, interest: interestOf(st, nov, progress), progress, novelty: nov, kept: pr.tiene, image: '', tavola: 1, ragione: 'prima',
   } as Work
   const saved = await T.saveWork(work, final.toDataURL('image/png'))
@@ -807,7 +812,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     const work: Work = {
       id, day: st.day, createdAt: new Date().toISOString(), title: `${i + 1}/${plan.schede.length} · ${scL.titolo || sc.titolo}`, text: scL.corpo, intention: { ...intention, word: sc.a ?? intention.word }, mood: st.mood,
       readings: sc.fonte ? [{ title: sc.fonte, url: '', source: sc.fonte }] : [], gestures: [{ tool: `episodio:${sc.ruolo}`, params: {}, kept: true, delta: 0 }, ...(att ? [{ tool: `laboratorio:${att}`, params: { perche: perAtt, ...(genitori.length ? { genitori: genitori.join(',') } : {}) }, kept: true, delta: 0 }] : []), ...gestiCur],
-      visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R) },
+      visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R), occhio: occhioDiRaster(R) },
       debate: { args: [], accepted: [], verdict: 'tiene', verbale: [] }, interest: interestOf(st, nov, progress), progress, novelty: nov, kept: true, image: '',
       tavola: i + 1, ragione: i ? 'serie' : 'prima', episodio: { id: epId, n: nEp, i: i + 1, N: plan.schede.length, ruolo: sc.ruolo, titolo: plan.titolo },
       ...((sheet as Sheet & { progetto?: object }).progetto ? { progetto: (sheet as Sheet & { progetto?: object }).progetto } : {}),
@@ -1068,7 +1073,7 @@ async function tavola(
   const progress = Math.min(1, learn(st.codebook, st.codebookCounts, ps) * 5)
   const intr = interestOf(st, nov, progress)
   if (dir) esitoRegistro(st, dir.id, intr)
-  const vis = { features: f, words: histogram(st.codebook, ps), palette: palette(R) }
+  const vis = { features: f, words: histogram(st.codebook, ps), palette: palette(R), occhio: occhioDiRaster(R) }
   vctx.features = f
   const ttl = ttl0 || makeTitle(vctx)
   log(`Titolo: ${ttl || '(nessuno)'}`)

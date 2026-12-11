@@ -59,6 +59,8 @@ export interface VisualCard {
   /** istogramma delle "parole visive" (indici del codebook) */
   words: number[]
   palette: string[]
+  /** il codice degli occhi composti (64 neuroni di proiezione): come la vede un abitante (eyes/occhio-composto.ts) */
+  occhio?: number[]
 }
 
 export type Polarity = 'pro' | 'contro'

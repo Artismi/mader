@@ -18,6 +18,8 @@
 // Puro: niente DOM, niente rete. La mano di chi lavora si «indossa» sullo stato di Copibolo per la durata di un lavoro.
 
 import type { AgentState, Features, Mood, ToolSense } from '../core/types'
+import { fungoDi, riponi, senti, kenyon, proiezione, glomeruli, ricorda, riconosci, dopamina, type FungoCompatto } from './fungo'
+import { sensoDi } from './guardare'
 import { assicuraMano, inietta, manoGeni, type Corpo } from './cervello'
 
 export const METODI = ['libero', 'enunciato', 'scena', 'linguaggio', 'ripresa', 'sferzata', 'esercizio', 'codice'] as const
@@ -42,8 +44,8 @@ export type Mano = {
   ultimo?: Metodo
   g0: number
 }
-export type Mostra = { id: string; a: string; con?: string; g: number; v: number; k: 0 | 1; w: string; m: Metodo; f: Features; t: string[]; visti?: number; acc?: number }
-type AbM = { bisogni: Record<string, number>; rel: Record<string, { aff: number; stima: number }>; diario: { g: number; testo: string; peso: number; tag: string; chi?: string }[]; corpo?: Corpo; mano?: Mano }
+export type Mostra = { id: string; a: string; con?: string; g: number; v: number; k: 0 | 1; w: string; m: Metodo; f: Features; t: string[]; visti?: number; acc?: number; /** il codice visivo della tavola (occhi composti) */ pn?: number[] }
+type AbM = { bisogni: Record<string, number>; rel: Record<string, { aff: number; stima: number }>; diario: { g: number; testo: string; peso: number; tag: string; chi?: string }[]; corpo?: Corpo; mano?: Mano; /** il corpo a fungo: cosa vale per lui quello che ha visto */ fungo?: FungoCompatto }
 type VitaM = { ab: Record<string, AbM>; giorno: number; cronaca: { g: number; testo: string }[]; mostra?: Mostra[] }
 /** quello che Copibolo mette a disposizione per far nascere una mano: i caratteri, i toni, il quaderno degli strumenti */
 export type Biblioteca = { facce: string[]; toni: string[]; tools: Record<string, ToolSense> }
@@ -180,7 +182,7 @@ export function scegliRegista(V: VitaM, r: () => number): string | null {
 
 /** l'esito di un lavoro torna a chi l'ha fatto: il metodo si rafforza o si indebolisce, il gusto si sposta verso quello
  * che è riuscito, il corpo ne riceve premio o punizione, la voglia di fare si placa; l'opera va in mostra */
-export function esito(V: VitaM, id: string, w: { id: string; interest: number; kept: boolean; parola: string; f: Features; tools: string[]; con?: string }, metodo: Metodo, giornoAgente: number) {
+export function esito(V: VitaM, id: string, w: { id: string; interest: number; kept: boolean; parola: string; f: Features; tools: string[]; con?: string; pn?: number[] }, metodo: Metodo, giornoAgente: number) {
   const v = V.ab[id], M = v?.mano; if (!v || !M) return
   const e = clamp(w.interest) * (w.kept ? 1 : 0.4)
   const [n, m0] = M.metodi[metodo] ?? [0, 0.5]; M.metodi[metodo] = [Math.min(n + 1, 30), r2(m0 + (e - m0) / Math.min(n + 1, 30))]
@@ -191,7 +193,7 @@ export function esito(V: VitaM, id: string, w: { id: string; interest: number; k
   if (v.corpo) inietta(v.corpo, w.kept ? { premio: 0.15 + 0.3 * e, novita: 0.1 } : { punizione: 0.15 })
   v.bisogni.ispirazione = clamp((v.bisogni.ispirazione ?? 0) - 0.5 * e - 0.1); v.bisogni.bellezza = clamp((v.bisogni.bellezza ?? 0) - 0.35 * e)
   v.diario.push({ g: V.giorno, testo: w.kept ? `Ho fatto una tavola su «${w.parola}»${w.con ? ' a quattro mani' : ''}: ${e > 0.55 ? 'mi piace davvero' : 'regge'}.` : `Ho provato una tavola su «${w.parola}» e l'ho buttata.`, peso: w.kept ? 0.4 + e : -0.3, tag: 'opera', chi: w.con })
-  V.mostra = [...(V.mostra ?? []), { id: w.id, a: id, con: w.con, g: V.giorno, v: r2(w.interest), k: (w.kept ? 1 : 0) as 0 | 1, w: w.parola, m: metodo, f: soloGusto(w.f), t: w.tools.slice(0, 5) }].slice(-80)
+  V.mostra = [...(V.mostra ?? []), { id: w.id, a: id, con: w.con, g: V.giorno, v: r2(w.interest), k: (w.kept ? 1 : 0) as 0 | 1, w: w.parola, m: metodo, f: soloGusto(w.f), t: w.tools.slice(0, 5), pn: w.pn }].slice(-80)
 }
 
 // le preposizioni davanti ai nomi con l'articolo (la redattrice → della redattrice, il Ghigno → al Ghigno)
@@ -213,7 +215,21 @@ export function guardaMostra(V: VitaM, r: () => number, nomeDi: (id: string) => 
       const g = manoGeni(v.corpo)
       const keys = Object.keys(o.f).filter(x => M.gusto[x] !== undefined)
       const vicino = keys.length ? 1 - keys.reduce((a, x) => a + Math.abs(o.f[x] - M.gusto[x]), 0) / keys.length : 0.5
-      const piace = clamp(0.55 * vicino + 0.45 * o.v + (r() - 0.5) * 0.2)
+      // gli occhi: la tavola vista davvero (il suo codice visivo) e la parola su cui è fatta accendono il corpo a fungo;
+      // quello che ha imparato dalle cose viste e dai bisogni placati dice quanto vale per lui, e cosa gli ricorda
+      let valore = 0, ricordo: string | undefined
+      const F = o.pn ? fungoDi(k, v) : null
+      if (F && o.pn) {
+        const vis = Float32Array.from(o.pn)
+        const kcVista = kenyon(F, proiezione(vis))
+        const sim = riconosci(F, kcVista, 3).find(x => x.nome !== o.w && !x.nome.startsWith('senso:') && x.somiglianza > 0.5)
+        ricordo = sim?.nome
+        valore = senti(F, proiezione(vis, glomeruli(sensoDi(o.w)))).totale
+        ricorda(F, o.w, kcVista)
+      }
+      const piace = clamp(0.45 * vicino + 0.4 * o.v + (F ? 0.15 * clamp(0.5 + valore * 3) : 0.15 * 0.5) + (r() - 0.5) * 0.2)
+      if (F) { dopamina(F, { bellezza: (piace - 0.5) * 2 }); riponi(k, v, F)
+        if (ricordo && r() < 0.25) v.diario.push({ g: V.giorno, testo: `La tavola ${di_(nomeDi(o.a))} su «${o.w}» mi ha fatto pensare a «${ricordo}».`, peso: 0.3, tag: 'vista', chi: o.a }) }
       somma += piace; n++
       v.bisogni.bellezza = clamp((v.bisogni.bellezza ?? 0) - 0.15 * piace)
       inietta(v.corpo, { premio: 0.08 * piace, novita: 0.05 })

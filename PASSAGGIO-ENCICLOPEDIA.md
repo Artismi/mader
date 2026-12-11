@@ -1,0 +1,331 @@
+# Passaggio di consegne: enciclopedia, descrizioni, occhi composti e corpo a fungo (mader) → moscerino artista
+
+Ciao. Riprendi due lavori che vanno uniti, fatti in due chat diverse l'11 dicembre 2026. Leggi tutto prima di toccare
+codice.
+1. **Questo** (repo `Artismi/mader`, ramo `enciclopedia`): gli abitanti di Copibolo hanno un'enciclopedia letta come
+   rete di significato, una descrizione simbolica di ogni cosa, occhi composti da insetto e un corpo a fungo che dà
+   valore a quello che vedono.
+2. **Il moscerino artista** (repo `Artismi/stateyour`, ramo `claude/focused-einstein-mjdi0e`, file
+   `PASSAGGIO-MOSCERINO.md`): un corpo a fungo che dalla parola «dice» l'indirizzo 3D di una forma, e un occhio che legge
+   i disegni in pezzi.
+
+Il compito adesso è **collegare il moscerino al lavoro già fatto qui**: un solo cervello di moscerino per abitante, che
+vede, dà valore, sa com'è fatta una cosa e ne trova la forma.
+
+---
+
+## Chi e come
+- **Andrea** è designer e artista a Torino.
+  - Rispondigli in italiano, diretto, conciso e informale.
+  - Corregge con messaggi brevi.
+  - «Fai tutto» vuol dire: vai fino in fondo, poi riferisci.
+- **Copibolo** è la città procedurale di abitanti-artisti dentro mader.
+  - Il sorgente dell'agente sta in `src/lib/studio-agent/`.
+  - L'app autonoma sta in `apps/artista/`, che lo copia con `node scripts/sync.mjs`.
+  - Il giro live sta in `Artismi/artista-osservatore`.
+- **La sessione madre** di questa chat si aspetta un messaggio breve a fine lavoro (`send_message` a `@parent`).
+
+## Regole che non si toccano
+- **Mai chiedere né maneggiare password o token.**
+- **Niente AI esterne dentro Copibolo:** niente LLM e niente embedding esterni a runtime. Tutto è procedurale:
+  regole, pattern sull'italiano, leggi con una fonte.
+- **Rami:**
+  - Questo lavoro si pusha **solo** su `enciclopedia`: mai `main`, mai merge.
+  - Il moscerino vive su `claude/focused-einstein-mjdi0e` di stateyour, che da qui è in **sola lettura**.
+  - Il passaggio del moscerino propone di lavorare in Copibolo sul ramo `citta-interna`: prima chiedilo ad Andrea
+    (vedi «Rami» sotto).
+- **Niente live senza il suo «vai live».**
+- **Non cancellare né riscrivere il lavoro vecchio:** si aggiungono moduli nuovi. Le modifiche ai file esistenti
+  devono essere piccole e additive.
+- **Vai piano con i token.**
+- **Licenze:**
+  - Testi di Wikipedia e Wikizionario: CC BY-SA 4.0. Le opere derivate (i nostri `.json.gz`) restano CC BY-SA, e
+    l'attribuzione è nel modulo e in `public/lessico/LICENZA-Wikipedia.txt`.
+  - Lessico: MultiWordNet CC BY 3.0, con relazioni da Princeton WordNet 3.0.
+  - Disegni: «Quick, Draw! Dataset — Google, CC BY 4.0».
+  - FlyWire: CC BY 4.0, ma ne usiamo solo le **statistiche**, non i dati.
+  - Una licenza assente vale «tutti i diritti riservati».
+- **Non modificare la copia vendorizzata di stateyour** in `apps/artista/public/stateyour/camera/`: si corregge in
+  stateyour e si ricopia.
+
+## Dove sta il lavoro
+
+### mader, ramo `enciclopedia`
+Parte da `biblioteca` (commit `77ac7bd`, 10 dicembre). Sono 7 commit, l'ultimo è `9a313c3`, più quello di questo file:
+
+| commit | cosa |
+|---|---|
+| `aebbfa2`, `bf0b15d` | enciclopedia: modulo e dati (37.297 incipit di Wikipedia it) |
+| `25f990a`, `00a0813` | descrizione simbolica: sezioni descrittive di Wikipedia, Wikizionario, regole, eredità |
+| `c8e76c9`, `e16e479` | occhi composti, corpo a fungo, `guardare.ts` |
+| `9a313c3` | la vista nella vita della città (mostra, diario, scelta delle parole) |
+
+- **`biblioteca` e `citta-interna` sono divergenti:** 50 commit solo in `biblioteca`, 280 solo in `citta-interna`.
+  Portare questo lavoro su `citta-interna` vuol dire cherry-pick dei 7 commit. I file dati e i moduli nuovi entrano
+  puliti; i conflitti sono probabili nelle **piccole modifiche** a `day.ts`, `mind/mani.ts`, `mind/maniDay.ts`,
+  `core/types.ts` e `reader/concepts.ts`, elencate sotto: sono poche righe, si rifanno a mano. **Chiedi ad Andrea
+  prima**: la regola di questa chat era «mai merge».
+- **Ambiente:** ho aggiunto l'host `dumps.wikimedia.org` all'ambiente cloud «artrtr», con l'approvazione di Andrea.
+  L'API di Wikipedia risponde quasi sempre 429. `thumb.wikimedia.org` non è permesso, e `upload.wikimedia.org` limita
+  molto.
+
+### stateyour
+Clonato in sola lettura in `/home/user/artismi/stateyour`. È effimero: si riclona.
+
+---
+
+## Che cosa c'è (mader, `src/lib/studio-agent/`)
+
+### 1. `reader/enciclopedia.ts`: l'enciclopedia come rete
+- **Dati:** `public/lessico/enciclopedia.json.gz` (6,6 MB, si carica a parte con `DecompressionStream`), cioè gli
+  incipit di Wikipedia it dal dump CirrusSearch del 2026-12-06.
+  - 37.297 voci: 23.732 per i nomi del lessico (24.311 dei 36.934 nomi hanno almeno una voce; le disambigue sono
+    risolte in più sensi) e 13.565 citate dagli incipit.
+  - Ogni voce ha i suoi collegamenti verso le altre voci del file.
+- **API:** `loadEnciclopedia`, `voce(parola, ctx)` (sceglie il senso: la rosa fiore, non l'araldica), `definizione`,
+  `analizza`, `genere`, `parti`, `attributi`, `luoghi`, `funzioni`, `somiglianze`, `rimandi`, `catenaGeneri`,
+  `partiEreditate`, `attributiEreditati`, `riassunto`, `leggiTesto(testo, soggetto)`, `genereDiFrase`, `lemmaDi`.
+- **Regole** (tutte pattern sull'italiano):
+  - **Genere prossimo:** «è un X», «una classe di X», «il cucciolo del X». È collegato al synset che sta sulla catena
+    degli iperonimi della parola.
+  - **Parti con quantità:** «ha / comprende / dotato di / formato da / caratterizzato dalla presenza di» + numero +
+    nome. Il nome deve essere di categoria fisica nel lessico.
+  - **Posizione delle parti:** «sul collo», «in cima», «ai lati».
+  - **Parti come soggetto:** «le orecchie sono dritte».
+  - **Attributi:** colori, materiali, forme, taglia, famiglia tassonomica, misure con numero e unità.
+  - **Luoghi, funzioni e somiglianze** («simile a», «a forma di»).
+- **Prova:** `npx tsx scripts/prova-enciclopedia.mts` con cavallo, cane, uccello, rosa, mano, sedia, vaso, albero.
+
+### 2. `reader/descrizione.ts`: una descrizione simbolica per ogni cosa
+- **Dati:**
+  - `public/lessico/descrizioni.json.gz` (6,4 MB): per 13.345 voci, le sezioni Descrizione, Morfologia, Anatomia,
+    Caratteristiche, Habitat, Uso…, con i titoli delle sottosezioni tra quadre («[Testa] …»), che danno la posizione
+    delle parti.
+  - `public/lessico/dizionario.json.gz` (1 MB): Wikizionario, per 17.601 nomi del lessico, con le definizioni del
+    sostantivo («[zoologia] mammifero quadrupede…»), gli aggettivi correlati (baio, pezzato…) e gli iperonimi.
+- **API:** `loadDescrizioni()` (dopo `loadConcepts` e `loadEnciclopedia`), `descrizione(parola, schema?)`, `descrivi`
+  (in una riga) e `copertura`.
+- **Che cosa dà:** genere, catena dei generi, definizioni, parti con quantità, posizione e attributi, poi attributi,
+  aggettivi tipici, luoghi, funzioni e `propria` (vera se qualcosa è detto della cosa stessa, falsa se è tutto
+  ereditato). Ogni pezzo porta la **fonte** (enciclopedia, descrizione, dizionario, lessico, regola, rimando) e, se è
+  ereditato, il campo `da`.
+- **Strati:**
+  1. incipit;
+  2. sezioni della stessa voce;
+  3. dizionario: il senso scelto è quello coerente col genere dell'enciclopedia, più le altre definizioni dello stesso
+     ambito;
+  4. relazioni parte/tutto del lessico;
+  5. regole fisse `MORFO` (quadrupede → 4 zampe, uccello → 2 ali, 2 zampe e becco, insetto → 6 zampe, mammifero →
+     pelo, 4 zampe e coda, con eccezioni per primati e cetacei…);
+  6. rimandi inversi del dizionario: «criniera: i crini del collo del cavallo» diventa «il cavallo ha la criniera sul
+     collo»;
+  7. eredità dal genere più vicino. Il puledro eredita dal cavallo, e una parte non può essere un tipo della cosa
+     stessa.
+- **Copertura**, su un campione di 739 nomi: 556 con descrizione propria, 182 solo ereditata, 1 senza nulla.
+- **Esempi:**
+  - cavallo: pelo, 4 zampe, coda, 4 zoccoli, garrese, criniera (sul collo); tipici baio, pezzato, purosangue.
+  - ragno: 8 zampe, cheliceri.
+  - sedia: piano orizzontale, 4 gambe, schienale; legno, paglia, plastica.
+- **Prova:** `npx tsx scripts/prova-descrizione.mts`.
+
+### 3. `eyes/occhio-composto.ts`: gli occhi composti
+È la biologia delle note di stateyour (`research_notes/.../vita_neuroni_bioelettricita.md` e, nel ramo `claude/vita`,
+`sensi_sistema_nervoso.md`), con Lappalainen e altri 2024 per le vie del moto.
+
+**Le tappe:**
+- **Retina:** due occhi da circa 500–700 ommatidi su reticolo esagonale.
+  - Fotorecettori R1–6 (Rh1), R7 «UV» (sostituito dal blu: le foto non hanno UV, ed è dichiarato), R8 blu (Rh5) e
+    verde (Rh6).
+  - Adattamento di Naka–Rushton.
+- **Lamina:** ON (L1) e OFF (L2), centro meno contorno.
+- **Medulla:** opponenza blu–verde e «uv»–verde, bordi su tre assi, moto (correlatore di Hassenstein–Reichardt in sei
+  direzioni sul contrasto, cioè T4/T5).
+- **Lobula e piastra del lobulo:** figure piccole (LC11), espansione (LPLC2), flusso globale (HS/VS).
+- **Sguardo attivo:** saccadi verso il saliente, con inibizione di ritorno, avvicinandosi.
+- **Costo:** si contano gli impulsi.
+
+**L'uscita:** 64 **neuroni di proiezione visivi**, cioè 7 regioni × 8 canali più 8 globali, e i tratti `vista:*`.
+
+**API:**
+- `nuovoOcchio`;
+- `guarda(O, immagine, { passi, prima })`;
+- `guardaUnaVolta`;
+- `occhioDiRaster(R)`: dal raster di `eyes/measure.ts` dà 64 numeri arrotondati. È quello che ogni tavola ora porta in
+  `visual.occhio`.
+
+### 4. `mind/fungo.ts`: il corpo a fungo (valore e riconoscimento)
+- **Cablaggio:** si genera dal seme con le statistiche di FlyWire (Dorkenwald e altri 2024): 2000 cellule di Kenyon,
+  7 ingressi ciascuna.
+  - **Due sottoclassi**, vista (80% ingressi visivi) e senso (80% glomeruli). APL tiene accese circa il 5%
+    **per sottoclasse**: così una parola da sola accende le stesse cellule del senso che accende vedendo.
+- **Ingressi:** 64 visivi, più 128 glomeruli di senso. Ogni tratto simbolico ne eccita 3 per hash, con normalizzazione
+  divisiva.
+- **Uscite:** per ognuna delle 10 pulsioni di `cervello.ts`, due compartimenti MBON («avvicina» ed «evita»).
+  - I pesi KC→MBON partono a 1; la **dopamina li deprime** sulle cellule con traccia: il premio deprime «evita», la
+    punizione deprime «avvicina».
+  - Valenza = avvicina − evita.
+- **Impronte dei nomi:** `ricorda` e `riconosci`, per sovrapposizione delle cellule.
+- **Nello stato della città** si tiene in forma compatta (`compatta`, `scompatta`, `fungoDi(id, store)`, `riponi`):
+  solo i pesi cambiati e le impronte, circa 3,6 KB per abitante. Il cablaggio si rifà dal seme.
+
+### 5. `mind/guardare.ts`: vista + parole + descrizioni
+- `sensoDi(parola)`: la descrizione come «odore» pesato. Contiene `g:` per la cosa stessa e per i generi (più deboli
+  salendo), `p:` per le parti, `a:` per gli attributi e `t:` per gli aggettivi tipici. È ciò che fa condividere cellule
+  al puledro e al cavallo.
+- Le altre funzioni sono `nuovaVista`, `guardaCosa(V, img, nome?)`, `sentiPoi` (la dopamina), `immagina(V, parola)`
+  (il valore senza vedere), `diciCosaVedi` («un cavallo, un mammifero: ha pelo, 4 zampe… — mi mette a disagio») e
+  `valoreParola(F, parola)`.
+
+### 6. Agganci nella vita della città (le sole modifiche a file esistenti)
+- `core/types.ts`: in `VisualCard` c'è il nuovo campo opzionale `occhio?: number[]`.
+- `day.ts`:
+  - nei 4 punti dove nasce `visual` si aggiunge `occhio: occhioDiRaster(R)`;
+  - all'avvio carica enciclopedia e descrizioni, dopo il lessico.
+- `mind/maniDay.ts`:
+  - `restituisci` passa `pn: w.visual?.occhio`;
+  - in `parolaSua`, tra i suoi argomenti l'abitante sceglie più volentieri quelli che **per lui valgono**
+    (`exp(4·valore)`).
+- `mind/mani.ts`:
+  - `Mostra.pn` e `AbM.fungo` sono nuovi campi opzionali; `esito` salva `pn`;
+  - in `guardaMostra` chi guarda accende vista e parola nel proprio fungo, e il valore pesa per il 15% su `piace`;
+  - poi la dopamina (bellezza = piace − 0,5) e `ricorda`;
+  - se la tavola somiglia molto (oltre 0,5) a un'altra vista prima, scrive nel diario «La tavola di X su «w» mi ha
+    fatto pensare a «y»» (tag `vista`).
+- `reader/concepts.ts`: in fondo ci sono tre funzioni nuove, `sensoInfo`, `catenaIperonimi`, `tuttiSensi`.
+
+### 7. Script e prove (root di mader)
+
+| comando | cosa verifica | stato |
+|---|---|---|
+| `npx tsx scripts/prova-enciclopedia.mts` | 8 parole: genere, parti, 5 dita della mano | tutto bene |
+| `npx tsx scripts/prova-descrizione.mts` | zampe, criniera, ali, dita, gambe, tronco, ragno a 8 zampe; copertura | tutto bene |
+| `npx tsx scripts/prova-occhi.mts` | riconoscere (24/30, a caso 6), valore, moto, atteggiamento verso parole mai viste | tutto bene |
+| `npx tsx scripts/prova-mostra-vista.mts` | mostra con 6 abitanti, fungo compatto, valore rosa > nebbia | tutto bene |
+| `cd apps/artista && node scripts/sync.mjs && npx tsc --noEmit -p tsconfig.json` | typecheck | restano solo i 4 errori di prima (`onnxruntime-web`, `culori`), da fare dopo `npm ci` |
+
+**Rigenerare i dati** (`scripts/enciclopedia/`, Python e bash; serve `dumps.wikimedia.org`):
+- `scarica.sh NNNNN` più `estrai.py`: incipit, pezzi 00000–00011 del dump CirrusSearch.
+  - **Attenzione:** lo streaming a volte tronca un pezzo (circa 80 mila voci invece di circa 133 mila). Controlla
+    `log-*.txt` e rifai scaricando prima il file.
+- `costruisci.py lessico.json enciclopedia.json.gz`;
+- `sez.sh` + `sezioni.py` + `costruisci_sez.py`: le sezioni descrittive;
+- `wikt.py`: Wikizionario, dal dump `itwiktionary-latest-pages-articles.xml.bz2`.
+
+---
+
+## Le misure, oneste
+- **Gli incipit parlano di classificazione, non di forma.** La forma viene dalle sezioni, dal dizionario, dalle regole
+  e dai rimandi inversi.
+  - Le parti ereditate dal lessico sono generiche: costa e fegato da vertebrato.
+  - Restano rumori: «piuma (su la)» e qualche funzione fuori tema.
+- **Misure perse:** i template `{{M|5|cm}}` hanno perso l'unità durante la pulizia del wikitesto. Si corregge in
+  `estrai.py` (template M e TA), ma va riestratto il dump.
+- **Gli occhi sono provati solo su scene disegnate dal codice, non su foto vere,** perché Wikimedia ha limitato i
+  download. Su quelle scene confondono a volte l'albero col cavallo (stesso cielo e prato).
+- **I valori imparati sono deboli** (±0,03–0,17): passano alle parole simili (tulipano +, puledro −), ma pesano poco.
+- **Nella mostra, con tavole molto simili, i ricordi possono essere strani.** Per questo c'è la soglia 0,5.
+- **Il giro orario di `vita.ts` non usa ancora la vista:** non ci sono immagini nel mondo puro, solo le tavole in
+  mostra portano `pn`.
+
+---
+
+## Il collegamento col moscerino artista (il compito)
+
+### I due lavori, uno accanto all'altro
+
+| | moscerino (stateyour, `src/forme/`) | questo lavoro (mader) |
+|---|---|---|
+| ingresso del senso | odore = synset del lessico → 51 glomeruli | `sensoDi`: descrizione (genere, parti con quantità, attributi) → 128 glomeruli |
+| cellule di Kenyon | 2000, 5% (APL) | 2000 in due sottoclassi (vista e senso), 5% ciascuna |
+| uscite | 84 = 6 pezzi × 14 numeri (l'indirizzo della forma) | 20 MBON = 10 pulsioni × (avvicina, evita): il valore |
+| apprendimento | strategie evolutive, oppure delta dal maestro (l'occhio che legge) | dopamina a tre fattori (traccia × premio) dalle pulsioni |
+| occhio | `occhio.js` (dal disegno al solido: palla, cubo, tornio) e `lettura.js` (pezzi per MDL) | `occhio-composto.ts`: retina → 64 neuroni di proiezione, moto, saccadi |
+| memoria | `ricorda`, `richiama`, `guarda`, `riguarda` (forme, pensiero rifatto al bit) | `ricorda` e `riconosci` (impronte sulle cellule), compatte nello stato |
+| risultato chiave | a generalizzare è l'**occhio**; dalla sola parola una forma nuova non si indovina, perché la correlazione odore–disegno è **zero** con gli odori dal lessico | il valore passa per **descrizione** (puledro ← cavallo); si riconosce dalla vista (24/30) |
+
+### Perché si incastrano
+Il moscerino lascia aperto il punto **«un odore che porti la forma»**: le parti di WordNet sono semantiche (stanze,
+cucine) e servirebbe un lessico di **parti visive**. **`descrizione.ts` è proprio quel lessico**, fatto a regole da
+fonti aperte:
+- sedia: piano, 4 gambe, schienale;
+- tavolo: 4 gambe, piano;
+- albero: tronco, rami, chioma o foglie;
+- casa: porta, finestre, tetto;
+- uccello: 2 ali, 2 zampe, becco.
+
+Le parti arrivano con quantità, posizione («sul collo», «in cima») e forma («dritte», «arrotondata»).
+**Non è ancora misurato** se questo nuovo odore correla coi disegni: è la prima cosa da fare.
+
+### Il piano proposto, in ordine
+Tutto è da proporre ad Andrea in due righe prima di partire; il ramo per Copibolo va confermato.
+
+1. **Misura: odore dalle descrizioni contro disegni.**
+   - Nel banco di stateyour (`ricerca/esperimenti/`, sul ramo del moscerino) rifai il confronto «somiglianza d'odore ↔
+     somiglianza dei disegni» sulle 90 parole, con l'odore preso da `sensoDi(parola)` invece che dai synset.
+   - Servono i tre `.json.gz` e `concepts`/`enciclopedia`/`descrizione`: o si esporta da mader un `odori-descrizione.json`
+     (parola → tratti pesati) con uno script, oppure si fa girare lo script in mader leggendo
+     `src/forme/dati/parole.json`.
+   - **Se correla** (anche poco più di zero): l'istinto del moscerino ha finalmente materia; rifai le prove 13 + 11.
+   - **Se non correla:** scrivilo in `FORME.md` e passa al punto 2, che non dipende da questo.
+2. **Dalle parti alla forma, a regole: la descrizione come proposta per `lettura.js`.**
+   - Una piccola tabella con fonte (Biederman per i geoni, o simili) va dalla parte al pezzo:
+     - gamba, zampa, palo, tronco, stelo, colonna → `colonna`;
+     - tetto, falda → `tetto`;
+     - chioma, testa, fiore, palla → `palla`;
+     - guglia, cono, punta → `cono`;
+     - piano, sedile, schienale, corpo, base → `blocco`;
+     - le quantità 2 e 4 → pezzi **doppi a specchio**;
+     - «in cima», «sul collo» → posizione verticale.
+   - La si usa come **partenza** dell'occhio che legge e si tiene solo se fa risparmiare bit (MDL, già lì). È un
+     maestro in più per `insegna`, senza AI esterne.
+   - Misura: bit e IoU sulle 28 parole mai viste, contro la partenza dai ricordi.
+3. **Un solo corpo a fungo per abitante, con più uscite.**
+   - Unisci il cablaggio: stesse cellule di Kenyon dal seme, ingressi
+     - di vista (`occhio-composto`, i 64 neuroni di proiezione del disegno o della tavola),
+     - di senso (`sensoDi`),
+     - e, se serve, gli odori-synset del moscerino;
+   - e due famiglie di uscite:
+     - **valore**: gli MBON di `fungo.ts`, con la dopamina dalle pulsioni;
+     - **forma**: le 84 uscite del moscerino, con il delta dall'occhio che legge.
+   - Il moscerino ha mostrato che a generalizzare è l'occhio, e le cellule di vista ne sono l'equivalente nel corpo a
+     fungo. Tieni `fungo.ts` com'è e aggiungi un modulo nuovo (per esempio `mind/moscerino.ts`) che lo estende; non
+     riscriverlo.
+4. **Il moscerino artista nella città.** È il piano del suo passaggio, più quello che c'è qui:
+   - vendorizza le forme in `apps/artista/public/stateyour/forme/`: `src/forme/*.js` più `dati/indirizzi.json`, con un
+     `LEGGIMI.md` che dica ramo, commit e «non si modifica qui». Chiedi prima di toccare il `LEGGIMI.md` di
+     `stateyour/`;
+   - abitante «moscerino»: ogni giorno impara dalle tavole del giorno e, davanti a una parola nuova, **guarda** e
+     propone in piazza la forma («somiglia a una candela, con due pezzi di sedia»). Ora può anche dire **com'è fatta**
+     (`descrivi`) e **quanto gli piace** (fungo). Conserva solo il pensiero (poche decine di byte per cosa) più il suo
+     fungo compatto;
+   - solidi delle parole in `citta.js` (artista-osservatore): primitive three oppure SDF smussato, come chiede Andrea.
+     Il valore del fungo può decidere **quali** solidi un abitante mette davanti alla sua sala;
+   - `hands/forma.ts`: stampo 3D accanto allo stampo 2D.
+5. **La vista anche nel giro orario.** I luoghi della città hanno le loro tavole e i loro solidi. Dai a
+   `cervello.percepisci` anche i tratti `vista:*` e `vedo:*` di quello che c'è nel luogo, calcolati quando la tavola
+   nasce. Nel mondo puro non ci sono pixel: si usano i `pn` salvati.
+6. **Prove a ogni passo:**
+   - le 4 di mader;
+   - le 13 + 11 di stateyour (`node test/test_forme_moscerino.mjs`, `node test/test_forme_decodifica.mjs`);
+   - la foto della città (`strumenti/foto-citta.mjs`) prima di mostrare qualunque cosa ad Andrea.
+
+### Che cosa resta aperto
+- **Foto vere.** Serve un modo stabile di avere immagini: o le tavole e le opere della città stessa, o un permesso di
+  rete adatto, che va chiesto ad Andrea con gli strumenti di ambiente. `thumb.wikimedia.org` non è permesso e
+  `upload.wikimedia.org` limita molto.
+- **Dettagli sottili** (il palo del lampione nel moscerino; le zampe sottili negli occhi): un giudice che pesi il
+  contorno.
+- **Odore delle 90 parole contro 345 categorie di Quick, Draw!:** più disegni vuol dire più ricordi, ma la licenza dei
+  disegni va tenuta (CC BY 4.0).
+- **Le citazioni di Gemini** (preprint arXiv 2026, licenze Text2CAD e TU-Berlin): non verificate.
+- **Le unità delle misure nel dump** (vedi sopra).
+
+## Per cominciare
+1. Leggi questo file, poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
+   poi `PASSAGGIO-CITTA.md` (artista-osservatore).
+2. In mader, sul ramo `enciclopedia`, lancia le 4 prove: devono dire «tutto bene».
+3. Proponi ad Andrea in due righe:
+   - **(a)** la misura del punto 1 (l'odore dalle descrizioni contro i disegni);
+   - **(b)** su quale ramo portare tutto in Copibolo: cherry-pick di `enciclopedia` su `citta-interna`, oppure
+     continuare qui.
+4. Poi procedi, e a fine lavoro manda un messaggio breve alla sessione madre.
