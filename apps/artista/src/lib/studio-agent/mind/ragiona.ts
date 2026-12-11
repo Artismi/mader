@@ -5,6 +5,7 @@
 // un caso letto fa da esempio a un concetto, un fatto della città con lo stesso tipo di azione (escludere, assorbire, fare un
 // gesto, organizzarsi) diventa un'analogia. Chi ascolta fa lo stesso con quello che sa lui: aggiunge, obietta, nega, chiede.
 // La forma della frase (parla.ts) viene da queste relazioni, non da modelli. Puro.
+import { vuole } from './individuo'
 import type { Fatto } from './fatti'
 import { capisce, torna } from './capire'
 import { tipoDi } from '../reader/concepts'
@@ -126,7 +127,7 @@ export function ragionaLettura(o: {
   if (t0.caso && t0.quando) manca.push('Quando?')
   if (ultimo < T.length - 1) manca.push(T[ultimo + 1].lega === 'perché' ? 'Perché?' : t0.caso ? 'E poi?' : 'E allora?')
   if (!t0.caso && t0.chi) manca.push(t0.opera ? 'Chi lo dice?' : 'Di chi è l\'idea?')
-  const nega = (tB?.testardo ?? 0) + (tB?.contrario ?? 0) > 1.1 && !t0.caso && r() < 0.5
+  const nega = (tB?.testardo ?? 0) + (tB?.contrario ?? 0) > 1.1 && !t0.caso && vuole(B, 0.5, r, [t0.voce])
   if (contro) dice(B, { k: 'ma', f: F(t0), ma: F(contro) })
   else if (simile.length && r() < 0.6) { const x = pick(r, simile); righe.push({ chi: B, testo: dici({ k: 'come', f: F(x), es: `${x.caso && t0.caso ? 'come quando' : 'come'} ${diFrase(F(t0))}` }, r) }) }
   else if (nega) {

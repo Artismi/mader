@@ -3,6 +3,7 @@
 // tavole, come disporle: dal suo gusto e dai suoi geni), aprire un'area tematica, aggiungere o togliere tavole dalle
 // raccolte sue o degli amici, riordinarle, rinominarle, unirsi a curarle. Nessuna regola dice cosa tenere: ognuno guarda
 // le tavole con il suo gusto. Puro: niente DOM, gira anche in node.
+import { vuole, scegliPer } from './individuo'
 import { manoGeni, type Corpo } from './cervello'
 import type { Mano } from './mani'
 
@@ -76,7 +77,7 @@ export function curaRaccolte(V: VitaR, opere: OperaR[], r: () => number, nomeDi:
     if (!v.corpo || !v.mano) continue
     const g = manoGeni(v.corpo), M = v.mano, nome = nomeDi(id)
     // quanto gli va di curare: chi ama l'ordine e chi studia di più, chi è curioso un po'
-    if (r() > 0.004 + 0.012 * g.ordine + 0.006 * g.curiosita + 0.004 * g.studio) continue
+    if (!vuole(id, 0.004 + 0.012 * g.ordine + 0.006 * g.curiosita + 0.004 * g.studio, r)) continue
     const mie = R.raccolte.filter(x => x.autore === id || x.curatori.includes(id))
     const amiche = R.raccolte.filter(x => !mie.includes(x) && (v.rel[x.autore]?.aff ?? 0) > 0.3)
     const W: [Atto, number][] = [
@@ -131,7 +132,7 @@ export function curaRaccolte(V: VitaR, opere: OperaR[], r: () => number, nomeDi:
         const conta: Record<string, number> = {}; for (const o of campione(r, vecchie, 400)) { const w = parolaDi(o); if (w.length > 3) conta[w] = (conta[w] ?? 0) + 1 }
         const hanno = new Set(R.raccolte.filter(x => x.tipo === 'area').map(x => x.tema))
         tema = Object.entries(conta).filter(([w]) => !hanno.has(w)).sort((a, b) => b[1] - a[1] + (r() - 0.5) * 3)[0]?.[0]
-      } else tema = r() < 0.6 ? pick(r, sue) : undefined
+      } else tema = r() < 0.6 ? scegliPer(id, sue, r, w => [w]) : undefined
       const n = atto === 'area' ? 12 + Math.floor(r() * 16) : 5 + Math.floor((M.gusto.densita ?? 0.4) * 10)
       const scelte = scegli(n, tema).filter(x => atto === 'moodboard' || parolaDi(x.o) === tema || r() < 0.2)
       if (scelte.length >= 3) {

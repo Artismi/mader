@@ -32,6 +32,7 @@ const lum0 = (h: string) => { const m = h.replace('#', ''); if (m.length < 6) re
 import type { ToolCtx } from './hands/tools'
 import { measure, rasterize, palette } from './eyes/measure'
 import { occhioDiRaster } from './eyes/occhio-composto'
+import { vuole } from './mind/individuo'
 import { loadEnciclopedia } from './reader/enciclopedia'
 import { loadDescrizioni } from './reader/descrizione'
 import { caricaForme } from './mind/immagine'
@@ -342,11 +343,11 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   }
   // la ricerca: a volte chi lavora non fa una tavola, ricerca un elemento solo (e se riesce lo mette da parte)
   let ricercato = false
-  if (turno && !hooks.episodio && !lavoro && r() < pRicerca(turno.chi)) { // la commissione della città aspetta: resta lì per il prossimo
+  if (turno && !hooks.episodio && !lavoro && vuole(turno.chi.id, pRicerca(turno.chi), r, [intention.word])) { // la commissione della città aspetta: resta lì per il prossimo
     try { const w = await studioDiRicerca(st, r, turno.chi, intention, !!hooks.fast, log); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Ricerca interrotta: ${e instanceof Error ? e.message : e}`) }
   }
   // l'opera: la radice è un'intenzione sua, aperta, e la procedura completa che ne scrive (il copione resta una via tra le altre)
-  if (turno && !hooks.episodio && !ricercato && !lavoro && r() < 0.85) {
+  if (turno && !hooks.episodio && !ricercato && !lavoro && vuole(turno.chi.id, 0.85, r, [intention.word])) {
     try { const w = await studioDiOpera(st, r, turno.chi, intention, !!hooks.fast, log, near); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Opera interrotta: ${e instanceof Error ? e.message : e}`) }
   }
   try {
@@ -508,7 +509,7 @@ async function studioDiRicerca(st: AgentState, r: () => number, chi: AlLavoro, i
   try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(pr.sheet))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
   learnTools(st, [])
   if (pr.tiene) metti(st, { workId: saved.id, autore: chi.id, nome: chi.nome, tool: pr.tool, p: pr.p, poetica: pr.poetica, immagine: pr.immagine, voto: pr.voto, f: pr.f, giorno: st.day, genitori: pr.genitori, forma: pr.forma, usi: 0, v: pr.v })
-  if (pr.tiene && r() < 0.5) ama(st, chi.id, { ...pr.v, id: saved.id })
+  if (pr.tiene && vuole(chi.id, 0.5, r)) ama(st, chi.id, { ...pr.v, id: saved.id })
   log(`Messi da parte: ${messiDaParte(st).elementi.length} elementi di ${new Set(messiDaParte(st).elementi.map(e => e.autore)).size} mani.`)
   return saved
 }
@@ -586,7 +587,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     const it: Intention = { ...intention, targets: {}, tools: [...strumentiDi(Lcur), 'materia', 'luce', 'shader', 'traccia', 'taglia'] }
     if (schedaAperta) gustoInIntenzione(it, schedaAperta.chi.mano)
     // il copione del regista è un consiglio: chi fa la tavola lo segue o fa quanti gesti vuole lui
-    const chi = schedaAperta?.chi ?? null, lib = liberta(chi), rompe = !!chi && r() < lib
+    const chi = schedaAperta?.chi ?? null, lib = liberta(chi), rompe = !!chi && vuole(chi.id, lib, r)
     const passi = passiForza ?? (rompe ? gestiDi(chi, r) : dirCur.passi[0] + Math.floor(r() * (dirCur.passi[1] - dirCur.passi[0] + 1)))
     if (passiForza == null && rompe && (passi < dirCur.passi[0] || passi > dirCur.passi[1])) log(`${chi!.nome} non segue il copione del regista: ${passi} gesti invece di ${dirCur.passi[0]}-${dirCur.passi[1]}.`)
     const res = await runStudio(st, r, s0, it, { ...tctxCur, liberta: lib }, passi, undefined, dirCur)
@@ -633,11 +634,11 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       const sa = schedaAperta as Turno | null
       if (sa) {
         const c = Vs.ab[sa.chi.id]?.corpo, g = c ? manoGeni(c) : null, aff = Vs.ab[sa.chi.id]?.rel?.[tReg.chi.id]?.aff ?? 0
-        const segue = r() < 0.2 + (g?.imitazione ?? 0.5) * 0.4 + Math.max(0, aff) * 0.4 - (g?.ostinazione ?? 0.5) * 0.3
+        const segue = vuole(sa.chi.id, 0.2 + (g?.imitazione ?? 0.5) * 0.4 + Math.max(0, aff) * 0.4 - (g?.ostinazione ?? 0.5) * 0.3, r)
         if (segue) log(`La tavola la fa ${sa.chi.nome}, nel tono del regista.`)
         else {
           const t2 = TONES.find(t => t.id === sa.chi.mano.firma.tone) ?? tone
-          if (r() < 0.3 + (sa.chi.mano.sa.linguaggi ?? 0) * 0.5) { Lcur = scegliLinguaggio(st, r, [sc.a ?? intention.word].filter(Boolean) as string[]).L; dirCur = direzioneDi(Lcur) }
+          if (vuole(sa.chi.id, 0.3 + (sa.chi.mano.sa.linguaggi ?? 0) * 0.5, r)) { Lcur = scegliLinguaggio(st, r, [sc.a ?? intention.word].filter(Boolean) as string[]).L; dirCur = direzioneDi(Lcur) }
           coloriCur = tavolozza(t2, r, Lcur.armonie).colori
           tctxCur = { ...tctx, tone: t2, colori: coloriCur, tipoOk: Lcur.tipo.immagine, preferiti: Lcur.strumenti }
           faceCur = (Object.keys(FACES).includes(sa.chi.mano.firma.face) ? sa.chi.mano.firma.face : F.face) as typeof F.face
@@ -978,7 +979,7 @@ async function tavola(
   const L = liberta(al), suoi = gestiDi(al, r)
   tctx.liberta = L
   const dalCopione = dir ? dir.passi[0] + Math.floor(r() * (dir.passi[1] - dir.passi[0] + 1)) : Math.round(base * (fast ? 0.6 : 1) * (scena ? 0.45 : en ? 0.8 : 1))
-  const infrangeCopione = !!al && (!dir || r() < L)
+  const infrangeCopione = !!al && (!dir || vuole(al.id, L, r))
   const steps0 = al ? (infrangeCopione ? Math.round(suoi * (fast ? 0.6 : 1) * (scena ? 0.6 : en ? 0.8 : 1)) || 1 : dalCopione) : dalCopione
   let steps = steps0
   if (al && dir && infrangeCopione && (steps < dir.passi[0] || steps > dir.passi[1])) log(`${al.nome} infrange il copione del linguaggio: ${steps} gesti invece di ${dir.passi[0]}-${dir.passi[1]}.`)
@@ -1017,7 +1018,7 @@ async function tavola(
         // (col metodo del linguaggio, anche gli strumenti del linguaggio che conosce: il soggetto è suo, la maniera del linguaggio)
         const finitura = [...new Set(['grana', 'luce', 'retino', 'duotono', 'dither', 'sfasa', 'ombra', 'togli', ...(metodo === 'linguaggio' && Lt ? strumentiDi(Lt) : [])])].filter(t => (sa[t]?.uses ?? 0) > 0)
         // la via maestra: dopo il progetto, solo la finitura; chi è libero ci rimette le mani con tutto quello che vuole
-        if (r() < L) { tctx.preferiti = [...new Set([...(tctx.preferiti ?? []), ...finitura])]; tctx.solo = undefined; if (al) log(`${al.nome} non si ferma alla finitura: ci lavora sopra con quello che gli pare.`) }
+        if (vuole(al?.id, L, r)) { tctx.preferiti = [...new Set([...(tctx.preferiti ?? []), ...finitura])]; tctx.solo = undefined; if (al) log(`${al.nome} non si ferma alla finitura: ci lavora sopra con quello che gli pare.`) }
         else tctx.solo = finitura.length ? finitura : ['togli']
       } catch (e) { log(`Il progetto non ha funzionato: ${e instanceof Error ? e.message : e}`); prog = null }
     }

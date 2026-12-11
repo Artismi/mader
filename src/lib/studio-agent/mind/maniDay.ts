@@ -5,7 +5,7 @@ import { FACES } from '@/components/studio/genera/fonts'
 import { TONES } from '@/components/studio/genera/recipes'
 import { MOOD_TEMPERATURE } from './intention'
 import { manoGeni } from './cervello'
-import { cervelloDi } from './individuo'
+import { cervelloDi, registra, vedeEImpara } from './individuo'
 import { inDeposito } from './raccolte'
 import { manoDi, umoreDi, indossa, scegliMetodo, esito, eredita, type AlLavoro, type Mano, type Metodo } from './mani'
 
@@ -21,6 +21,8 @@ const carDi = (st: AgentState, id: string) => (st as ConCitta).citta?.abitanti?.
 export function preparaMani(st: AgentState): VitaD | null {
   const V = vitaDi(st); if (!V) return null
   const B = { facce: Object.keys(FACES), toni: TONES.map(t => t.id), tools: st.tools }
+  // ognuno col suo cervello registrato: lo studio (day.ts) e le mani lo raggiungono anche prima della vita della città
+  for (const [id, v] of Object.entries(V.ab)) if (v.corpo) registra(id, v as never, (v as { mente?: never }).mente)
   for (const [id, v] of Object.entries(V.ab)) if (v.corpo && !v.mano) { manoDi(V as never, id, B, carDi(st, id)); if (v.corpo.genitori?.length) eredita(V as never, id, v.corpo.genitori) }
   return V
 }
@@ -98,5 +100,8 @@ export function restituisci(st: AgentState, t: Turno, w: Work) {
   const V = vitaDi(st); if (!V) return
   const dati = { id: w.id, interest: w.interest, kept: w.kept, parola: w.intention?.word ?? '', f: w.visual?.features ?? {}, tools: [...new Set(w.gestures.filter(g => g.kept).map(g => g.tool))], con: t.chi.con, pn: w.visual?.occhio }
   esito(V as never, t.chi.id, dati, t.chi.metodo ?? 'libero', st.day)
+  // chi l'ha fatta la guarda coi suoi occhi: quello che vede e la sua parola si legano a com'è andata (riuscita, tenuta)
+  const e = (w.interest ?? 0.5) - 0.5, seg = { ispirazione: Math.max(-1, Math.min(1, e * 2)), bellezza: w.kept ? 0.3 : -0.2 }
+  vedeEImpara(t.chi.id, w.visual?.occhio, [dati.parola].filter(Boolean), seg); if (t.chi.con) vedeEImpara(t.chi.con, w.visual?.occhio, [dati.parola].filter(Boolean), seg)
   if (t.chi.con && V.ab[t.chi.con]?.mano) esito(V as never, t.chi.con, { ...dati, con: t.chi.id }, t.chi.metodo ?? 'libero', st.day)
 }

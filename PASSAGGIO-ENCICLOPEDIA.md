@@ -747,6 +747,41 @@ il sogno di Creatures, l'immagine mentale, le credenze dal corpo, il riposo del 
 **Rischio:** la minaccia che domina i sogni, più gli argomenti che i sogni rinforzano, può diventare un'ossessione
 (ruminazione). Il riposo del fungo la frena, ma va guardato sulla città vera.
 
+**Il cervello collegato a tutto** (Andrea: «prima collegare il cervello a tutto»). In `individuo.ts` ci sono quattro
+strumenti comuni, e senza cervello registrato fanno esattamente come prima:
+- `scegliPer(id, lista, r, parole)`: scegli tra opzioni;
+- `vuole(id, p, r, parole)`: «lo fa?». La probabilità di prima viene spostata dal valore delle cose in gioco e
+  dall'eccitazione;
+- `quantoVale(id, parola)`;
+- `esitoPer` e `vedeEImpara`: com'è andata torna al cervello. `vedeEImpara` lo fa anche guardando il codice visivo.
+
+`maniDay.preparaMani` registra i cervelli all'inizio della giornata di studio, la vita a ogni ora.
+
+Dove passa adesso:
+- **studio** (`day.ts`): andare a lavorare, ripetere, rompere il copione, imitare, cambiare linguaggio, insistere sulla
+  finitura, amare la tavola. Chi ha fatto la tavola la guarda coi suoi occhi e l'esito (riuscita, tenuta) torna al suo
+  cervello (`maniDay.restituisci`);
+- **commedie**: lasciare o entrare in un culto, discutere una lettura, fondare un culto;
+- **intelligenza della città**: un'idea che passa da uno all'altro, resistere, entrare o fondare un gruppo, un'impresa;
+- **vita**: dove andare seguendo un'idea, fare un gesto e con quale filtro, prendere un argomento da chi parla, venire
+  all'appuntamento, studiare in biblioteca, aprire uno studio, segnalare una lacuna;
+- **raccolte**: curarle e scegliere il tema;
+- **cantiere**: allargare la sala;
+- **ragionare sulle letture**: negare;
+- **riunione**: il voto, dove conta anche quanto il tema vale per chi vota.
+
+Prova `prova-individuo` punto 4: con p = 0,3, senza cervello lo fa il 30% delle volte; con la fame e il pane che la
+sazia, il 65%.
+
+Le scelte di stile (nomi di culti, colori, disposizioni) restano a caso di proposito.
+
+Restano fuori:
+- la redazione e il curatore, che sono di Copibolo e non degli abitanti;
+- i nomi;
+- il moscerino della forma;
+- l'unificazione dei tre sistemi di valore;
+- l'eredità dei parametri del cervello.
+
 ## Per cominciare
 1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
    poi `PASSAGGIO-CITTA.md` (artista-osservatore).

@@ -26,7 +26,7 @@ import { guardaMostra, consulta, insegna, dimentica, manoPerIlSito, type Mano, t
 import { formeCaricate, sognaUnaCosa } from './immagine'
 import { fungoDi, riposa, riponi } from './fungo'
 import { occhioComune, credenzeDalCorpo, trattiDaPn } from './guardare'
-import { cervelloDi, registra as registraCervello, impulsiDi } from './individuo'
+import { cervelloDi, registra as registraCervello, impulsiDi, vuole, scegliPer } from './individuo'
 import { pensa } from './pensiero-unico'
 import { dormi } from './sonno'
 import { PULSIONI, STADI, registraAzioni, genesi, nasceDa, carattereDaGeni, fenotipoDi, tratti, percepisci, decidi, cultura, inizioOra, fineOra, cresce, inietta, contagio, sogno, ariaOra, versa, corpoPerIlSito, type Pulsione, type Corpo, type Candidato, type Scelta } from './cervello'
@@ -271,7 +271,7 @@ function gesto(V: Vita, C: Citta, T: Territorio, a: Abitante, L: Luogo, h: numbe
   let strumento: string | undefined
   if (VB.strumento) { const pref = [...(Object.keys(v.interessi) as Interesse[]).flatMap(i => INT_STR[i] ?? []), ...Object.keys(v.saperi ?? {}).flatMap(k => SAPERI[k]?.str ?? []), ...Object.keys(v.saperi ?? {}).flatMap(k => SAPERI[k]?.str ?? [])].filter(x => STRUMENTI[x]), mie = Object.keys(a.interessi).filter(k => k.startsWith('m:')).map(k => k.slice(2)).filter(x => STRUMENTI[x])
     const tutti = Object.keys(STRUMENTI); strumento = (v.costruiti?.length && r() < 0.3) ? 'motivo:' + pick(r, v.costruiti) : r() < 0.55 && pref.length ? pick(r, pref) : r() < 0.5 && mie.length ? pick(r, mie) : pick(r, tutti) } // a volte la cosa che non ha mai usato
-  const filtro = VB.strumento && r() < 0.45 + ch.visionario * 0.2 ? pick(r, FILTRI_V) : undefined
+  const filtro = VB.strumento && vuole(a.id, 0.45 + ch.visionario * 0.2, r) ? pick(r, FILTRI_V) : undefined
   // cosa scrive o a cosa pensa mentre fa il gesto: tra i suoi argomenti, sceglie il cervello (quello che per lui vale adesso)
   const tra = Object.entries(v.argomenti).sort((x, y) => y[1] - x[1]).slice(0, 5)
   const arg = tra.length ? cervelloDi(a.id, v as never, v.mente).scegli(tra.map(([w, x]) => ({ o: w, parole: /^[a-zàèéìòù]+$/.test(w) ? [w] : [], base: x * 0.2 })), r) ?? undefined : undefined
@@ -451,7 +451,7 @@ function pianifica(V: Vita, C: Citta, a: Abitante, r: () => number): Blocco[] {
   const fughe = Math.floor(r() * (1.5 + a.carattere.visionario * 2 + a.carattere.contrario))
   for (let k = 0; k < fughe; k++) { const h0 = 9 + Math.floor(r() * 11), arg = Object.entries(v.argomenti).sort((x, y) => y[1] - x[1])[0]?.[0]
     const per = r() < 0.4 && arg ? V.luoghi.find(l => l.tipo === 'sala' && l.nome.toLowerCase().includes(arg.slice(0, 5))) : null
-    const recenti = V.tracce.filter(t => V.giorno - t.ultimo <= 1 && !t.luogo.startsWith('casa')), L = per ?? (recenti.length && r() < 0.5 ? luogoDi(V, pick(r, recenti).luogo) : pick(r, V.luoghi.filter(l => !['casa'].includes(l.tipo))))
+    const recenti = V.tracce.filter(t => V.giorno - t.ultimo <= 1 && !t.luogo.startsWith('casa')), L = per ?? (recenti.length && r() < 0.5 ? luogoDi(V, pick(r, recenti).luogo) : scegliPer(a.id, V.luoghi.filter(l => !['casa'].includes(l.tipo)), r, l => [l.tipo, ...l.nome.toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 3)]))
     if (L) inserisci(B, { h0, h1: h0 + 1 + Math.floor(r() * 2), luogo: L.id, perche: per ? `segue «${arg}» fino ${a_(L.nome)}` : `segue un'idea fino ${a_(L.nome)}` }) }
   // i passi dei progetti: entrano al loro orario e spostano il resto
   for (const p of v.progetti.filter(p => p.stato === 'in corso')) { const s = p.passi.find(x => !x.fatto); if (!s) continue; s.oggi = V.giorno; inserisci(B, { h0: s.h, h1: s.h + 2, luogo: s.luogo, ogg: s.ogg, perche: s.label, con: s.chi, progetto: true }) }
@@ -641,7 +641,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       // il gesto: libero, quando ne ha voglia, dove si trova
       if (L.tipo !== 'casa' && h >= 8 && h <= 22 && !/dorme/.test(b.perche) && V.gesti!.length < 40 && V.gesti!.filter(g => g.chi === a.id).length < (a.tipo === ('cittadino' as Abitante['tipo']) ? 1 : 2)) {
         const spinta = 0.04 + a.carattere.visionario * 0.05 + (1 - v.bisogni.ispirazione) * 0.04 + (b.perche === 'lavora' ? 0.05 : 0) + (b.perche.startsWith('segue') ? 0.25 : 0)
-        if (r() < spinta) { const aff = V.tracce.filter(t => t.luogo === L.id).length + (gestiQui.get(L.id) ?? 0); const G = gesto(V, C, T, a, L, h, r, aff)
+        if (vuole(a.id, spinta, r, Object.keys(v.argomenti).slice(0, 2))) { const aff = V.tracce.filter(t => t.luogo === L.id).length + (gestiQui.get(L.id) ?? 0); const G = gesto(V, C, T, a, L, h, r, aff)
           if (G) { registra(V.fatti ??= { n: 0, l: [] }, { g: C.giorno, v: 'gesto', chi: a.id, parole: G.parola ? [G.parola] : [], a: { luogo: L.id }, testo: G.testo }); V.gesti!.push(G); gestiQui.set(L.id, (gestiQui.get(L.id) ?? 0) + 1); verbale.push({ fase: faseDi(L), chi: a.id, tipo: 'gesto', testo: G.testo }); nota(v, C.giorno, G.testo, 'gesto', 0.4, undefined, L.id); v.bisogni.ispirazione = clamp(v.bisogni.ispirazione - 0.2); v.bisogni.bellezza = clamp(v.bisogni.bellezza - 0.25); versa(V.aria!, L.id, 'bellezza', 0.12) } }
       }
       // l'atto: quello che domani si vedrà nella città (un graffito, un ritaglio, un velario, una tavola spostata…)
@@ -666,7 +666,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         if (A.ogg && OGG[A.ogg].int === 'chiacchiere' || (comune.length && r() < 0.3)) for (const [X, Y] of [[A, B], [B, A]]) {
           const vx = V.ab[X.a.id], vy = V.ab[Y.a.id], top = Object.entries(vx.argomenti).sort((p, q) => q[1] - p[1])[0]; if (!top) continue
           const cy = Y.a.carattere, presa = 0.08 + cy.credulone * 0.6 - cy.testardo * 0.4 + relDi(vy, X.a.id).stima * 0.3
-          if (r() > presa) continue
+          if (!vuole(Y.a.id, presa, r, [top[0]])) continue // chi ascolta lo prende (o no) col suo cervello
           let w = top[0]; if (r() < 0.06) { const vicine = T.quartieri.flatMap(q => q.concetti).filter(c => c[0] === w[0] && c !== w); if (vicine.length) w = pick(r, vicine).toLowerCase() }
           const segno = r() < cy.contrario * 0.5 ? -1 : 1, nuovo = vy.argomenti[w] == null
           vy.argomenti[w] = Math.max(-2, Math.min(3, (vy.argomenti[w] ?? 0) + segno * 0.25))
@@ -761,7 +761,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     for (const a of C.abitanti) for (const p of V.ab[a.id].progetti.filter(p => p.stato === 'in corso')) {
       const s = p.passi.find(x => !x.fatto); if (!s || h !== s.h + 1 || s.oggi !== V.giorno) continue
       const io = V.ab[a.id].oggi!.at(-1), cEra = io?.luogo === s.luogo
-      if (s.k === 'meet') { const lui = V.ab[s.chi!]?.oggi?.at(-1), venuto = lui?.luogo === s.luogo || r() < (p.tipo === 'ricreare' ? 0.85 : 0.55) + relDi(V.ab[s.chi!] ?? V.ab[a.id], a.id).aff * 0.4
+      if (s.k === 'meet') { const lui = V.ab[s.chi!]?.oggi?.at(-1), venuto = lui?.luogo === s.luogo || vuole(s.chi, (p.tipo === 'ricreare' ? 0.85 : 0.55) + relDi(V.ab[s.chi!] ?? V.ab[a.id], a.id).aff * 0.4, r, [p.label])
         if (cEra && venuto) { s.fatto = true; const ra = relDi(V.ab[a.id], s.chi!); ra.aff = clamp(ra.aff + 0.15, -1, 1); if (p.tipo === 'pace') { ra.litigi = 0; ra.aff = Math.max(ra.aff, 0.1) } }
         else { p.stato = 'fallito'; nota(V.ab[a.id], V.giorno, `${nomeDi(s.chi!)} mi ha dato buca`, 'bidone', -0.4, s.chi, s.luogo); const ra = relDi(V.ab[a.id], s.chi!); ra.aff = clamp(ra.aff - 0.15, -1, 1) } }
       else if (cEra) s.fatto = true
@@ -882,17 +882,17 @@ function leggeInBiblioteca(V: Vita, a: Abitante, v: VitaAb) {
   const r = Math.random, idee = (V.pensa?.idee[a.id] ?? []).map(x => x.s.replace(/^(il |lo |la |l'|i |gli |le )/, ''))
   const parole = [...Object.entries(v.argomenti).sort((p, q) => q[1] - p[1]).slice(0, 4).map(([w]) => w), ...idee].filter(w => w.length > 3)
   // chi ha uno studio aperto legge per lo studio (quasi sempre); se no prende quello che gli serve
-  const S = studioDi(B, a.id), xs = S && r() < 0.75 ? studiaInBiblioteca(B, S, r, V.giorno) : undefined
+  const S = studioDi(B, a.id), xs = S && vuole(a.id, 0.75, r) ? studiaInBiblioteca(B, S, r, V.giorno) : undefined
   const x = xs ?? consultaBiblioteca(B, a.id, { parole, r, g: V.giorno }); if (!x) return
   if (xs) { (B.letti[a.id] ??= []).push(xs.id); B.oggi[a.id] = (B.oggi[a.id] ?? 0) + 1 }
   // la domanda di un capitolo può far nascere uno studio, in chi è curioso
   const C0 = capitoloDi(x), curioso = (a.carattere.prudente ?? 0) + (a.carattere.visionario ?? 0)
-  if (!S && C0 && x.parole?.[0] && curioso > 0.9 && r() < 0.12) apriStudio(B, a.id, x.parole[0], C0.domanda, 'capitolo', V.giorno)
+  if (!S && C0 && x.parole?.[0] && curioso > 0.9 && vuole(a.id, 0.12, r, [x.parole[0]])) apriStudio(B, a.id, x.parole[0], C0.domanda, 'capitolo', V.giorno)
   const f = fattoDi(x)
   registra(V.fatti ??= { n: 0, l: [] }, { g: V.giorno, v: 'lettura', chi: a.id, parole: f.parole, a: f.a, testo: f.testo })
   for (const w of f.parole) if (!w.includes(' ') && w.length > 3) v.argomenti[w] = Math.min(3, (v.argomenti[w] ?? 0) + 0.3)
   const attento = 0.15 + (a.carattere.prudente ?? 0) * 0.4 + (a.carattere.visionario ?? 0) * 0.2
-  for (const l of lacuneDi(B, x)) if (r() < attento) segnala(B, l, a.id, V.giorno)
+  for (const l of lacuneDi(B, x)) if (vuole(a.id, attento, r)) segnala(B, l, a.id, V.giorno)
 }
 function lascia(V: Vita, tipo: Traccia, L: Luogo, chi: string[], int?: Interesse, colore?: string, r: () => number = Math.random): TracciaSpazio {
   // la stessa cosa nello stesso posto non si duplica: si ripete, e cresce

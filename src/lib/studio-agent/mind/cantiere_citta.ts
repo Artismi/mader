@@ -6,6 +6,7 @@
 // giardini sui tetti, gallerie esagonali per la biblioteca, torri per le scoperte, gru dove c'è un cantiere.
 // Puro: niente DOM.
 
+import { vuole } from './individuo'
 import type { Territorio, Opera } from './territorio'
 import { allestisci, FORMA, type Allestimento } from './allestimento'
 
@@ -58,7 +59,7 @@ export function costruisci(K: Cantiere, T: Territorio, opere: Opera[], abitanti:
     if (!c && nuove >= 2) continue
     if (!c) { nuove++; nuova({ tipo: 'capsula', chi: cur, giorno, q: q.id, nome: q.nome, pos: posDi(T, opere, q.id), moduli: 1 }, `ha costruito la sala «${q.nome}»`); az.push({ chi: cur, tipo: 'costruisce', testo: `Ho costruito la sala «${q.nome}», nel punto della città dove stanno le sue tavole.` }); budget--; continue }
     if (c.stato === 'rovina' && q.n >= 20) { c.stato = 'in piedi'; c.storia.push({ giorno, chi: cur, cosa: 'l\'ha restaurata' }); az.push({ chi: cur, tipo: 'restaura', testo: `La capsula «${c.nome}» era in rovina: l'ho rimessa in piedi, il quartiere è tornato a crescere.` }); budget--; continue }
-    if ((c.moduli ?? 1) < moduli && espansioni < 1 && r() < 0.5) { espansioni++; c.moduli = (c.moduli ?? 1) + 1; c.storia.push({ giorno, chi: cur, cosa: `l'ha allargata a ${c.moduli} moduli` }); az.push({ chi: cur, tipo: 'espande', testo: `La sala «${c.nome}» non bastava più: le ho aggiunto un'ala (ora ${c.moduli}).` }); budget-- }
+    if ((c.moduli ?? 1) < moduli && espansioni < 1 && vuole(cur, 0.5, r, [q.nome])) { espansioni++; c.moduli = (c.moduli ?? 1) + 1; c.storia.push({ giorno, chi: cur, cosa: `l'ha allargata a ${c.moduli} moduli` }); az.push({ chi: cur, tipo: 'espande', testo: `La sala «${c.nome}» non bastava più: le ho aggiunto un'ala (ora ${c.moduli}).` }); budget-- }
   }
   // i quartieri spariti lasciano rovine (niente si cancella)
   for (const c of di('capsula')) if (!T.quartieri.some(q => q.id === c.q && q.n >= 8)) { c.stato = 'rovina'; c.storia.push({ giorno, chi: 'archivio', cosa: 'è rimasta vuota' }); az.push({ chi: 'archivio', tipo: 'rovina', testo: `Nessuno abita più «${c.nome}»: resta lì, come rovina. Non si cancella.` }) }

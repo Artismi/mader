@@ -12,6 +12,8 @@
 //    comica, la rinuncia. Quello che non si sa fare finisce nella lista dei «vorrebbe».
 //  - LA CULTURA: i proverbi dalle idee che durano, i miti gonfiati a ogni racconto, gli anniversari.
 // Puro: niente DOM.
+import { vuole } from './individuo'
+const parole = (t: string) => t.toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 3).slice(0, 3)
 import { manoGeni, type Corpo } from './cervello'
 import { np } from './mente'
 import { type Fatto } from './fatti'
@@ -73,8 +75,9 @@ export function ascolta(I: Intelligenza, gente: string[], corpo: (id: string) =>
     const ta = trattiDi(I, a, corpo(a))
     for (const b of gente) { if (b === a) continue
       const tb = trattiDi(I, b, corpo(b)), sua = (I.idee[b] ?? []).find(y => y.s === x.s)
-      if (r() > x.i * (0.5 + ta.carisma) * (0.4 + tb.credulo)) continue
-      if (sua && Math.sign(sua.v) !== Math.sign(x.v) && r() < tb.testardo) continue
+      // l'idea passa (o no) dal cervello di chi ascolta: quanto la cosa vale per lui e quanto è acceso
+      if (!vuole(b, x.i * (0.5 + ta.carisma) * (0.4 + tb.credulo), r, parole(x.s))) continue
+      if (sua && Math.sign(sua.v) !== Math.sign(x.v) && vuole(b, tb.testardo, r, parole(x.s))) continue
       let y: Idea = { ...x, i: x.i * 0.8, g }
       if (r() < tb.contrario * 0.5) { y.v = -y.v; y.t = y.t === 'rancore' ? 'affetto' : y.t === 'affetto' ? 'rancore' : y.t === 'paura' ? 'ironia' : y.t; if (r() < 0.3) out.push(`${nome(b)} ha sentito da ${nome(a)} ${frIdea(x)} e ha capito il contrario`) }
       // l'errore creativo: la diceria sbaglia soggetto
@@ -181,9 +184,9 @@ export function giornoIntelligenza(I: Intelligenza, o: { culti?: { nome: string;
     if (ids.length < 3 || nati >= 1) continue
     const [qs, s] = k.split('|')
     // chi la pensa come un gruppo che c'è già ci entra, invece di fondarne un altro
-    const gia = I.gruppi.find(G => G.s === s); if (gia) { for (const id of ids) if (!gia.membri.includes(id) && gia.membri.length < 9 && r() < 0.3) { gia.membri.push(id); cronaca.push(`${nome(id)} entra in ${gia.nome}.`) } continue }
+    const gia = I.gruppi.find(G => G.s === s); if (gia) { for (const id of ids) if (!gia.membri.includes(id) && gia.membri.length < 9 && vuole(id, 0.3, r, parole(s))) { gia.membri.push(id); cronaca.push(`${nome(id)} entra in ${gia.nome}.`) } continue }
     const capo = ids.map(id => ({ id, t: trattiDi(I, id, o.corpo(id)) })).sort((a, b) => (b.t.zelo + b.t.carisma) - (a.t.zelo + a.t.carisma))[0]
-    if (capo.t.zelo + capo.t.carisma < 0.5 || r() > 0.5) continue
+    if (capo.t.zelo + capo.t.carisma < 0.5 || !vuole(capo.id, 0.5, r, parole(s))) continue
     const x = I.idee[capo.id].find(y => y.s === s)!
     const G = fondaGruppo(I, capo.id, x, ids.slice(0, 7), g, r, qs === 'undefined' ? undefined : +qs, nome)
     nati++
@@ -192,7 +195,7 @@ export function giornoIntelligenza(I: Intelligenza, o: { culti?: { nome: string;
   // le imprese: un gruppo senza impresa ne pensa una; un'impresa avanza se chi ha un ruolo c'è; il mondo decide l'esito
   for (const G of I.gruppi) {
     G.membri = G.membri.filter(id => o.qDi(id) !== undefined || o.presente(id))
-    if (!G.impresa && r() < 0.35) { const p = progetta(I, G, r, g, nome); voci.push(p.detto); if (p.impresa) G.impresa = p.impresa; continue }
+    if (!G.impresa && vuole(G.capo, 0.35, r, parole(G.s))) { const p = progetta(I, G, r, g, nome); voci.push(p.detto); if (p.impresa) G.impresa = p.impresa; continue }
     const M = G.impresa; if (!M || M.esito) continue
     const cisono = Object.keys(M.ruoli).filter(o.presente).length / Math.max(1, Object.keys(M.ruoli).length)
     if (r() < 0.3 + cisono * 0.6) M.fatti++

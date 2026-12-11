@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { loadConcepts } from '../src/lib/studio-agent/reader/concepts'
 import { loadEnciclopedia } from '../src/lib/studio-agent/reader/enciclopedia'
 import { loadDescrizioni } from '../src/lib/studio-agent/reader/descrizione'
-import { cervelloDi } from '../src/lib/studio-agent/mind/individuo'
+import { cervelloDi, registra, vuole, scegliPer } from '../src/lib/studio-agent/mind/individuo'
 import { conversa } from '../src/lib/studio-agent/mind/conversa'
 
 globalThis.fetch = (async (u: string) => { try { return new Response(readFileSync(join(process.cwd(), 'public', u))) } catch { return new Response(null, { status: 404 }) } }) as typeof fetch
@@ -52,4 +52,12 @@ const dopo = cervelloDi('ada2', st.ada).valuta('nebbia')
 console.log(`3. Ada apre sulla nebbia ${senza}/200 senza cervello, ${con}/200 col cervello; il valore della nebbia per lei prima ${prima.toFixed(3)}, dopo una conversazione ${dopo.toFixed(3)}`)
 if (!(con >= senza * 1.2 && con > senza)) { console.log('✗ il parlare non passa dal cervello'); errori++ }
 if (dopo === prima) { console.log("✗ l'esito della conversazione non torna al corpo"); errori++ }
+// 4. gli strumenti comuni (vuole, scegliPer): senza cervello registrato fanno come prima; con il cervello si spostano
+{ let n0 = 0, n1 = 0, nb = 0; const r2 = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296)
+  for (let i = 0; i < 2000; i++) if (vuole('nessuno', 0.3, r2)) n0++
+  const zia: any = { bisogni: { fame: 0.9 } }; registra('zia', zia); const Cz = cervelloDi('zia', zia); for (let i = 0; i < 6; i++) { Cz.attende('pane'); Cz.esito({ fame: 1 }) }
+  for (let i = 0; i < 2000; i++) if (vuole('zia', 0.3, r2, ['pane'])) n1++
+  for (let i = 0; i < 400; i++) if (scegliPer('zia', ['pane', 'sasso'], r2, w => [w]) === 'pane') nb++
+  console.log(`4. «lo fa?» con p = 0,3: senza cervello ${(n0 / 20).toFixed(0)}%, con la fame e il pane che la sazia ${(n1 / 20).toFixed(0)}%; sceglie il pane ${nb}/400`)
+  if (Math.abs(n0 / 2000 - 0.3) > 0.04 || !(n1 > n0 * 1.2) || !(nb > 240)) { console.log('✗ gli strumenti comuni non passano dal cervello'); errori++ } }
 console.log(errori ? `${errori} errori` : 'tutto bene'); process.exit(errori ? 1 : 0)

@@ -5,6 +5,7 @@
 // o perché si toccano in una parola comune). Dove il filo si spezza, si dice che si cambia. Dal filo viene il discorso:
 // un titolo, una frase per ogni passaggio. Dal discorso vengono il montaggio, le animazioni e la musica.
 import { relationsOf, REL_LABEL } from '../reader/concepts'
+import { quantoVale } from './individuo'
 export type OperaIn = { id: string; chi: string; nome: string; tema: string; parte: string; via?: string; voto: number; img: string }
 export type Persona = { chi: string; nome: string; gusto: Record<string, number>; interessi: Record<string, number> }
 export type Passo = { opera: OperaIn; legame: string; frase: string; peso: number }
@@ -31,7 +32,8 @@ export function riunisci(opere: OperaIn[], persone: Persona[], r: () => number, 
     for (const p of persone) { if (p.chi === op.chi) continue; const g = p.gusto, ast = op.via === 'astratto' || op.via === 'figura'
       const occhio = ast ? (g.vuoto ?? 0.5) * 0.5 + (g.complessita ?? 0.5) * 0.5 : (g.contrasto ?? 0.5) * 0.6 + (g.densita ?? 0.5) * 0.4
       const vic = vicini(op.tema), cuore = Object.entries(p.interessi).reduce((t, [w, v]) => t + (w === op.tema || vic.has(w) ? v : 0), 0)
-      s += occhio * 0.6 + Math.min(1, cuore) * 0.8 + (r() - 0.5) * 0.3 }
+      // e il suo cervello: quanto il tema dell'opera vale per lui adesso (quello che ha visto, vissuto, imparato)
+      s += occhio * 0.6 + Math.min(1, cuore) * 0.8 + Math.tanh(quantoVale(p.chi, op.tema)) * 0.6 + (r() - 0.5) * 0.3 }
     punti.set(op.id, s / Math.max(1, persone.length - 1)) }
   const scelte = portate.sort((a, b) => punti.get(b.id)! - punti.get(a.id)!).slice(0, o.quante ?? Math.min(6, Math.max(3, Math.round(portate.length * 0.6))))
   verbale.push(`Si votano a vicenda: restano ${scelte.map(x => `«${x.tema}» di ${x.nome}`).join(', ')}.`)
