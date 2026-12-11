@@ -320,8 +320,124 @@ Tutto è da proporre ad Andrea in due righe prima di partire; il ramo per Copibo
 - **Le citazioni di Gemini** (preprint arXiv 2026, licenze Text2CAD e TU-Berlin): non verificate.
 - **Le unità delle misure nel dump** (vedi sopra).
 
+---
+
+## Un cervello per ognuno: la mente (la direzione di Andrea da qui in poi)
+Andrea: «da qui costruiamo un cervello per ognuno di loro, per la creazione di immagini mentali e la rappresentazione,
+insieme al resto: la mente». Non è un modulo in più: è il modo di tenere insieme quello che c'è. Ogni abitante ha **un**
+cervello, fatto di pezzi che esistono già o quasi, e che si parlano solo per segnali (come i «loci» di `cervello.ts`).
+
+### I pezzi e da dove vengono
+
+| organo | fa | c'è già | dove |
+|---|---|---|---|
+| occhi | vedono: retina → 64 neuroni di proiezione, moto, saccadi | sì | `eyes/occhio-composto.ts` |
+| senso delle parole | l'«odore» di una cosa: genere, parti con quantità e posizione, attributi | sì | `reader/descrizione.ts` + `mind/guardare.ts` (`sensoDi`) |
+| corpo a fungo | codice sparso (cellule di Kenyon), valore per pulsione (dopamina), riconoscere | sì | `mind/fungo.ts` |
+| forma (il moscerino) | dalla parola o dal disegno all'**indirizzo** 3D (pezzi, Sculta-Pipe) | sì, in stateyour | `src/forme/moscerino.js`, `lettura.js`, `occhio.js` |
+| chimica e pulsioni | bisogni, sostanze, aria dei luoghi; premio e punizione | sì | `mind/cervello.ts` (da Creatures) |
+| mente simbolica | credenze, progetti, conversazioni, memoria del giro | sì | `mind/mente.ts`, `vita.ts`, `conversa.ts`… |
+| **immagine mentale** | rendere l'indirizzo e guardarlo con i propri occhi | **da fare** | vedi sotto |
+| **sonno** | ripassare il giorno: generare e riconoscere a vuoto, consolidare | in parte (`sogno` in `cervello.ts`) | vedi sotto |
+
+### L'immagine mentale: generare e riconoscere insieme
+È il ciclo «analisi per sintesi» (macchina di Helmholtz, Dayan e altri 1995). Il nostro generatore e il nostro lettore
+sono procedurali, senza reti esterne.
+1. **Parola → senso.** `sensoDi(parola)` dà parti con quantità e posizione («4 gambe», «schienale», «criniera sul
+   collo»).
+2. **Senso → indirizzo.** Il moscerino d'istinto (le uscite forma del corpo a fungo), oppure la tabella parti→pezzi del
+   punto 2 del piano. Il risultato è un programma di pezzi.
+3. **Indirizzo → immagine.** Il solido si rende: `alfabeto.compila` per l'SDF; poi vista di fronte o isometrica a
+   pochi pixel, oppure mappa di profondità con `occhio.js`.
+4. **Immagine → occhi.** L'abitante **guarda la propria immagine mentale** con `occhio-composto`. Le cellule di vista
+   si accendono come se la cosa fosse lì, quindi:
+   - riconosce cosa ha immaginato;
+   - sente quanto gli piace (fungo);
+   - nota cosa manca rispetto alla descrizione (se mancano le «4 gambe», l'indirizzo è sbagliato).
+5. **Correggere.** Se quello che vede non torna col senso, cambia l'indirizzo e lo tiene solo se fa risparmiare bit:
+   MDL, già nel moscerino (`collassa`/`ripensa`, che è una ricerca a rami con seme, non «quantistica»).
+6. **Usare.** L'immagine mentale diventa:
+   - il soggetto di una tavola: lo stampo in `hands/forma.ts`, i volumi in `hands/disegno.ts`;
+   - il solido davanti alla sala;
+   - la cosa di cui parla in piazza.
+   Si conserva **solo il pensiero** (il seme, il ricordo di partenza, i rami tenuti), che si rifà al bit.
+
+**Il sonno** (per ogni abitante, la notte, già prevista in `cervello.sogno`):
+- ripassa le immagini mentali del giorno e le tavole viste, cioè genera e riconosce a vuoto (wake-sleep);
+- rinforza le impronte usate e lascia decadere le altre;
+- estrae i **macro-pezzi** ricorrenti dai propri indirizzi, cioè le «astrazioni» alla DreamCoder o ShapeCoder, fatte
+  in JS. Lo stile di ognuno diventa una libreria di pezzi propri.
+
+**Che cosa rende ognuno diverso:**
+- il seme del cablaggio (le cellule di Kenyon);
+- i geni di `cervello.ts` (pulsioni, carattere);
+- quello che ha visto e vissuto (pesi e impronte);
+- la sua libreria di macro-pezzi.
+
+Lo stesso «cavallo» si immagina diverso da abitante ad abitante, ma riconoscibile.
+
+**Costi da tenere d'occhio:**
+- lo stato per abitante oggi pesa circa 3,6 KB di fungo; più i pensieri (decine di byte per cosa) e i macro-pezzi;
+- il tempo: rendere e guardare un'immagine mentale costa qualche millisecondo (occhio a circa 500 ommatidi, griglia
+  piccola). Va misurato con tutta la città.
+
+### La ricerca di Gemini (incollata da Andrea l'11 dicembre): cosa tenere
+Il rapporto è utile come mappa. **I numeri e le licenze non sono verificati qui**, salvo quelli già nelle note di
+stateyour (FlyWire: circa 139 mila neuroni, circa 2000 cellule di Kenyon per lato, circa 7 ingressi, licenza
+CC BY 4.0). Come già scritto in `PASSAGGIO-MOSCERINO.md`, il primo rapporto di Gemini aveva numeri inventati e previsioni
+smentite dalle misure: **trattalo come ipotesi**.
+
+**Da tenere:**
+- **Normalizzare l'ingresso prima del 5%:** Dasgupta e altri 2017, il codice di hash del moscerino come LSH.
+  `fungo.glomeruli` lo fa già (normalizzazione divisiva); per i 64 neuroni visivi c'è solo la sottrazione della media.
+  Da controllare.
+- **Le cellule di Kenyon visive esistono** (γd e αβp, con pochi ingressi: mediana circa 3). Giustifica la sottoclasse
+  vista di `fungo.ts`. Va controllata la fonte citata (PMC11228034) prima di usarne i numeri.
+- **Non è la regola del delta.** La dopamina deprime KC→MBON; la regola del delta del moscerino è una distillazione dal
+  lettore, non biologia. Va bene, ma va detto così.
+- **Odore con iperonimi e meronimi (esperimento 1 di Gemini).** Corrisponde al nostro punto 1 del piano, e
+  `sensoDi` ha già generi e parti, con le parti dalle descrizioni e non solo da WordNet.
+- **Grammatiche di forma con split e ripetizione** (CGA, Müller 2006; Stiny 1980) e **geoni** (Biederman 1987): sono
+  la base della tabella parti→pezzi e degli operatori «specchio» e «ripeti», che si pagano in bit solo se risparmiano.
+- **Macro-pezzi** (DreamCoder, ShapeCoder; e-graph alla Szalinski/egg): l'idea si fa in JS puro. Le librerie vanno
+  verificate prima di copiarne qualunque cosa.
+- **Senza gradienti:** node perturbation (Werfel, Xie e Seung 2005) scala meglio della perturbazione di tutte le
+  sinapsi; la regola 1/5 regola il passo. CMA-ES è troppo pesante per il browser.
+
+**Critiche giuste da tenere a mente:**
+- eguagliare il lettore su 10 parole è memoria, non generalizzazione;
+- una lista piatta di pezzi perde gerarchia e ordine (serve la struttura: chi sta sopra chi, cosa scava cosa);
+- scegliere il modo dell'occhio dalla categoria del lessico è rigido;
+- «collasso» è una metafora: è una ricerca a rami con seme.
+
+**Esperimenti proposti da Gemini, adattati a noi** (soglie fissate prima di guardare i risultati):
+1. **Odore dalle descrizioni** (`sensoDi`) contro odore dai synset, sulle parole mai viste: si vuole −10% di bit medi
+   senza peggiorare di oltre il 5% le parole viste. È il nostro punto 1, e si fa per primo.
+2. **Da 10 a 50 parole viste:** il divario tra parole viste e mai viste deve scendere di almeno il 15%.
+3. **Node perturbation contro perturbazione dei pesi:** almeno −5% di bit a parità di 500 valutazioni per parola, su
+   5 semi.
+
+**Domande aperte** (anche nostre):
+- la grammatica minima;
+- la composizione («torre + campana → campanile»: serve una relazione spaziale, «sopra», che la descrizione già dà in
+  parte con «in cima» e «sul collo»);
+- quanto il maestro procedurale aiuti o vincoli;
+- come allineare bit e IoU al giudizio «è una casa?». Ci sono già i giudici e il pubblico della città
+  (`eyes/judgement.ts`, la mostra).
+
+### L'ordine consigliato per costruire la mente
+1. **Esperimento 1** (odore dalle descrizioni), come sopra.
+2. **Tabella parti→pezzi** con fonte (geoni o CGA), usata come proposta per `lettura.js`, misurata in bit e IoU.
+3. **`mind/immagine.ts`** (nuovo): parola → senso → indirizzo → resa → occhio → riconoscere, valutare, correggere. Con
+   una prova: le 28 parole mai viste del moscerino; «l'abitante riconosce la propria immagine mentale» almeno quanto
+   riconosce i disegni veri.
+4. **Un solo corpo a fungo per abitante**, con uscite valore + forma (`mind/moscerino.ts`, che estende `fungo.ts`).
+5. **Il sonno:** ripasso, impronte e macro-pezzi propri, dentro `cervello.sogno` o un modulo accanto.
+6. **Nella città:** immagini mentali come soggetti delle tavole, solidi davanti alle sale, parole in piazza. Il tutto
+   sul ramo che Andrea sceglie, niente live.
+
 ## Per cominciare
-1. Leggi questo file, poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
+1. Leggi questo file (anche «Un cervello per ognuno»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
    poi `PASSAGGIO-CITTA.md` (artista-osservatore).
 2. In mader, sul ramo `enciclopedia`, lancia le 4 prove: devono dire «tutto bene».
 3. Proponi ad Andrea in due righe:
