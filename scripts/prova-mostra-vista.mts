@@ -5,7 +5,8 @@ import { genesi } from '../src/lib/studio-agent/mind/cervello'
 import { manoDi, esito, guardaMostra } from '../src/lib/studio-agent/mind/mani'
 import { occhioDiRaster } from '../src/lib/studio-agent/eyes/occhio-composto'
 import { fungoDi, compatta, scompatta } from '../src/lib/studio-agent/mind/fungo'
-import { valoreParola } from '../src/lib/studio-agent/mind/guardare'
+import { valoreParola, credenzeDalCorpo } from '../src/lib/studio-agent/mind/guardare'
+import { pesa } from '../src/lib/studio-agent/mind/mente'
 
 // una tavola come raster: fondo e un disco, del colore dato
 const tavola = (fondo: number[], disco: number[]) => { const w = 64, h = 64, rgb = new Float32Array(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = Math.hypot(x - 32, y - 32) < 16 ? disco : fondo; rgb.set(c, (y * w + x) * 3) } return { w, h, rgb } }
@@ -29,6 +30,12 @@ const F = fungoDi(k, V.ab[k]), G = scompatta(JSON.parse(JSON.stringify(compatta(
 const vr = valoreParola(F, 'rosa'), vn = valoreParola(F, 'nebbia'), vr2 = valoreParola(G, 'rosa')
 console.log(`per ${k}: rosa ${vr.toFixed(3)}, nebbia ${vn.toFixed(3)}; dopo salvato e ricaricato: rosa ${vr2.toFixed(3)}`)
 console.log('diari:', Object.values(V.ab).flatMap((v: any) => v.diario.filter((d: any) => d.tag === 'vista').map((d: any) => d.testo)).slice(0, 3))
+// dal corpo alla mente: il valore imparato diventa credenza «x vale», e la mente la sostiene
+const Mn = { cr: {}, stile: { diretto: 1, causa: 1, categoria: 1, analogia: 1, esempio: 1, opposto: 1, fiducia: 1 }, esp: 0, convinti: 0, convinto: 0 } as any
+const dette = credenzeDalCorpo(Mn, F, ['rosa', 'nebbia'], 7, 0.005)
+const cr = pesa(Mn, { s: 'rosa', r: 'vale', o: 'bene' }, Math.random).s, cn = pesa(Mn, { s: 'nebbia', r: 'vale', o: 'bene' }, Math.random).s
+console.log(`credenze dal corpo: ${dette.join(', ')}; «la rosa vale» ${cr.toFixed(2)}, «la nebbia vale» ${cn.toFixed(2)}`)
+if (!(cr > 0 && cr > cn)) { console.log('✗ il corpo non arriva alla mente'); errori++ }
 if (conFungo.length < 3) { console.log('✗ pochi hanno guardato'); errori++ }
 if (!(vr > vn)) { console.log('✗ la tavola riuscita non vale più di quella scartata'); errori++ }
 if (Math.abs(vr - vr2) > 0.02) { console.log('✗ il fungo non torna uguale dopo il salvataggio'); errori++ }
