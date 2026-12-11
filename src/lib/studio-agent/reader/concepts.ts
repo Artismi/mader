@@ -350,3 +350,18 @@ export function titoloParlaDi(titolo: string, cosaEn: string, categoriaCosa: str
   for (const w of t.split(/[^a-zà-ù]+/)) { if (!w || w === cosaEn.toLowerCase()) continue; const c = categoriaInglese(w); if (c === 'oggetto') return false }
   return true
 }
+
+// ── accesso ai singoli significati (per l'enciclopedia: collegare una definizione al suo synset e risalire gli iperonimi) ──
+/** lemmi, categoria e categoria grammaticale di un significato (indice di synset) */
+export function sensoInfo(i: number): { lemmi: string[]; categoria: string; pos: string } | null {
+  if (!data || !data.syn[i]) return null
+  const s = data.syn[i]; return { lemmi: s[0] as string[], categoria: String(s[1]), pos: String(s[2]) }
+}
+/** la catena degli iperonimi di un significato (il primo di ogni passo): cavallo → equino → ungulato → … */
+export function catenaIperonimi(i: number, max = 10): number[] {
+  if (!data) return []
+  const out: number[] = [], visti = new Set([i])
+  let c = i
+  for (let k = 0; k < max; k++) { const h = rels(c, 'h')[0]; if (h === undefined || visti.has(h)) break; out.push(h); visti.add(h); c = h }
+  return out
+}
