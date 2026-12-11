@@ -60,7 +60,7 @@ const MORFO: Record<string, [string, number][]> = {
   quadrupede: [['zampa', 4]], bipede: [['gamba', 2]], esapode: [['zampa', 6]], insetto: [['zampa', 6], ['antenna', 2]],
   aracnide: [['zampa', 8]], ragno: [['zampa', 8]], ottopode: [['tentacolo', 8]], polpo: [['tentacolo', 8]],
   uccello: [['ala', 2], ['zampa', 2], ['becco', 1]], alato: [['ala', 2]], cornuto: [['corno', 2]], pennuto: [['penna', 0]],
-  mammifero: [['pelo', 0], ['zampa', 4], ['coda', 1]], pesce: [['pinna', 0], ['branchia', 0]], tetrapode: [['arto', 4]], vertebrato: [['colonna vertebrale', 1]],
+  mammifero: [['pelo', 0], ['zampa', 4], ['coda', 1]], pesce: [['pinna', 0], ['branchia', 0]], tetrapode: [['arto', 4]], vertebrato: [['colonna vertebrale', 1], ['testa', 1]],
   primate: [['mano', 2]], equino: [['zoccolo', 4]], ungulato: [['zoccolo', 4]], felino: [['artiglio', 0], ['coda', 1]],
   albero: [['tronco', 1], ['ramo', 0], ['radice', 0]], fiore: [['petalo', 0], ['stelo', 1]], sedia: [['gamba', 4], ['schienale', 1], ['sedile', 1]],
   tavolo: [['gamba', 4], ['piano', 1]], veicolo: [['ruota', 0]], bicicletta: [['ruota', 2], ['manubrio', 1], ['sella', 1], ['pedale', 2]],

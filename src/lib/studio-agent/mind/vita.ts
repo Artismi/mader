@@ -23,6 +23,9 @@ import { nuovaIntelligenza, nasceIdea, ascolta, giornoIntelligenza, trattiDi, ty
 import { STOP } from '../reader/tokenize'
 import { nomeDelFiglio, soprannomi, rinomina, type Nomi } from './nomi'
 import { guardaMostra, consulta, insegna, dimentica, manoPerIlSito, type Mano, type Mostra } from './mani'
+import { formeCaricate, sognaUnaCosa } from './immagine'
+import { fungoDi } from './fungo'
+import { occhioComune, credenzeDalCorpo } from './guardare'
 import { PULSIONI, STADI, registraAzioni, genesi, nasceDa, carattereDaGeni, fenotipoDi, tratti, percepisci, decidi, cultura, inizioOra, fineOra, cresce, inietta, contagio, sogno, ariaOra, versa, corpoPerIlSito, type Pulsione, type Corpo, type Candidato, type Scelta } from './cervello'
 
 // i bisogni sono le pulsioni del corpo (cervello.ts): quanto crescono lo dice il genoma di ciascuno, non una tabella
@@ -776,6 +779,11 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       const S = sogno(v.corpo, { g: V.giorno, mente: menteDi(V, a.id, C, KP, r), stima: (id, d) => { const R = relDi(v, id); R.stima = clamp(R.stima + d, -1, 1) }, persona: id => id !== a.id && !!V.ab[id] })
       if (S.stadio != null) nota(v, V.giorno, `sono diventat${a.fem ? 'a' : 'o'} ${STADI[S.stadio].replace(/o$/, a.fem ? 'a' : 'o')}`, 'stadio', 0.5)
       if (S.smentiti.length) nota(v, V.giorno, `${nomeDi(S.smentiti[0])} mi aveva detto una cosa che non è vera`, 'smentita', -0.3, S.smentiti[0])
+      // l'immagine mentale: a volte, di notte, immagina una delle cose a cui pensa e la guarda con i suoi occhi
+      if (formeCaricate() && r() < 0.3) { const k = Object.entries(v.argomenti ?? {}).filter(([x]) => /^[a-zàèéìòù]+$/.test(x)).sort((x, y) => y[1] - x[1])[Math.floor(r() * 3)]?.[0]
+        if (k) { const t = sognaUnaCosa(a.id, v as never, k, { occhio: occhioComune(), fungo: fungoDi(a.id, v as never) }); if (t) nota(v, V.giorno, t, 'immagine', 0.2) } }
+      // quello che il corpo ha imparato guardando (il valore delle cose) diventa credenza, da sostenere in piazza
+      if ((v as { fungo?: unknown }).fungo) { const parole = Object.keys(v.argomenti ?? {}).filter(x => /^[a-zàèéìòù]+$/.test(x)).slice(0, 8); credenzeDalCorpo(menteDi(V, a.id, C, KP, r), fungoDi(a.id, v as never), parole, V.giorno) }
       if (S.muore) morti.push(a) }
     for (const v of Object.values(V.ab)) dimentica(v.mano)
     // i nomi: soprannomi tra amici (quelli che usano in tanti restano), e chi si cambia il nome

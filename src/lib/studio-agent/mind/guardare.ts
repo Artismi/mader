@@ -14,11 +14,14 @@ import { nuovoFungo, glomeruli, proiezione, senti, kenyon, ricorda, riconosci, d
 import { descrizione } from '../reader/descrizione'
 import type { Pulsione } from './cervello'
 import { art } from '../voice/lingua'
+import { impara } from './mente'
 
 export interface Vista { occhio: Occhio; fungo: Fungo }
-let occhioComune: Occhio | null = null
 /** gli occhi e il corpo a fungo di un abitante (l'occhio ha la stessa forma per tutti; il cablaggio del fungo è suo) */
-export function nuovaVista(seme: number): Vista { occhioComune ??= nuovoOcchio(); return { occhio: occhioComune, fungo: nuovoFungo(seme) } }
+/** l'occhio (stessa forma per tutti) */
+export function occhioComune(): Occhio { return (occhioComune_ ??= nuovoOcchio()) }
+let occhioComune_: Occhio | null = null
+export function nuovaVista(seme: number): Vista { return { occhio: occhioComune(), fungo: nuovoFungo(seme) } }
 
 /**
  * Il senso di una parola come tratti pesati: la cosa stessa come genere (così il puledro, che è un cavallo, condivide
@@ -73,3 +76,17 @@ export function diciCosaVedi(V: Vista, img: Immagine): string | null {
 
 /** il valore di una parola per un corpo a fungo, senza vederla (per scegliere di cosa parlare o su cosa lavorare) */
 export function valoreParola(F: Fungo, parola: string): number { return senti(F, proiezione(null, glomeruli(sensoDi(parola)))).totale }
+
+/**
+ * Dal corpo alla mente: quello che il corpo a fungo ha imparato (il valore delle cose viste e vissute) diventa credenza
+ * «x vale», con poca fiducia e la fonte «corpo». Così l'atteggiamento, che nessuno ha scritto, entra nei discorsi: in
+ * piazza ognuno lo sostiene o lo difende con le ragioni della sua mente (mente.ts, conversa.ts).
+ */
+export function credenzeDalCorpo(M: import('./mente').Mente, F: Fungo, parole: string[], g: number, soglia = 0.04): string[] {
+  const dette: string[] = []
+  for (const w of parole) {
+    const v = valoreParola(F, w); if (Math.abs(v) < soglia) continue
+    impara(M, { s: w, r: 'vale', o: 'bene' }, Math.tanh(v * 8), 0.35, 'corpo', g); dette.push(w)
+  }
+  return dette
+}

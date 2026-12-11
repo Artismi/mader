@@ -436,8 +436,237 @@ smentite dalle misure: **trattalo come ipotesi**.
 6. **Nella città:** immagini mentali come soggetti delle tavole, solidi davanti alle sale, parole in piazza. Il tutto
    sul ramo che Andrea sceglie, niente live.
 
+---
+
+## Tutti gli apparati: l'individuo e la comunità (la stessa cura del cervello per ognuno)
+Andrea: «anche il parlato e i dibattiti. Ognuno diventa pensatore autonomo con una struttura complessa. La ricerca
+copre una parte, ma serve la stessa attenzione alle mani e a tutti gli apparati che fanno l'individuo e la comunità nel
+simulatore, e il cervello».
+
+### Il principio, uguale per ogni apparato
+Ogni apparato va portato allo stesso livello del cervello:
+1. **Un fondamento con fonte.** Una legge o un modello pubblicato (biologia, psicologia, linguistica, sociologia), non
+   regole messe a mano. I numeri vengono dalle fonti; le soglie dei test non si allentano.
+2. **Appartiene all'individuo.** Ha uno stato proprio, nasce da un seme e dai geni di `cervello.ts`, si eredita dai
+   genitori (come `nasceDa`), cambia con l'esperienza e si salva compatto nello stato.
+3. **Parla con gli altri per segnali comuni.** Sono i loci di `cervello.ts` (pulsioni, sostanze, aria), i tratti
+   `vista:*`/`vedo:*`, i codici delle cellule di Kenyon e il senso delle parole (`sensoDi`). Niente chiamate dirette
+   tra apparati che ne saltino uno.
+4. **Ha una misura e una prova.** C'è uno script in `scripts/prova-*.mts` con soglie fissate prima, e si dichiara cosa
+   non funziona.
+5. **È procedurale.** Niente AI esterne; le librerie vanno verificate nella licenza.
+
+**Il ciclo di ogni ora c'è già** in `vita.ts`: percepire → sentire (chimica) → decidere (`cervello.decidi`) → agire
+(oggetti, gesti, mani, parlare) → esito → premio o punizione. La notte c'è il sogno (`cervello.sogno`). Gli apparati
+nuovi vanno **dentro** questo ciclo, non accanto.
+
+### La mappa: cosa c'è e cosa manca
+I file sono in `src/lib/studio-agent/`. Le fonti in corsivo sono da leggere e verificare prima di usarne i numeri.
+
+**1. Percezione**
+- C'è:
+  - occhi composti (`eyes/occhio-composto.ts`);
+  - misure, giudizio e gusto di un'immagine (`eyes/measure.ts`, `judgement.ts`, `gusto.ts`, `occhioDi.ts`, «parole
+    visive» in `visual-words.ts`);
+  - lettura da pittore (`hands/leggere.ts`, `vedere.ts`, `sguardo.ts`, `parti.ts`, `schema.ts`);
+  - orecchio (`suono/ascolto.ts`).
+- Manca:
+  - un solo percorso: oggi gli occhi composti e le misure di `measure.ts` corrono separati. `measure` è «cosa misura un
+    designer», l'occhio composto è «cosa vede un corpo»: vanno uniti nei neuroni di proiezione del fungo;
+  - l'orecchio come organo dell'individuo, sul modello del sistema uditivo (banco di filtri cocleari, *Patterson e
+    altri, gammatone*), che porti il suono nel fungo come la vista;
+  - l'attenzione visiva legata alle pulsioni: chi ha fame guarda il cibo (salienza pesata dalla valenza del fungo).
+
+**2. Corpo e chimica**
+- C'è: `mind/cervello.ts` (da Creatures: pulsioni, sostanze, aria, geni, stadi di vita), i bisogni e gli oggetti di
+  `vita.ts`.
+- Manca:
+  - l'energia vera: vista, pensiero e parola costano impulsi (`fungo.impulsi`, `occhio.impulsi`), ma il conto non torna
+    alla fame (note di stateyour: ATP per impulso). Basta un locus «stanchezza» che salga con gli impulsi;
+  - la fatica delle mani e la voce che si stanca.
+
+**3. Cervello**
+- C'è: corpo a fungo, moscerino (in stateyour), concetti a tre fattori di `cervello.ts`, sogno.
+- Manca:
+  - unirli (vedi «Un cervello per ognuno»);
+  - ruoli diversi per le classi di cellule di Kenyon: γ veloce, α′β′ di passaggio, αβ stabile (*Aso e altri 2014*). È
+    il modo naturale di avere memoria breve e lunga nello stesso fungo;
+  - il complesso centrale per orientarsi (nella città e nella rete delle parole): è una bussola ad anello, un attrattore
+    (*Seelig e Jayaraman 2015; Kim e altri 2017*).
+
+**4. Mente e pensiero**
+- C'è:
+  - credenze, proposizioni, conversazioni (`mind/mente.ts`, `pensiero.ts`, `ragiona.ts`, `capire.ts`);
+  - attenzione e spazio di lavoro (`spazio.ts`, «livello 1 di PROGETTO-COSCIENZA.md», documento da cercare in
+    artista-osservatore);
+  - curiosità e ricerca (`arte.ts`, `ricerca.ts`, `atlante.ts`);
+  - intenzione (`intenzione.ts`, `intention.ts`), scuola e lezioni (`scuola.ts`, `lezioni.ts`), poetica
+    (`poetics.ts`).
+- Manca:
+  - che il pensiero si appoggi al cervello: le credenze nascono da esperienze con un valore (fungo), le immagini mentali
+    entrano nello spazio di lavoro, l'attenzione è la competizione dello spazio di lavoro globale (*Baars; Dehaene e
+    Changeux*) tra quello che vale di più adesso;
+  - un **modello degli altri** per ognuno (teoria della mente): cosa credo che tu creda e voglia. È il seme dei
+    dibattiti veri;
+  - la **struttura complessa** come una mente fatta di molte parti, ciascuna una piccola abitudine misurata (*Minsky,
+    la società della mente*, come mappa, non come codice).
+
+**5. Parlato e lingua**
+- C'è:
+  - il realizzatore italiano (`voice/lingua.ts`, da Porto Vecchio);
+  - frasi che dicono una relazione (`voice/semantic.ts`), scrittura e conclusioni (`voice/scrittura.ts`,
+    `conclusioni.ts`);
+  - dire un pensiero già formato (`mind/parla.ts`), conversazioni come pensiero ad alta voce (`mind/conversa.ts`);
+  - adesso c'è anche quello che dicono vedendo (`guardare.diciCosaVedi`).
+- Manca:
+  - la produzione come nel modello di Levelt (*Speaking, 1989*), in tre tappe:
+    - **concettualizzare**: cosa dire, dallo spazio di lavoro e dal valore;
+    - **formulare**: lessico e sintassi, `lingua.ts`;
+    - **articolare**: la voce, il ritmo, le pause; si possono dare a `suono/` come prosodia.
+  - un **idioletto per ognuno**: parole preferite (il fungo dice quali valgono), lunghezza delle frasi, figure
+    retoriche. Si eredita e si contagia tra chi si frequenta (`cervello.contagio` lo fa già per la chimica);
+  - la **comprensione**: chi ascolta analizza la frase (`reader/`), ne ricava la proposizione e la valuta con il proprio
+    fungo e le proprie credenze. Oggi il parlato passa come struttura già fatta;
+  - la **lingua della comunità** che deriva: le parole nuove della città (motivi, nomi) che si diffondono o muoiono
+    (*modelli di Naming Game, Steels*).
+
+**6. Dibattiti e argomentazione**
+- C'è:
+  - argomentazione di Dung con attacchi pesati (`mind/argue.ts`);
+  - le voci del dibattito interno, ognuna col suo criterio (`voices.ts`, `criteria.ts`), la retorica emergente
+    (`retorica.ts`);
+  - la riunione e la redazione (`riunione.ts`, `redazione.ts`), il giudice (`giudice.ts`), la commedia (`commedia.ts`).
+- Manca:
+  - che ogni abitante argomenti **dalle sue credenze**: il suo grafo di argomenti, con pesi dalla sua esperienza (il
+    valore nel fungo, quante volte la credenza è stata confermata sul corpo, come in `cervello.sogno`);
+  - un **dibattito tra persone**: ognuno attacca e difende, chi ascolta cambia idea secondo la stima per chi parla e la
+    forza dell'argomento. Questo c'è già in piccolo per le credenze del corpo;
+  - il ragionamento come strumento sociale: si ragiona per convincere e per valutare chi ci vuole convincere (*teoria
+    argomentativa, Mercier e Sperber 2011*). Dà la misura: un dibattito è riuscito se chi ascolta cambia idea quando
+    l'argomento è migliore, non quando parla il più stimato;
+  - la memoria dei dibattiti nei fatti della città (`fatti.ts`), con chi aveva ragione dopo, alla prova del corpo.
+
+**7. Mani**
+- C'è: le mani della città e il passaggio di mano (`mind/mani.ts`, `maniDay.ts`), circa 60 strumenti in `hands/`
+  (disegno, forma, schema, personaggi, figure, vettori, tavola, motore…), officina e codice vivo (`officina.ts`,
+  `officinaCitta.ts`, `ricette.ts`, `hands/codiceVivo.ts`), la mano nei geni (`cervello.manoACaso`, `manoGeni`).
+- Manca: la **mano come corpo**. Oggi la mano è un insieme di gusti e metodi; il tratto non ha fisica. Con leggi del
+  movimento con fonte, ogni abitante avrebbe una mano riconoscibile:
+  - minimo jerk (*Flash e Hogan 1985*);
+  - legge di potenza dei due terzi tra velocità e curvatura (*Lacquaniti e altri 1983*);
+  - legge di Fitts per i movimenti mirati;
+  - tremore fisiologico, pressione e velocità che cambiano lo spessore;
+  - parametri dai geni e dall'età, e stanchezza a fine giornata.
+
+  Serve anche il **circuito mano–occhio**: chi disegna guarda il proprio tratto con gli occhi composti (copia
+  efferente: quello che si voleva fare contro quello che si vede) e corregge. È la stessa analisi per sintesi
+  dell'immagine mentale, in piccolo.
+
+  Infine l'**imitazione vera**: chi impara da un maestro (oggi `M.maestri`) ne copia i parametri del gesto, non solo
+  il gusto.
+
+**8. Memoria e cultura**
+- C'è: i fatti (`fatti.ts`), la biblioteca (`biblioteca.ts`), le raccolte e il deposito (`raccolte.ts`), il territorio
+  delle tavole (`territorio.ts`), il quaderno degli strumenti (`quaderno.ts`), il cassetto (`hands/cassetto.ts`), i nomi
+  (`nomi.ts`), l'enciclopedia e le descrizioni.
+- Manca:
+  - la **memoria personale** come episodi (*Tulving*): cosa ho visto, fatto, detto, con chi, quanto valeva. Si
+    consolida nel sonno e si dimentica secondo una legge (*curva dell'oblio, Ebbinghaus*). Oggi c'è il diario, ma senza
+    oblio né richiamo per somiglianza;
+  - il richiamo per somiglianza col corpo a fungo: un'impronta richiama gli episodi che ha accanto.
+
+**9. Comunità**
+- C'è:
+  - la città e la vita (`citta.ts`, `vita.ts`): relazioni, affetto, stima, litigi, contagio della chimica, credenze
+    dette in piazza con filtro di stima;
+  - nascita ed eredità (`cervello.nasceDa`, `mani.eredita`), maestri;
+  - allestimento delle sale, cantiere della città, curatori, redazione, osservatorio, laboratorio condiviso,
+    intelligenza della città (`intelligenza.ts`), musica insieme (`suono/insieme.ts`).
+- Manca, con modelli con fonte:
+  - la **diffusione della cultura**: gusti, parole, gesti che si diffondono per somiglianza e si stabilizzano in gruppi
+    (*Axelrod 1997*);
+  - l'**evoluzione culturale** con prestigio, conformismo e anticonformismo (*Boyd e Richerson*). I geni `imitazione` e
+    `ostinazione` ci sono già in `mani.ts`;
+  - i **limiti dei legami**: quanti amici si possono tenere (*numero di Dunbar*, da scalare al costo di un legame nel
+    simulatore);
+  - la **divisione del lavoro** che emerge dai mestieri (`sospese.ts` ha già «spinte verso un mestiere»).
+  - La misura della comunità: gruppi, stili e idioletti che si distinguono e durano, senza che nessuno li scriva.
+
+**10. Suono e musica**
+- C'è: beat, musica, musica fatta insieme, ascolto, video (`suono/`).
+- Manca: la voce come organo, cioè la prosodia del parlato (tappa «articolare» di Levelt), e l'ascolto come percezione
+  nel fungo (punto 1).
+
+### L'ordine consigliato (dopo i primi passi della mente)
+1. **Comprendere e argomentare dalle proprie credenze.** Chi ascolta valuta col proprio fungo; i dibattiti tra persone
+   usano `argue.ts`.
+   - Misura: chi cambia idea, perché, e se dopo aveva ragione.
+   - Prova: `scripts/prova-dibattito.mts`.
+2. **La mano come corpo.** Minimo jerk, due terzi, Fitts, tremore, più il circuito mano–occhio.
+   - Prova: due abitanti, stesso soggetto, tratti riconoscibili (un classificatore a regole sulle statistiche del
+     tratto li separa).
+3. **Idioletto e lingua della comunità.** Parole preferite dal fungo, contagio tra chi si frequenta, Naming Game.
+   - Misura: idioletti distinti che durano.
+4. **Memoria episodica con oblio e richiamo per somiglianza**, consolidata nel sonno insieme ai macro-pezzi della forma.
+5. **Energia che torna al corpo** (impulsi → stanchezza) e **orecchio** nel fungo.
+6. **Comunità:** diffusione culturale (Axelrod), prestigio e conformismo, limiti dei legami. Si misura sulla città
+   intera, nella pagina città e coi fatti.
+
+Ogni passo si fa con un modulo nuovo, agganci piccoli nei file esistenti, una prova con soglie fissate prima, e un
+messaggio breve ad Andrea e alla sessione madre.
+
+---
+
+## Stato dei lavori (aggiornato a fine sessione: cosa è già fatto del piano sopra)
+
+| passo | fatto | dove | misura |
+|---|---|---|---|
+| esperimento 1: odore dalle descrizioni | sì | `scripts/esperimenti/odore-forma.mts` | vedi sotto |
+| forme del moscerino dentro Copibolo | sì | `apps/artista/public/stateyour/forme/` | |
+| immagine mentale | sì | `mind/immagine.ts`, `scripts/prova-immagine.mts` | vedi sotto |
+| immagine mentale nella vita | sì | `vita.ts` (notte), `day.ts` (`caricaForme`) | |
+| dal corpo alla mente | sì | `guardare.credenzeDalCorpo`, `vita.ts` (notte) | vedi sotto |
+| la mano come corpo | sì | `hands/movimento.ts`, `scripts/prova-mano.mts` | vedi sotto |
+| la mano motoria nel disegno a mano | sì | `hands/amano.ts` (`ManoDisegno.motoria`), `hands/atelier.ts` | vedi sotto |
+| un solo corpo a fungo con uscite forma | **no** | | |
+| il sonno coi macro-pezzi | **no** | | |
+| dibattito con vigilanza epistemica | **no** | (`conversa.ts` ha già ragioni, attacchi e fiducia) | |
+| circuito mano–occhio | **no** | | |
+| idioletto, memoria episodica, energia, orecchio, comunità | **no** | | |
+
+**Dettagli dei passi fatti:**
+- **Esperimento 1.** Il moscerino impara dal maestro sulle 56 parole viste, poi dice le 28 mai viste; le soglie erano
+  fissate prima.
+  - Sole parti: le mai viste migliorano del 10,8% (soglia superata), ma le viste peggiorano del 34% (oltre il 5%):
+    **soglia non superata**.
+  - Secondo tentativo, dichiarato dopo aver visto il primo: parti più identità della parola. Viste −1,2%, mai viste +6%.
+  - Diagnosi (Spearman tra odore e disegni): dai synset −0,09, dalle sole parti +0,16.
+  - Lettura: le parti portano forma ma confondono le parole viste. Da qui le due strade dell'immagine mentale: ricordare
+    se la cosa è nota, comporre dalle parti se no. Da confermare su un'altra divisione delle parole.
+- **Immagine mentale.**
+  - Un abitante impara 90 cose da 6 disegni ciascuna.
+  - Riconosce i disegni che non ha visto il 25% delle volte; riconosce come sé le proprie immagini mentali il 26%
+    (il caso è l'1%).
+  - Le cose mai disegnate si compongono dalle parti, con i geoni. Per esempio la giraffa: corpo, 4 zampe a specchio,
+    collo, coda e testa; «mi ricorda un lampione».
+  - Il pensiero conservato pesa 29 byte e rifà la stessa forma.
+- **Dal corpo alla mente.** Di notte il valore imparato dal corpo a fungo diventa la credenza «x vale», con fonte
+  «corpo», e la mente la sostiene. Nella prova «la rosa vale» viene 0,50, contro 0,25 per la nebbia.
+- **La mano come corpo.** Ci sono:
+  - la legge dei due terzi: β stimato 0,29–0,33, misurato a 1 kHz con un filtro a 80 ms;
+  - la legge di Fitts;
+  - il minimo jerk;
+  - un rumore che cresce con la velocità ed è continuo nel tempo;
+  - il tremore 8–12 Hz, che cresce con la stanchezza.
+
+  Su 48 tratti, 47 sono riconosciuti come della mano giusta (a caso sarebbero 8).
+  **Non controllato a occhio sulla tela.**
+- **La mano motoria nel disegno.** `amano.tratto` usa la mano motoria quando c'è: il tremito di prima viene spento e
+  lo spessore segue la pressione del movimento. L'atelier dà a ogni abitante la sua mano: per ora solo dal nome, non
+  ancora dai geni di `cervello.ts` (temperamento, ordine e forza sono già nella lista `MANO`).
+
 ## Per cominciare
-1. Leggi questo file (anche «Un cervello per ognuno»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
+1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
    poi `PASSAGGIO-CITTA.md` (artista-osservatore).
 2. In mader, sul ramo `enciclopedia`, lancia le 4 prove: devono dire «tutto bene».
 3. Proponi ad Andrea in due righe:
