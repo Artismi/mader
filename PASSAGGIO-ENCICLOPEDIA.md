@@ -802,6 +802,28 @@ parametro»). File: `mind/mano-libera.ts`.
   gesti l'errore scende da 0,71 (a caso) a circa 0,23, e la mossa dipende dalla parola.
 - **Non verificato nel browser:** gli strumenti veri usano la tela, che nella prova non c'è.
 
+## Ogni numero da un cervello (mind/agire.ts)
+
+Chi agisce passa a tutto quello che fa il proprio cervello come sorgente dei numeri. Niente elenchi da cui scegliere:
+le regole di ogni attività descrivono lo spazio delle mosse, e ogni numero che chiedono viene dalla mano libera di chi fa.
+
+- **La sorgente** (`sorgente(caso)`): una pila di chi agisce. `agisce(id, attività, parola, fn, esito?)` mette `id` in cima
+  finché `fn` finisce (anche asincrona); `entraOra(id, …)` fa lo stesso senza blocco e restituisce l'uscita, che può portare
+  l'esito. Fuori dalla pila agisce **Copibolo**, con un cervello suo (id `copibolo`, stato in `citta.copibolo` o nello stato
+  dello studio). Il caso resta solo come rumore dell'esplorazione.
+- **La mano libera senza limite**: oltre il 24° numero i parametri si riusano a giro (k mod 24); prima, dal 25° tornava il caso.
+  I primi 24 si comportano come prima.
+- **Dove**: la giornata dello studio (`day.ts`: Copibolo sulla parola del giorno; la tavola, la ricerca, l'opera di chi lavora;
+  la regia della sequenza; ogni scheda di chi la fa). Dentro c'è tutto quello che chiamano: scrittura (writer, scrittura),
+  musica, reel, atlante, officina, scena, intenzione, nomi. La giornata della città (`citta.ts`, Copibolo) e l'ora di ogni
+  abitante (`vita.ts`): tutto quello che succede nella sua ora viene dal suo cervello.
+- **Imparare**: ogni attività ha i suoi parametri (`attivita:<nome>`). L'esito arriva così: tavola, ricerca e opera da
+  tenuta + interesse; regia dalla media delle schede; l'ora dai bisogni scesi; quello che resta (Copibolo) a fine giornata.
+- **Restano al caso, di proposito**: muffa, acqua, materiali (la natura), e i generatori a seme (beat, musica, montaggio,
+  regia, coreografo). Il seme però viene ora dal cervello, e ricalcolarli dal seme resta possibile.
+- **Prove**: `scripts/prova-agire.mts` (uniforme prima di imparare; impara anche sui numeri dal 25° al 60°; fuori dalla pila
+  agisce Copibolo). `giro-citta`: 200 cervelli su 200 imparano dalle loro ore, circa 16 s al giorno, 9–10 MB.
+
 ## Per cominciare
 1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
    poi `PASSAGGIO-CITTA.md` (artista-osservatore).

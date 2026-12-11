@@ -33,6 +33,7 @@ import type { ToolCtx } from './hands/tools'
 import { measure, rasterize, palette } from './eyes/measure'
 import { occhioDiRaster } from './eyes/occhio-composto'
 import { vuole, manoLiberaPer } from './mind/individuo'
+import { sorgente, registraCopibolo, entraOra, type Sorgente } from './mind/agire'
 import { loadEnciclopedia } from './reader/enciclopedia'
 import { loadDescrizioni } from './reader/descrizione'
 import { caricaForme } from './mind/immagine'
@@ -196,7 +197,11 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   const st: AgentState = structuredClone(input)
   const log = hooks.log
   st.day++
-  const r = rng(st.seed + st.day * 7919)
+  // ogni numero della giornata viene da un cervello: di chi sta facendo (la tavola, la ricerca, la regia, una scheda),
+  // altrimenti di Copibolo; il caso resta solo come rumore dell'esplorazione (mind/agire.ts)
+  const A = sorgente(rng(st.seed + st.day * 7919)); agireOggi = A
+  registraCopibolo(st as never)
+  const r = A.r
 
   // 1 · rileggere
   st.mood = moodOf(st.history.slice(-5), r)
@@ -293,6 +298,7 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   if (!st.name) { st.name = chooseName(r, salientToday); log(`Mi chiamerò ${st.name}.`) }
   const intention: Intention = chooseIntention(st, r, E, salientToday, readings[0]?.title ?? '', step?.word)
   if (st.ricerca && step) intention.why += `; ricerca "${st.ricerca.word}" (${step.phase}): ${st.ricerca.question}`
+  A.copibolo('giornata', intention.word)
   // la bottega della città: se un abitante ha chiesto una tavola, oggi si fa la sua
   const commissione = hooks.episodio || lavoro ? null : prossimaCommissione(st)
   if (commissione) {
@@ -344,16 +350,16 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   // la ricerca: a volte chi lavora non fa una tavola, ricerca un elemento solo (e se riesce lo mette da parte)
   let ricercato = false
   if (turno && !hooks.episodio && !lavoro && vuole(turno.chi.id, pRicerca(turno.chi), r, [intention.word])) { // la commissione della città aspetta: resta lì per il prossimo
-    try { const w = await studioDiRicerca(st, r, turno.chi, intention, !!hooks.fast, log); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Ricerca interrotta: ${e instanceof Error ? e.message : e}`) }
+    try { const w = await A.agisce(turno.chi.id, 'ricerca', intention.word, () => studioDiRicerca(st, r, turno.chi, intention, !!hooks.fast, log), w => w ? (w.kept ? 1 : 0) + w.interest : null); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Ricerca interrotta: ${e instanceof Error ? e.message : e}`) }
   }
   // l'opera: la radice è un'intenzione sua, aperta, e la procedura completa che ne scrive (il copione resta una via tra le altre)
   if (turno && !hooks.episodio && !ricercato && !lavoro && vuole(turno.chi.id, 0.85, r, [intention.word])) {
-    try { const w = await studioDiOpera(st, r, turno.chi, intention, !!hooks.fast, log, near); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Opera interrotta: ${e instanceof Error ? e.message : e}`) }
+    try { const w = await A.agisce(turno.chi.id, 'opera', intention.word, () => studioDiOpera(st, r, turno.chi, intention, !!hooks.fast, log, near), w => w ? (w.kept ? 1 : 0) + w.interest : null); if (w) { restituisci(st, turno, w); works.push(w); hooks.onWork?.(w); ricercato = true } } catch (e) { log(`Opera interrotta: ${e instanceof Error ? e.message : e}`) }
   }
   try {
   for (let n = 1; n <= (hooks.episodio || ricercato ? 0 : MAX_TAVOLE); n++) {
     let out: Awaited<ReturnType<typeof tavola>>
-    try { out = await tavola(st, r, cur, n, ragione, readings, near, ownTexts, visits, hooks, parent, step?.phase, sf?.rottura, n === 1 ? metodo : metodo === 'codice' ? 'libero' : metodo)
+    try { out = await A.agisce(turno?.chi.id, 'tavola', cur.word, () => tavola(st, r, cur, n, ragione, readings, near, ownTexts, visits, hooks, parent, step?.phase, sf?.rottura, n === 1 ? metodo : metodo === 'codice' ? 'libero' : metodo), o => (o.work.kept ? 1 : 0) + o.work.interest)
     } catch (e) { log(`Tavola ${n} saltata: ${e instanceof Error ? e.message : e}`); break }
     if (turno) restituisci(st, turno, out.work)
     parent = out.genome
@@ -418,6 +424,8 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
     entry.wants.push(`chiusa la ricerca su "${st.ricerca.word}" dopo ${st.ricerca.workIds.length} tavole`)
     log(`Chiudo la ricerca su "${st.ricerca.word}". Ho trovato: ${st.ricerca.findings.slice(-2).join(' / ') || 'poco'}.`)
   }
+  // com'è andata la giornata torna a chi non ha ancora saputo l'esito (Copibolo, le sue scelte della sera)
+  A.chiudi(works.length ? works.reduce((t, w) => t + (w.kept ? 1 : 0) + w.interest, 0) / works.length : 0)
   st.lastRun = new Date().toISOString()
   await T.putState(st)
   return { state: st, works }
@@ -451,6 +459,8 @@ let enDelGiorno: Enunciato | null = null
 /** un episodio: N tavole che si leggono in fila, un ragionamento dall'inizio alla fine */
 /** la sequenza la cura un abitante (il regista, con la sua mano); ogni tavola la fa una mano della sua cerchia */
 let schedaAperta: Turno | null = null
+let esciScheda: ((esito?: number) => void) | null = null // chi fa la scheda la fa col suo cervello
+let agireOggi: Sorgente | null = null
 /** l'occhio di una persona: dalle immagini che ha scelto (moodboard, aree che cura) e dalle sue cose riuscite; chi non ne
  * ha abbastanza parte da quelle che, tra le opere, sono più vicine ai numeri del suo gusto (le prime impressioni) */
 function occhioPer(st: AgentState, id: string, opere: Work[]) {
@@ -517,8 +527,8 @@ async function episodio(st: AgentState, r: () => number, hooks: DayHooks, intent
   const Vm = preparaMani(st), regId = Vm ? scegliRegista(Vm as never, r) : null
   const tReg = regId ? prendiMano(st, regId, r) : null
   if (tReg) hooks.log(`La sequenza la cura ${tReg.chi.nome} (umore ${st.mood}, carattere ${tReg.chi.mano.firma.face}, tono ${tReg.chi.mano.firma.tone}): sceglie il linguaggio, il tono, l'ordine e chi fa ogni tavola.`)
-  try { return await episodioCurato(st, r, hooks, intention, thread, readings, tReg) }
-  finally { schedaAperta?.togli(); schedaAperta = null; tReg?.togli() }
+  try { return await (agireOggi ?? sorgente(r)).agisce(tReg?.chi.id, 'regia', thread ?? intention.word, () => episodioCurato(st, r, hooks, intention, thread, readings, tReg), ws => ws.length ? ws.reduce((t, w) => t + (w.kept ? 1 : 0) + w.interest, 0) / ws.length : null) }
+  finally { schedaAperta?.togli(); schedaAperta = null; esciScheda?.(); esciScheda = null; tReg?.togli() }
 }
 async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, intention: Intention, thread: string | null, readings: Reading[], tReg: Turno | null): Promise<Work[]> {
   const log = hooks.log
@@ -617,6 +627,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     passiForza = null; gestiCur = []
     if (hooks.shouldStop?.()) break
     if (schedaAperta) { schedaAperta.togli(); schedaAperta = null } // una tavola saltata a metà: la mano si posa
+    esciScheda?.(); esciScheda = null
     const sc = plan.schede[i]
     let sheet: Sheet | undefined
     // chi fa questa tavola: una mano della cerchia del regista (amici, chi stima). Sceglie lei se stare nel tono, nel
@@ -632,6 +643,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
         if (conDisegni.length && (!aId || !conDisegni.includes(aId)) && r() < 0.65) { aId = conDisegni[Math.floor(r() * conDisegni.length)]; log(`La tavola tocca a ${nomeDi(st, aId)}: ci lavora da giorni, con le mani.`) }
         if (aId) usatiSeq.add(`tavola:${aId}`) }
       schedaAperta = aId ? prendiMano(st, aId, r) : null
+      ;(esciScheda as ((e?: number) => void) | null)?.(); esciScheda = aId ? entraOra(aId, 'scheda', '') : null
       const sa = schedaAperta as Turno | null
       if (sa) {
         const c = Vs.ab[sa.chi.id]?.corpo, g = c ? manoGeni(c) : null, aff = Vs.ab[sa.chi.id]?.rel?.[tReg.chi.id]?.aff ?? 0
@@ -825,6 +837,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     st.recentVisual = [...st.recentVisual, { id, features: f, words: work.visual.words }].slice(-40)
     const saved = await T.saveWork(work, final.toDataURL('image/png'))
     { const sa = schedaAperta as Turno | null; if (sa) { restituisci(st, sa, saved); sa.togli(); schedaAperta = null } else if (tReg) restituisci(st, tReg, saved) }
+    ;(esciScheda as ((e?: number) => void) | null)?.((work.kept ? 1 : 0) + work.interest); esciScheda = null
     // nel cassetto, con i suoi livelli: potrà tornare in un discorso tra più giornate
     try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(sheet))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
     // la tavola diventa una tavola viva del suo autore: nei giorni dopo ci può tornare sopra, animarla, collegarla

@@ -47,3 +47,7 @@ console.log(`\ncorpi a fungo: ${conF}; episodi in memoria: ${ep}; stato della vi
 if (process.env.PESI) { const pesi: Record<string, number> = {}; for (const v of Object.values(V.ab) as any[]) for (const [k, x] of Object.entries(v)) pesi[k] = (pesi[k] ?? 0) + JSON.stringify(x ?? null).length
   for (const [k, x] of Object.entries(V)) if (k !== 'ab') pesi['V.' + k] = JSON.stringify(x ?? null).length
   console.log(Object.entries(pesi).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, x]) => `${k} ${(x / 1e6).toFixed(2)} MB`).join(' · ')) }
+{ // ogni numero da un cervello (mind/agire.ts): quanti hanno imparato dalle loro ore, e quanto si sono allontanati dal caso
+  const conOra = Object.values(V.ab).filter((v: any) => v.manoLibera?.b?.['attivita:ora']).length
+  const cop = (C as any).copibolo
+  console.log(`cervelli che hanno imparato dalle loro ore: ${conOra}; Copibolo ha un cervello: ${cop ? 'sì' : 'no'}`) }

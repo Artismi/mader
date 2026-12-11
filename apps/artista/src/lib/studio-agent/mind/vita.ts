@@ -30,6 +30,7 @@ import { cervelloDi, registra as registraCervello, impulsiDi, vuole, scegliPer, 
 import { pensa } from './pensiero-unico'
 import { dormi } from './sonno'
 import { PULSIONI, STADI, registraAzioni, genesi, nasceDa, carattereDaGeni, fenotipoDi, tratti, percepisci, decidi, cultura, inizioOra, fineOra, cresce, inietta, contagio, sogno, ariaOra, versa, corpoPerIlSito, type Pulsione, type Corpo, type Candidato, type Scelta } from './cervello'
+import { entraOra } from './agire'
 
 // i bisogni sono le pulsioni del corpo (cervello.ts): quanto crescono lo dice il genoma di ciascuno, non una tabella
 export type Bisogno = Pulsione
@@ -597,6 +598,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
   V.atti = []; V.gesti = []; let oggiConv = 0; const temiOggi: Record<string, number> = {}
   for (let h = 0; h < 24; h++) {
     const qui = new Map<string, { a: Abitante; ogg?: string; b: Blocco }[]>() // chi c'è, dove, quest'ora
+    const uscite = new Map<string, (esito?: number) => void>() // com'è andata l'ora torna al cervello che l'ha vissuta
     dispOra = new Map([...luoghiPer].map(([k, l]) => { const o = OGG[k]; return [k, (o.h && !(h >= o.h[0] && h < o.h[1])) || (o.giorni && !o.giorni.includes(gs)) ? [] : l] }))
     for (const a of C.abitanti) {
       const v = V.ab[a.id]
@@ -608,6 +610,8 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       // aveva in serbo e quello che la città offre adesso. Chi dorme non si alza per un capriccio: solo un bisogno forte lo sveglia
       inizioOra(corpo, v.bisogni); preOra.set(a.id, { ...v.bisogni })
       registraCervello(a.id, v as never, v.mente); impulsiOra.set(a.id, impulsiDi(a.id, v as never))
+      // quest'ora la vive lui: ogni numero che serve viene dal suo cervello, sul suo pensiero più forte
+      const esciOra = entraOra(a.id, 'ora', Object.entries(V.ab[a.id]?.argomenti ?? {}).sort((p, q) => q[1] - p[1])[0]?.[0] ?? ''); try {
       const ieri = v.oggi!.at(-1), qua = luogoDi(V, ieri?.luogo ?? '') ?? luogoDi(V, 'casa:' + a.id) ?? V.luoghi[0]
       const parola = qua.q != null ? T.quartieri.find(q => q.id === qua.q)?.concetti[0]?.toLowerCase() : undefined, chiodo = Object.entries(v.argomenti).sort((x, y) => y[1] - x[1])[0]?.[0]
       // la vista nel giro di ogni ora: quello che c'è da vedere dove si trova (le tavole in mostra nelle sale, coi loro occhi)
@@ -646,7 +650,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       }
       // l'atto: quello che domani si vedrà nella città (un graffito, un ritaglio, un velario, una tavola spostata…)
       if (ogg && OGG[ogg].traccia && OGG[ogg].traccia !== 'incontro' && !V.atti.some(x => x.chi === a.id && x.ogg === ogg)) V.atti.push({ chi: a.id, ogg, luogo: b.luogo, q: L.q ?? qDi(C, T, a, b.luogo), h })
-    }
+    } finally { esciOra(); uscite.set(a.id, esciOra) } }
     // gli incontri: chi sta nello stesso posto alla stessa ora si conosce, si stima, a volte litiga; e lavora insieme
     for (const [luogo, gente] of qui) {
       if (gente.length < 2 || luogo.startsWith('casa:')) continue
@@ -772,7 +776,8 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     for (const a of C.abitanti) { const v = V.ab[a.id], x = oraDi.get(a.id), io = v?.oggi?.at(-1); if (!x || !io || !v.corpo) continue
       const aria = (V.aria![io.luogo] ??= [0, 0, 0, 0])
       // il cervello impara dall'ora: la cosa fatta (le sue cellule) e i bisogni scesi o saliti (premio o punizione)
-      { const w = (x.usato ?? x.azione ?? '').replace(/^motivo:/, ''), pre = preOra.get(a.id); if (pre && /^[a-zàèéìòù]+$/.test(w)) { const cv = cervelloDi(a.id, v as never, v.mente); cv.attende(w); cv.esitoDaBisogni(pre, v.bisogni) } }
+      { const w = (x.usato ?? x.azione ?? '').replace(/^motivo:/, ''), pre = preOra.get(a.id); if (pre && /^[a-zàèéìòù]+$/.test(w)) { const cv = cervelloDi(a.id, v as never, v.mente); cv.attende(w); cv.esitoDaBisogni(pre, v.bisogni) }
+        { const pre = preOra.get(a.id); if (pre) uscite.get(a.id)?.(PULSIONI.reduce((t, p) => t + ((pre as Record<string, number>)[p] ?? 0) - (v.bisogni[p] ?? 0), 0)) } }
       // l'energia: vedere, sentire e pensare hanno speso impulsi (il fungo li conta); la fatica va al bisogno di sonno
       { const spesi = impulsiDi(a.id, v as never) - (impulsiOra.get(a.id) ?? 0); if (spesi > 0) v.bisogni.sonno = clamp((v.bisogni.sonno ?? 0) + spesi * 2e-5) }
       const R = fineOra(v.corpo, v.bisogni, { aria, emetti: (k, q) => { aria[k] = clamp(aria[k] + q) }, azione: x.azione, usato: x.usato, nuovo: x.nuovo })

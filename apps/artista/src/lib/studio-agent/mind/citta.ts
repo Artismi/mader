@@ -6,6 +6,7 @@
 // In questo strato non decidono niente: scrivono il verbale.
 
 import { componiFondo } from './fondi'
+import { sorgente, registraCopibolo } from './agire'
 import { territorio, radice, type Opera, type Territorio, type Insieme } from './territorio'
 import { campagna, SCIENZIATI, type CosmoAPI, type Osservatorio } from './osservatorio'
 import { costruisci, type Cantiere as CantiereCitta } from './cantiere_citta'
@@ -127,7 +128,9 @@ function frasiRipetute(titoli: string[], min: number) {
 
 // ── la giornata ────────────────────────────────────────────────────────────────────────────────────────────
 export async function giornata(C: Citta, opere: Opera[], T: Territorio, o: { seme?: number; letture?: Lettura[]; cerca?: Cerca; ricerche?: number; giornoAgente?: number; durata?: number; strumenti?: string[]; cosmo?: CosmoAPI } = {}) {
-  const r = caso((o.seme ?? 1) ^ (C.giorno * 2654435761))
+  // ogni numero della giornata viene da un cervello: di chi vive la sua ora (vita.ts), altrimenti di Copibolo, la città che fa
+  const A = sorgente(caso((o.seme ?? 1) ^ (C.giorno * 2654435761))); registraCopibolo(C as never); A.copibolo('citta', '')
+  const r = A.r
   const R = C.regole, idx = new Map(opere.map((w, i) => [w.id, i]))
   C.giorno++
   // il territorio si muove con le tavole nuove: le case e i cerchi si aggiornano; chi è nato oggi si aggiunge

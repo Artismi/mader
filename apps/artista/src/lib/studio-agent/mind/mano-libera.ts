@@ -19,7 +19,7 @@ import { glomeruli } from './fungo'
 import { sensoDi } from './guardare'
 import { PULSIONI } from './cervello'
 
-export const K = 24 // quanti numeri per gesto controlla (oltre, lo strumento torna al caso)
+export const K = 24 // quanti parametri propri per gesto: oltre il 24° numero si riusano a giro (k mod K), il caso non torna mai
 const G = 32 // il senso della parola, ridotto a 32
 const D = G + PULSIONI.length + 1 // contesto: senso, bisogni, costante
 export interface Mano { b: Record<string, Float32Array>; W: Float32Array; sigma: number; base: Record<string, number>; scala: Record<string, number>; prove: number; meglio: number }
@@ -47,22 +47,23 @@ const Phi = (z: number) => 0.5 * (1 + erf(z / Math.SQRT2))
  */
 export function flusso(M: Mano, strumento: string, x: Float32Array, caso: () => number): { r: () => number; fine: (delta: number) => void; usati: () => number } {
   const b = M.b[strumento] ??= new Float32Array(K)
-  const eps = new Float32Array(K); let k = 0
+  const eps = new Float32Array(K), quanti = new Uint16Array(K); let k = 0
+  // la lettura del contesto per ogni parametro si fa una volta sola
+  const zs = new Float32Array(K); for (let i = 0; i < K; i++) { let z = b[i]; for (let j = 0; j < D; j++) z += M.W[i * D + j] * x[j]; zs[i] = z }
   const r = () => {
-    if (k >= K) return caso()
-    let z = b[k]; for (let j = 0; j < D; j++) z += M.W[k * D + j] * x[j]
-    const e = gauss(caso) * M.sigma; eps[k] = e; k++
-    return Math.min(0.999999, Math.max(0, Phi(z + e)))
+    const s = k % K
+    const e = gauss(caso) * M.sigma; eps[s] += e; quanti[s]++; k++
+    return Math.min(0.999999, Math.max(0, Phi(zs[s] + e)))
   }
   const fine = (delta: number) => {
-    const n = k; if (!n) return
+    const n = Math.min(k, K); if (!n) return
     // quanto è andata meglio del solito per questo strumento, in unità della sua variabilità
     const base = M.base[strumento] ?? delta, sc = M.scala[strumento] ?? Math.max(1e-3, Math.abs(delta))
     const d = Math.max(-3, Math.min(3, (delta - base) / sc))
     M.base[strumento] = base * 0.9 + delta * 0.1; M.scala[strumento] = Math.max(1e-3, sc * 0.9 + Math.abs(delta - base) * 0.1)
     const eta = 0.15 / Math.max(0.2, M.sigma)
     for (let i = 0; i < n; i++) {
-      const g = eta * d * eps[i]
+      const g = eta * d * eps[i] / Math.sqrt(quanti[i] || 1)
       b[i] += g
       for (let j = 0; j < D; j++) M.W[i * D + j] += g * x[j] * 0.3
     }
@@ -70,7 +71,8 @@ export function flusso(M: Mano, strumento: string, x: Float32Array, caso: () => 
     M.prove++; if (delta > base) M.meglio++
     if (M.prove >= 10) { const q = M.meglio / M.prove; M.sigma = Math.max(0.15, Math.min(1.5, M.sigma * (q > 0.2 ? 1.15 : 0.87))); M.prove = 0; M.meglio = 0 }
   }
-  return { r, fine, usati: () => k }
+  let finito = false
+  return { r, fine: (delta: number) => { if (finito) return; finito = true; fine(delta) }, usati: () => k }
 }
 
 // ── da tenere nello stato: int8 (×16) in base64 ──
