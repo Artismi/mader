@@ -85,9 +85,9 @@ export function gustoDi(p: Seduto): { vuole: Vista; peso: Vista } {
   const v = (k: string) => G(p, k)
   return {
     vuole: { squilibrio: 0.15 + 0.35 * (1 - v('simmetria')) * v('novita'), vuoto: 0.2 + 0.55 * v('vuoto'), contrasto: 0.3 + 0.55 * v('contrasto'), complessita: 0.15 + 0.6 * v('complessita'), terzi: 0.3 + 0.5 * (1 - v('simmetria')), simmetria: 0.2 + 0.6 * v('simmetria'),
-      macchie: 0.1 + 0.5 * v('complessita') * (1 - v('vuoto')), dominio: 0.3 + 0.5 * v('forza'), gerarchia: 0.35 + 0.5 * v('forza'), coperto: 0.25 * v('novita'), tagliato: 0.3 * v('novita') * v('ostinazione'), leggi: 0.55 + 0.45 * v('testi'), rumore: 0.05 + 0.4 * v('complessita') * v('novita') },
+      macchie: 0.1 + 0.5 * v('complessita') * (1 - v('vuoto')), dominio: 0.3 + 0.5 * v('forza'), gerarchia: 0.35 + 0.5 * v('forza'), coperto: 0.25 * v('novita'), tagliato: 0.3 * v('novita') * v('ostinazione'), leggi: 0.55 + 0.45 * v('testi'), rumore: 0.03 + 0.25 * v('complessita') * v('novita') },
     peso: { squilibrio: 0.6 + v('simmetria'), vuoto: 0.4 + v('vuoto'), contrasto: 0.4 + v('contrasto'), complessita: 0.4 + v('complessita'), terzi: 0.3 + (1 - v('simmetria')) * 0.6, simmetria: 0.2 + v('simmetria') * 0.6,
-      macchie: 0.3 + v('vuoto') * 0.6, dominio: 0.3 + v('forza') * 0.6, gerarchia: 0.5 + v('forza'), coperto: 0.4 + v('testi'), tagliato: 0.3 + (1 - v('novita')), leggi: 0.6 + v('testi') * 1.2, rumore: 0.5 + (1 - v('complessita')) },
+      macchie: 0.3 + v('vuoto') * 0.6, dominio: 0.3 + v('forza') * 0.6, gerarchia: 0.5 + v('forza'), coperto: 0.4 + v('testi'), tagliato: 0.3 + (1 - v('novita')), leggi: 0.6 + v('testi') * 1.2, rumore: 1.2 + (1 - v('complessita')) * 1.5 },
   }
 }
 /** il voto di uno: quanto la vista è vicina al suo gusto (e al gusto della città); e la quantità che gli pesa di più */

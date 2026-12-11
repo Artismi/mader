@@ -22,6 +22,7 @@ import { disegnaMentale, immagineMentale, epicicliMentali } from './epicicli'
 import { filtra, FILTRI } from './filtri'
 import type { Arte, RicercaArte, Parte } from '../mind/arte'
 import { spinteDi, concreto } from '../mind/arte'
+import { relationsOf, chiRimandaA } from '../reader/concepts'
 
 type Lavoro = Parte & { img?: string; alberi?: Albero[]; voto?: number }
 type RicercaM = RicercaArte & { parti: Lavoro[]; alberi?: Albero[]; colori?: string[]; immagine?: string; quaderni?: Record<string, Quaderno> }
@@ -74,9 +75,15 @@ async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: 
   if (idea.mezzo === 'shader') return faiShader(R, p, A, r, nome, ingl, S, amb, colori)
   if (idea.mezzo === 'disegno') {
     // prima si guarda: la parte, o la cosa intera se la parte è un aspetto (forma, movimento, senso)
-    const cosa = R.generiche ? R.tema : p.nome
-    // un concetto (il simbolo, la solitudine, il software) non si disegna guardando: si cerca in astratto
-    if (!concreto(cosa)) return faiShader(R, p, A, r, nome, ingl, S, amb, colori, 'astratto')
+    let cosa = R.generiche ? R.tema : p.nome
+    // un concetto (lo spazio, il lavoro, la storia) si porta con una cosa che lo incarna: la si cerca nel lessico tra quelle
+    // legate al concetto (le sue parti, le sue specie, chi lo rimanda) e la si disegna a mano; se non c'è, si cerca in astratto
+    if (!concreto(cosa)) {
+      const vicine = [...new Set([...relationsOf(cosa, 2).map(t => t.b), ...chiRimandaA(cosa).map(t => t.a)])].filter(w => /^[a-zàèéìòù]{4,}$/.test(w) && concreto(w))
+      const scelta = vicine.length ? vicine[Math.floor(r() * vicine.length)] : null
+      if (!scelta) return faiShader(R, p, A, r, nome, ingl, S, amb, colori, 'astratto')
+      ;(p as Lavoro & { incarna?: string }).incarna = scelta; cosa = scelta
+    }
     let studi = studiatiDi(cosa)
     // (i riferimenti studiati prima non avevano l'immagine da riguardare: se nessuno ce l'ha, se ne guardano di nuovi)
     if (studi.length < 2 || !studi.some(s => s.miniatura)) studi = await guarda(cosa, ingl(cosa), studi.length + 2).catch(() => studi)

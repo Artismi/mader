@@ -102,7 +102,8 @@ export function giornoDiRicerca(A: Arte, R: RicercaArte, ctx: Ctx, c?: Partial<C
     const p = R.parti.slice().sort((a, b) => a.fatta - b.fatta)[0]
     // il mezzo: quello che gli piace (il gusto cresce con quello che ha giudicato riuscito); la curiosità a volte ne prova un altro
     const mezzi: Mezzo[] = ['shader', 'disegno', 'testo', 'deduzione'], gu = (A.gusto ??= {})[R.chi] ??= {}
-    const pesi = mezzi.map(m => r() < S.curiosita * 0.3 ? 1 : Math.max(0.05, gu[m] ?? 1)), tot = pesi.reduce((a, b) => a + b, 0)
+    // (il disegno parte un po' favorito: è la mano che fa vedere le cose; poi decide il gusto)
+    const pesi = mezzi.map(m => r() < S.curiosita * 0.3 ? 1 : Math.max(0.05, gu[m] ?? (m === 'disegno' ? 2 : 1))), tot = pesi.reduce((a, b) => a + b, 0)
     let q = r() * tot, mezzo: Mezzo = mezzi[0]; for (let i = 0; i < mezzi.length; i++) if ((q -= pesi[i]) <= 0) { mezzo = mezzi[i]; break }
     const fonte = R.fonti.map(id => ctx.voci().find(v => v.id === id)).filter((v): v is VoceMin => !!v && !!tocca(v, R.generiche ? [R.tema] : [p.nome, R.tema])).sort(() => r() - 0.5).pop()
     const tesi = fonte ? ctx.tesiDi(fonte.id)[0] : undefined

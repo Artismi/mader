@@ -43,7 +43,8 @@ export function riunisci(opere: OperaIn[], persone: Persona[], r: () => number, 
   // le frasi: chi ha fatto cosa, e come si passa dall'una all'altra
   const titolo = (() => { const conta = new Map<string, number>(); for (const p of passi) for (const w of vicini(p.opera.tema)) conta.set(w, (conta.get(w) ?? 0) + 1); const best = [...conta].sort((a, b) => b[1] - a[1])[0]; return best && best[1] > 1 ? best[0] : passi[0].opera.tema })()
   for (const [i, p] of passi.entries()) { const o2 = p.opera, come = o2.via === 'amano' ? 'l\'ha disegnata a mano' : o2.via === 'misto' ? 'l\'ha disegnata a mano, con dentro il suo codice' : o2.via === 'astratto' ? 'l\'ha cercata in astratto' : o2.via === 'figura' ? 'le ha dato una forma col suo codice' : 'ci ha lavorato'
-    p.frase = i === 0 ? `${o2.nome} parte da «${o2.tema}»: ${come}.` : `${p.legame.startsWith('da ') ? 'Poi, di colpo, ' : `Perché ${p.legame}, `}${o2.nome} porta «${o2.tema}» (${come}).` }
+    // (prima: «Poi, di colpo, X porta «Y» (ci ha lavorato)», sempre uguale): ora il tema e chi l'ha fatto, e il legame se c'è
+    p.frase = i === 0 ? `«${o2.tema}» — ${o2.nome}` : `${p.legame.startsWith('da ') ? '' : `${p.legame}: `}«${o2.tema}» — ${o2.nome}` }
   verbale.push(`Il filo: ${passi.map(p => p.opera.tema).join(' → ')}. Titolo: «${titolo}».`)
   void chi
   return { titolo, passi, verbale }

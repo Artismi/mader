@@ -19,7 +19,7 @@ import type { Features } from '../core/types'
 import { uid } from '../core/rng'
 
 type Ab = Record<string, { corpo?: unknown; rel?: Record<string, { aff?: number }>; mano?: { firma?: { tone?: string; face?: string } } }>
-type Ric = { chi: string; tema: string; desiderio?: string; stato?: string; mani?: number; parti?: { nome: string; img?: string; voto?: number; idee?: { mezzo?: string }[] }[] }
+type Ric = { chi: string; tema: string; desiderio?: string; stato?: string; mani?: number; parti?: { nome: string; img?: string; voto?: number; idee?: { mezzo?: string; testo?: string }[] }[] }
 export type Fatto = { chi: string; azione: string; detto: string; tavola?: string }
 export type Ctx = { A: Arte & { attivi?: Record<string, number> }; ab: Ab; g: number; r: () => number; nome: (id: string) => string; geni: (id: string) => Record<string, number>; frase: (id: string) => string | null
   gusto: (f: Features) => number; tono: (id: string) => { bg: string; ink: string; face: string }; reelVicino: boolean; tempo: number; log: (m: string) => void; legame?: (a: string, b: string) => number; ingl?: (w: string) => string }
@@ -32,7 +32,8 @@ const mezzo = (p: { idee?: { mezzo?: string }[] }) => p.idee?.[p.idee.length - 1
 
 /** il pezzo migliore della ricerca di uno (un disegno, uno shader, un testo fatto immagine) */
 async function pezzoDi(C: Ctx, chi: string): Promise<Pezzo | null> {
-  const R = ricerche(C).find(x => x.chi === chi), q = R?.parti?.filter(p => p.img).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]; if (!R || !q?.img) return null
+  // (i lavori di parole non entrano come immagine di un foglio: il loro testo diventa il testo della tavola)
+  const R = ricerche(C).find(x => x.chi === chi), q = R?.parti?.filter(p => p.img && !['testo', 'deduzione'].includes(mezzo(p))).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]; if (!R || !q?.img) return null
   const cv = await carica(q.img); if (!cv) return null
   return { id: `${R.chi}:${R.tema}:${q.nome}`, chi: R.chi, tema: R.tema, parte: q.nome, cv, perche: `porto ${q.nome} della mia ricerca su «${R.tema}», fatto ${mezzo(q) === 'shader' ? 'con uno shader' : mezzo(q) === 'disegno' ? 'a mano' : 'a parole'}${R.desiderio ? `, perché ${R.desiderio.replace(/^./, x => x.toLowerCase())}` : ''}.` }
 }
@@ -56,7 +57,9 @@ async function inizia(C: Ctx, chi: string): Promise<Fatto | null> {
   let s = emptySheet(W, H, tono.bg)
   s = { ...s, layers: [{ ...fullLayer(s, 'fondo-' + uid(), 'fondo', (() => { const c = document.createElement('canvas'); c.width = 8; c.height = 10; const g = c.getContext('2d')!; g.fillStyle = tono.bg; g.fillRect(0, 0, 8, 10); return c })()) }] }
   s.layers.push({ id: 'pz:' + mio.id, kind: 'disegno', canvas: mio.cv, x: 0.5, y: 0.42, scale: 0.72, rot: 0, alpha: 1, blend: 'multiply' })
-  const testo = C.frase(chi) ?? R.desiderio ?? R.tema
+  // il testo: quello che ha scritto o dedotto nella sua ricerca (il suo pensiero), poi il suo desiderio; il diario solo se manca tutto
+  const scritti = (R.parti ?? []).flatMap(p => (p.idee ?? []).filter(i => ['testo', 'deduzione'].includes(i.mezzo ?? '') && i.testo && i.testo.length > 12 && i.testo.length < 180).map(i => i.testo!))
+  const testo = scritti[scritti.length - 1] ?? R.desiderio ?? C.frase(chi) ?? R.tema
   s = await textLayer(s, { text: testo, face: tono.face as never, sizePx: Math.round(W * 0.045), color: tono.ink, x: 0.5, y: 0.86, align: 'center', maxW: 0.78 })
   const { T: TV } = nuova(TT, chi, R.tema, [R.tema, ...(R.desiderio ?? '').toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 4), ...testo.toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 5)], C.g)
   const S2 = seduta({ tavola: s, seduti: [seduto(C, chi), ...amici.map(id => seduto(C, id))], pezzi: [mio, ...altri], r: C.r, gusto: C.gusto, giri: 5, tentativi: 6, carta: tono.bg })
@@ -165,12 +168,12 @@ export function assembleaDelGiorno(C: Ctx, fatti: Fatto[], facilitatori: string[
     return !blocca.length }
   for (const { a, b, v } of coppie) { const chi = presenti.filter(id => id !== a.chi && id !== b.chi).sort(() => C.r() - 0.5)[0] ?? a.chi
     // quanto due tavole stanno insieme lo vede ognuno a modo suo: chi ama l'ordine vuole storie molto vicine
-    const ok = discuti(chi, `di collegare «${a.concetto}» di ${C.nome(a.chi)} e «${b.concetto}» di ${C.nome(b.chi)}`, () => v, id => 0.15 + G(id, 'simmetria') * 0.25 + G(id, 'ostinazione') * 0.1, id => `per ${C.nome(id)} raccontano cose troppo diverse`)
+    const ok = discuti(chi, `di collegare «${a.concetto}» di ${C.nome(a.chi)} e «${b.concetto}» di ${C.nome(b.chi)}`, () => v, id => 0.3 + G(id, 'simmetria') * 0.3 + G(id, 'ostinazione') * 0.15, id => `per ${C.nome(id)} raccontano cose troppo diverse`)
     if (ok) collega(TT, a.id, b.id) }
   // cosa è pronto: chi l'ha fatta lo propone quando è venuta meglio delle sue altre; gli altri la guardano col loro metro
   // (chi ha più forza e più contrasto chiede di più) e possono chiedere un altro giro
   for (const t of TT.l.filter(t => t.stato === 'aperta' && t.versioni.length >= 2 && presenti.includes(t.chi))) { const best = migliore(t)!.voto, sue = diChi(TT, t.chi).filter(x => x !== t && x.versioni.length).map(x => migliore(x)!.voto), media = sue.length ? sue.reduce((s, v) => s + v, 0) / sue.length : 0.4
     if (best < media || best <= 0.3) continue
-    if (discuti(t.chi, `che la tavola «${t.concetto}» è pronta (${t.versioni.length} versioni, al ${Math.round(best * 100)}%)`, () => best, id => 0.25 + G(id, 'forza') * 0.2 + G(id, 'contrasto') * 0.1, id => `${C.nome(id)} chiede ancora un giro`)) t.stato = 'pronta' }
+    if (discuti(t.chi, `che la tavola «${t.concetto}» è pronta (${t.versioni.length} versioni, al ${Math.round(best * 100)}%)`, () => best, id => 0.4 + G(id, 'forza') * 0.25 + G(id, 'contrasto') * 0.15, id => `${C.nome(id)} chiede ancora un giro`)) t.stato = 'pronta' }
   return { verbale, facilitatore: fac }
 }

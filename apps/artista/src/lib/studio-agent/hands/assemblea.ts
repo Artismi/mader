@@ -229,7 +229,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
     const i = D.ordine[k]
     if (mano === 'tavola') await disegnaTavola(x, W, H, o.fogli[i], anim[k], piani[k], t - inizi[k], fini[k] - inizi[k], rig)
     else if (mano === 'inchiostro') { const { L, S } = luci[k], c = document.createElement('canvas'); c.width = c.height = S; const cg = c.getContext('2d')!; cg.drawImage(piatte[k], 0, 0, S, S); const d = cg.getImageData(0, 0, S, S), soglia = Math.min(1.05, u * 1.7)
-      for (let p = 0; p < S * S; p++) if (L[p] > soglia) d.data[p * 4 + 3] = 0; cg.putImageData(d, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, lx, ly, lato, lato) }
+      for (let p = 0; p < S * S; p++) if (L[p] > soglia) d.data[p * 4 + 3] = 0; cg.putImageData(d, 0, 0); x.imageSmoothingEnabled = true; const pw = piatte[k].width, ph = piatte[k].height, kk = Math.min(W / pw, H / ph); x.drawImage(c, (W - pw * kk) / 2, (H - ph * kk) / 2, pw * kk, ph * kk) }
     else if (mano === 'figura' && F) { F.avanza(t); disegnaFigura(x, F, lx, ly, lato, { carta, inchiostro: ink, alone: true }) }
     else if (mano === 'campo') { const w = campoPotenza(spettro, D.lastra, N, t); let m = 1e-9; for (const v of w) m = Math.max(m, Math.abs(v)); const im = campoG.createImageData(N, N)
       for (let p = 0; p < N * N; p++) { const a = Math.abs(w[p]) / m, linea = Math.exp(-a * 18); const c = linea > 0.35 ? 0 : 1; const v = Math.round(255 * (c ? 0.94 : 0.1)); im.data[p * 4] = v; im.data[p * 4 + 1] = v; im.data[p * 4 + 2] = Math.round(v * 0.96); im.data[p * 4 + 3] = c ? 0 : 255 }
@@ -249,7 +249,9 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
     const k = inizi.findIndex((a, j) => t >= a && t < fini[j])
     if (k < 0) { g.fillStyle = ink; g.font = `${Math.round(W * (t < 1.2 ? 0.07 : 0.045))}px ${o.carattere ?? 'Georgia, serif'}`; g.globalAlpha = t < 1.2 ? Math.min(1, t * 1.5) : Math.max(0, 1 - (t - fini[n - 1])); g.fillText(t < 1.2 ? `«${D.titolo}»` : [...new Set(D.sezioni.map(s => s.chi))].length + ' mani', W * 0.08, H * 0.46); g.globalAlpha = 1 }
     else {
-      const u = (t - inizi[k]) / (fini[k] - inizi[k]), S = D.sezioni[k]
+      const u = (t - inizi[k]) / (fini[k] - inizi[k]), S0 = D.sezioni[k]
+      // la tavola la mostra una mano sola (la tavola che si costruisce o l'inchiostro): due insieme fanno un doppio
+      const S = { ...S0, strati: S0.strati.filter((x, j) => !(j > 0 && (x.mano === 'tavola' || x.mano === 'inchiostro') && S0.strati.slice(0, j).some(y => y.mano === 'tavola' || y.mano === 'inchiostro'))) }
       for (const [j, s] of S.strati.entries()) {
         if (j === 0) { await disegna(g, s.mano, k, t, u, f); continue }
         sg.clearRect(0, 0, W, H); await disegna(sg, s.mano, k, t, u, f)
@@ -257,7 +259,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
       }
       // il passaggio: l'ultimo terzo di secondo sfuma nella carta
       const r0 = fini[k] - t; if (r0 < 0.3) { g.fillStyle = carta; g.globalAlpha = 1 - r0 / 0.3; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
-      if (D.testo && o.D.frasi[k]) { const fr = o.D.frasi[k], m = Math.floor(fr.length * Math.min(1, u * 2.2)); g.fillStyle = ink; g.font = `${Math.round(W * 0.036)}px ${o.carattere ?? 'Georgia, serif'}`; const righe: string[] = []; let riga = ''
+      if (D.testo && o.D.frasi[k] && !o.fogli[D.ordine[k]]?.layers.some(l => l.meta?.text)) { const fr = o.D.frasi[k], m = Math.floor(fr.length * Math.min(1, u * 2.2)); g.fillStyle = ink; g.font = `${Math.round(W * 0.036)}px ${o.carattere ?? 'Georgia, serif'}`; const righe: string[] = []; let riga = ''
         for (const p of fr.slice(0, m).split(' ')) { if (g.measureText(riga + ' ' + p).width > W * 0.84) { righe.push(riga); riga = p } else riga = riga ? riga + ' ' + p : p } righe.push(riga)
         righe.forEach((x, j) => g.fillText(x, W * 0.08, H * 0.88 + j * W * 0.048)) }
     }
