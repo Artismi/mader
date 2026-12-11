@@ -1,0 +1,196 @@
+// L'assemblea del reel. Prima di girare, chi ha fatto le tavole di oggi e chi cura si mettono intorno al tavolo (come la
+// riunione: mind/riunione). Non c'è un modo fisso di fare un reel: tutte le mani che la città ha per far muovere le cose
+// sono sul tavolo, e ognuno le vuole secondo la sua mano (i geni del suo corpo: vuoto, contrasto, curiosità, codice,
+// temperamento, testi…).
+//  - Prima si decide COME: o uno dei modi interi che ci sono già (tavole animate, coreografo, montaggio a inquadrature,
+//    regia di carte), o il reel A STRATI, dove ogni tavola la anima chi l'ha fatta con la mano che preferisce, e gli altri
+//    ci mettono sopra la loro, a quattro o sei mani;
+//  - poi la MUSICA: il brano già composto, oppure la musica d'insieme (ognuno suona la sua sezione: suono/insieme), la
+//    canzone letta dal titolo (suono/canzone), o la musica in potenza (suono/potenza, dove figura e ritmo sono gli stessi
+//    numeri). Ognuno vota per il suo gusto, il voto si conta, e il verbale dice chi voleva cosa;
+//  - le mani a strati: la TAVOLA che si costruisce (hands/animata), l'INCHIOSTRO che rivela prima i neri, la FIGURA di
+//    sabbia che la musica disegna su una lastra che vibra (suono/figura: Chladni, Kirchhoff), il CAMPO dei modi della
+//    musica in potenza (le linee nodali dei suoi numeri), la PAROLA che respira col volume, il RITMO che pulsa sugli
+//    attacchi. Chi aggiunge una mano sceglie anche come si fonde (moltiplica, schiarisce, sovrappone) e quanto pesa.
+// Niente è deciso prima: le propensioni vengono dai geni, le scelte dal voto e dal caso, e il verbale le racconta.
+import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
+import type { Sheet } from './sheet'
+import { flatten } from './sheet'
+import { animazioneACaso, pianoTavola, disegnaTavola, rigeneratore } from './animata'
+import { riunisci, type OperaIn, type Persona } from '../mind/riunione'
+import { componi as componiInsieme, wavDi, type Musicista, type Sezione } from '../suono/insieme'
+import { suonaCanzone } from '../suono/canzone'
+import { leggi, suona as suonaPotenza, figura as campoPotenza, type Spettro } from '../suono/potenza'
+import { figuraDi, disegnaFigura, MATERIALI, type Lastra } from '../suono/figura'
+
+export type Partecipante = { id: string; nome: string; geni: Record<string, number>; interessi: Record<string, number> }
+export const MANI = ['tavola', 'inchiostro', 'figura', 'campo', 'parola', 'ritmo'] as const
+export type Mano = typeof MANI[number]
+export const MUSICHE = ['brano', 'insieme', 'canzone', 'potenza'] as const
+export type Musica = typeof MUSICHE[number]
+export const MODI = ['strati', 'tavole', 'coreografo', 'montaggio', 'regia'] as const
+export type Modo = typeof MODI[number]
+export type Strato = { mano: Mano; chi: string; fondi: GlobalCompositeOperation; alfa: number }
+export type Decisione = { modo: Modo; musica: Musica; ordine: number[]; frasi: string[]; titolo: string; sezioni: { chi: string; strati: Strato[] }[]; lastra: Lastra; verbale: string[]; testo: boolean }
+
+const G = (p: Partecipante, k: string) => p.geni[k] ?? 0.5
+// quanto ognuno vuole ogni cosa: dai geni della sua mano (dichiarato, non tarato)
+const VUOLE_MODO: Record<Modo, (p: Partecipante, n: number) => number> = {
+  strati: (p, n) => 0.3 + G(p, 'curiosita') * 0.35 + G(p, 'novita') * 0.3 + Math.min(0.3, n * 0.06),
+  tavole: p => 0.2 + G(p, 'vuoto') * 0.45 + (1 - G(p, 'temperamento')) * 0.2,
+  coreografo: p => 0.15 + G(p, 'temperamento') * 0.35 + G(p, 'complessita') * 0.3,
+  montaggio: p => 0.15 + G(p, 'forza') * 0.35 + G(p, 'contrasto') * 0.3,
+  regia: p => 0.15 + G(p, 'ordine') * 0.4 + G(p, 'testi') * 0.25,
+}
+const VUOLE_MUSICA: Record<Musica, (p: Partecipante, n: number) => number> = {
+  brano: p => 0.25 + G(p, 'ostinazione') * 0.35 + (1 - G(p, 'novita')) * 0.25,
+  insieme: (p, n) => 0.2 + G(p, 'imitazione') * 0.25 + Math.min(0.4, n * 0.08),
+  canzone: p => 0.15 + G(p, 'forza') * 0.35 + G(p, 'temperamento') * 0.3,
+  potenza: p => 0.15 + G(p, 'complessita') * 0.3 + G(p, 'curiosita') * 0.25 + G(p, 'codice') * 0.25,
+}
+const VUOLE_MANO: Record<Mano, (p: Partecipante) => number> = {
+  tavola: p => 0.35 + G(p, 'vuoto') * 0.3 + (1 - G(p, 'novita')) * 0.25,
+  inchiostro: p => 0.2 + G(p, 'contrasto') * 0.4 + (1 - G(p, 'saturazione')) * 0.2 + G(p, 'studio') * 0.2,
+  figura: p => 0.2 + G(p, 'curiosita') * 0.35 + G(p, 'complessita') * 0.25 + G(p, 'codice') * 0.2,
+  campo: p => 0.15 + G(p, 'complessita') * 0.3 + G(p, 'ordine') * 0.3 + G(p, 'codice') * 0.25,
+  parola: p => 0.05 + G(p, 'testi') * 0.7,
+  ritmo: p => 0.1 + G(p, 'temperamento') * 0.45 + G(p, 'forza') * 0.3,
+}
+const NOMI_MANO: Record<Mano, string> = { tavola: 'la tavola che si costruisce', inchiostro: 'l\'inchiostro che rivela', figura: 'la sabbia che la musica disegna', campo: 'il campo dei numeri della musica', parola: 'la parola che respira', ritmo: 'il ritmo che pulsa' }
+const NOMI_MUSICA: Record<Musica, string> = { brano: 'il brano già scritto', insieme: 'una musica suonata insieme, una sezione a testa', canzone: 'la canzone letta dal titolo', potenza: 'la musica in potenza, dove figura e ritmo sono gli stessi numeri' }
+const NOMI_MODO: Record<Modo, string> = { strati: 'il reel a strati, ognuno con la sua mano', tavole: 'le tavole animate intere', coreografo: 'il coreografo', montaggio: 'il montaggio a inquadrature', regia: 'la regia di carte' }
+
+/** il voto: ognuno dà le sue preferenze (più netto chi ha più temperamento), si sommano; vince la più votata */
+function vota<K extends string>(P: Partecipante[], scelte: readonly K[], vuole: (p: Partecipante, k: K) => number, r: () => number) {
+  const tot = Object.fromEntries(scelte.map(k => [k, 0])) as Record<K, number>, primo: Record<string, K> = {}
+  for (const p of P) { const t = 2 + G(p, 'temperamento') * 6, v = scelte.map(k => Math.exp(t * (vuole(p, k) + (r() - 0.5) * 0.2)))
+    const s = v.reduce((a, b) => a + b, 0); scelte.forEach((k, i) => (tot[k] += v[i] / s)); primo[p.id] = scelte[v.indexOf(Math.max(...v))] }
+  const vince = scelte.slice().sort((a, b) => tot[b] - tot[a])[0]
+  return { vince, primo, tot }
+}
+
+export function assemblea(o: { partecipanti: Partecipante[]; fogli: Sheet[]; autori: (string | undefined)[]; temi: string[]; voti: number[]; titolo: string; possibili?: Modo[]; r: () => number }): Decisione {
+  const { r } = o, P = o.partecipanti.filter((p, i, l) => l.findIndex(q => q.id === p.id) === i), n = P.length, verbale: string[] = []
+  const nome = (id: string) => P.find(p => p.id === id)?.nome ?? id
+  verbale.push(`Al tavolo in ${n}: ${P.map(p => p.nome).join(', ')}.`)
+  const racconta = <K extends string>(cosa: string, v: { vince: K; primo: Record<string, K> }, nomi: Record<K, string>) => {
+    const per = new Map<K, string[]>(); for (const [id, k] of Object.entries(v.primo) as [string, K][]) per.set(k, [...(per.get(k) ?? []), nome(id)])
+    verbale.push(`${cap(cosa)}: ${[...per.entries()].map(([k, chi]) => `${chi.join(' e ')} ${chi.length > 1 ? 'vogliono' : 'vuole'} ${nomi[k]}`).join('; ')}. Passa ${nomi[v.vince]}.`) }
+  const possibili = (o.possibili ?? [...MODI]) as Modo[]
+  const vm = vota(P, possibili, (p, k) => VUOLE_MODO[k](p, n), r); racconta('come', vm, NOMI_MODO)
+  const vs = vota(P, MUSICHE, (p, k) => VUOLE_MUSICA[k](p, n), r); racconta('la musica', vs, NOMI_MUSICA)
+  // l'ordine e le frasi: la riunione (chi porta cosa, il filo dei legami tra i temi)
+  const opere: OperaIn[] = o.fogli.map((_, i) => ({ id: String(i), chi: o.autori[i] ?? P[i % n].id, nome: nome(o.autori[i] ?? P[i % n].id), tema: o.temi[i] ?? o.titolo, parte: '', voto: o.voti[i] ?? 0.5, img: '' }))
+  const persone: Persona[] = P.map(p => ({ chi: p.id, nome: p.nome, gusto: p.geni, interessi: p.interessi }))
+  let ordine = o.fogli.map((_, i) => i), frasi = o.fogli.map(() => ''), titolo = o.titolo
+  try { const D = riunisci(opere.map(x => ({ ...x, chi: x.id + ':' + x.chi })), persone.map(p => p), r, { quante: o.fogli.length })
+    if (D.passi.length === o.fogli.length) { ordine = D.passi.map(x => +x.opera.id); frasi = D.passi.map(x => x.frase); titolo = D.titolo || titolo } } catch { /* l'ordine resta quello delle tavole */ }
+  // la lastra: materiale e spessore li sceglie chi vuole di più la sabbia
+  const fig = P.slice().sort((a, b) => VUOLE_MANO.figura(b) - VUOLE_MANO.figura(a))[0]
+  const mats = Object.keys(MATERIALI), mat = MATERIALI[mats[Math.floor((G(fig, 'contrasto') * 0.7 + r() * 0.3) * mats.length) % mats.length]]
+  const lastra: Lastra = { materiale: mat, lato: 0.3 + G(fig, 'vuoto') * 0.2, spessore: 0.0015 + G(fig, 'forza') * 0.002, eccitazione: [0.12 + r() * 0.3, 0.1 + r() * 0.35] }
+  // le sezioni: chi ha fatto la tavola la anima con la sua mano preferita; gli altri, se gli va, ci mettono sopra la loro
+  const sezioni = ordine.map(i => {
+    const chi = o.autori[i] && P.some(p => p.id === o.autori[i]) ? o.autori[i]! : P.slice().sort((a, b) => (b.interessi[o.temi[i]] ?? 0) - (a.interessi[o.temi[i]] ?? 0) + (r() - 0.5) * 0.4)[0].id
+    const A = P.find(p => p.id === chi)!, basi: Mano[] = ['tavola', 'inchiostro', 'figura', 'campo']
+    const base = basi.map(m => ({ m, v: VUOLE_MANO[m](A) + (r() - 0.5) * 0.35 })).sort((a, b) => b.v - a.v)[0].m
+    const strati: Strato[] = [{ mano: base, chi, fondi: 'source-over', alfa: 1 }]
+    for (const p of P.slice().sort(() => r() - 0.5)) {
+      if (strati.length >= 3) break
+      const m = MANI.filter(x => x !== base && !strati.some(s => s.mano === x)).map(x => ({ x, v: VUOLE_MANO[x](p) + (r() - 0.5) * 0.3 })).sort((a, b) => b.v - a.v)[0]
+      if (!m || m.v < 0.55 + (p.id === chi ? 0.1 : 0)) continue
+      strati.push({ mano: m.x, chi: p.id, fondi: G(p, 'contrasto') > 0.6 ? 'multiply' : G(p, 'saturazione') > 0.6 ? 'screen' : G(p, 'complessita') > 0.6 ? 'overlay' : 'source-over', alfa: 0.35 + G(p, 'forza') * 0.5 })
+    }
+    return { chi, strati }
+  })
+  if (vm.vince === 'strati') for (const [k, s] of sezioni.entries()) verbale.push(`Tavola ${k + 1}: ${nome(s.chi)} con ${NOMI_MANO[s.strati[0].mano]}${s.strati.slice(1).map(x => `, ${nome(x.chi)} ci mette ${NOMI_MANO[x.mano]}`).join('')}.`)
+  const testo = P.some(p => G(p, 'testi') > 0.55)
+  return { modo: vm.vince, musica: vs.vince, ordine, frasi, titolo, sezioni, lastra, verbale, testo }
+}
+const cap = (t: string) => t[0].toUpperCase() + t.slice(1)
+
+// ── la musica ────────────────────────────────────────────────────────────────────────────────────────────────────
+export type Suono = { L: Float32Array; R: Float32Array; sr: number; durata: number; descrizione: string[]; spettro?: Spettro; wav: Blob }
+const wavBlob = (L: Float32Array, R: Float32Array, sr: number) => new Blob([wavDi({ L, R, sr, descrizione: [] }) as BlobPart], { type: 'audio/wav' })
+export function musicaDi(D: Decisione, P: Partecipante[], temi: string[], o: { secondi: number[]; seme: number; brano?: AudioBuffer }): Suono {
+  const sr = 44100, tot = o.secondi.reduce((a, b) => a + b, 0) + 2
+  if (D.musica === 'brano' && o.brano) { const L = o.brano.getChannelData(0), R = o.brano.numberOfChannels > 1 ? o.brano.getChannelData(1) : L
+    return { L, R, sr: o.brano.sampleRate, durata: o.brano.duration, descrizione: ['il brano già scritto'], wav: wavBlob(L, R, o.brano.sampleRate) } }
+  if (D.musica === 'insieme' || (D.musica === 'brano' && !o.brano)) {
+    const mus: Musicista[] = [...new Set(D.sezioni.map(s => s.chi))].map(id => { const p = P.find(q => q.id === id)!; return { chi: id, gusto: p.geni, tema: temi[D.ordine[D.sezioni.findIndex(s => s.chi === id)]] ?? '' } })
+    const sez: Sezione[] = D.sezioni.map((s, k) => ({ chi: s.chi, tema: temi[D.ordine[k]] ?? '', energia: 0.3 + 0.5 * Math.sin(Math.PI * (k + 0.5) / D.sezioni.length), secondi: o.secondi[k] + (k === 0 ? 1 : 0) + (k === D.sezioni.length - 1 ? 1 : 0) }))
+    const B = componiInsieme(mus, sez, o.seme, sr); return { ...B, durata: B.L.length / sr, wav: wavBlob(B.L, B.R, sr) }
+  }
+  if (D.musica === 'canzone') { const B = suonaCanzone(D.titolo, tot, sr); return { L: B.L, R: B.R, sr, durata: B.L.length / sr, descrizione: B.descrizione, wav: wavBlob(B.L, B.R, sr) } }
+  const S = leggi(D.titolo), B = suonaPotenza(S, tot, sr); return { L: B.L, R: B.R, sr, durata: B.L.length / sr, descrizione: B.descrizione, spettro: S, wav: wavBlob(B.L, B.R, sr) }
+}
+
+// ── girare a strati ──────────────────────────────────────────────────────────────────────────────────────────────
+export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Suono; temi: string[]; secondi: number[]; carta?: string; inchiostro?: string; carattere?: string; W?: number; H?: number; FPS?: number; provini?: number[] }): Promise<Blob | HTMLCanvasElement[]> {
+  const W = o.W ?? 720, H = o.H ?? 1280, FPS = o.FPS ?? 30, { D, suono } = o, carta = o.carta ?? '#efe9dd', ink = o.inchiostro ?? '#1b1a17'
+  const n = D.ordine.length, inizi: number[] = [], fini: number[] = []; let t0 = 1.2
+  const scala = (suono.durata - 2.2) / o.secondi.reduce((a, b) => a + b, 0)
+  for (const s of o.secondi) { inizi.push(t0); t0 += s * scala; fini.push(t0) }
+  const durata = Math.min(suono.durata, t0 + 1)
+  // le tavole, ferme (per l'inchiostro) e da animare (per la tavola che si costruisce)
+  const piatte = D.ordine.map(i => flatten(o.fogli[i], W / o.fogli[i].W))
+  const luci = piatte.map(c => { const S = 200, k = document.createElement('canvas'); k.width = k.height = S; const g = k.getContext('2d', { willReadFrequently: true })!; g.drawImage(c, 0, 0, S, S); const d = g.getImageData(0, 0, S, S).data, L = new Float32Array(S * S); for (let i = 0; i < S * S; i++) L[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255; return { L, S } })
+  const anim = D.ordine.map((_, k) => animazioneACaso(() => ((k * 2654435761) % 1000) / 1000)), rig = rigeneratore()
+  const piani = D.ordine.map((i, k) => pianoTavola(o.fogli[i], anim[k], fini[k] - inizi[k]))
+  // la musica come energia (per la parola e il ritmo) e come sabbia (per la figura)
+  const finestra = Math.round(suono.sr / FPS), energia: number[] = []
+  for (let f = 0; f * finestra < suono.L.length; f++) { let s = 0; for (let i = f * finestra; i < Math.min(suono.L.length, (f + 1) * finestra); i++) s += suono.L[i] * suono.L[i]; energia.push(Math.sqrt(s / finestra)) }
+  const emax = Math.max(1e-6, ...energia), attacco = energia.map((e, k) => Math.max(0, e - (energia[k - 1] ?? 0)) / emax)
+  const serveFigura = D.sezioni.some(s => s.strati.some(x => x.mano === 'figura'))
+  const F = serveFigura ? figuraDi({ L: suono.L, R: suono.R, sr: suono.sr }, { lastra: D.lastra, granelli: 30000, S: 80, fps: FPS, seme: 7 }) : null
+  const spettro = suono.spettro ?? leggi(D.titolo)
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true })!
+  const st = document.createElement('canvas'); st.width = W; st.height = H; const sg = st.getContext('2d', { willReadFrequently: true })!
+  const lato = Math.min(W, H) * 0.86, lx = (W - lato) / 2, ly = (H - lato) / 2 - H * 0.04
+  const campoC = document.createElement('canvas'), N = 96; campoC.width = campoC.height = N; const campoG = campoC.getContext('2d')!
+  const disegna = async (x: CanvasRenderingContext2D, mano: Mano, k: number, t: number, u: number, f: number) => {
+    const i = D.ordine[k]
+    if (mano === 'tavola') await disegnaTavola(x, W, H, o.fogli[i], anim[k], piani[k], t - inizi[k], fini[k] - inizi[k], rig)
+    else if (mano === 'inchiostro') { const { L, S } = luci[k], c = document.createElement('canvas'); c.width = c.height = S; const cg = c.getContext('2d')!; cg.drawImage(piatte[k], 0, 0, S, S); const d = cg.getImageData(0, 0, S, S), soglia = Math.min(1.05, u * 1.7)
+      for (let p = 0; p < S * S; p++) if (L[p] > soglia) d.data[p * 4 + 3] = 0; cg.putImageData(d, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(c, lx, ly, lato, lato) }
+    else if (mano === 'figura' && F) { F.avanza(t); disegnaFigura(x, F, lx, ly, lato, { carta, inchiostro: ink, alone: true }) }
+    else if (mano === 'campo') { const w = campoPotenza(spettro, D.lastra, N, t); let m = 1e-9; for (const v of w) m = Math.max(m, Math.abs(v)); const im = campoG.createImageData(N, N)
+      for (let p = 0; p < N * N; p++) { const a = Math.abs(w[p]) / m, linea = Math.exp(-a * 18); const c = linea > 0.35 ? 0 : 1; const v = Math.round(255 * (c ? 0.94 : 0.1)); im.data[p * 4] = v; im.data[p * 4 + 1] = v; im.data[p * 4 + 2] = Math.round(v * 0.96); im.data[p * 4 + 3] = c ? 0 : 255 }
+      campoG.putImageData(im, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(campoC, lx, ly, lato, lato) }
+    else if (mano === 'parola') { const e = energia[f] / emax, w = (o.temi[i] ?? D.titolo).toUpperCase(); x.fillStyle = ink; x.textAlign = 'center'; x.font = `${Math.round(W * (0.11 + e * 0.06))}px ${o.carattere ?? 'Georgia, serif'}`; x.fillText(w, W / 2, H * 0.5 + W * 0.04); x.textAlign = 'left' }
+    else if (mano === 'ritmo') { const a = attacco[f] ?? 0; for (let j = 0; j < 4; j++) { const rr = ((t * 0.9 + j / 4) % 1) * lato * 0.7; x.strokeStyle = ink; x.globalAlpha = (1 - rr / (lato * 0.7)) * (0.25 + a * 2); x.lineWidth = 2 + a * 30; x.beginPath(); x.arc(W / 2, ly + lato / 2, rr, 0, Math.PI * 2); x.stroke() } x.globalAlpha = 1 }
+  }
+  const provini = o.provini ? new Set(o.provini.map(t => Math.round(t * FPS))) : null, raccolti: HTMLCanvasElement[] = []
+  const muxer = provini ? null : new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' })
+  let errore: unknown = null
+  const ve = provini ? null : new VideoEncoder({ output: (ch, m) => muxer!.addVideoChunk(ch, m), error: e => { errore = e } })
+  ve?.configure({ codec: 'avc1.640028', width: W, height: H, bitrate: 6_000_000, framerate: FPS })
+  for (let f = 0; f < Math.round(durata * FPS); f++) {
+    const t = f / FPS
+    if (provini && !provini.has(f)) continue
+    g.fillStyle = carta; g.fillRect(0, 0, W, H)
+    const k = inizi.findIndex((a, j) => t >= a && t < fini[j])
+    if (k < 0) { g.fillStyle = ink; g.font = `${Math.round(W * (t < 1.2 ? 0.07 : 0.045))}px ${o.carattere ?? 'Georgia, serif'}`; g.globalAlpha = t < 1.2 ? Math.min(1, t * 1.5) : Math.max(0, 1 - (t - fini[n - 1])); g.fillText(t < 1.2 ? `«${D.titolo}»` : [...new Set(D.sezioni.map(s => s.chi))].length + ' mani', W * 0.08, H * 0.46); g.globalAlpha = 1 }
+    else {
+      const u = (t - inizi[k]) / (fini[k] - inizi[k]), S = D.sezioni[k]
+      for (const [j, s] of S.strati.entries()) {
+        if (j === 0) { await disegna(g, s.mano, k, t, u, f); continue }
+        sg.clearRect(0, 0, W, H); await disegna(sg, s.mano, k, t, u, f)
+        g.save(); g.globalCompositeOperation = s.fondi; g.globalAlpha = s.alfa * Math.min(1, u * 4, (1 - u) * 6 + 0.2); g.drawImage(st, 0, 0); g.restore()
+      }
+      // il passaggio: l'ultimo terzo di secondo sfuma nella carta
+      const r0 = fini[k] - t; if (r0 < 0.3) { g.fillStyle = carta; g.globalAlpha = 1 - r0 / 0.3; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
+      if (D.testo && o.D.frasi[k]) { const fr = o.D.frasi[k], m = Math.floor(fr.length * Math.min(1, u * 2.2)); g.fillStyle = ink; g.font = `${Math.round(W * 0.036)}px ${o.carattere ?? 'Georgia, serif'}`; const righe: string[] = []; let riga = ''
+        for (const p of fr.slice(0, m).split(' ')) { if (g.measureText(riga + ' ' + p).width > W * 0.84) { righe.push(riga); riga = p } else riga = riga ? riga + ' ' + p : p } righe.push(riga)
+        righe.forEach((x, j) => g.fillText(x, W * 0.08, H * 0.88 + j * W * 0.048)) }
+    }
+    if (provini) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d')!.drawImage(cv, 0, 0); raccolti.push(c); continue }
+    const fr = new VideoFrame(cv, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) })
+    ve!.encode(fr, { keyFrame: f % (FPS * 2) === 0 }); fr.close()
+    if (ve!.encodeQueueSize > 6) await new Promise(res => setTimeout(res, 3))
+    if (errore) throw errore
+  }
+  if (provini) return raccolti
+  await ve!.flush(); muxer!.finalize()
+  return new Blob([muxer!.target.buffer], { type: 'video/mp4' })
+}

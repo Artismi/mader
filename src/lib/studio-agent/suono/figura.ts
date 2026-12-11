@@ -143,7 +143,7 @@ export function figuraDi(B: Brano, o: OpzFigura) {
   if (!spinta) { let picco = 1e-12
     for (let t = 0.5; t < B.L.length / B.sr; t += 1) { const a = vibrazione(o.lastra, picchi(B.L, B.R, B.sr, t, 8), S, elenco); for (const v of a) picco = Math.max(picco, v) }
     spinta = 40 * G / picco }
-  let Sb = spargi(n, seme), tAttuale = 0, ultimi: Picco[] = [], ultimaAcc = new Float32Array(S * S)
+  let Sb = spargi(n, seme), tAttuale = 0, ultimi: Picco[] = [], ultimaAcc: Float32Array = new Float32Array(S * S)
   const passo = (t: number) => {
     ultimi = picchi(B.L, B.R, B.sr, t)
     const acc = vibrazione(o.lastra, ultimi, S, elenco); for (let i = 0; i < acc.length; i++) acc[i] *= spinta

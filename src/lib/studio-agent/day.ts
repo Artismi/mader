@@ -839,7 +839,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
         ;(st as AgentState & { ultimoReelMondi?: boolean }).ultimoReelMondi = true
         log('Reel: questa volta i miei mondi che crescono, senza parole.')
       } else if (bo.length < 3) { log(`Reel: delle tavole di oggi solo ${bo.length} reggono; il reel non è un obbligo, non ne faccio di nuove apposta.`); fogliR = [] }
-      const rr = fogliR.length < 3 ? null : await faiReel(st, r, fogliR, infoR, { domanda: plan.domanda, conclusione: plan.d?.testo, face: F.face as FaceId, parola: plan.d?.a ?? intention.word, esclusi: [...works.map(w => w.id), ...esclusiAH], effort: effortLab }, log); if (rr) { video = rr.video; audioReel = rr.audio } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) }
+      const rr = fogliR.length < 3 ? null : await faiReel(st, r, fogliR, infoR, { autori: fogliR === fogli ? works.map(w => (w as Work & { autore?: { id: string } }).autore?.id) : undefined, domanda: plan.domanda, conclusione: plan.d?.testo, face: F.face as FaceId, parola: plan.d?.a ?? intention.word, esclusi: [...works.map(w => w.id), ...esclusiAH], effort: effortLab }, log); if (rr) { video = rr.video; audioReel = rr.audio } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) }
   }
   const descrMusica = `${GENERE_NOME[partitura.genere]}, ${partitura.bpm} bpm, ${partitura.risolve ? 'chiude risolta' : 'resta sospesa'}`
   log(`Musica: ${descrMusica}. Le tavole durano da ${Math.min(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} a ${Math.max(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} secondi, quanto serve per leggerle.${partitura.grooveCodice ? ` Il groove me lo scrivo: ${partitura.grooveCodice}.` : ''}`)
@@ -1121,7 +1121,7 @@ export async function loadOrCreate(): Promise<AgentState> {
 
 // ── il reel: un beat suo, la scena smontata, una coreografia che si evolve ──
 type ConMovimento = AgentState & { beat?: Gusto; movimento?: { memoria: Coreografia[]; rel: Record<string, Partial<Record<Accoppiamento, number>>>; diario: string[] } }
-async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: { rel?: string; interesse: number }[], t: { domanda?: string; conclusione?: string; face: FaceId; parola: string; esclusi?: string[]; effort?: Effort }, log: (m: string) => void): Promise<{ video: Blob; audio: Blob } | null> {
+async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: { rel?: string; interesse: number }[], t: { autori?: (string | undefined)[]; domanda?: string; conclusione?: string; face: FaceId; parola: string; esclusi?: string[]; effort?: Effort }, log: (m: string) => void): Promise<{ video: Blob; audio: Blob } | null> {
   const st = st0 as ConMovimento
   // le tavole che hanno poco da far vedere (solo testo su un fondo) restano fuori dal reel, se ne restano almeno due
   {
@@ -1266,7 +1266,32 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   const geniR = corpoR ? manoGeni(corpoR) : null
   const W_ = typeof window !== 'undefined' ? (window as unknown as { __tavole?: boolean; __reelModo?: ModoReel }) : {}
   const nuvolaR = (geniR?.curiosita ?? 0.5) > 0.4 && r() < 0.5 ? raccoltaACaso(r) : undefined
-  const pianoR = progettaReel(st0, r, fogli, { rels: info.map(x => x.rel), geni: geniR, chi: chiR?.nome, nuvola: nuvolaR, forza: W_.__tavole ? 'tavole' : W_.__reelModo })
+  // l'assemblea: chi cura e chi ha fatto le tavole decidono insieme come fare il reel e con che musica, combinando
+  // liberamente tutte le mani (hands/assemblea). Se vince un modo intero, lo gira quel modo; se vince il reel a strati,
+  // ogni tavola la anima chi l'ha fatta, e gli altri ci mettono sopra la loro mano
+  let modoAssemblea: ModoReel | undefined
+  try {
+    const { assemblea, musicaDi, giraAssemblea } = await import('./hands/assemblea')
+    const Va = vitaDi(st0) as unknown as { ab?: Record<string, { corpo?: Parameters<typeof manoGeni>[0]; argomenti?: Record<string, number>; rel?: Record<string, { aff?: number }> }>; popolo?: { id: string }[] } | null
+    const ids = [...new Set([chiR?.id, ...(t.autori ?? [])].filter((x): x is string => !!x && !!Va?.ab?.[x]))]
+    // al tavolo vengono anche gli amici di chi cura, se si è in pochi
+    if (chiR && Va?.ab?.[chiR.id]?.rel) for (const [id, x] of Object.entries(Va.ab[chiR.id].rel!).sort((a, b) => (b[1].aff ?? 0) - (a[1].aff ?? 0))) { if (ids.length >= 4) break; if (Va.ab[id] && !ids.includes(id) && (x.aff ?? 0) > 0.2) ids.push(id) }
+    if (ids.length) {
+      const partecipanti = ids.map(id => ({ id, nome: nomeDi(st0, id), geni: Va!.ab![id].corpo ? manoGeni(Va!.ab![id].corpo!) as Record<string, number> : {}, interessi: Va!.ab![id].argomenti ?? {} }))
+      const temaDi = (s: Sheet) => { const ws = s.layers.map(l => String(l.meta?.text ?? '')).join(' ').toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 4); return ws.sort((a, b) => b.length - a.length)[0] ?? t.parola }
+      const temi = fogli.map(temaDi)
+      const D = assemblea({ partecipanti, fogli, autori: t.autori ?? [], temi, voti: info.map(x => x.interesse), titolo: t.parola, r, possibili: W_.__reelModo ? [W_.__reelModo as never] : undefined })
+      for (const v of D.verbale) log(`Assemblea del reel: ${v}`)
+      if (D.modo === 'strati') {
+        const secondi = D.ordine.map(i => 4 + Math.min(3, (info[i]?.interesse ?? 0.5) * 4))
+        const suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio })
+        log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; musica: ${suono.descrizione.slice(0, 2).join('; ')}.`)
+        const video = await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
+        if (video instanceof Blob) return { video, audio: suono.wav }
+      } else modoAssemblea = D.modo as ModoReel
+    }
+  } catch (e) { log(`Assemblea del reel: ${e instanceof Error ? e.message : e}`) }
+  const pianoR = progettaReel(st0, r, fogli, { rels: info.map(x => x.rel), geni: geniR, chi: chiR?.nome, nuvola: nuvolaR, forza: W_.__tavole ? 'tavole' : W_.__reelModo ?? modoAssemblea })
   for (const p of pianoR.perche) log(`Regia del reel: ${p}.`)
   ricordaReel(st0, pianoR.modo)
   ;(st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = pianoR.modo
