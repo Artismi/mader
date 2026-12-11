@@ -32,12 +32,12 @@ export function partiDette(cosa: string): string[] { const out = new Set<string>
 
 // ── il modello: le misure diventano forme ─────────────────────────────────────────────────────────────────────────
 export type Pezzo = { nome: string; poli: Pt[]; dietro?: boolean; segni?: Pt[][]; asse?: [Pt, Pt]; r?: number }
-const tubo = (a: Pt, b: Pt, wa: number, wb: number, n = 10): Pt[] => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, L: Pt[] = [], R: Pt[] = []
+export const tubo = (a: Pt, b: Pt, wa: number, wb: number, n = 10): Pt[] => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, L: Pt[] = [], R: Pt[] = []
   for (let i = 0; i <= n; i++) { const t = i / n, w = (wa + (wb - wa) * t) / 2 * (1 + 0.12 * Math.sin(Math.PI * t)), x = a[0] + dx * t, y = a[1] + dy * t; L.push([x + nx * w, y + ny * w]); R.push([x - nx * w, y - ny * w]) }
   const cap = (c: Pt, w: number, from: number): Pt[] => Array.from({ length: 6 }, (_, k) => { const an = from + Math.PI * (k + 1) / 7; return [c[0] + Math.cos(an) * w / 2, c[1] + Math.sin(an) * w / 2] as Pt })
   const ang = Math.atan2(dy, dx); return [...L, ...cap(b, wb, ang - Math.PI / 2), ...R.reverse(), ...cap(a, wa, ang + Math.PI / 2)] }
-const ovale = (c: Pt, rx: number, ry: number, rot = 0, n = 24): Pt[] => Array.from({ length: n }, (_, k) => { const t = k / n * Math.PI * 2, x = Math.cos(t) * rx, y = Math.sin(t) * ry; return [c[0] + x * Math.cos(rot) - y * Math.sin(rot), c[1] + x * Math.sin(rot) + y * Math.cos(rot)] })
-const da = (p: Pt, ang: number, l: number): Pt => [p[0] + Math.cos(ang) * l, p[1] + Math.sin(ang) * l]
+export const ovale = (c: Pt, rx: number, ry: number, rot = 0, n = 24): Pt[] => Array.from({ length: n }, (_, k) => { const t = k / n * Math.PI * 2, x = Math.cos(t) * rx, y = Math.sin(t) * ry; return [c[0] + x * Math.cos(rot) - y * Math.sin(rot), c[1] + x * Math.sin(rot) + y * Math.cos(rot)] })
+export const da = (p: Pt, ang: number, l: number): Pt => [p[0] + Math.cos(ang) * l, p[1] + Math.sin(ang) * l]
 
 /** il quadrupede con queste misure e questa posa (angoli in più alle gambe: passo) */
 export function quadrupede(m: Misure, posa: { passo?: number; testa?: number; coda?: number } = {}): Pezzo[] {
@@ -147,13 +147,13 @@ export function leggiQuadrupede(M0: Uint8Array, N: number): Lettura {
 }
 
 // ── l'adattamento a un'immagine: dove sta il modello e come si piega, per spiegarne la sagoma ─────────────────────────
-const G = 80
-function rasterizza(P: Pezzo[], t: { x: number; y: number; s: number; spec: number }, N = G): Uint8Array {
+export const G = 80
+export function rasterizza(P: Pezzo[], t: { x: number; y: number; s: number; spec: number }, N = G): Uint8Array {
   const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true })!; g.fillStyle = '#000'
   for (const p of P) { g.beginPath(); p.poli.forEach((q, i) => { const X = t.x + q[0] * t.s * t.spec, Y = t.y + q[1] * t.s; i ? g.lineTo(X, Y) : g.moveTo(X, Y) }); g.closePath(); g.fill() }
   const d = g.getImageData(0, 0, N, N).data; return Uint8Array.from({ length: N * N }, (_, i) => d[i * 4 + 3] > 100 ? 1 : 0)
 }
-const iou = (a: Uint8Array, b: Uint8Array) => { let i = 0, u = 0; for (let k = 0; k < a.length; k++) { if (a[k] && b[k]) i++; if (a[k] || b[k]) u++ } return u ? i / u : 0 }
+export const iou = (a: Uint8Array, b: Uint8Array) => { let i = 0, u = 0; for (let k = 0; k < a.length; k++) { if (a[k] && b[k]) i++; if (a[k] || b[k]) u++ } return u ? i / u : 0 }
 
 /** adattare il modello alla sagoma (N×N): cerca misure, posa e posto che la spiegano; restituisce quanto la spiega */
 /** quanto un insieme di misure è strano per il concetto (media dei quadrati degli scarti, in unità di incertezza) */
