@@ -250,6 +250,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
     if (k < 0) { g.fillStyle = ink; g.font = `${Math.round(W * (t < 1.2 ? 0.07 : 0.045))}px ${o.carattere ?? 'Georgia, serif'}`; g.globalAlpha = t < 1.2 ? Math.min(1, t * 1.5) : Math.max(0, 1 - (t - fini[n - 1])); g.fillText(t < 1.2 ? `«${D.titolo}»` : [...new Set(D.sezioni.map(s => s.chi))].length + ' mani', W * 0.08, H * 0.46); g.globalAlpha = 1 }
     else {
       const u = (t - inizi[k]) / (fini[k] - inizi[k]), S0 = D.sezioni[k]
+      g.fillStyle = carta; g.fillRect(0, 0, W, H) // ogni sezione parte dalla carta, mai dal nero
       // la tavola la mostra una mano sola (la tavola che si costruisce o l'inchiostro): due insieme fanno un doppio
       const S = { ...S0, strati: S0.strati.filter((x, j) => !(j > 0 && (x.mano === 'tavola' || x.mano === 'inchiostro') && S0.strati.slice(0, j).some(y => y.mano === 'tavola' || y.mano === 'inchiostro'))) }
       for (const [j, s] of S.strati.entries()) {

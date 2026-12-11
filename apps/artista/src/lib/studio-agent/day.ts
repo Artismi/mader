@@ -1344,7 +1344,8 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   try {
     const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null
     if (VA?.arte) { const TV = await import('./mind/tavoleVive'), { ricostruisci } = await import('./hands/cassetto'), TT = TV.tavoleDi(VA.arte)
-      const pool = TV.proponibili(TT).filter(x => /^c\d+-/.test(x.chi)).sort((a, b) => (b.stato === 'pronta' ? 1 : 0) - (a.stato === 'pronta' ? 1 : 0) || TV.migliore(b)!.voto - TV.migliore(a)!.voto)
+      // solo tavole che la città ritiene riuscite: pronte per consenso, o con un buon voto della seduta
+      const pool = TV.proponibili(TT).filter(x => /^c\d+-/.test(x.chi) && (x.stato === 'pronta' || TV.migliore(x)!.voto >= 0.5)).sort((a, b) => (b.stato === 'pronta' ? 1 : 0) - (a.stato === 'pronta' ? 1 : 0) || TV.migliore(b)!.voto - TV.migliore(a)!.voto)
       if (pool.length >= 3) {
         // la storia la propongono e la discutono insieme: chi ha tavole in gioco propone la sua (parte da una sua tavola e va
         // avanti col suo gusto), poi tutti valutano tutte le proposte coi loro metri e si arriva al consenso
@@ -1379,7 +1380,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
               for (const x of verb) log(`Co-progettazione del reel: ${x}`)
               const el = sc === 'ponte' && ic ? fp.layers.filter(l => l.kind === ic.a.kind && !l.meta?.text).sort((a, b) => b.scale - a.scale)[0] : undefined
               if (el) { fogliT.push({ W: fp.W, H: fp.H, bg: fp.bg, layers: [{ ...el, x: 0.5, y: 0.5, scale: Math.min(0.9, el.scale * 1.2), alpha: 1 }] }); infoT.push({ interesse: 0.4 }); autoriT.push(tv.chi); daTavole.push({ anima: [{ mano: 'inchiostro', chi: tv.chi, fondi: 'source-over', alfa: 1 }], chi: tv.chi }) }
-              else if (sc === 'sabbia') { fogliT.push({ W: fp.W, H: fp.H, bg: fp.bg, layers: [] }); infoT.push({ interesse: 0.35 }); autoriT.push(tv.chi); daTavole.push({ anima: [{ mano: 'figura', chi: tv.chi, fondi: 'source-over', alfa: 1 }], chi: tv.chi }) } }
+              else if (sc === 'sabbia') { fogliT.push({ W: fp.W, H: fp.H, bg: fp.bg, layers: [] }); infoT.push({ interesse: 0.35 }); autoriT.push(tv.chi); daTavole.push({ anima: [{ mano: 'campo', chi: tv.chi, fondi: 'source-over', alfa: 1 }, { mano: 'figura', chi: prima!.chi, fondi: 'multiply', alfa: 0.9 }], chi: tv.chi }) } }
             fogliT.push(sh); infoT.push({ interesse: v.voto }); autoriT.push(tv.chi); daTavole.push({ anima: v.anima, chi: tv.chi, id: tv.id }) }
           if (fogliT.length >= 3) { fogli = fogliT; info = infoT; t = { ...t, autori: autoriT }
             log(`Co-progettazione del reel: la storia di oggi è ${catena.map(x => `«${x.concetto}» (${nomeDi(st0, x.chi)})`).join(' → ')}.`) } else daTavole.length = 0
