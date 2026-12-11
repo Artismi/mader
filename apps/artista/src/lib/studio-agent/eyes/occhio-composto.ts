@@ -226,3 +226,16 @@ export function guarda(O: Occhio, img: Immagine, o: { passi?: number; prima?: Im
   tratti['vista:dove-x'] = sguardi[0].meta.x; tratti['vista:dove-y'] = sguardi[0].meta.y
   return { sguardi, tratti, percorso: visti, impulsi: sguardi.reduce((s, g) => s + g.impulsi, 0) }
 }
+
+let occhioComune: Occhio | null = null
+/**
+ * Il codice visivo (64 neuroni di proiezione) di un'immagine già ridotta a raster (eyes/measure.ts: rgb 0..1):
+ * quello che resta, per gli altri, di una tavola vista una volta. Arrotondato, per stare nello stato della città.
+ */
+export function occhioDiRaster(R: { w: number; h: number; rgb: Float32Array }, passi = 2): number[] {
+  occhioComune ??= nuovoOcchio(500)
+  const data = new Uint8ClampedArray(R.w * R.h * 4)
+  for (let i = 0; i < R.w * R.h; i++) { data[i * 4] = R.rgb[i * 3] * 255; data[i * 4 + 1] = R.rgb[i * 3 + 1] * 255; data[i * 4 + 2] = R.rgb[i * 3 + 2] * 255; data[i * 4 + 3] = 255 }
+  const g = guarda(occhioComune, { width: R.w, height: R.h, data }, { passi })
+  return Array.from(g.sguardi[0].pn, x => Math.round(x * 100) / 100)
+}

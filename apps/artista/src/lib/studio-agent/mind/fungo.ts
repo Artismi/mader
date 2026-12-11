@@ -142,3 +142,35 @@ export function sovrapposizione(a: Int32Array, b: Int32Array): number {
 /** per salvarlo: array semplici */
 export function salvaFungo(F: Fungo) { return { ...F, ingressi: Array.from(F.ingressi), pesi: Array.from(F.pesi, x => Math.round(x * 1000) / 1000), traccia: [] } }
 export function caricaFungo(o: ReturnType<typeof salvaFungo>): Fungo { return { ...o, ingressi: Int32Array.from(o.ingressi), pesi: Float32Array.from(o.pesi), traccia: new Float32Array(o.nKC) } }
+
+// ── da tenere nello stato della città: il cablaggio si rifà dal seme, si salva solo quello che l'esperienza ha cambiato ──
+/** [indice del peso, valore] per i pesi non più a 1; per ogni nome: cellule, conteggi, volte */
+export type FungoCompatto = { s: number; w: [number, number][]; im: Record<string, [number[], number[], number]> }
+export function compatta(F: Fungo, maxNomi = 60, maxCellule = 80): FungoCompatto {
+  const w: [number, number][] = []
+  for (let i = 0; i < F.pesi.length; i++) if (F.pesi[i] < 0.995) w.push([i, Math.round(F.pesi[i] * 100) / 100])
+  const im: FungoCompatto['im'] = {}
+  for (const [nome, m] of Object.entries(F.impronte).sort((a, b) => b[1].n - a[1].n).slice(0, maxNomi)) {
+    const top = Object.entries(m.c).sort((a, b) => b[1] - a[1]).slice(0, maxCellule)
+    im[nome] = [top.map(x => +x[0]), top.map(x => x[1]), m.n]
+  }
+  return { s: F.seme, w, im }
+}
+export function scompatta(c: FungoCompatto): Fungo {
+  const F = nuovoFungo(c.s)
+  for (const [i, v] of c.w) F.pesi[i] = v
+  for (const [nome, [kc, n, volte]] of Object.entries(c.im)) { const m: Record<number, number> = {}; kc.forEach((k, j) => { m[k] = n[j] }); F.impronte[nome] = { c: m, n: volte } }
+  return F
+}
+const vivi = new Map<string, { F: Fungo; c: FungoCompatto }>()
+/** il corpo a fungo di un abitante, vivo in memoria finché il suo stato compatto è lo stesso oggetto */
+export function fungoDi(id: string, store: { fungo?: FungoCompatto }): Fungo {
+  const h = vivi.get(id)
+  if (h && store.fungo === h.c) return h.F
+  let s = 2166136261; for (let i = 0; i < id.length; i++) { s ^= id.charCodeAt(i); s = Math.imul(s, 16777619) }
+  const F = store.fungo ? scompatta(store.fungo) : nuovoFungo(s >>> 0)
+  const c = store.fungo ?? (store.fungo = compatta(F)); vivi.set(id, { F, c })
+  return F
+}
+/** dopo l'esperienza: rimette nello stato la forma compatta */
+export function riponi(id: string, store: { fungo?: FungoCompatto }, F: Fungo) { store.fungo = compatta(F); vivi.set(id, { F, c: store.fungo }) }

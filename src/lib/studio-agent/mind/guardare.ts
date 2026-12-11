@@ -70,3 +70,6 @@ export function diciCosaVedi(V: Vista, img: Immagine): string | null {
   const certo = r.sicurezza > 0.4 ? '' : 'forse '
   return `${certo}${art(r.creduto, 'ind')}${D?.genere ? `, ${art(D.genere, 'ind')}` : ''}${parti.length ? `: ha ${parti.join(', ')}` : ''}${r.valore > 0.05 ? ' — mi piace' : r.valore < -0.05 ? ' — mi mette a disagio' : ''}`
 }
+
+/** il valore di una parola per un corpo a fungo, senza vederla (per scegliere di cosa parlare o su cosa lavorare) */
+export function valoreParola(F: Fungo, parola: string): number { return senti(F, proiezione(null, glomeruli(sensoDi(parola)))).totale }

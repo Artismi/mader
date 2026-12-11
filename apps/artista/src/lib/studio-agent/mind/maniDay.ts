@@ -5,6 +5,8 @@ import { FACES } from '@/components/studio/genera/fonts'
 import { TONES } from '@/components/studio/genera/recipes'
 import { MOOD_TEMPERATURE } from './intention'
 import { manoGeni } from './cervello'
+import { fungoDi, type FungoCompatto } from './fungo'
+import { valoreParola } from './guardare'
 import { inDeposito } from './raccolte'
 import { manoDi, umoreDi, indossa, scegliMetodo, esito, eredita, type AlLavoro, type Mano, type Metodo } from './mani'
 
@@ -63,7 +65,12 @@ export function parolaSua(st: AgentState, id: string, r: () => number): string |
   const W = { giorno: 0.4 + g.studio, sua: sue.length ? 0.3 + g.curiosita * 0.8 : 0, ancora: ancora ? 0.2 + g.ostinazione * 1.2 : 0 }
   let u = r() * (W.giorno + W.sua + W.ancora)
   if ((u -= W.giorno) <= 0) return null
-  if ((u -= W.sua) <= 0) return sue[Math.floor(r() * sue.length)]
+  if ((u -= W.sua) <= 0) {
+    // tra i suoi argomenti sceglie più volentieri quelli che per lui valgono (il corpo a fungo: cose viste e bisogni placati)
+    const vf = v as { fungo?: FungoCompatto }
+    if (vf.fungo && sue.length > 1) { const F = fungoDi(id, vf), pesi = sue.map(k => Math.exp(4 * valoreParola(F, k))), tot = pesi.reduce((a, b) => a + b, 0); let x = r() * tot; for (let i = 0; i < sue.length; i++) if ((x -= pesi[i]) <= 0) return sue[i] }
+    return sue[Math.floor(r() * sue.length)]
+  }
   return ancora ?? null
 }
 /** una frase sua da scrivere sulla tavola: quello che pensa, o una cosa forte che gli è successa (dal suo diario) */
@@ -91,7 +98,7 @@ export function ripresaDi(st: AgentState, M: Mano, r: () => number) {
 /** il lavoro finito torna a chi l'ha fatto (e a chi l'ha fatto con lui) */
 export function restituisci(st: AgentState, t: Turno, w: Work) {
   const V = vitaDi(st); if (!V) return
-  const dati = { id: w.id, interest: w.interest, kept: w.kept, parola: w.intention?.word ?? '', f: w.visual?.features ?? {}, tools: [...new Set(w.gestures.filter(g => g.kept).map(g => g.tool))], con: t.chi.con }
+  const dati = { id: w.id, interest: w.interest, kept: w.kept, parola: w.intention?.word ?? '', f: w.visual?.features ?? {}, tools: [...new Set(w.gestures.filter(g => g.kept).map(g => g.tool))], con: t.chi.con, pn: w.visual?.occhio }
   esito(V as never, t.chi.id, dati, t.chi.metodo ?? 'libero', st.day)
   if (t.chi.con && V.ab[t.chi.con]?.mano) esito(V as never, t.chi.con, { ...dati, con: t.chi.id }, t.chi.metodo ?? 'libero', st.day)
 }
