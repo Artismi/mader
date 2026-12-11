@@ -486,6 +486,7 @@ const NON_PERSONE = /^(corpo|mestiere:|a cuore|letto|pensato|tavola|dubbio)/
 // il perché di una scelta, detto da chi la fa: è il motivo vero (quello che ha pesato di più nel cervello), non una battuta
 function perche(S: Scelta, nome: (id: string) => string): string {
   const fa = S.a.startsWith('motivo:') ? `stende il motivo «${S.a.slice(7)}»` : OGG[S.a]?.fa ?? S.a, tolto = S.p ? TOLTO[S.p] : ''
+  if (S.tipo === 'previsto') return tolto ? `${fa}: mi toglierà ${tolto}` : `${fa}: mi farà bene`
   if (S.tipo === 'corpo') return tolto ? `${fa}: l'ultima volta mi ha tolto ${tolto}` : `${fa}: mi ha fatto bene`
   if (S.tipo === 'detto' && S.chi === 'corpo') return `${fa}: lo so, ${tolto ? 'toglie ' + tolto : 'fa bene'}`
   if (S.tipo === 'detto') return S.chi && !NON_PERSONE.test(S.chi) ? `${fa}: ${nome(S.chi)} dice che ${tolto ? 'toglie ' + tolto : 'fa bene'}` : `${fa}: ${tolto ? 'dicono che toglie ' + tolto : 'dicono che fa bene'}`
@@ -626,7 +627,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         if (dove) { azione = S.a
           b = { h0: h, h1: h + 1, luogo: dove.id, ogg: OGG[S.a] ? S.a : undefined, perche: perche(S, nomeDi), cervello: true, motivo: S.a.startsWith('motivo:') ? S.a.slice(7) : undefined }
           // si dice ad alta voce solo un perché che non è ovvio (dormire perché si ha sonno non fa notizia)
-          if ((S.tipo === 'detto' || (S.tipo === 'corpo' && S.p && !['sonno', 'fame', 'cura'].includes(S.p))) && !['letto', 'cucina', 'catino'].includes(S.a) && r() < 0.01) parla(a.id, cap(b.perche) + '.', faseDi(dove)) }
+          if ((S.tipo === 'detto' || ((S.tipo === 'corpo' || S.tipo === 'previsto') && S.p && !['sonno', 'fame', 'cura'].includes(S.p))) && !['letto', 'cucina', 'catino'].includes(S.a) && r() < 0.01) parla(a.id, cap(b.perche) + '.', faseDi(dove)) }
       }
       const ogg = b.ogg && oggettiIn(V, b.luogo, h, gs, v).includes(b.ogg) ? b.ogg : sceglie(V, a, v, b.luogo, h, gs, r, b.perche === 'lavora')
       if (!qui.has(b.luogo)) qui.set(b.luogo, []); qui.get(b.luogo)!.push({ a, ogg, b })
