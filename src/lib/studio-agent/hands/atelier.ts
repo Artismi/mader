@@ -9,7 +9,7 @@
  *  - TESTO e DEDUZIONE: la frase della sua visione, composta sul foglio.
  * A volte passa il risultato in un filtro. Le parti fatte si compongono nella versione dell'opera, che si salva piccola.
  */
-import { manoMotoriaDi } from './movimento'
+import { manoMotoriaDi } from './manoCorpo'
 import { newCanvas } from './sheet'
 import { evolvi, type Albero } from './metashader'
 import { rendi } from './codiceVivo'

@@ -2,7 +2,7 @@
 // Soglie fissate prima: (1) β stimato dai tratti entro 1/3 ± 0,1 (la legge dei due terzi si vede); (2) Fitts: il tempo
 // cresce con l'indice di difficoltà; (3) 6 abitanti, stesso soggetto, 8 tratti ciascuno: il centroide più vicino della
 // firma riconosce la mano almeno nell'80% dei casi; (4) la stanchezza alza il tremore.
-import { manoMotoria, tratto, firma, tempoFitts, minimoJerk, stanca } from '../src/lib/studio-agent/hands/movimento'
+import { manoMotoria, tratto, firma, tempoFitts, minimoJerk, stanca } from '../src/lib/studio-agent/hands/manoCorpo'
 
 const cerchio = (cx: number, cy: number, R: number, ex = 1): [number, number][] => Array.from({ length: 200 }, (_, i) => { const a = i / 199 * Math.PI * 2; return [cx + R * Math.cos(a), cy + R * ex * Math.sin(a)] })
 const soggetti = [cerchio(100, 100, 60, 0.5), cerchio(100, 100, 40), [[10, 10], [80, 120], [150, 20], [190, 150]] as [number, number][]]

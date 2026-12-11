@@ -626,7 +626,7 @@ messaggio breve ad Andrea e alla sessione madre.
 | immagine mentale | sì | `mind/immagine.ts`, `scripts/prova-immagine.mts` | vedi sotto |
 | immagine mentale nella vita | sì | `vita.ts` (notte), `day.ts` (`caricaForme`) | |
 | dal corpo alla mente | sì | `guardare.credenzeDalCorpo`, `vita.ts` (notte) | vedi sotto |
-| la mano come corpo | sì | `hands/movimento.ts`, `scripts/prova-mano.mts` | vedi sotto |
+| la mano come corpo | sì | `hands/manoCorpo.ts`, `scripts/prova-mano.mts` | vedi sotto |
 | la mano motoria nel disegno a mano | sì | `hands/amano.ts` (`ManoDisegno.motoria`), `hands/atelier.ts` | vedi sotto |
 | **il cervello di ognuno, da cui passano le azioni** | sì | `mind/individuo.ts`, `scripts/prova-individuo.mts` | vedi sotto |
 | **il pensiero unico multilivello** | sì | `mind/pensiero-unico.ts`, `scripts/prova-pensiero.mts` | vedi sotto |
