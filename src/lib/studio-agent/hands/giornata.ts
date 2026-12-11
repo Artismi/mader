@@ -155,12 +155,22 @@ export function assembleaDelGiorno(C: Ctx, fatti: Fatto[], facilitatori: string[
   // i legami: tavole di oggi che raccontano storie vicine; chi le ha viste lo propone, se nessuno è contrario si collegano
   const oggi = [...new Set(fatti.map(f => f.tavola).filter(Boolean))].map(id => TT.l.find(t => t.id === id)!).filter(Boolean)
   const coppie = oggi.flatMap((a, i) => oggi.slice(i + 1).map(b => ({ a, b, v: affinita(a, b, C.legame) }))).filter(x => x.a.chi !== x.b.chi && !x.a.legami.includes(x.b.id) && x.v > 0.25).sort((a, b) => b.v - a.v).slice(0, 4)
+  // ogni proposta si discute: chi parla la porta, gli altri la pesano col loro metro; chi la trova sotto la sua soglia
+  // obietta e spiega; si passa se nessuno blocca (chi non è convinto ma non blocca si fa da parte)
+  const voci = presenti.slice().sort(() => C.r() - 0.5).slice(0, 10)
+  const discuti = (chi: string, proposta: string, valore: (id: string) => number, soglia: (id: string) => number, perche: (id: string) => string) => {
+    const pesi = voci.filter(id => id !== chi).map(id => ({ id, d: valore(id) - soglia(id) }))
+    const blocca = pesi.filter(x => x.d < -0.12), dubbi = pesi.filter(x => x.d < 0 && x.d >= -0.12)
+    verbale.push(`${C.nome(chi)} propone ${proposta}. ${blocca.length ? `${blocca.map(x => `${C.nome(x.id)} blocca (${perche(x.id)})`).join('; ')}: non passa.` : `Nessuno blocca${dubbi.length ? `; ${dubbi.map(x => C.nome(x.id)).join(' e ')} ${dubbi.length > 1 ? 'si fanno' : 'si fa'} da parte` : ''}: passa.`}`)
+    return !blocca.length }
   for (const { a, b, v } of coppie) { const chi = presenti.filter(id => id !== a.chi && id !== b.chi).sort(() => C.r() - 0.5)[0] ?? a.chi
-    const contrari = [a.chi, b.chi].filter(id => G(id, 'ostinazione') > 0.75 && v < 0.4)
-    if (contrari.length) verbale.push(`${C.nome(chi)} propone di collegare «${a.concetto}» di ${C.nome(a.chi)} e «${b.concetto}» di ${C.nome(b.chi)}; ${contrari.map(C.nome).join(' e ')} non ci sta: restano separate.`)
-    else { collega(TT, a.id, b.id); verbale.push(`${C.nome(chi)} propone di collegare «${a.concetto}» di ${C.nome(a.chi)} e «${b.concetto}» di ${C.nome(b.chi)} (raccontano una storia vicina): nessuno contrario, si collegano.`) } }
-  // cosa è pronto: chi l'ha fatta lo propone quando è venuta meglio delle sue altre; gli altri possono chiedere un altro giro
-  for (const t of TT.l.filter(t => t.stato === 'aperta' && t.versioni.length >= 2)) { const best = migliore(t)!.voto, sue = diChi(TT, t.chi).filter(x => x !== t && x.versioni.length).map(x => migliore(x)!.voto), media = sue.length ? sue.reduce((s, v) => s + v, 0) / sue.length : 0.4
-    if (best >= media && best > 0.35) { t.stato = 'pronta'; verbale.push(`${C.nome(t.chi)} dice che la tavola «${t.concetto}» è pronta (${t.versioni.length} versioni, al ${Math.round(best * 100)}%): si accetta.`) } }
+    // quanto due tavole stanno insieme lo vede ognuno a modo suo: chi ama l'ordine vuole storie molto vicine
+    const ok = discuti(chi, `di collegare «${a.concetto}» di ${C.nome(a.chi)} e «${b.concetto}» di ${C.nome(b.chi)}`, () => v, id => 0.15 + G(id, 'simmetria') * 0.25 + G(id, 'ostinazione') * 0.1, id => `per ${C.nome(id)} raccontano cose troppo diverse`)
+    if (ok) collega(TT, a.id, b.id) }
+  // cosa è pronto: chi l'ha fatta lo propone quando è venuta meglio delle sue altre; gli altri la guardano col loro metro
+  // (chi ha più forza e più contrasto chiede di più) e possono chiedere un altro giro
+  for (const t of TT.l.filter(t => t.stato === 'aperta' && t.versioni.length >= 2 && presenti.includes(t.chi))) { const best = migliore(t)!.voto, sue = diChi(TT, t.chi).filter(x => x !== t && x.versioni.length).map(x => migliore(x)!.voto), media = sue.length ? sue.reduce((s, v) => s + v, 0) / sue.length : 0.4
+    if (best < media || best <= 0.3) continue
+    if (discuti(t.chi, `che la tavola «${t.concetto}» è pronta (${t.versioni.length} versioni, al ${Math.round(best * 100)}%)`, () => best, id => 0.25 + G(id, 'forza') * 0.2 + G(id, 'contrasto') * 0.1, id => `${C.nome(id)} chiede ancora un giro`)) t.stato = 'pronta' }
   return { verbale, facilitatore: fac }
 }

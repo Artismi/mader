@@ -74,7 +74,7 @@ function vota<K extends string>(P: Partecipante[], scelte: readonly K[], vuole: 
  *  poco verso quello che propongono gli altri, chi ha temperamento tiene il punto e obietta. Si chiude quando c'è una
  *  proposta che nessuno rifiuta (chi non è convinto ma non blocca si fa da parte); se dopo quattro giri non c'è, si
  *  prende quella che scontenta meno chi è più scontento. Nessuno decide per gli altri. */
-function consensua<K extends string>(P: Partecipante[], scelte: readonly K[], vuole: (p: Partecipante, k: K) => number, r: () => number, nomi: Record<K, string>, nome: (id: string) => string, cosa: string, verbale: string[]) {
+export function consensua<K extends string>(P: Partecipante[], scelte: readonly K[], vuole: (p: Partecipante, k: K) => number, r: () => number, nomi: Record<K, string>, nome: (id: string) => string, cosa: string, verbale: string[]) {
   const pref = new Map(P.map(p => [p.id, Object.fromEntries(scelte.map(k => [k, vuole(p, k) + (r() - 0.5) * 0.15])) as Record<K, number>]))
   const top = (id: string) => scelte.slice().sort((a, b) => pref.get(id)![b] - pref.get(id)![a])[0]
   const soglia = (p: Partecipante) => 0.12 + (1 - G(p, 'temperamento')) * 0.25 // quanto lontano dal suo meglio accetta ancora

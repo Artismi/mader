@@ -1338,18 +1338,40 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     if (VA?.arte) { const TV = await import('./mind/tavoleVive'), { ricostruisci } = await import('./hands/cassetto'), TT = TV.tavoleDi(VA.arte)
       const pool = TV.proponibili(TT).filter(x => /^c\d+-/.test(x.chi)).sort((a, b) => (b.stato === 'pronta' ? 1 : 0) - (a.stato === 'pronta' ? 1 : 0) || TV.migliore(b)!.voto - TV.migliore(a)!.voto)
       if (pool.length >= 3) {
-        // la storia: si parte dalla più forte, poi ogni volta la tavola più vicina a quella di prima (meglio se di un altro)
-        const catena = [pool[0]]
-        while (catena.length < 5) { const ult = catena[catena.length - 1], nx = pool.filter(x => !catena.includes(x)).map(x => ({ x, v: TV.affinita(ult, x) + (x.chi !== ult.chi ? 0.05 : 0) + (ult.legami.includes(x.id) ? 0.3 : 0) })).sort((a, b) => b.v - a.v)[0]; if (!nx || nx.v < 0.08) break; catena.push(nx.x) }
+        // la storia la propongono e la discutono insieme: chi ha tavole in gioco propone la sua (parte da una sua tavola e va
+        // avanti col suo gusto), poi tutti valutano tutte le proposte coi loro metri e si arriva al consenso
+        const { consensua } = await import('./hands/assemblea'), VB = vitaDi(st0) as unknown as { ab?: Record<string, { corpo?: Parameters<typeof manoGeni>[0]; argomenti?: Record<string, number> }> } | null
+        const persona = (id: string) => ({ id, nome: nomeDi(st0, id), geni: (VB?.ab?.[id]?.corpo ? manoGeni(VB.ab[id].corpo!) : {}) as Record<string, number>, interessi: VB?.ab?.[id]?.argomenti ?? {} })
+        const proponenti = [...new Set(pool.map(x => x.chi))].filter(id => VB?.ab?.[id]?.corpo).slice(0, 7), P = proponenti.map(persona)
+        const Gp = (p: { geni: Record<string, number> }, k: string) => p.geni[k] ?? 0.5
+        const storiaDi = (p: ReturnType<typeof persona>) => { const mia = pool.filter(x => x.chi === p.id).sort((a, b) => TV.migliore(b)!.voto - TV.migliore(a)!.voto)[0] ?? pool[0], c = [mia]
+          while (c.length < 5) { const ult = c[c.length - 1], nx = pool.filter(x => !c.includes(x)).map(x => ({ x, v: TV.affinita(ult, x) * (0.6 + Gp(p, 'vuoto') * 0.6) + (x.chi !== ult.chi ? 0.1 * Gp(p, 'novita') : 0) + TV.migliore(x)!.voto * 0.3 * Gp(p, 'forza') + (ult.legami.includes(x.id) ? 0.25 : 0) })).sort((a, b) => b.v - a.v)[0]; if (!nx || nx.v < 0.08) break; c.push(nx.x) }
+          return c }
+        const proposte = new Map<string, typeof pool>(); for (const p of P) { const c = storiaDi(p); if (c.length >= 3) proposte.set(c.map(x => x.id).join('>'), c) }
+        const chiavi = [...proposte.keys()]
+        let catena: typeof pool = []
+        if (chiavi.length) {
+          const nomiS = Object.fromEntries(chiavi.map(k => [k, `la storia ${proposte.get(k)!.map(x => `«${x.concetto}»`).join(' → ')}`])) as Record<string, string>
+          const tiene = (c: typeof pool) => c.slice(1).reduce((s, x, i) => s + TV.affinita(c[i], x), 0) / Math.max(1, c.length - 1)
+          const voci = (c: typeof pool) => new Set(c.map(x => x.chi)).size / c.length, riuscite = (c: typeof pool) => c.reduce((s, x) => s + TV.migliore(x)!.voto, 0) / c.length
+          const vuole = (p: ReturnType<typeof persona>, k: string) => { const c = proposte.get(k)!; return tiene(c) * (0.5 + Gp(p, 'vuoto') * 0.5) + voci(c) * (0.2 + Gp(p, 'novita') * 0.4) + riuscite(c) * (0.3 + Gp(p, 'forza') * 0.4) + (c.some(x => x.chi === p.id) ? 0.12 : 0) }
+          const verb: string[] = []; const V = consensua(P, chiavi, vuole, r, nomiS, (id: string) => nomeDi(st0, id), 'la storia del reel', verb)
+          for (const v of verb) log(`Co-progettazione del reel: ${v}`); catena = proposte.get(V.vince)!
+        }
         if (catena.length >= 3) {
           const fogliT: Sheet[] = [], infoT: { interesse: number }[] = [], autoriT: string[] = []
           for (let k = 0; k < catena.length; k++) { const tv = catena[k], v = TV.migliore(tv)!, j = await T.prendiFoglio(v.foglio).catch(() => null); if (!j) continue
             const sh = await ricostruisci(JSON.parse(j)).catch(() => null); if (!sh) continue
-            // il passaggio dalla tavola di prima: se hanno un elemento in comune, quell'elemento da solo fa da ponte
+            // il passaggio dalla tavola di prima si discute anche lui: il ponte sull'elemento in comune, la sabbia della musica
+            // in mezzo, o una dissolvenza; decidono i due autori e chi ha proposto
             const prima = k ? catena[k - 1] : null, ic = prima ? TV.inComune(prima, tv) : null, fp = fogliT[fogliT.length - 1]
-            if (ic && fp) { const el = fp.layers.filter(l => l.kind === ic.a.kind && !l.meta?.text).sort((a, b) => b.scale - a.scale)[0]
-              if (el) { fogliT.push({ W: fp.W, H: fp.H, bg: fp.bg, layers: [{ ...el, x: 0.5, y: 0.5, scale: Math.min(0.9, el.scale * 1.2), alpha: 1 }] }); infoT.push({ interesse: 0.4 }); autoriT.push(tv.chi); daTavole.push({ anima: [{ mano: 'inchiostro', chi: tv.chi, fondi: 'source-over', alfa: 1 }, { mano: 'figura', chi: prima!.chi, fondi: 'multiply', alfa: 0.5 }], chi: tv.chi })
-                log(`Co-progettazione del reel: da «${prima!.concetto}» di ${nomeDi(st0, prima!.chi)} a «${tv.concetto}» di ${nomeDi(st0, tv.chi)} si passa con un elemento in comune (${ic.perche}).`) } }
+            if (prima && fp) { const opz = [...(ic ? ['ponte'] : []), 'sabbia', 'dissolvenza'], nomiP: Record<string, string> = { ponte: `un ponte con l'elemento in comune (${ic?.perche ?? ''})`, sabbia: 'la sabbia della musica in mezzo', dissolvenza: 'una dissolvenza' }
+              const chi2 = [...new Set([prima.chi, tv.chi])].filter(id => VB?.ab?.[id]?.corpo).map(persona); const verb: string[] = []
+              const sc = chi2.length ? consensua(chi2, opz, (p, o) => o === 'ponte' ? 0.5 + Gp(p, 'simmetria') * 0.4 : o === 'sabbia' ? 0.3 + Gp(p, 'curiosita') * 0.5 : 0.25 + Gp(p, 'vuoto') * 0.4, r, nomiP, (id: string) => nomeDi(st0, id), `il passaggio da «${prima.concetto}» a «${tv.concetto}»`, verb).vince : 'dissolvenza'
+              for (const x of verb) log(`Co-progettazione del reel: ${x}`)
+              const el = sc === 'ponte' && ic ? fp.layers.filter(l => l.kind === ic.a.kind && !l.meta?.text).sort((a, b) => b.scale - a.scale)[0] : undefined
+              if (el) { fogliT.push({ W: fp.W, H: fp.H, bg: fp.bg, layers: [{ ...el, x: 0.5, y: 0.5, scale: Math.min(0.9, el.scale * 1.2), alpha: 1 }] }); infoT.push({ interesse: 0.4 }); autoriT.push(tv.chi); daTavole.push({ anima: [{ mano: 'inchiostro', chi: tv.chi, fondi: 'source-over', alfa: 1 }], chi: tv.chi }) }
+              else if (sc === 'sabbia') { fogliT.push({ W: fp.W, H: fp.H, bg: fp.bg, layers: [] }); infoT.push({ interesse: 0.35 }); autoriT.push(tv.chi); daTavole.push({ anima: [{ mano: 'figura', chi: tv.chi, fondi: 'source-over', alfa: 1 }], chi: tv.chi }) } }
             fogliT.push(sh); infoT.push({ interesse: v.voto }); autoriT.push(tv.chi); daTavole.push({ anima: v.anima, chi: tv.chi, id: tv.id }) }
           if (fogliT.length >= 3) { fogli = fogliT; info = infoT; t = { ...t, autori: autoriT }
             log(`Co-progettazione del reel: la storia di oggi è ${catena.map(x => `«${x.concetto}» (${nomeDi(st0, x.chi)})`).join(' → ')}.`) } else daTavole.length = 0
