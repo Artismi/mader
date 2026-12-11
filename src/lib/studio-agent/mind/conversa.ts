@@ -6,6 +6,7 @@
 // ha usato. Le parole escono da una piccola grammatica (mente.ts), il contenuto dalle menti. Puro.
 
 import type { Abitante } from './citta'
+import type { Cervello } from './individuo'
 import { type Mente, type Prop, type Ragione, chiave, pesa, impara, frase, spiega, np, aNp, ragioni, profondita, guarda, interpreta, breve } from './mente'
 
 export type Turno = { chi: string; a?: string; atto: string; testo: string; pensa?: string; cambia?: string }
@@ -41,6 +42,8 @@ export function conversa(o: {
   gente: Ab[]; luogo: { id: string; nome: string }; h: number; giorno: number; r: () => number
   mente: (id: string) => Mente; rel: (a: string, b: string) => { aff: number; stima: number }; nome: (id: string) => string
   spunti: Spunto[]; detti?: Record<string, number>
+  /** il cervello di ognuno (individuo.ts): cosa gli preme, quanto è acceso, e com'è andata */
+  cervello?: (id: string) => Cervello | null
 }): Conversazione | null {
   const { r } = o, gente = o.gente.filter((x, i, l) => l.findIndex(y => y.id === x.id) === i); if (gente.length < 2) return null
   const M = (a: Ab) => o.mente(a.id), detti = o.detti ?? {}, [A, B] = gente
@@ -62,6 +65,10 @@ export function conversa(o: {
     else for (const w of sp.parole.slice(0, 2)) cand.push({ p: { s: w, r: 'vale', o: 'bene' }, v: 0.5 * (0.6 + r() * 0.8) / (1 + (detti[w] ?? 0)), apre: sp.tipo === 'fuori' ? `Hai letto? «${sp.testo}».` : `Hai visto ${sp.testo}?`, tema: w })
   }
   if (!cand.length) return null
+  // il cervello di chi apre: l'attenzione va a quello che per il suo corpo conta adesso (bene o male), non solo a
+  // quello su cui le menti divergono
+  const cA = o.cervello?.(A.id)
+  if (cA) for (const x of cand) x.v *= 1 + 1.5 * Math.min(1, Math.abs(cA.valuta(x.p.s.replace(/^tavola:/, ''))) * 4)
   cand.sort((a, b) => b.v - a.v); const T0 = cand[0], nomeT = T0.p.s.replace(/^tavola:/, '')
   detti[nomeT] = (detti[nomeT] ?? 0) + 1
   // ── il dibattito ──
@@ -99,7 +106,7 @@ export function conversa(o: {
   while (nTurni < maxT) {
     // parla chi ha la reazione più forte a quello che è appena stato detto (o chi deve rispondere a un perché)
     const parlante = ultimo
-    const pronti = gente.filter(x => x !== ultimo).map(X => { const s = pesa(M(X), P, r).s; return { X, s, v: Math.abs(s - wP) + Math.abs(s) * 0.4 + (domanda && X === chi ? 3 : 0) + X.carattere.trascinatore * 0.3 + r() * 0.35 } }).filter(z => Math.abs(z.s) >= 0.15 || !fidati.has(z.X.id) || (domanda && z.X === chi)).sort((a, b) => b.v - a.v)
+    const pronti = gente.filter(x => x !== ultimo).map(X => { const s = pesa(M(X), P, r).s; const cX = o.cervello?.(X.id); return { X, s, v: Math.abs(s - wP) + Math.abs(s) * 0.4 + (domanda && X === chi ? 3 : 0) + X.carattere.trascinatore * 0.3 + r() * 0.35 + (cX ? cX.eccitazione() * 0.4 + Math.min(0.6, Math.abs(cX.valuta(nomeT)) * 3) : 0) } }).filter(z => Math.abs(z.s) >= 0.15 || !fidati.has(z.X.id) || (domanda && z.X === chi)).sort((a, b) => b.v - a.v)
     if (!pronti.length) break // nessuno ha più niente da dire
     const scelto = pronti[0], X = scelto.X
     let s = scelto.s
@@ -163,6 +170,15 @@ export function conversa(o: {
   const esito = cambi ? `${cambi === 1 ? 'qualcuno ha' : cambi + ' volte qualcuno ha'} cambiato idea${tutti ? ': ora la pensano uguale' : ''}`
     : tutti && nuove.length ? `d'accordo, e sono arrivati ${nuove.slice(0, 2).map(aNp).join(' e ')}`
     : tutti ? 'un accordo' : turni.some(t => t.atto === 'ammette') ? 'una domanda rimasta aperta' : 'ognuno è rimasto della sua idea'
+  // l'esito torna al cervello di ognuno, legato al tema: stare d'accordo e farsi capire placa il bisogno di compagnia,
+  // convincere qualcuno ispira, scontrarsi senza muoversi fa rabbia. Così la prossima volta quel tema varrà di più o di meno
+  if (o.cervello) gente.forEach((g, i) => {
+    const c = o.cervello!(g.id); if (!c) return
+    const conMe = finali.filter((x, j) => j !== i && segno(x) === segno(finali[i])).length / Math.max(1, gente.length - 1)
+    const parlato = turni.filter(t => t.chi === g.id).length
+    c.attende(nomeT)
+    c.esito({ compagnia: 0.2 + 0.5 * conMe, ispirazione: Math.min(0.6, M(g).convinti ? 0.15 * cambi : 0), rabbia: tutti ? 0.1 : parlato > 1 && conMe < 0.5 ? -0.3 : 0 })
+  })
   return { g: o.giorno, h: o.h, luogo: o.luogo.id, chi: gente.map(x => x.id), tema: T0.tema, parole: [...parole], turni, esito }
 }
 

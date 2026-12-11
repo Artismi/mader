@@ -626,8 +626,11 @@ messaggio breve ad Andrea e alla sessione madre.
 | immagine mentale | sì | `mind/immagine.ts`, `scripts/prova-immagine.mts` | vedi sotto |
 | immagine mentale nella vita | sì | `vita.ts` (notte), `day.ts` (`caricaForme`) | |
 | dal corpo alla mente | sì | `guardare.credenzeDalCorpo`, `vita.ts` (notte) | vedi sotto |
-| la mano come corpo | sì | `hands/movimento.ts`, `scripts/prova-mano.mts` | vedi sotto |
+| la mano come corpo | sì | `hands/manoCorpo.ts`, `scripts/prova-mano.mts` | vedi sotto |
 | la mano motoria nel disegno a mano | sì | `hands/amano.ts` (`ManoDisegno.motoria`), `hands/atelier.ts` | vedi sotto |
+| **il cervello di ognuno, da cui passano le azioni** | sì | `mind/individuo.ts`, `scripts/prova-individuo.mts` | vedi sotto |
+| **il pensiero unico multilivello** | sì | `mind/pensiero-unico.ts`, `scripts/prova-pensiero.mts` | vedi sotto |
+| riposo del fungo (omeostasi notturna) | sì | `fungo.riposa`, `vita.ts` (notte) | |
 | un solo corpo a fungo con uscite forma | **no** | | |
 | il sonno coi macro-pezzi | **no** | | |
 | dibattito con vigilanza epistemica | **no** | (`conversa.ts` ha già ragioni, attacchi e fiducia) | |
@@ -664,6 +667,53 @@ messaggio breve ad Andrea e alla sessione madre.
 - **La mano motoria nel disegno.** `amano.tratto` usa la mano motoria quando c'è: il tremito di prima viene spento e
   lo spessore segue la pressione del movimento. L'atelier dà a ogni abitante la sua mano: per ora solo dal nome, non
   ancora dai geni di `cervello.ts` (temperamento, ordine e forza sono già nella lista `MANO`).
+
+**Il cervello di ognuno e il pensiero unico** (richiesta di Andrea: «tutte le azioni devono passare dal loro cervello»;
+«non perdere nessuna prestazione vecchia, unire tutto in un unico ragionamento multilivello: visuale, semantico
+relazionale, concettuale, musicale e ritmico, dinamico e rappresentativo, illustrativo e immaginifico»):
+- **`mind/individuo.ts`.** `cervelloDi(id, stato, mente)` fa tre cose:
+  - `valuta(parola)`: la valenza del fungo per pulsione, pesata dai bisogni di adesso, più la credenza «x vale»;
+  - `eccitazione()`: adrenalina, novità, rabbia, paura;
+  - `esito(segnale)`: dopamina sulle cellule della cosa appena fatta (`attende`). Più `scegli(opzioni)`, che è un
+    softmax con la temperatura data dall'eccitazione.
+
+  I valori restano in memoria finché il fungo non cambia.
+- **Dove passa adesso:**
+  - **ogni ora** (`vita.ts`): `decidi` di Creatures riceve anche la voce del cervello per ogni oggetto possibile; a fine
+    ora il cervello impara dai bisogni scesi o saliti;
+  - **conversazioni** (`conversa.ts`, opzione `cervello`): il tema pesa per il corpo di chi apre, chi prende la parola è
+    anche quanto è acceso e quanto la cosa gli importa, e l'esito (accordo, convincere, scontro) torna al fungo di
+    ognuno;
+  - **gesti in città**: la parola scelta col cervello;
+  - **soggetto delle tavole** (`maniDay.parolaSua`): scelto col cervello;
+  - **mostra**: già col fungo;
+  - **notte**: immagine mentale, credenze dal corpo, riposo del fungo;
+  - **commedie in piazza** (`commedia.ts`, opzioni `pensa` e `pensieri`): i pensieri entrano in gara nello spazio di
+    lavoro; se vincono, chi apre li dice a tutti i livelli e l'altro risponde col proprio.
+- **Tutto è additivo:** senza le opzioni nuove, `conversa` e `commedia` fanno come prima, e le 6 prove vecchie passano.
+- **`mind/pensiero-unico.ts`.** `pensa(id, stato, parola)` lega tutti i livelli:
+  - concetto: genere e catena;
+  - relazioni: parti con quantità e posto, attributi, dove sta, a cosa serve, a cosa somiglia;
+  - credenze;
+  - immagine mentale guardata;
+  - suono, dalle corrispondenze tra sensi con fonte:
+    - valenza → modo (Hevner; Juslin e Laukka);
+    - eccitazione → tempo;
+    - grandezza → registro (Spence 2011);
+    - tondo o spigoloso → timbro (bouba/kiki);
+    - parti → ritmo euclideo (Toussaint);
+  - dinamica;
+  - valore.
+
+  Ne escono una salienza e una frase. Esempio: «La giraffa: dei mammiferi, con lingua, arto, collo, pelle; la vedo in 5
+  pezzi; si muove, la sento grave, aspra, in minore, 5 colpi su 8». `nelloSpazio` lo mette nello spazio di lavoro
+  (`spazio.ts`, nuovo tipo «pensiero»).
+- **Limiti visti:**
+  - i valori del fungo saturano dopo molte esperienze; per questo c'è il riposo notturno, ma va tarato;
+  - il motivo è una rappresentazione e **non è ancora collegato a `suono/insieme.ts`**: il prossimo passo è che la
+    musica fatta insieme prenda modo, tempo, registro, timbro e ritmo dai pensieri di chi suona;
+  - qualche genere grammaticale e plurale delle descrizioni è sbagliato («un rosacee»);
+  - alcune misure di Wikipedia sono senza unità.
 
 ## Per cominciare
 1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),

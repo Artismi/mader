@@ -78,7 +78,9 @@ export type BibCommedia = { chiEra: (nome: string) => string | undefined; segnal
 // le letture che toccano chi decide cosa esce: chi ha una tavola rimasta sul banco ci si riconosce
 const ESCLUSI = /chi decide|censura|esclus|merito|ignorat|rifiutat|nessuno se ne accorge|pubblicare|premio|nobel|proibit|uscire|cancellare/
 
-export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => Ab | undefined; tr: (id: string) => Tr | undefined; nome: (id: string) => string; luogo: string; g: number; r: () => number; F: Fatti; bib?: BibCommedia }): Frammento | null {
+export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => Ab | undefined; tr: (id: string) => Tr | undefined; nome: (id: string) => string; luogo: string; g: number; r: () => number; F: Fatti; bib?: BibCommedia
+  /** il pensiero unico di ognuno (pensiero-unico.ts): le cose a cui pensa, a tutti i livelli, col suo cervello */
+  pensa?: (id: string, parola: string) => { parola: string; frase: string; forza: number; valore: number } | null; pensieri?: (id: string) => string[] }): Frammento | null {
   const { r, F, nome, g } = o
   if (o.gente.length < 2) return null
   const [A, B, C] = o.gente, RA = registroDi(o.ab(A)?.corpo), RB = registroDi(o.ab(B)?.corpo), tA = o.tr(A), tB = o.tr(B)
@@ -101,6 +103,9 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
   if (regA.length) cand.push({ k: 'regola:' + regA[0].k + ':' + regA[0].v, tipo: 'regola', da: g, forza: 0.4 + (RA === 'profeta' ? 0.5 : 0), perché: `Credo di aver capito cosa ${regA[0].esce ? 'fa uscire un\'opera' : 'lascia un\'opera dentro'}: ${regA[0].v}.` })
   const ric = o.bib?.ricerca?.(A); if (ric) cand.push({ k: ric.k, tipo: 'ricerca', da: g, forza: ric.forza, irrisolto: true, perché: ric.perché })
   if (tema) cand.push({ k: 'studio:' + tema, tipo: 'studio', da: g, forza: 0.5 + ((tA as { curioso?: number } | undefined)?.curioso ?? 0) * 0.3, perché: `Voglio capire «${tema}».` })
+  // i pensieri: le cose a cui pensa, pensate a tutti i livelli insieme, entrano in gara con le altre
+  const pensati = new Map<string, { parola: string; frase: string; forza: number; valore: number }>()
+  if (o.pensa) for (const w of (o.pensieri?.(A) ?? []).slice(0, 2)) { const P = o.pensa(A, w); if (P) { pensati.set('pensiero:' + P.parola, P); cand.push({ k: 'pensiero:' + P.parola, tipo: 'pensiero', da: g, forza: P.forza, irrisolto: Math.abs(P.valore) > 0.3, perché: P.frase }) } }
   const SA = (K.spazi ??= {})[A] = aggiorna(K.spazi[A], g, cand)
   const puo = (c: Contenuto) => c.tipo !== 'studio' || !!o.bib?.studio
   let fuocoA = fuoco(SA, r, puo), forzato: Fatto | undefined
@@ -113,6 +118,8 @@ export function commedia(K: Commedia, o: { gente: string[]; ab: (id: string) => 
     if (!mossa && c.tipo === 'lettura' && fx) { mossa = 'lettura'; forzato = fx }
     if (!mossa && c.tipo === 'notizia' && fx) { mossa = 'notizia'; forzato = fx }
     if (!mossa && c.tipo === 'regola') mossa = 'regola'
+    // un pensiero: lo dice a tutti i livelli (com'è fatta, come la vede, come la sente, cosa vale), l'altro risponde col suo
+    if (!mossa && c.tipo === 'pensiero' && o.pensa) { const w = c.k.slice(9), P = pensati.get(c.k) ?? o.pensa(A, w); if (P) { dice(A, P.frase); const Q = o.pensa(B, w); if (Q) dice(B, Math.sign(Q.valore) !== Math.sign(P.valore) && Math.abs(Q.valore) > 0.05 ? `Per me no: ${Q.frase.replace(/^./, x => x.toLowerCase())}` : `Anche io ci penso: ${Q.frase.replace(/^./, x => x.toLowerCase())}`); mossa = 'pensiero' } }
     if (!mossa) fuocoA = undefined
   }
   // la mossa d'apertura: un fatto suo, una regola in cui crede, una notizia letta; il mazzo abbassa quelle usate da poco
