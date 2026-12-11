@@ -224,7 +224,12 @@ export const memoria = {
   riponi: T.riponiFoglio,
   prendi: T.prendiFoglio,
   /** le tavole del cassetto da tenere: le 40 più recenti */
-  cassetto: async () => { const nel = new Set(await T.nelCassetto()); return (await T.listWorks()).filter(w => nel.has(w.id)).slice(0, 40).map(w => w.id) },
+  cassetto: async () => { const nel = new Set(await T.nelCassetto()), opere = (await T.listWorks()).filter(w => nel.has(w.id)).slice(0, 40).map(w => w.id)
+    // le tavole vive: l'ultima e la migliore versione delle 50 toccate più di recente e non ancora uscite (ci si torna sopra)
+    const st = await loadOrCreate(), TT = (st as unknown as { citta?: { vita?: { arte?: { tavole?: import('./mind/tavoleVive').Tavole } } } }).citta?.vita?.arte?.tavole
+    const vive = (TT?.l ?? []).filter(t => t.stato !== 'uscita' && t.versioni.length).sort((a, b) => b.versioni[b.versioni.length - 1].g - a.versioni[a.versioni.length - 1].g).slice(0, 50)
+      .flatMap(t => [t.versioni[t.versioni.length - 1], t.versioni.slice().sort((a, b) => b.voto - a.voto)[0]].map(v => v.foglio))
+    return [...new Set([...opere, ...vive])].filter(id => nel.has(id)) },
 }
 
 /** il brano intero di una sequenza (tutte le sezioni in fila), caricato sul server come WAV */
@@ -538,7 +543,7 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
   { const Va = (S.citta as unknown as { vita?: { arte?: import('./mind/arte').Arte; ab?: Record<string, { corpo?: import('./mind/cervello').Corpo; mano?: { firma?: { tone?: string; face?: string } } }> } }).vita
     if (Va?.arte && Va.ab) try {
       const { giornataLibera, assembleaDelGiorno } = await import('./hands/giornata'), { manoGeni } = await import('./mind/cervello'), { fraseSua } = await import('./mind/maniDay'), Cn = await import('./reader/concepts')
-      const nomeDi = (id: string) => S.citta!.abitanti.find(a => a.id === id)?.nome ?? id, r = rng(st.day * 977 + S.citta.giorno)
+      const MD = await import('./mind/maniDay'), nomeDi = (id: string) => MD.nomeDi(st, id), r = rng(st.day * 977 + S.citta.giorno)
       const vicini = new Map<string, Set<string>>(), viciniDi = (w: string) => { let x = vicini.get(w); if (!x) { x = new Set(Cn.relationsOf(w, 1).map(t => t.b)); vicini.set(w, x) } return x }
       const legame = (a: string, b: string) => a === b ? 1 : viciniDi(a).has(b) || viciniDi(b).has(a) ? 0.6 : [...viciniDi(a)].some(x => viciniDi(b).has(x)) ? 0.3 : 0
       const C = { A: Va.arte as never, ab: Va.ab as never, g: S.citta.giorno, r, nome: nomeDi, legame, ingl: (w: string) => Cn.inglese(w) ?? w,
