@@ -22,7 +22,7 @@ import { riunisci, type OperaIn, type Persona } from '../mind/riunione'
 import { componi as componiInsieme, wavDi, type Musicista, type Sezione } from '../suono/insieme'
 import { suonaCanzone } from '../suono/canzone'
 import { leggi, suona as suonaPotenza, figura as campoPotenza, type Spettro } from '../suono/potenza'
-import { figuraDi, disegnaFigura, MATERIALI, type Lastra } from '../suono/figura'
+import { figuraDi, disegnaFigura, MATERIALI, picchi, vibrazione, modi, type Lastra } from '../suono/figura'
 
 export type Partecipante = { id: string; nome: string; geni: Record<string, number>; interessi: Record<string, number> }
 export const MANI = ['tavola', 'inchiostro', 'figura', 'campo', 'parola', 'ritmo'] as const
@@ -153,6 +153,27 @@ export function assemblea(o: { partecipanti: Partecipante[]; fogli: Sheet[]; aut
   const testo = P.some(p => G(p, 'testi') > 0.55)
   return { modo: vm.vince, musica: vs.vince, ordine, frasi, titolo, sezioni, lastra, verbale, testo }
 }
+
+/** ascoltare un brano: dove sta il suo peso nelle frequenze (baricentro stimato dall'energia della derivata) e quanto è
+ *  forte; serve a capire se c'è davvero della musica prima di usarla */
+export function ascolta(s: { L: Float32Array; sr: number }): { centro: number; forza: number } {
+  let e = 0, d = 0; const L = s.L
+  for (let i = 1; i < L.length; i++) { e += L[i] * L[i]; const x = L[i] - L[i - 1]; d += x * x }
+  return { centro: e ? s.sr / (2 * Math.PI) * Math.sqrt(d / e) : 0, forza: Math.sqrt(e / Math.max(1, L.length)) }
+}
+/** accordare la lastra alla musica: si provano misure e spessori e si tiene la lastra che il brano fa vibrare a figure
+ *  (dove la vibrazione ha ventri e nodi netti, la sabbia scappa dai ventri e disegna le linee); `figure` dice quanto */
+export function accorda(P: Lastra, s: { L: Float32Array; R: Float32Array; sr: number }, r: () => number): { lastra: Lastra; figure: number } {
+  const S = 40, dur = s.L.length / s.sr, istanti = [0.2, 0.4, 0.6, 0.8].map(k => k * dur)
+  const contrasto = (Q: Lastra) => { const el = modi(Q, 20000, S); let c = 0
+    for (const t of istanti) { const a = vibrazione(Q, picchi(s.L, s.R, s.sr, t, 8), S, el); let m = 0, m2 = 0; for (const v of a) { const x = Math.abs(v); m += x; m2 += x * x } m /= a.length; c += m ? Math.sqrt(Math.max(0, m2 / a.length - m * m)) / m : 0 }
+    return c / istanti.length }
+  let best = { lastra: P, figure: contrasto(P) }
+  for (let k = 0; k < 14; k++) { const Q: Lastra = { ...best.lastra, lato: Math.max(0.12, Math.min(0.9, best.lastra.lato * Math.exp((r() - 0.5) * 0.9))), spessore: Math.max(0.0005, Math.min(0.008, best.lastra.spessore * Math.exp((r() - 0.5) * 0.9))) }
+    const c = contrasto(Q); if (c > best.figure) best = { lastra: Q, figure: c } }
+  return best
+}
+
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1)
 
 // ── la musica ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -187,6 +208,9 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   const finestra = Math.round(suono.sr / FPS), energia: number[] = []
   for (let f = 0; f * finestra < suono.L.length; f++) { let s = 0; for (let i = f * finestra; i < Math.min(suono.L.length, (f + 1) * finestra); i++) s += suono.L[i] * suono.L[i]; energia.push(Math.sqrt(s / finestra)) }
   const emax = Math.max(1e-6, ...energia), attacco = energia.map((e, k) => Math.max(0, e - (energia[k - 1] ?? 0)) / emax)
+  // chi mette la sabbia accorda prima la lastra al brano; se nessuna lastra vibra a figure, la sabbia non si mette
+  if (D.sezioni.some(s => s.strati.some(x => x.mano === 'figura'))) { let k = 7; const rr = () => ((k = (k * 16807) % 2147483647) / 2147483647); const A = accorda(D.lastra, suono, rr)
+    if (A.figure > 0.35) D.lastra = A.lastra; else for (const s of D.sezioni) s.strati = s.strati.filter((x, i) => x.mano !== 'figura' || (i === 0 && (x.mano = 'campo', true))) }
   const serveFigura = D.sezioni.some(s => s.strati.some(x => x.mano === 'figura'))
   const F = serveFigura ? figuraDi({ L: suono.L, R: suono.R, sr: suono.sr }, { lastra: D.lastra, granelli: 30000, S: 80, fps: FPS, seme: 7 }) : null
   const spettro = suono.spettro ?? leggi(D.titolo)

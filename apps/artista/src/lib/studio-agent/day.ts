@@ -1343,7 +1343,12 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
       for (const v of D.verbale) log(`Assemblea del reel: ${v}`)
       if (D.modo === 'strati') {
         const secondi = D.ordine.map(i => 4 + Math.min(3, (info[i]?.interesse ?? 0.5) * 4))
-        const suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio })
+        // si ascolta prima di usarla: se quasi non si sente (tutta sotto le frequenze che l'orecchio coglie, o troppo debole),
+        // si rifà con la proposta che veniva dopo nel consenso
+        const { ascolta, MUSICHE: TUTTE } = await import('./hands/assemblea')
+        let suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio })
+        for (const alt of TUTTE.filter(m => m !== D.musica)) { const a = ascolta(suono); if (a.centro > 140 && a.forza > 0.02) break
+          log(`Assemblea del reel: ascoltano ${D.musica}: quasi non si sente (baricentro ${Math.round(a.centro)} Hz, forza ${a.forza.toFixed(3)}); rifanno con ${alt}.`); D.musica = alt; suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio }) }
         log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; musica: ${suono.descrizione.slice(0, 2).join('; ')}.`)
         const video = await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
         if (video instanceof Blob) return { video, audio: suono.wav }
