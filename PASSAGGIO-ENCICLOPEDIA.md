@@ -615,6 +615,56 @@ I file sono in `src/lib/studio-agent/`. Le fonti in corsivo sono da leggere e ve
 Ogni passo si fa con un modulo nuovo, agganci piccoli nei file esistenti, una prova con soglie fissate prima, e un
 messaggio breve ad Andrea e alla sessione madre.
 
+---
+
+## Stato dei lavori (aggiornato a fine sessione: cosa è già fatto del piano sopra)
+
+| passo | fatto | dove | misura |
+|---|---|---|---|
+| esperimento 1: odore dalle descrizioni | sì | `scripts/esperimenti/odore-forma.mts` | vedi sotto |
+| forme del moscerino dentro Copibolo | sì | `apps/artista/public/stateyour/forme/` | |
+| immagine mentale | sì | `mind/immagine.ts`, `scripts/prova-immagine.mts` | vedi sotto |
+| immagine mentale nella vita | sì | `vita.ts` (notte), `day.ts` (`caricaForme`) | |
+| dal corpo alla mente | sì | `guardare.credenzeDalCorpo`, `vita.ts` (notte) | vedi sotto |
+| la mano come corpo | sì | `hands/movimento.ts`, `scripts/prova-mano.mts` | vedi sotto |
+| la mano motoria nel disegno a mano | sì | `hands/amano.ts` (`ManoDisegno.motoria`), `hands/atelier.ts` | vedi sotto |
+| un solo corpo a fungo con uscite forma | **no** | | |
+| il sonno coi macro-pezzi | **no** | | |
+| dibattito con vigilanza epistemica | **no** | (`conversa.ts` ha già ragioni, attacchi e fiducia) | |
+| circuito mano–occhio | **no** | | |
+| idioletto, memoria episodica, energia, orecchio, comunità | **no** | | |
+
+**Dettagli dei passi fatti:**
+- **Esperimento 1.** Il moscerino impara dal maestro sulle 56 parole viste, poi dice le 28 mai viste; le soglie erano
+  fissate prima.
+  - Sole parti: le mai viste migliorano del 10,8% (soglia superata), ma le viste peggiorano del 34% (oltre il 5%):
+    **soglia non superata**.
+  - Secondo tentativo, dichiarato dopo aver visto il primo: parti più identità della parola. Viste −1,2%, mai viste +6%.
+  - Diagnosi (Spearman tra odore e disegni): dai synset −0,09, dalle sole parti +0,16.
+  - Lettura: le parti portano forma ma confondono le parole viste. Da qui le due strade dell'immagine mentale: ricordare
+    se la cosa è nota, comporre dalle parti se no. Da confermare su un'altra divisione delle parole.
+- **Immagine mentale.**
+  - Un abitante impara 90 cose da 6 disegni ciascuna.
+  - Riconosce i disegni che non ha visto il 25% delle volte; riconosce come sé le proprie immagini mentali il 26%
+    (il caso è l'1%).
+  - Le cose mai disegnate si compongono dalle parti, con i geoni. Per esempio la giraffa: corpo, 4 zampe a specchio,
+    collo, coda e testa; «mi ricorda un lampione».
+  - Il pensiero conservato pesa 29 byte e rifà la stessa forma.
+- **Dal corpo alla mente.** Di notte il valore imparato dal corpo a fungo diventa la credenza «x vale», con fonte
+  «corpo», e la mente la sostiene. Nella prova «la rosa vale» viene 0,50, contro 0,25 per la nebbia.
+- **La mano come corpo.** Ci sono:
+  - la legge dei due terzi: β stimato 0,29–0,33, misurato a 1 kHz con un filtro a 80 ms;
+  - la legge di Fitts;
+  - il minimo jerk;
+  - un rumore che cresce con la velocità ed è continuo nel tempo;
+  - il tremore 8–12 Hz, che cresce con la stanchezza.
+
+  Su 48 tratti, 47 sono riconosciuti come della mano giusta (a caso sarebbero 8).
+  **Non controllato a occhio sulla tela.**
+- **La mano motoria nel disegno.** `amano.tratto` usa la mano motoria quando c'è: il tremito di prima viene spento e
+  lo spessore segue la pressione del movimento. L'atelier dà a ogni abitante la sua mano: per ora solo dal nome, non
+  ancora dai geni di `cervello.ts` (temperamento, ordine e forza sono già nella lista `MANO`).
+
 ## Per cominciare
 1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
    poi `PASSAGGIO-CITTA.md` (artista-osservatore).

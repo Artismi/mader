@@ -9,6 +9,7 @@
  *  - TESTO e DEDUZIONE: la frase della sua visione, composta sul foglio.
  * A volte passa il risultato in un filtro. Le parti fatte si compongono nella versione dell'opera, che si salva piccola.
  */
+import { manoMotoriaDi } from './movimento'
 import { newCanvas } from './sheet'
 import { evolvi, type Albero } from './metashader'
 import { rendi } from './codiceVivo'
@@ -92,7 +93,7 @@ async function fai(R: RicercaM, p: Lavoro, A: Arte, r: () => number, nome: (id: 
         if (P.parti.length >= 3 && pieno > N * N * 0.04 && pieno < N * N * 0.6) {
           const Sp = spinteDi(A, R.chi), tono = new Float32Array(N * N); for (let i = 0; i < N * N; i++) tono[i] = (C.img.data[i * 4] * 0.3 + C.img.data[i * 4 + 1] * 0.59 + C.img.data[i * 4 + 2] * 0.11) / 255
           // la mano viene dalle spinte: la curiosità cerca e inventa, l'ambizione insiste nel tratteggio e nel peso
-          const mano = { tremito: 0.2 + Sp.curiosita * 0.8, sintesi: Math.max(0, 0.8 - amb * 0.7), peso: 0.8 + amb * 0.8, fitto: 0.3 + amb * 0.7, ricerca: 1 + Math.round(Sp.curiosita * 2), invenzione: Sp.curiosita * 0.5, inchiostro: colori[1], carta: colori[0], velature: R.colori?.length && r() < 0.4 ? R.colori : undefined }
+          const mano = { tremito: 0.2 + Sp.curiosita * 0.8, sintesi: Math.max(0, 0.8 - amb * 0.7), peso: 0.8 + amb * 0.8, fitto: 0.3 + amb * 0.7, ricerca: 1 + Math.round(Sp.curiosita * 2), invenzione: Sp.curiosita * 0.5, inchiostro: colori[1], carta: colori[0], velature: R.colori?.length && r() < 0.4 ? R.colori : undefined, motoria: manoMotoriaDi(R.chi) }
           // la posa la decide lui: la curiosità gira le parti libere attorno ai giunti, l'ambizione ne fa crescere qualcuna
           const ang: Record<number, number> = {}, sc: Record<number, number> = {}
           for (const q of P.parti) if (q.madre >= 0) { if (r() < Sp.curiosita) ang[q.id] = (r() - 0.5) * 1.2 * Sp.curiosita; if (r() < amb * 0.4) sc[q.id] = 1 + (r() - 0.3) * amb * 0.6 }
