@@ -160,7 +160,7 @@ export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; n
       if (p.img && (p.voto ?? 0) > voto * 1.05) { gu[mezzo] = Math.max(0.1, (gu[mezzo] ?? 1) - 0.1); out.push(`${o.nome(R.chi)} rifà ${art(p.nome)} per ${R.tema}, ma la versione di prima gli piaceva di più: la butta.`); continue }
       gu[mezzo] = Math.min(3, (gu[mezzo] ?? 1) + 0.15); p.voto = voto
       { const via = (p as Lavoro & { via?: string }).via, G = gu as Record<string, number>; if (via) G[via] = Math.min(3, (G[via] ?? 1) + 0.15) }
-      p.img = piccola(cv, 192)
+      p.img = piccola(cv, 384)
       // la versione: tutte le parti che hanno un'immagine
       const imm = new Map<string, HTMLCanvasElement>()
       for (const q of R.parti as Lavoro[]) if (q.img) { const i = await carica(q.img); if (i) { const c = newCanvas(192, 192); c.getContext('2d')!.drawImage(i, 0, 0); imm.set(q.nome, c) } }

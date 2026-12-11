@@ -730,6 +730,27 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       }
       if (presi.length) { gestiCur.push({ tool: 'stratifica', params: { pezzi: presi.join('; ') }, kept: true, delta: 0 }); log(`${saL.chi.nome} stratifica: ${presi.join(', ')}.`) }
     }
+    // il disegno dell'atelier: se chi fa la tavola ha lavorato con le mani a un soggetto (la sua ricerca, rifatta giorno
+    // dopo giorno), la tavola si costruisce attorno a quel disegno: grande, quasi al centro, sopra il resto e sotto i testi;
+    // il resto della tavola (campi, pezzi degli altri) gli fa da fondo. Lo mette il disegno migliore, non sempre lo stesso
+    if (saL) {
+      type RicA = { chi: string; tema: string; stato?: string; ultimo: number; parti?: { nome: string; img?: string; voto?: number }[] }
+      const VaA = Vs as unknown as { arte?: { ricerche?: RicA[] } } | null
+      const mie = (VaA?.arte?.ricerche ?? []).filter(R => R.chi === saL.chi.id && R.parti?.some(p => p.img && !usatiSeq.has(`atelier:${R.chi}:${R.tema}:${p.nome}`))).sort((a, b) => b.ultimo - a.ultimo)
+      const RA = mie[0], pA = RA?.parti?.filter(q => q.img && !usatiSeq.has(`atelier:${RA.chi}:${RA.tema}:${q.nome}`)).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]
+      if (RA && pA?.img) {
+        const im = await new Promise<HTMLImageElement | null>(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = pA.img! })
+        if (im) {
+          const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d')!.drawImage(im, 0, 0)
+          const TXT1 = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
+          const k = sheet.layers.findIndex(TXT1), at = k < 0 ? sheet.layers.length : k
+          sheet.layers.splice(at, 0, { id: uid(), kind: 'disegno', canvas: c, x: 0.5 + (r() - 0.5) * 0.12, y: 0.46 + (r() - 0.5) * 0.08, scale: 0.58 + r() * 0.14, rot: (r() - 0.5) * 0.06, alpha: 1, blend: tone.dark ? 'screen' : 'multiply' })
+          usatiSeq.add(`atelier:${RA.chi}:${RA.tema}:${pA.nome}`)
+          gestiCur.push({ tool: 'disegno', params: { soggetto: pA.nome, ricerca: RA.tema }, kept: true, delta: 0 })
+          log(`${saL.chi.nome} costruisce la tavola attorno al suo disegno: ${pA.nome}, dalla ricerca su «${RA.tema}».`)
+        }
+      }
+    }
     // il mestiere: a volte la tavola la impagina il motore del software (stile e impaginazione dal linguaggio), con dentro la sua arte
     let impaginata = false
     if (motoreSeq) {
