@@ -87,7 +87,7 @@ export function struttura(g: Genoma, secondi: number, seme: number): Sezione[] {
 }
 
 // ── gli strumenti ───────────────────────────────────────────────────────────────────────────────────────────────────
-type Bus = { L: Float32Array; R: Float32Array; sr: number }
+export type Bus = { L: Float32Array; R: Float32Array; sr: number }
 const bus = (n: number, sr: number): Bus => ({ L: new Float32Array(n), R: new Float32Array(n), sr })
 const mix = (B: Bus, i: number, v: number, pan: number) => { if (i < 0 || i >= B.L.length) return; B.L[i] += v * (1 - pan) * 0.5; B.R[i] += v * (1 + pan) * 0.5 }
 const nz = (r: () => number) => r() * 2 - 1
@@ -97,33 +97,58 @@ function rullante(B: Bus, t: number, vel: number, spazzola: number, r: () => num
   for (let i = 0; i < n; i++) { const s = i / B.sr, x = nz(r); lp += 0.35 * (x - lp); ph += 2 * Math.PI * 185 / B.sr
     const tono = (1 - spazzola) * Math.sin(ph) * Math.exp(-s / 0.045), fr = (x - lp) * Math.exp(-s / (0.08 + spazzola * 0.14)) * (1 - spazzola * 0.55)
     mix(B, i0 + i, vel * 0.5 * (tono + fr), 0.1) } }
-function charleston(B: Bus, t: number, vel: number, aperto: boolean, r: () => number) { const n = Math.round((aperto ? 0.3 : 0.06) * B.sr), i0 = Math.round(t * B.sr); let p = 0
-  for (let i = 0; i < n; i++) { const x = nz(r), h = x - p; p = x; mix(B, i0 + i, vel * 0.2 * h * Math.exp(-i / B.sr / (aperto ? 0.12 : 0.02)), 0.4) } }
-function ride(B: Bus, t: number, vel: number, r: () => number) { const n = Math.round(1.1 * B.sr), i0 = Math.round(t * B.sr), P = [1, 1.47, 2.09, 2.56, 3.13, 4.07, 5.2].map(x => x * 520); let p = 0
-  for (let i = 0; i < n; i++) { const s = i / B.sr; let v = 0; for (const [k, f] of P.entries()) v += Math.sin(2 * Math.PI * f * s + k * 1.7) / (k + 1.5); const x = nz(r); v += (x - p) * 0.5 * Math.exp(-s / 0.02); p = x
-    mix(B, i0 + i, vel * 0.07 * v * Math.exp(-s / 0.5), -0.35) } }
-/** corda pizzicata (Karplus e Strong 1983) */
+/** filtro a variabili di stato (Chamberlin 1985): passa-banda per piatti e formanti */
+const svf = (fc: number, q: number, sr: number) => { const f = 2 * Math.sin(Math.PI * Math.min(fc, sr / 6) / sr); let lo = 0, bp = 0; return (x: number) => { const hi = x - lo - q * bp; bp += f * hi; lo += f * bp; return bp } }
+/** charleston: rumore in una banda alta (7–12 kHz), non rumore grezzo */
+function charleston(B: Bus, t: number, vel: number, aperto: boolean, r: () => number) { const n = Math.round((aperto ? 0.35 : 0.08) * B.sr), i0 = Math.round(t * B.sr), b1 = svf(8500, 0.9, B.sr), b2 = svf(11000, 1.1, B.sr)
+  for (let i = 0; i < n; i++) { const x = nz(r), s = i / B.sr; mix(B, i0 + i, vel * 0.1 * (b1(x) + 0.6 * b2(x)) * Math.exp(-s / (aperto ? 0.14 : 0.025)), 0.4) } }
+/** ride: il colpo della bacchetta e il fruscio del bronzo in tre bande larghe (niente sinusoidi pure, che suonano campana) */
+function ride(B: Bus, t: number, vel: number, r: () => number) { const n = Math.round(1.2 * B.sr), i0 = Math.round(t * B.sr), b1 = svf(3400, 1.2, B.sr), b2 = svf(5600, 1.0, B.sr), b3 = svf(8200, 1.0, B.sr)
+  for (let i = 0; i < n; i++) { const s = i / B.sr, x = nz(r), v = (0.5 * b1(x) + 0.7 * b2(x) + 0.5 * b3(x)) * (0.25 * Math.exp(-s / 0.55) + Math.exp(-s / 0.012))
+    mix(B, i0 + i, vel * 0.07 * v, -0.35) } }
+/** corda pizzicata (Karplus e Strong 1983), con l'eccitazione tanto più morbida quanto la corda è scura */
 function corda(B: Bus, t: number, f: number, dur: number, vel: number, pan: number, scuro: number, r: () => number) {
   const N = Math.max(2, Math.round(B.sr / f)), buf = new Float32Array(N), n = Math.round((dur + 0.1) * B.sr), i0 = Math.round(t * B.sr); let lp = 0
-  for (let k = 0; k < N; k++) { lp += 0.5 * (nz(r) - lp); buf[k] = lp } let p = 0
-  for (let i = 0; i < n; i++) { const a = buf[p], b = buf[(p + 1) % N]; buf[p] = (a * (1 - scuro) + b * scuro) * 0.998; p = (p + 1) % N
-    const s = i / B.sr; mix(B, i0 + i, vel * a * (s > dur ? Math.exp(-(s - dur) / 0.025) : 1), pan) } }
-function piano(B: Bus, t: number, f: number, dur: number, vel: number, pan: number) { const n = Math.round((dur + 0.25) * B.sr), i0 = Math.round(t * B.sr)
-  for (let i = 0; i < n; i++) { const s = i / B.sr; let v = 0; for (let h = 1; h <= 8; h++) v += Math.sin(2 * Math.PI * f * h * Math.sqrt(1 + 0.0003 * h * h) * s) / (h * h * 0.6 + 0.4) * Math.exp(-s * h * 0.7)
-    mix(B, i0 + i, vel * 0.3 * v * Math.min(1, s / 0.002) * Math.exp(-s / 1.4) * (s > dur ? Math.exp(-(s - dur) / 0.07) : 1), pan) } }
-function elettrico(B: Bus, t: number, f: number, dur: number, vel: number, pan: number) { const n = Math.round((dur + 0.25) * B.sr), i0 = Math.round(t * B.sr)
-  for (let i = 0; i < n; i++) { const s = i / B.sr, I = 1.5 * Math.exp(-s / 0.3); mix(B, i0 + i, vel * 0.3 * Math.sin(2 * Math.PI * f * s + I * Math.sin(2 * Math.PI * f * s)) * Math.exp(-s / 1.6) * (s > dur ? Math.exp(-(s - dur) / 0.08) : 1), pan) } }
-/** fiato: dente di sega con il filtro che si apre col soffio, vibrato tardo, una formante */
-function fiato(B: Bus, t: number, f: number, dur: number, vel: number, pan: number, r: () => number) { const n = Math.round((dur + 0.06) * B.sr), i0 = Math.round(t * B.sr); let ph = 0, a1 = 0, a2 = 0, bp = 0, bp2 = 0
-  const w = 2 * Math.PI * 1300 / B.sr, q = 0.25
-  for (let i = 0; i < n; i++) { const s = i / B.sr, vib = 1 + 0.007 * Math.sin(2 * Math.PI * 5.3 * s) * Math.min(1, Math.max(0, (s - 0.15) / 0.3)); ph = (ph + f * vib / B.sr) % 1
-    const env = Math.min(1, s / 0.04) * (s > dur ? Math.exp(-(s - dur) / 0.03) : 1), x = (2 * ph - 1) + 0.12 * nz(r) * env, cut = 0.08 + 0.25 * env * vel
-    a1 += cut * (x - a1); a2 += cut * (a1 - a2); bp += w * (a2 - bp - q * bp2); bp2 += w * bp
-    mix(B, i0 + i, vel * 0.4 * env * (a2 * 0.7 + bp2 * 0.5), pan) } }
+  for (let k = 0; k < N; k++) { lp += (0.6 - 0.45 * scuro) * (nz(r) - lp); buf[k] = lp } let p = 0, m = 0; for (const x of buf) m += x / N; for (let k = 0; k < N; k++) buf[k] -= m
+  for (let i = 0; i < n; i++) { const a = buf[p], b = buf[(p + 1) % N]; buf[p] = (a * (1 - scuro) + b * scuro) * 0.997; p = (p + 1) % N
+    const s = i / B.sr; mix(B, i0 + i, vel * 1.6 * a * (s > dur ? Math.exp(-(s - dur) / 0.025) : 1), pan) } }
+/** pianoforte: parziali quasi armoniche che calano come 1/h^1.5, gli acuti si spengono prima; più forte = più brillante */
+function piano(B: Bus, t: number, f: number, dur: number, vel: number, pan: number) { const n = Math.round((dur + 0.3) * B.sr), i0 = Math.round(t * B.sr), H = Math.max(1, Math.min(6, Math.floor(5000 / f)))
+  for (let i = 0; i < n; i++) { const s = i / B.sr; let v = 0; for (let h = 1; h <= H; h++) v += Math.sin(2 * Math.PI * f * h * (1 + 0.0001 * h * h) * s) / Math.pow(h, 1.5 + (1 - vel)) * Math.exp(-s * h * 0.8)
+    mix(B, i0 + i, vel * 0.3 * v * Math.min(1, s / 0.003) * Math.exp(-s / 1.2) * (s > dur ? Math.exp(-(s - dur) / 0.08) : 1), pan) } }
+function elettrico(B: Bus, t: number, f: number, dur: number, vel: number, pan: number) { const n = Math.round((dur + 0.3) * B.sr), i0 = Math.round(t * B.sr)
+  for (let i = 0; i < n; i++) { const s = i / B.sr, I = 0.9 * vel * Math.exp(-s / 0.2); mix(B, i0 + i, vel * 0.35 * Math.sin(2 * Math.PI * f * s + I * Math.sin(2 * Math.PI * f * s)) * Math.min(1, s / 0.003) * Math.exp(-s / 1.8) * (s > dur ? Math.exp(-(s - dur) / 0.1) : 1), pan) } }
+/** il cuore del sassofono: `rit(s)` è la lunghezza del tubo in campioni all'istante s, `soffio(s)` la pressione */
+export function tubo(sr: number, n: number, rit: (s: number) => number, soffio: (s: number) => number, r: () => number, out: (i: number, v: number) => void) {
+  const pos = 0.4, M = Math.ceil(sr / 30) + 8, d0 = new Float32Array(M), d1 = new Float32Array(M); let w = 0, lz = 0, dc = 0, dcx = 0, lp = 0 // pos: dove sta l'ancia sul cono; 0,4 tiene la nota sul registro fondamentale (scansione: 1 salto d'ottava su 76 note fra 110 e 880 Hz; a 0,2 erano 24)
+  const leggi = (d: Float32Array, x0: number) => { const x = w - x0, a = Math.floor(x), fr = x - a, i1 = ((a % M) + M) % M; return d[i1] * (1 - fr) + d[(i1 + 1) % M] * fr }
+  for (let i = 0; i < n; i++) { const s = i / sr, R = rit(s), pr = soffio(s) * (1 + 0.12 * nz(r))
+    const o0 = leggi(d0, (1 - pos) * R), o1 = leggi(d1, pos * R), tmp = -0.95 * 0.5 * (o0 + lz); lz = o0
+    const uscita = tmp - o1, diff = pr - uscita, rifl = Math.max(-1, Math.min(1, 0.7 + 0.3 * diff))
+    d1[w % M] = tmp; d0[w % M] = pr - diff * rifl - tmp; w++
+    dcx = uscita - dc + 0.995 * dcx; dc = uscita; lp += 0.35 * (dcx - lp); out(i, lp) }
+}
+/** sassofono a guida d'onda: l'ancia (una tabella di riflessione che dipende dalla differenza di pressione) su un tubo
+ *  conico reso con due linee di ritardo (Smith 1986; Cook, STK «Saxofony», 1995) [a memoria]. Il fiato entra con il suo
+ *  rumore e un vibrato che arriva tardi; la nota scivola su dal basso all'attacco, come fanno i sassofonisti.
+ *  Soffio fra 0,62 e 0,87 (sotto circa 0,6 l'ancia non parla); il guadagno d'uscita (0,5) è un livello di mix, libero. */
+export function fiato(B: Bus, t: number, f: number, dur: number, vel: number, pan: number, r: () => number) {
+  const sr = B.sr, n = Math.round((dur + 0.12) * sr), i0 = Math.round(t * sr)
+  tubo(sr, n, s => sr / (f * Math.pow(2, -0.6 / 12 * Math.exp(-s / 0.045))) - 0.5, // −0,5: i ritardi propri di questo anello, misurati (con −3 dello STK era crescente del 1–2,5 %)
+    s => (0.62 + 0.25 * vel) * Math.min(1, s / 0.03) * (s > dur ? Math.exp(-(s - dur) / 0.02) : 1) * (1 + 0.035 * Math.sin(2 * Math.PI * 5.2 * s) * Math.min(1, Math.max(0, (s - 0.25) / 0.3))),
+    r, (i, v) => mix(B, i0 + i, vel * 0.5 * v, pan))
+}
 function sub(B: Bus, t: number, f: number, dur: number, vel: number) { const n = Math.round((dur + 0.05) * B.sr), i0 = Math.round(t * B.sr)
-  for (let i = 0; i < n; i++) { const s = i / B.sr, e = Math.min(1, s / 0.005) * (s > dur ? Math.exp(-(s - dur) / 0.02) : 1); mix(B, i0 + i, vel * 0.5 * e * (Math.sin(2 * Math.PI * f * s) + 0.3 * Math.sin(4 * Math.PI * f * s)), 0) } }
-/** una stanza piccola: poche riflessioni vicine, niente coda lunga */
-function stanza(B: Bus, quanto: number) { const d = [0.011, 0.017, 0.023, 0.031].map(x => Math.round(x * B.sr)); for (const ch of [B.L, B.R]) { const o = Float32Array.from(ch); for (const [k, dd] of d.entries()) for (let i = dd; i < ch.length; i++) ch[i] += o[i - dd] * quanto * (0.6 - k * 0.12) } }
+  for (let i = 0; i < n; i++) { const s = i / B.sr, e = Math.min(1, s / 0.005) * (s > dur ? Math.exp(-(s - dur) / 0.02) : 1); mix(B, i0 + i, vel * 0.5 * e * (Math.sin(2 * Math.PI * f * s) + 0.2 * Math.sin(4 * Math.PI * f * s)), 0) } }
+/** riverbero morbido (Freeverb, Jezar 2000, pubblico dominio): pettini smorzati in parallelo e due passa-tutto, mescolato
+ *  piano; al posto delle quattro riflessioni vicine, che filtravano a pettine e suonavano metalliche */
+function riverbero(B: Bus, quanto: number) { const k = B.sr / 44100
+  for (const [c, ch] of [B.L, B.R].entries()) { const o = Float32Array.from(ch), wet = new Float32Array(ch.length)
+    for (const d0 of [1116, 1188, 1277, 1356, 1422, 1491]) { const d = Math.round((d0 + c * 23) * k), buf = new Float32Array(d); let p = 0, f = 0
+      for (let i = 0; i < ch.length; i++) { const y = buf[p]; f = y * 0.6 + f * 0.4; buf[p] = o[i] * 0.015 + f * 0.8; p = (p + 1) % d; wet[i] += y } }
+    for (const d0 of [556, 441]) { const d = Math.round((d0 + c * 23) * k), buf = new Float32Array(d); let p = 0
+      for (let i = 0; i < ch.length; i++) { const b = buf[p], x = wet[i]; buf[p] = x + b * 0.5; wet[i] = b - x; p = (p + 1) % d } }
+    for (let i = 0; i < ch.length; i++) ch[i] = o[i] + wet[i] * quanto } }
 
 // ── suonare ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Brano = { L: Float32Array; R: Float32Array; sr: number; descrizione: string[]; sezioni: { nome: string; da: number; a: number }[]; colpi: { t: number; chi: string }[] }
@@ -153,8 +178,8 @@ export function suonaCanzone(indirizzo: string, secondi: number, sr = 44100): Br
         if (g.ride > 0.5) { for (const k of [0, 4, 6, 8, 12, 14]) ride(bat, quando(tb, k), (k % 4 ? 0.55 : 0.85) * esce, rs); for (const k of [4, 12]) charleston(bat, quando(tb, k), 0.5 * esce, false, rs) }
         else for (let k = 0; k < 16; k += sedicesimi ? 1 : 2) charleston(bat, quando(tb, k), (k % 4 === 0 ? 0.8 : 0.5) * (0.5 + 0.5 * E) * esce, drive > 0.6 && k % 8 === 4, rs) }
       // basso
-      if (g.walking >= 0.5) { let s0 = rad
-        for (let q = 0; q < 4; q++) { const semi = q === 0 ? rad : q === 3 ? prox.grado + (rs() < 0.5 ? 1 : -1) : s0 + [2, 3, 4, 5, 7][Math.floor(rs() * 5)] * (rs() < 0.5 ? 1 : -1); s0 = semi
+      if (g.walking >= 0.5) {
+        for (let q = 0; q < 4; q++) { const semi = q === 0 ? rad : q === 3 ? prox.grado + (rs() < 0.5 ? 1 : -1) : rad + [acc.note[1] ?? 4, 7, acc.note[1] ?? 4, 5, 2][Math.floor(rs() * 5)] % 12
           corda(arm, quando(tb, q * 4), fq(((semi % 12) + 12) % 12, -2), beat * 0.95, 0.9 * esce, -0.15, 0.55, rs) } }
       else { const col = drive > 0.5 ? [0, 2, 4, 6, 8, 10, 12, 14] : kick
         col.forEach((k, j) => { const d = ((col[j + 1] ?? 16) - k) * beat / 4 * 0.9, f = fq(rad, -2)
@@ -167,17 +192,21 @@ export function suonaCanzone(indirizzo: string, secondi: number, sr = 44100): Br
         if (chitarra) corda(arm, st, f, dc, 0.32 * esce, 0.35 - j * 0.15, 0.3, rs); else if (g.loop > 0.6 || (1 - assi.acustico) > 0.6) elettrico(arm, st, f, dc, 0.25 * esce, 0.25); else piano(arm, st, f, dc, 0.22 * esce, 0.25) }
       // la voce: il tema dal motivo dell'indirizzo; gli assoli a ottavi, note dell'accordo in battere e avvicinamento cromatico
       const suonaV = (tt: number, f: number, d: number, v: number) => { if (chitarra) corda(voce, tt, f, d, v, 0.05, 0.18, rs); else fiato(voce, tt, f, d, v, 0.05, rs) }
-      const tono = (x: number) => [0, 2, 4, 5, 7, 9, 11][((x % 7) + 7) % 7] + 12 * Math.floor(x / 7)
+      // la scala dell'accordo: la scala della tonalità, con le note dell'accordo al posto di quelle a un semitono (niente urti)
+      const pcAcc = acc.note.map(x => (rad + x) % 12), scalaAcc = [0, 2, 4, 5, 7, 9, 11].map(x => pcAcc.find(p => Math.abs(p - x) === 1 && !pcAcc.includes(x)) ?? x).sort((a, b) => a - b)
+      const tono = (x: number) => scalaAcc[((x % 7) + 7) % 7] + 12 * Math.floor(x / 7)
+      const aggancia = (semi: number) => { let m = semi, dm = 99; for (const p of pcAcc) for (const o of [-12, 0, 12]) { const c = Math.floor(semi / 12) * 12 + p + o, d = Math.abs(c - semi); if (d < dm) { dm = d; m = c } } return m }
       if ((S.ruolo === 'A' || S.ruolo === 'B') && !(g.loop > 0.6 && S.ruolo === 'A') && b % 2 === 0) { let tt = 0, x = (S.ruolo === 'B' ? 9 : 7)
         for (const [j, m] of motivo.entries()) { x += m; const d = beat * (j === motivo.length - 1 ? 2.5 : (g.sincope > 0.5 && j % 3 === 1) ? 0.5 + lv : 1)
-          if (tt + d > bar * 2) break; suonaV(tb + tt, fq(tono(x), 0), d * 0.92, 0.5 * esce); tt += d } }
+          if (tt + d > bar * 2) break; const sm = tono(x), forte = Math.abs((tt / beat) - Math.round(tt / beat)) < 1e-6; suonaV(tb + tt, fq(forte ? aggancia(sm) : sm, 1), d * 0.95, 0.5 * esce); tt += d } }
       if (S.ruolo === 'S') { const toni = acc.note.map(x => rad + x)
         for (let k = 0; k < 16; k += 2) { if (rs() < 0.12) continue
           let semi: number
+          nota += [-2, -1, -1, 1, 1, 2][Math.floor(rs() * 6)]; if (nota < 0) nota += 3; if (nota > 11) nota -= 3
           if (k === 14) semi = prox.grado + 12 + (rs() < 0.5 ? 1 : -1) // avvicinamento cromatico al prossimo accordo
-          else if (k % 4 === 0) semi = 12 + toni[Math.floor(rs() * toni.length)] % 12
-          else { nota += [-2, -1, 1, 2][Math.floor(rs() * 4)]; semi = 12 + tono(nota) % 12 }
-          suonaV(quando(tb, k), fq(semi, 0), beat * 0.48, (k % 4 ? 0.42 : 0.5)) } }
+          else if (k % 4 === 0) semi = aggancia(tono(nota))
+          else semi = tono(nota)
+          void toni; suonaV(quando(tb, k), fq(semi, 1), beat * 0.5, (k % 4 ? 0.4 : 0.48)) } }
     }
     t += S.battute * bar; sezioni.push({ nome: S.nome, da: t0s, a: t })
   }
@@ -185,10 +214,12 @@ export function suonaCanzone(indirizzo: string, secondi: number, sr = 44100): Br
   if (g.distorsione > 0.3) { const k = 1 + 25 * g.distorsione; for (const B of [arm, voce]) for (const ch of [B.L, B.R]) { let lp = 0; const a = 1 - Math.exp(-2 * Math.PI * (8000 - 4500 * g.distorsione) / sr)
     for (let i = 0; i < ch.length; i++) { lp += a * (Math.tanh(ch[i] * k) / Math.tanh(k) * 0.5 - lp); ch[i] = lp } } }
   const L = new Float32Array(n), R = new Float32Array(n); let mx = 1e-9
-  for (let i = 0; i < n; i++) { L[i] = bat.L[i] * 0.8 + arm.L[i] + voce.L[i]; R[i] = bat.R[i] * 0.8 + arm.R[i] + voce.R[i] }
-  stanza({ L, R, sr }, 0.12 + 0.1 * assi.acustico)
+  for (let i = 0; i < n; i++) { L[i] = bat.L[i] * 0.7 + arm.L[i] * 0.8 + voce.L[i]; R[i] = bat.R[i] * 0.7 + arm.R[i] * 0.8 + voce.R[i] }
+  riverbero({ L, R, sr }, 0.12 + 0.18 * assi.acustico)
   for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(L[i]), Math.abs(R[i]))
-  for (let i = 0; i < n; i++) { L[i] = Math.tanh(L[i] / mx * 1.3) * 0.85; R[i] = Math.tanh(R[i] / mx * 1.3) * 0.85 }
+  // solo un limitatore morbido sopra 0,8 del picco (prima: tanh su tutto, che sporcava e induriva)
+  const lim = (x: number) => { const a = Math.abs(x); return a <= 0.8 ? x : Math.sign(x) * (0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2)) }
+  for (let i = 0; i < n; i++) { L[i] = lim(L[i] / mx) * 0.89; R[i] = lim(R[i] / mx) * 0.89 }
   const f2 = (x: number) => x.toFixed(2)
   const descrizione = [`«${indirizzo}»: acustico ${f2(assi.acustico)}, improvvisazione ${f2(assi.improvvisazione)}, loop ${f2(assi.loop)}, energia ${f2(assi.energia)}`,
     `${g.bpm} bpm, swing ${f2(g.swing)}, ${g.ride > 0.5 ? 'ride' : 'charleston'}${spazz ? ' e spazzole' : ''}, ${g.walking >= 0.5 ? 'basso che cammina' : g.loop > 0.6 ? 'sub' : 'basso sulla cassa'}, ${chitarra ? 'chitarra' : g.loop > 0.6 ? 'piano elettrico' : 'pianoforte'}, distorsione ${f2(g.distorsione)}`,
