@@ -76,7 +76,7 @@ export function pensa(id: string, store: StatoAbitante & { immagini?: ImmagineMe
   const taglia = (D?.attributi ?? []).find(a => a.tipo === 'taglia')?.valore ?? ''
   const grande = /grand|gross|enorm|gigant|alt/.test(taglia) || /mammifer|albero|edificio|torre|montagn|cavall|elefant|giraff/.test([w, ...(D?.catena ?? [])].join(' '))
   const piccolo = /piccol|minuscol|mini/.test(taglia) || /insett|uccell|fiore|seme/.test([w, ...(D?.catena ?? [])].join(' '))
-  const pulsazioni = Math.max(2, Math.min(7, m?.pezzi.length ?? parti.length ?? 3)), passi = m?.pezzi.some(p => p.doppio) ? 8 : 12
+  const pulsazioni = Math.max(2, Math.min(7, Math.max(m?.pezzi.length ?? 0, (D?.parti.length ?? 0) - 1, 3))), passi = m?.pezzi.some(p => p.doppio) ? 8 : 12
   const suono: Motivo = {
     modo: valore >= 0 ? 'maggiore' : 'minore',
     bpm: Math.round(60 + 100 * eccitazione + (si_muove ? 20 : 0)),

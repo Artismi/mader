@@ -20,7 +20,7 @@
  * Puro: niente DOM.
  */
 import { cervelloDi, type StatoAbitante } from './individuo'
-import { posDi, relationsOf, verbi } from '../reader/concepts'
+import { posDi, relationsOf, verbi, categorieNome } from '../reader/concepts'
 import { lemmaDi } from '../reader/enciclopedia'
 import { immagina, rendi, formeCaricate, ripensa, type Pezzo } from './immagine'
 import { guarda } from '../eyes/occhio-composto'
@@ -45,7 +45,9 @@ function verbale(w: string): boolean {
   for (const d of ['a', 'e', 'i', 'o', 'ano', 'ono', 'ato', 'ata', 'ati', 'ate', 'ito', 'ita', 'uto', 'uta', 'ando', 'endo', 'ava', 'eva', 'iva']) if (w.endsWith(d)) { const r = w.slice(0, -d.length); if (V.has(r + 'are') || V.has(r + 'ere') || V.has(r + 'ire')) return true }
   return false
 }
-const nomi = (t: string) => [...new Set((t.toLowerCase().match(/[a-zàèéìòù]{4,}/g) ?? []).filter(w => { const p = posDi(w); return p.has('n') && !p.has('v') && !verbale(w) }).map(lemmaDi))]
+// nei sogni compaiono cose: animali, piante, oggetti, cibi, parti del corpo, cose della natura (non «noia» o «sonno»)
+const CONCRETE = new Set(['animale', 'pianta', 'oggetto fatto', 'cibo', 'corpo', 'cosa naturale', 'sostanza'])
+const nomi = (t: string) => [...new Set((t.toLowerCase().match(/[a-zàèéìòù]{4,}/g) ?? []).filter(w => { const p = posDi(w); return p.has('n') && !p.has('v') && !verbale(w) }).map(lemmaDi).filter(w => w !== 'cosa' && categorieNome(w).some(c => CONCRETE.has(c))))]
 // «la cantina» → «nella cantina»
 const in_ = (l: string) => l.replace(/^il /, 'nel ').replace(/^lo /, 'nello ').replace(/^la /, 'nella ').replace(/^l'/, "nell'").replace(/^i /, 'nei ').replace(/^gli /, 'negli ').replace(/^le /, 'nelle ').replace(/^(?!nel|nello|nella|nell'|nei|negli|nelle)/, 'a ')
 const ritenzione = (e: Episodio, g: number) => Math.exp(-(g - e.g) / e.S)
@@ -85,7 +87,7 @@ export function dormi(id: string, store: Store, G: Giornata, o: { mente?: Mente 
     if (Math.abs(e.valore) < 0.02) continue
     // un episodio carico si riattiva più volte nella notte (da una a tre), ognuna rinforza un po' la direzione che aveva
     const volte = Math.min(3, 1 + Math.round(Math.abs(e.valore) * 6))
-    for (let k = 0; k < volte; k++) { for (const w of e.parole) C.attende(w); C.esito(e.valore > 0 ? { bellezza: 0.25, compagnia: e.con.length ? 0.15 : 0 } : { paura: -0.25 }) }
+    for (let k = 0; k < volte; k++) { e.parole.forEach((w, j) => C.attende(w, j > 0)); C.esito(e.valore > 0 ? { bellezza: 0.25, compagnia: e.con.length ? 0.15 : 0 } : { paura: -0.25 }) }
     e.S += 1 // ripassato: si ricorderà più a lungo
   }
   store.episodi = tutti.sort((a, b) => b.g - a.g || Math.abs(b.valore) - Math.abs(a.valore)).slice(0, 40)
@@ -99,7 +101,7 @@ export function dormi(id: string, store: Store, G: Giornata, o: { mente?: Mente 
   const a = e1.parole[Math.floor(r() * e1.parole.length)]
   let b = e2.parole.find(w => w !== a) ?? e2.parole[0]
   // un'associazione lontana: a volte la seconda cosa è un vicino di senso della prima, preso due passi più in là
-  if (r() < 0.35) { const v1 = relationsOf(a, 2).map(x => x.b).filter(w => /^[a-zàèéìòù]+$/.test(w)); const v2 = v1.length ? relationsOf(v1[Math.floor(r() * v1.length)], 2).map(x => x.b).filter(w => /^[a-zàèéìòù]+$/.test(w) && w !== a) : []; if (v2.length) b = v2[Math.floor(r() * v2.length)] }
+  if (r() < 0.35) { const v1 = relationsOf(a, 2).map(x => x.b).filter(w => /^[a-zàèéìòù]+$/.test(w)); const v2 = v1.length ? relationsOf(v1[Math.floor(r() * v1.length)], 2).map(x => x.b).filter(w => /^[a-zàèéìòù]+$/.test(w) && w !== a && categorieNome(w).some(c => CONCRETE.has(c))) : []; if (v2.length) b = v2[Math.floor(r() * v2.length)] }
   const luogo = (r() < 0.5 ? e1.dove : e2.dove) || e1.dove || e2.dove || 'un posto che non conosco'
   const con = [...new Set([...e1.con, ...e2.con])].slice(0, 2)
   // 4. la cosa ibrida, immaginata e guardata (sveglia-sonno): cosa ci riconosce?
@@ -122,7 +124,7 @@ export function dormi(id: string, store: Store, G: Giornata, o: { mente?: Mente 
   // il suono del sogno, dal pensiero della cosa più carica
   const tono = (e1.valore + e2.valore) / 2, incubo = tono < -0.15 || (e1.valore < -0.3 && r() < 0.6)
   let suono = ''
-  try { const P = pensa(id, store, a, { mente: o.mente, vista: o.vista, r }); suono = `si sentiva qualcosa ${P.suono.registro === 'grave' ? 'di grave' : P.suono.registro === 'acuto' ? 'di acuto' : 'di sommesso'}, ${P.suono.pulsazioni} colpi su ${P.suono.passi}, in ${P.suono.modo}` } catch { /* senza dati: il sogno è muto */ }
+  try { const P = pensa(id, store, a, { mente: o.mente, vista: o.vista, r }); suono = `si sentiva qualcosa ${P.suono.registro === 'grave' ? 'di grave' : P.suono.registro === 'acuto' ? 'di acuto' : 'di sommesso'}, ${P.suono.pulsazioni} colpi su ${P.suono.passi}, in ${incubo ? 'minore' : P.suono.modo}` } catch { /* senza dati: il sogno è muto */ }
   // i macro-pezzi: nel sonno si ripassano anche le proprie immagini mentali, e le coppie di pezzi che tornano (un corpo
   // con due colonne a specchio sotto, una palla sopra una colonna) diventano il suo modo di dare forma alle cose
   // (l'idea delle astrazioni che si estraggono dai programmi già trovati: DreamCoder, Ellis e altri 2021; ShapeCoder)
@@ -139,7 +141,12 @@ export function dormi(id: string, store: Store, G: Giornata, o: { mente?: Mente 
   // (l'umore del risveglio va alla chimica del corpo, non al valore delle cose: lo fa chi chiama, con `incubo` e `tono`)
   const chi = con.map(o.nome).filter(Boolean)
   const cosa = ibr ? `${art(a, 'ind')} che aveva qualcosa ${/^[aeiou]/.test(b) ? "d'" : 'di '}${b}` : art(a, 'ind')
-  const testo = `${incubo ? 'Ho avuto un incubo' : 'Ho sognato'}: ero ${luogo === 'un posto che non conosco' ? 'in ' + luogo : in_(luogo)}${chi.length ? ` con ${chi.join(' e ')}` : ''}, c'era ${cosa}${ricorda ? `, sembrava ${art(ricorda, 'ind')}` : ''}${suono ? `; ${suono}` : ''}. ${incubo ? `Mi sono svegliat${o.fem ? 'a' : 'o'} col cuore in gola.` : tono > 0.1 ? `Mi sono svegliat${o.fem ? 'a' : 'o'} content${o.fem ? 'a' : 'o'}.` : 'Al risveglio non sapevo cosa voleva dire.'}`
+  const fx = o.fem ? 'a' : 'o', pick = <T,>(l: T[]) => l[Math.floor(r() * l.length)]
+  const risveglio = incubo ? pick([`Mi sono svegliat${fx} col cuore in gola.`, 'Ho acceso la luce e non riuscivo a riaddormentarmi.', `Mi sono svegliat${fx} sudat${fx}.`])
+    : tono > 0.25 ? pick([`Mi sono svegliat${fx} content${fx}.`, 'Mi è rimasta addosso una specie di allegria.', 'Avrei voluto restarci ancora.'])
+    : tono > 0.05 ? pick(['Al risveglio era già sbiadito.', 'Non era brutto, solo strano.', 'Ci ho pensato mentre facevo colazione.'])
+    : pick(['Al risveglio non sapevo cosa voleva dire.', 'Non so perché me lo ricordo.', 'Ne è rimasto solo un pezzo.'])
+  const testo = `${incubo ? 'Ho avuto un incubo' : 'Ho sognato'}: ero ${luogo === 'un posto che non conosco' ? 'in ' + luogo : in_(luogo)}${chi.length ? ` con ${chi.join(' e ')}` : ''}, c'era ${cosa}${ricorda ? `, sembrava ${art(ricorda, 'ind')}` : ''}${suono ? `; ${suono}` : ''}. ${risveglio}`
   const S: Sogno = { g: G.g, testo, elementi: [a, b].filter(Boolean), luogo, con, ibrido: ibr, ricorda, tono, incubo }
   store.sogni = [...(store.sogni ?? []), S].slice(-7)
   return S

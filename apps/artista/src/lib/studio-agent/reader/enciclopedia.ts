@@ -59,7 +59,12 @@ function tok(s: string): string[] {
 const isNome = (w: string) => posDi(w).has('n')
 const isAgg = (w: string) => { const p = posDi(w); return p.has('a') || /(ato|ata|ati|ate|uto|uta|uti|ute|ito|ita|iti|ite|ale|ali|oso|osa|osi|ose|ico|ica|ici|iche|ivo|iva|ivi|ive|ante|anti|ente|enti|ile|ili|ino|ina|ini|ine)$/.test(w) }
 /** il lemma di una forma (plurale → singolare) secondo il lessico */
+const cacheL = new Map<string, string>()
 export function lemmaDi(w: string): string {
+  const hit = cacheL.get(w); if (hit !== undefined) return hit
+  const l = lemmaVero(w); if (senses('cavallo').length) { if (cacheL.size > 50000) cacheL.clear(); cacheL.set(w, l) } return l // in memoria solo a lessico caricato
+}
+function lemmaVero(w: string): string {
   const ss = senses(w); if (!ss.length) return w
   for (const i of ss) { const l = sensoInfo(i)?.lemmi.find(x => x === w || formeDi(w).includes(x)); if (l) return l }
   return w

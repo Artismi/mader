@@ -76,13 +76,18 @@ export function kenyon(F: Fungo, pn: Float32Array, frazione = 0.05): Int32Array 
   // le cellule della vista e quelle del senso sono due sottoclassi (nel moscerino: γd visive accanto alle olfattive);
   // APL le tiene sparse ciascuna per conto suo, così una parola sola accende le stesse cellule del senso che accende vedendo
   const quante = Math.max(1, Math.round(F.nKC * frazione / 2)), on: number[] = []
-  for (const gruppo of [0, 1]) {
-    const ord = Array.from(a.keys()).filter(i => i % 2 === gruppo).sort((x, y) => a[y] - a[x])
-    const soglia = a[ord[quante - 1]]
-    for (const i of ord.slice(0, quante)) if (a[i] > 0 && a[i] >= soglia) on.push(i)
-  }
+  for (const gruppo of [0, 1]) for (const i of migliori(a, gruppo, quante)) if (a[i] > 0) on.push(i)
   F.impulsi += on.length + F.nKC * 0.01 // le accese, più il fondo
   return Int32Array.from(on)
+}
+
+/** i `k` indici più alti tra quelli di un gruppo (pari o dispari), con una coda di priorità (min-heap): senza ordinare tutto */
+function migliori(a: Float32Array, gruppo: number, k: number): number[] {
+  const h: number[] = []
+  const su = (i: number) => { while (i > 0) { const p = (i - 1) >> 1; if (a[h[p]] <= a[h[i]]) break; [h[p], h[i]] = [h[i], h[p]]; i = p } }
+  const giu = (i: number) => { for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < h.length && a[h[l]] < a[h[m]]) m = l; if (r < h.length && a[h[r]] < a[h[m]]) m = r; if (m === i) break; [h[m], h[i]] = [h[i], h[m]]; i = m } }
+  for (let i = gruppo; i < a.length; i += 2) { if (h.length < k) { h.push(i); su(h.length - 1) } else if (a[i] > a[h[0]]) { h[0] = i; giu(0) } }
+  return h
 }
 
 /** sentire una cosa: quali cellule si accendono, che valore ha per ogni pulsione e in tutto; lascia la traccia */
@@ -145,20 +150,37 @@ export function caricaFungo(o: ReturnType<typeof salvaFungo>): Fungo { return { 
 
 // ── da tenere nello stato della città: il cablaggio si rifà dal seme, si salva solo quello che l'esperienza ha cambiato ──
 /** [indice del peso, valore] per i pesi non più a 1; per ogni nome: cellule, conteggi, volte */
-export type FungoCompatto = { s: number; w: [number, number][]; im: Record<string, [number[], number[], number]> }
-export function compatta(F: Fungo, maxNomi = 60, maxCellule = 80): FungoCompatto {
-  const w: [number, number][] = []
-  for (let i = 0; i < F.pesi.length; i++) if (F.pesi[i] < 0.995) w.push([i, Math.round(F.pesi[i] * 100) / 100])
+/**
+ * Forma compatta (v2): per ogni cellula e pulsione conta solo avvicina − evita (è quello che fa il valore): un byte con
+ * segno (×100), in base64; i nomi con le loro cellule più usate. La forma vecchia (w: coppie indice/peso) si legge ancora.
+ */
+export type FungoCompatto = { s: number; d?: string; q?: string; z?: string; w?: [number, number][]; im: Record<string, [number[], number[], number]> }
+const b64 = (u: Uint8Array) => { let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return typeof btoa === 'function' ? btoa(t) : Buffer.from(t, 'binary').toString('base64') }
+const deb64 = (x: string) => { const t = typeof atob === 'function' ? atob(x) : Buffer.from(x, 'base64').toString('binary'); const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u }
+export function compatta(F: Fungo, maxNomi = 30, maxCellule = 40): FungoCompatto {
+  const n = F.nKC * NP, d = new Int8Array(n); let cambiati = 0
+  // sotto 0,03 la differenza non sposta il valore: si tiene zero (il riposo la porterebbe lì comunque)
+  for (let i = 0; i < n; i++) { const v = Math.round((F.pesi[2 * i] - F.pesi[2 * i + 1]) * 100); d[i] = Math.abs(v) < 3 ? 0 : Math.max(-100, Math.min(100, v)); if (d[i]) cambiati++ }
   const im: FungoCompatto['im'] = {}
   for (const [nome, m] of Object.entries(F.impronte).sort((a, b) => b[1].n - a[1].n).slice(0, maxNomi)) {
     const top = Object.entries(m.c).sort((a, b) => b[1] - a[1]).slice(0, maxCellule)
-    im[nome] = [top.map(x => +x[0]), top.map(x => x[1]), m.n]
+    im[nome] = [top.map(x => +x[0]), top.map(x => Math.round(x[1] * 10) / 10), m.n]
   }
-  return { s: F.seme, w, im }
+  if (!cambiati) return { s: F.seme, im }
+  // pochi cambiati: forma sparsa (salto dall'indice prima, valore), in base36; tanti: tutto l'array in base64
+  if (cambiati < n / 8) { const t: string[] = []; let prima = 0; for (let i = 0; i < n; i++) if (d[i]) { t.push((i - prima).toString(36) + ':' + d[i].toString(36)); prima = i } return { s: F.seme, z: t.join(','), im } }
+  // tanti: 4 bit per valore (−7…7, passo 1/7), due valori per byte, con un arrotondamento a rumore fisso (dither) così che
+  // il riposo notturno, che sposta di poco, non resti bloccato sui gradini
+  const q = new Uint8Array(Math.ceil(n / 2))
+  for (let i = 0; i < n; i++) { const dith = ((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) - 0.5, v = Math.max(-7, Math.min(7, Math.round(d[i] / 100 * 7 + dith))) + 8; q[i >> 1] |= (i & 1 ? v << 4 : v) }
+  return { s: F.seme, q: b64(q), im }
 }
 export function scompatta(c: FungoCompatto): Fungo {
   const F = nuovoFungo(c.s)
-  for (const [i, v] of c.w) F.pesi[i] = v
+  if (c.d) { const d = new Int8Array(deb64(c.d).buffer); for (let i = 0; i < d.length && 2 * i + 1 < F.pesi.length; i++) { const x = d[i] / 100; if (x > 0) F.pesi[2 * i + 1] = 1 - x; else if (x < 0) F.pesi[2 * i] = 1 + x } }
+  else if (c.q) { const q = deb64(c.q); for (let i = 0; i < F.nKC * NP; i++) { const v = ((i & 1 ? q[i >> 1] >> 4 : q[i >> 1]) & 15) - 8, x = v / 7; if (x > 0) F.pesi[2 * i + 1] = 1 - x; else if (x < 0) F.pesi[2 * i] = 1 + x } }
+  else if (c.z) { let i = 0; for (const t of c.z.split(',')) { const [a, b] = t.split(':'); i += parseInt(a, 36); const x = parseInt(b, 36) / 100; if (x > 0) F.pesi[2 * i + 1] = 1 - x; else if (x < 0) F.pesi[2 * i] = 1 + x } }
+  else for (const [i, v] of c.w ?? []) F.pesi[i] = v
   for (const [nome, [kc, n, volte]] of Object.entries(c.im)) { const m: Record<number, number> = {}; kc.forEach((k, j) => { m[k] = n[j] }); F.impronte[nome] = { c: m, n: volte } }
   return F
 }
