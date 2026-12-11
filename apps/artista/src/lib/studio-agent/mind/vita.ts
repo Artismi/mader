@@ -24,8 +24,10 @@ import { STOP } from '../reader/tokenize'
 import { nomeDelFiglio, soprannomi, rinomina, type Nomi } from './nomi'
 import { guardaMostra, consulta, insegna, dimentica, manoPerIlSito, type Mano, type Mostra } from './mani'
 import { formeCaricate, sognaUnaCosa } from './immagine'
-import { fungoDi } from './fungo'
+import { fungoDi, riposa, riponi } from './fungo'
 import { occhioComune, credenzeDalCorpo } from './guardare'
+import { cervelloDi } from './individuo'
+import { pensa } from './pensiero-unico'
 import { PULSIONI, STADI, registraAzioni, genesi, nasceDa, carattereDaGeni, fenotipoDi, tratti, percepisci, decidi, cultura, inizioOra, fineOra, cresce, inietta, contagio, sogno, ariaOra, versa, corpoPerIlSito, type Pulsione, type Corpo, type Candidato, type Scelta } from './cervello'
 
 // i bisogni sono le pulsioni del corpo (cervello.ts): quanto crescono lo dice il genoma di ciascuno, non una tabella
@@ -269,7 +271,9 @@ function gesto(V: Vita, C: Citta, T: Territorio, a: Abitante, L: Luogo, h: numbe
   if (VB.strumento) { const pref = [...(Object.keys(v.interessi) as Interesse[]).flatMap(i => INT_STR[i] ?? []), ...Object.keys(v.saperi ?? {}).flatMap(k => SAPERI[k]?.str ?? []), ...Object.keys(v.saperi ?? {}).flatMap(k => SAPERI[k]?.str ?? [])].filter(x => STRUMENTI[x]), mie = Object.keys(a.interessi).filter(k => k.startsWith('m:')).map(k => k.slice(2)).filter(x => STRUMENTI[x])
     const tutti = Object.keys(STRUMENTI); strumento = (v.costruiti?.length && r() < 0.3) ? 'motivo:' + pick(r, v.costruiti) : r() < 0.55 && pref.length ? pick(r, pref) : r() < 0.5 && mie.length ? pick(r, mie) : pick(r, tutti) } // a volte la cosa che non ha mai usato
   const filtro = VB.strumento && r() < 0.45 + ch.visionario * 0.2 ? pick(r, FILTRI_V) : undefined
-  const arg = Object.entries(v.argomenti).sort((x, y) => y[1] - x[1])[Math.floor(r() * 2)]?.[0]
+  // cosa scrive o a cosa pensa mentre fa il gesto: tra i suoi argomenti, sceglie il cervello (quello che per lui vale adesso)
+  const tra = Object.entries(v.argomenti).sort((x, y) => y[1] - x[1]).slice(0, 5)
+  const arg = tra.length ? cervelloDi(a.id, v as never, v.mente).scegli(tra.map(([w, x]) => ({ o: w, parole: /^[a-zàèéìòù]+$/.test(w) ? [w] : [], base: x * 0.2 })), r) ?? undefined : undefined
   const q = L.q ?? qDi(C, T, a, L.id), colore = PALETTE[Math.floor(r() * PALETTE.length)]
   const cosa = strumento ? ` ${STRUMENTI[strumento]}` : verbo === 'scrive' ? ` «${arg ?? pick(r, T.quartieri.find(x => x.id === q)?.concetti ?? ['qui'])}»` : verbo === 'incolla' ? ' un ritaglio di un\'altra zona' : ''
   const testo = verbo === 'copre' ? `Ho coperto il muro, ${a_(L.nome)}, con${cosa}${filtro ? `, passato ${filtro === 'Risograph' ? 'al risograph' : `col filtro ${filtroDetto(filtro)}`}` : ''}${arg ? `, pensando a «${arg}»` : ''}. Sotto c'è ancora tutto.` : `Ho ${VB.passato}${cosa} ${SUPP_DETTO(supporto, L)}${filtro ? `, passato ${filtro === 'Risograph' ? 'al risograph' : `col filtro ${filtroDetto(filtro)}`}` : ''}${arg && verbo !== 'scrive' ? `, pensando a «${arg}»` : ''}.`
@@ -586,7 +590,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     if (t.tipo === 'sentiero' || t.tipo === 'pianta') f[0] = Math.max(f[0], Math.min(0.6, 0.1 * Math.log2(1 + t.volte)))
     if (t.tipo === 'festa' && V.giorno - t.ultimo <= 1) f[2] = Math.max(f[2], 0.5)
     if (t.tipo === 'opera' || t.tipo === 'restauro') f[3] = Math.max(f[3], Math.min(0.5, 0.08 * t.volte)) }
-  const oraDi = new Map<string, { azione: string; usato?: string; nuovo: boolean }>()
+  const oraDi = new Map<string, { azione: string; usato?: string; nuovo: boolean }>(), preOra = new Map<string, Record<string, number>>()
   const piani = new Map(C.abitanti.map(a => [a.id, pianifica(V, C, a, r)]))
   for (const a of C.abitanti) V.ab[a.id].oggi = []
   V.atti = []; V.gesti = []; let oggiConv = 0; const temiOggi: Record<string, number> = {}
@@ -601,13 +605,16 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       let b = piani.get(a.id)!.find(x => h >= x.h0 && h < x.h1) ?? { h0: h, h1: h + 1, luogo: 'casa:' + a.id, perche: 'riposa' }
       // il cervello: guarda dove è, come sta, con chi era, che aria tira, a cosa pensa; poi sceglie tra la giornata che
       // aveva in serbo e quello che la città offre adesso. Chi dorme non si alza per un capriccio: solo un bisogno forte lo sveglia
-      inizioOra(corpo, v.bisogni)
+      inizioOra(corpo, v.bisogni); preOra.set(a.id, { ...v.bisogni })
       const ieri = v.oggi!.at(-1), qua = luogoDi(V, ieri?.luogo ?? '') ?? luogoDi(V, 'casa:' + a.id) ?? V.luoghi[0]
       const parola = qua.q != null ? T.quartieri.find(q => q.id === qua.q)?.concetti[0]?.toLowerCase() : undefined, chiodo = Object.entries(v.argomenti).sort((x, y) => y[1] - x[1])[0]?.[0]
       percepisci(corpo, tratti(corpo, { bis: v.bisogni, h, luogo: qua.tipo, vicini: (ieri?.con ?? []).map(id => relDi(v, id).aff), aria: V.aria[qua.id], progetto: !!b.progetto, fase: Object.values(PERCHE_FASE).includes(b.perche), lavoro: b.perche === 'lavora', parole: [parola, chiodo].filter(Boolean) as string[] }))
       let azione = 'programma'
       if (b.ogg !== 'letto' || h >= 6 || PULSIONI.some(p => p !== 'sonno' && v.bisogni[p] > 0.8)) {
-        const S = decidi(corpo, candidati(V, a, v, h, qua), k => cultura(v.mente, k, v.bisogni), v.bisogni), dove = S.a === 'programma' ? undefined : doveFare(V, a, v, S.a, h, qua)
+        const cerv = cervelloDi(a.id, v as never, v.mente)
+        // la scelta passa dal cervello intero: i concetti e gli istinti di Creatures (decidi), quello che hanno detto gli altri
+        // (cultura) e quello che la cosa vale per il suo corpo a fungo, adesso, coi bisogni che ha
+        const S = decidi(corpo, candidati(V, a, v, h, qua), k => { const cu = cultura(v.mente, k, v.bisogni), w = k.replace(/^motivo:/, ''), vb = /^[a-zàèéìòù]+$/.test(w) ? cerv.valuta(w) : 0; return cu ? { ...cu, v: cu.v + vb } : Math.abs(vb) > 0.02 ? { v: vb } : null }, v.bisogni), dove = S.a === 'programma' ? undefined : doveFare(V, a, v, S.a, h, qua)
         if (dove) { azione = S.a
           b = { h0: h, h1: h + 1, luogo: dove.id, ogg: OGG[S.a] ? S.a : undefined, perche: perche(S, nomeDi), cervello: true, motivo: S.a.startsWith('motivo:') ? S.a.slice(7) : undefined }
           // si dice ad alta voce solo un perché che non è ovvio (dormire perché si ha sonno non fa notizia)
@@ -696,7 +703,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       if (lib.length && r() < 0.3) { const x = lib[Math.floor(r() * lib.length)], f = x.t.split(/(?<=[.!?])\s/)[0].slice(0, 160); spunti.push({ tipo: 'fuori', testo: f, parole: paroleDi(x.t, KP) }) }
       const fu = (V.fuori ?? []).slice(-12); if (fu.length && r() < 0.4) { const f = fu[Math.floor(r() * fu.length)]; spunti.push({ tipo: 'fuori', testo: f.t, parole: paroleDi(f.t, KP) }) }
       const ge = (V.gesti ?? []).filter(g => !gruppo.some(x => x.id === g.chi) && /«([^»]+)»/.test(g.testo)); if (ge.length && r() < 0.4) { const g = ge[Math.floor(r() * ge.length)], w = g.testo.match(/«([^»]+)»/)![1]; spunti.push({ tipo: 'gesto', testo: `cosa ha fatto ${nomeDi(g.chi)} con «${w}»`, parole: paroleDi(w, KP) }) }
-      const cv = conversa({ gente: gruppo, luogo: L, h, giorno: V.giorno, r, mente: id => menteDi(V, id, C, KP, r), rel: (a2, b2) => relDi(V.ab[a2], b2), nome: nomeDi, spunti, detti: temiOggi })
+      const cv = conversa({ gente: gruppo, luogo: L, h, giorno: V.giorno, r, mente: id => menteDi(V, id, C, KP, r), rel: (a2, b2) => relDi(V.ab[a2], b2), nome: nomeDi, spunti, detti: temiOggi, cervello: id => V.ab[id] ? cervelloDi(id, V.ab[id] as never, menteDi(V, id, C, KP, r)) : null })
       if (!cv) continue
       for (const id of cv.chi) occupati.add(id)
       oggiConv++; dopo(cv, id => V.ab[id].argomenti, (a2, b2) => relDi(V.ab[a2], b2))
@@ -737,7 +744,10 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
           discuti: (A: string, B2: string, C2: string | undefined, rr: () => number) => discuti({ A, B: B2, C: C2, r: rr, tesiDi: id => tesiDi(Bb, id), conosce: id => [...(Bb.letti[id] ?? []), ...(((Bb as Biblioteca & { studi?: { chi: string; id: string }[] }).studi ?? []).filter(s => s.chi === id).map(s => 'studio:' + s.id))], fattiDi: id => F.l.filter(x => x.chi === id && V.giorno - x.g <= 5 && x.v === 'opera').slice(-3), tr: id => trattiDi(I, id, V.ab[id]?.corpo), detti: (Bb as Biblioteca & { sostenuti?: Record<string, string[]> }).sostenuti ??= {} }) } : undefined
         const fresca = (id: string) => F.l.some(x => x.chi === id && x.v === 'opera' && x.esito && V.giorno - x.g <= 3) // chi ha una tavola appena giudicata ha qualcosa in testa
         const gente = [...cv.chi].sort((x, y) => Number(fresca(y)) - Number(fresca(x)))
-        if (r() < 0.5) { const fr = commedia(K, { gente, ab: id => V.ab[id], tr: id => trattiDi(I, id, V.ab[id]?.corpo), nome: nomeDi, luogo: L.nome, g: V.giorno, r, F, bib })
+        if (r() < 0.5) { const fr = commedia(K, { gente, ab: id => V.ab[id], tr: id => trattiDi(I, id, V.ab[id]?.corpo), nome: nomeDi, luogo: L.nome, g: V.giorno, r, F, bib,
+            // il pensiero unico: ognuno pensa col suo cervello (fungo, bisogni, credenze, immagine mentale, suono) le cose che ha a cuore
+            pensa: (id, w) => V.ab[id] ? pensa(id, V.ab[id] as never, w, { mente: V.ab[id].mente, vista: { occhio: occhioComune(), fungo: fungoDi(id, V.ab[id] as never) }, r }) : null,
+            pensieri: id => Object.entries(V.ab[id]?.argomenti ?? {}).filter(([w]) => /^[a-zàèéìòù]+$/.test(w)).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([w]) => w) })
           if (fr?.studia && Bb && apriStudio(Bb, fr.studia.chi, fr.studia.tema, fr.studia.domanda, 'discussione', V.giorno)) verbale.push({ fase: 'biblioteca', chi: fr.studia.chi, tipo: 'studio', testo: `${nomeDi(fr.studia.chi)} vuole capire «${fr.studia.tema}»: comincia a studiare.` })
           if (fr) { verbale.push({ fase: faseDi(L), chi: fr.chi[0], a: fr.chi[1], tipo: 'commedia', testo: leggi(fr, nomeDi) }); if (fr.nome) { const c = K.culti.find(x => x.nome === fr.nome)!; V.cronaca.push({ g: V.giorno, testo: `${nomeDi(c.fondatore)} e ${c.seguaci.filter(x => x !== c.fondatore).map(nomeDi).join(', ')} fondano ${c.nome}: «${c.dogma}» (${L.nome}).` })
             // la città si scrive in biblioteca: il culto diventa un concetto delle Cronache di Copibolo, con la sua regola come definizione
@@ -757,6 +767,8 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     // il corpo fa i conti dell'ora: la chimica, il premio, quello che si impara; e chi c'era diventa più (o meno) caro
     for (const a of C.abitanti) { const v = V.ab[a.id], x = oraDi.get(a.id), io = v?.oggi?.at(-1); if (!x || !io || !v.corpo) continue
       const aria = (V.aria![io.luogo] ??= [0, 0, 0, 0])
+      // il cervello impara dall'ora: la cosa fatta (le sue cellule) e i bisogni scesi o saliti (premio o punizione)
+      { const w = (x.usato ?? x.azione ?? '').replace(/^motivo:/, ''), pre = preOra.get(a.id); if (pre && /^[a-zàèéìòù]+$/.test(w)) { const cv = cervelloDi(a.id, v as never, v.mente); cv.attende(w); cv.esitoDaBisogni(pre, v.bisogni) } }
       const R = fineOra(v.corpo, v.bisogni, { aria, emetti: (k, q) => { aria[k] = clamp(aria[k] + q) }, azione: x.azione, usato: x.usato, nuovo: x.nuovo })
       if (Math.abs(R) > 0.02 && io.con?.length) { const k = 0.2 * fenotipoDi(v.corpo).cer.legame; for (const id of io.con) { const Rl = relDi(v, id); Rl.aff = clamp(Rl.aff + k * R, -1, 1) } } }
     ariaOra(V.aria!, fondo); oraDi.clear()
@@ -783,6 +795,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       if (formeCaricate() && r() < 0.3) { const k = Object.entries(v.argomenti ?? {}).filter(([x]) => /^[a-zàèéìòù]+$/.test(x)).sort((x, y) => y[1] - x[1])[Math.floor(r() * 3)]?.[0]
         if (k) { const t = sognaUnaCosa(a.id, v as never, k, { occhio: occhioComune(), fungo: fungoDi(a.id, v as never) }); if (t) nota(v, V.giorno, t, 'immagine', 0.2) } }
       // quello che il corpo ha imparato guardando (il valore delle cose) diventa credenza, da sostenere in piazza
+      if ((v as { fungo?: unknown }).fungo) { const Fz = fungoDi(a.id, v as never); riposa(Fz); riponi(a.id, v as never, Fz) }
       if ((v as { fungo?: unknown }).fungo) { const parole = Object.keys(v.argomenti ?? {}).filter(x => /^[a-zàèéìòù]+$/.test(x)).slice(0, 8); credenzeDalCorpo(menteDi(V, a.id, C, KP, r), fungoDi(a.id, v as never), parole, V.giorno) }
       if (S.muore) morti.push(a) }
     for (const v of Object.values(V.ab)) dimentica(v.mano)

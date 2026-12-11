@@ -5,8 +5,7 @@ import { FACES } from '@/components/studio/genera/fonts'
 import { TONES } from '@/components/studio/genera/recipes'
 import { MOOD_TEMPERATURE } from './intention'
 import { manoGeni } from './cervello'
-import { fungoDi, type FungoCompatto } from './fungo'
-import { valoreParola } from './guardare'
+import { cervelloDi } from './individuo'
 import { inDeposito } from './raccolte'
 import { manoDi, umoreDi, indossa, scegliMetodo, esito, eredita, type AlLavoro, type Mano, type Metodo } from './mani'
 
@@ -67,8 +66,7 @@ export function parolaSua(st: AgentState, id: string, r: () => number): string |
   if ((u -= W.giorno) <= 0) return null
   if ((u -= W.sua) <= 0) {
     // tra i suoi argomenti sceglie più volentieri quelli che per lui valgono (il corpo a fungo: cose viste e bisogni placati)
-    const vf = v as { fungo?: FungoCompatto }
-    if (vf.fungo && sue.length > 1) { const F = fungoDi(id, vf), pesi = sue.map(k => Math.exp(4 * valoreParola(F, k))), tot = pesi.reduce((a, b) => a + b, 0); let x = r() * tot; for (let i = 0; i < sue.length; i++) if ((x -= pesi[i]) <= 0) return sue[i] }
+    if (sue.length > 1) return cervelloDi(id, v as never).scegli(sue.map(k => ({ o: k, parole: [k] })), r) ?? sue[0]
     return sue[Math.floor(r() * sue.length)]
   }
   return ancora ?? null

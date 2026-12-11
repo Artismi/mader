@@ -174,3 +174,10 @@ export function fungoDi(id: string, store: { fungo?: FungoCompatto }): Fungo {
 }
 /** dopo l'esperienza: rimette nello stato la forma compatta */
 export function riponi(id: string, store: { fungo?: FungoCompatto }, F: Fungo) { store.fungo = compatta(F); vivi.set(id, { F, c: store.fungo }) }
+
+/**
+ * Il riposo (di notte): i pesi KC→MBON tornano piano verso 1. Nel corpo a fungo vero la memoria breve si spegne e
+ * le sinapsi si rimettono (omeostasi); senza questo, dopo molte esperienze i pesi arrivano a zero e il fungo non impara più
+ * niente (visto nella prova di individuo.ts). Le impronte dei nomi restano: sono memoria, non valore.
+ */
+export function riposa(F: Fungo, quanto = 0.03) { for (let i = 0; i < F.pesi.length; i++) F.pesi[i] += (1 - F.pesi[i]) * quanto }
