@@ -73,10 +73,14 @@ export function proiezione(vista?: Float32Array | null, senso?: Float32Array | n
 export function kenyon(F: Fungo, pn: Float32Array, frazione = 0.05): Int32Array {
   const a = new Float32Array(F.nKC)
   for (let i = 0; i < F.nKC; i++) { let s = 0; for (let j = 0; j < F.k; j++) s += pn[F.ingressi[i * F.k + j]]; a[i] = s }
-  const quante = Math.max(1, Math.round(F.nKC * frazione))
-  const ord = Array.from(a.keys()).sort((x, y) => a[y] - a[x])
-  const soglia = a[ord[quante - 1]]
-  const on = ord.slice(0, quante).filter(i => a[i] > 0 && a[i] >= soglia)
+  // le cellule della vista e quelle del senso sono due sottoclassi (nel moscerino: γd visive accanto alle olfattive);
+  // APL le tiene sparse ciascuna per conto suo, così una parola sola accende le stesse cellule del senso che accende vedendo
+  const quante = Math.max(1, Math.round(F.nKC * frazione / 2)), on: number[] = []
+  for (const gruppo of [0, 1]) {
+    const ord = Array.from(a.keys()).filter(i => i % 2 === gruppo).sort((x, y) => a[y] - a[x])
+    const soglia = a[ord[quante - 1]]
+    for (const i of ord.slice(0, quante)) if (a[i] > 0 && a[i] >= soglia) on.push(i)
+  }
   F.impulsi += on.length + F.nKC * 0.01 // le accese, più il fondo
   return Int32Array.from(on)
 }

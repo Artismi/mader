@@ -30,7 +30,7 @@ export interface Sguardo {
   /** la colonna più saliente (dove andare dopo), in coordinate dell'immagine */
   meta: { x: number; y: number; s: number }
   /** risposte per colonna, per chi vuole disegnare o studiare la retina */
-  colonne: { lum: Float32Array; on: Float32Array; off: Float32Array; bg: Float32Array; moto?: Float32Array; sal: Float32Array }
+  colonne: { lum: Float32Array; c: Float32Array; on: Float32Array; off: Float32Array; bg: Float32Array; moto?: Float32Array; sal: Float32Array }
   impulsi: number
 }
 
@@ -132,20 +132,22 @@ export function guardaUnaVolta(O: Occhio, img: Immagine | Integrale, cx = 0.5, c
   }
   // moto (T4/T5): correlatore di Hassenstein–Reichardt tra ogni colonna e il vicino in ciascuna direzione
   let moto: Float32Array | undefined, flussoX = 0, flussoY = 0, espansione = 0, rotazione = 0, energiaMoto = 0
-  if (prima && prima.colonne.lum.length === n) {
+  if (prima && prima.colonne.c.length === n) {
     moto = new Float32Array(n * 2)
-    const L0 = prima.colonne.lum
+    // il correlatore lavora sul contrasto (la lamina toglie la luce media: un passa-alto), così bordi chiari e scuri
+    // che vanno nella stessa direzione danno lo stesso segno
+    const L0 = prima.colonne.c, L1 = c
     for (let k = 0; k < n; k++) {
       let mx = 0, my = 0
       for (let d = 0; d < 6; d++) {
         const j = O.vicini[k * 6 + d]; if (j < 0) continue
-        const hr = L0[k] * lum[j] - lum[k] * L0[j] // positivo: qualcosa va da k verso j
+        const hr = L0[k] * L1[j] - L1[k] * L0[j] // positivo: qualcosa va da k verso j
         const a = d * Math.PI / 3; mx += hr * Math.cos(a); my += hr * Math.sin(a)
       }
       moto[2 * k] = mx; moto[2 * k + 1] = my
       flussoX += mx; flussoY += my
-      // espansione e rotazione rispetto al centro di ciascun occhio (piastra del lobulo)
-      const ox = O.u[k] - O.lato[k] * 0.45, oy = O.v[k], rr = Math.hypot(ox, oy) || 1
+      // espansione e rotazione rispetto al centro dello sguardo (piastra del lobulo, LPLC2)
+      const ox = O.u[k], oy = O.v[k], rr = Math.hypot(ox, oy) || 1 // dal centro del campo, dove guardano tutti e due gli occhi
       espansione += (mx * ox + my * oy) / rr; rotazione += (mx * -oy + my * ox) / rr
       energiaMoto += Math.hypot(mx, my)
     }
@@ -187,7 +189,7 @@ export function guardaUnaVolta(O: Occhio, img: Immagine | Integrale, cx = 0.5, c
   pn[60] = Math.min(1, t['vista:moto'] ?? 0); pn[61] = Math.tanh(t['vista:avvicina'] ?? 0) * 0.5 + 0.5; pn[62] = t['vista:bordi']; pn[63] = t['vista:blu-verde'] + 0.5
   // costo: un impulso per colonna attiva in ogni stadio (fotorecettori sempre, poi solo quelle che rispondono)
   let impulsi = n * 4; for (let k = 0; k < n; k++) impulsi += (on[k] > 0.02 ? 1 : 0) + (off[k] > 0.02 ? 1 : 0) + (sal[k] > 0.2 ? 1 : 0)
-  return { x: cx, y: cy, r, pn, tratti: t, meta, colonne: { lum, on, off, bg, moto, sal }, impulsi }
+  return { x: cx, y: cy, r, pn, tratti: t, meta, colonne: { lum, c, on, off, bg, moto, sal }, impulsi }
 }
 const media1 = (a: Float32Array) => { let s = 0; for (const v of a) s += v; return s / a.length }
 const media3 = (a: Float32Array, b: Float32Array) => (media1(a) + media1(b)) / 2
