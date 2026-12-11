@@ -614,7 +614,13 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     // segue di più; chi insiste e chi ha un tono suo forte, meno)
     Lcur = L; dirCur = dirS; tctxCur = tctx; coloriCur = colori; let faceCur = F.face, proprio = false, parolaMia: string | null = null
     if (tReg && Vs) {
-      const aId = scegliAutore(Vs as never, r, { giornoAgente: st.day, cerchia: tReg.chi.id })
+      let aId = scegliAutore(Vs as never, r, { giornoAgente: st.day, cerchia: tReg.chi.id })
+      // chi lavora da giorni a una ricerca con le mani ha qualcosa da mostrare: la tavola tocca più spesso a lui (una
+      // tavola a testa per sequenza), e la costruisce attorno al suo disegno
+      { const VA = Vs as unknown as { ab: Record<string, unknown>; arte?: { ricerche?: { chi: string; stato?: string; parti?: { img?: string }[] }[] } }
+        const conDisegni = [...new Set((VA.arte?.ricerche ?? []).filter(R => R.stato === 'viva' && R.parti?.some(p => p.img)).map(R => R.chi))].filter(id => VA.ab[id] && !usatiSeq.has(`tavola:${id}`))
+        if (conDisegni.length && (!aId || !conDisegni.includes(aId)) && r() < 0.65) { aId = conDisegni[Math.floor(r() * conDisegni.length)]; log(`La tavola tocca a ${nomeDi(st, aId)}: ci lavora da giorni, con le mani.`) }
+        if (aId) usatiSeq.add(`tavola:${aId}`) }
       schedaAperta = aId ? prendiMano(st, aId, r) : null
       const sa = schedaAperta as Turno | null
       if (sa) {
