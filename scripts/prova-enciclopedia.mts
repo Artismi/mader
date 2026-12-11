@@ -1,4 +1,4 @@
-// Prova dell'enciclopedia: npx tsx scripts/prova-enciclopedia.ts
+// Prova dell'enciclopedia: npx tsx scripts/prova-enciclopedia.mts
 // Carica lessico ed enciclopedia dai file in public/lessico e stampa cosa sa di alcune parole.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

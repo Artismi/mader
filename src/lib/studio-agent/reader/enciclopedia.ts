@@ -11,7 +11,7 @@
  * rimandi (ogni parola dell'incipit che ha una voce). Parti e attributi si ereditano
  * risalendo gli iperonimi: il cavallo ha quello che hanno i mammiferi.
  */
-import { senses, senso, posDi, sensoInfo, catenaIperonimi, categorieNome } from './concepts'
+import { senses, senso, posDi, sensoInfo, catenaIperonimi, categorieNome, tuttiSensi } from './concepts'
 
 export const FONTE = 'Wikipedia in lingua italiana (incipit delle voci), CC BY-SA 4.0 — https://it.wikipedia.org'
 
@@ -52,7 +52,7 @@ const TAGLIA = ['piccol', 'grand', 'gross', 'enorm', 'minuscol', 'gigantesc', 'm
 const UNITA: Record<string, string> = { mm: 'mm', millimetri: 'mm', cm: 'cm', centimetri: 'cm', dm: 'dm', m: 'm', metri: 'm', metro: 'm', km: 'km', chilometri: 'km', g: 'g', grammi: 'g', kg: 'kg', chili: 'kg', chilogrammi: 'kg', t: 't', tonnellate: 't', l: 'l', litri: 'l', ml: 'ml', cl: 'cl', anni: 'anni', mesi: 'mesi', giorni: 'giorni', '°c': '°C', ha: 'ha', ettari: 'ha', 'km²': 'km²', 'm²': 'm²' }
 const MISURA: [RegExp, string][] = [[/^(lung|lunghezza)/, 'lunghezza'], [/^(alt|altezza|statura)/, 'altezza'], [/^(larg|larghezza)/, 'larghezza'], [/^(pes|peso)/, 'peso'], [/^diametr/, 'diametro'], [/^(apertura|ali)/, 'apertura alare'], [/^(profond)/, 'profondità'], [/^(vive|vita|longev|età)/, 'durata della vita'], [/^(superficie|estens)/, 'superficie'], [/^(capacità|contiene)/, 'capacità']]
 
-const tra = (w: string, radici: string[]) => radici.some(r => w.startsWith(r) && w.length <= r.length + 3)
+const tra = (w: string, radici: string[]) => radici.some(r => w.startsWith(r) && w.length <= r.length + 2)
 function tok(s: string): string[] {
   return s.toLowerCase().replace(/[’`]/g, "'").match(/[a-zàèéìíòóùú]+'|\d+(?:[.,]\d+)*|[a-zàèéìíòóùú²°]+(?:-[a-zàèéìíòóùú]+)*|[.,;:()–-]/g) ?? []
 }
@@ -100,6 +100,9 @@ export function voce(parola: string, ctx?: Set<string>): { titolo: string; testo
     if (cat === 'pianta' && ws.some(w => PIANTA.includes(w))) sc += 2
     if (cat === 'animale' && ws.some(w => ANIMALE.includes(w))) sc += 2
     if (!t.includes('(')) sc += 0.5
+    const dom = t.match(/\(([^)]+)\)$/)?.[1] ?? ''
+    if (/^(botanica|zoologia|anatomia|biologia|oggetto|arredamento|strumento|utensile|recipiente|animale|pianta|fiore|frutto|edilizia|architettura|abbigliamento|cucina|alimento|geografia|geologia|chimica|fisica)/.test(dom)) sc += 2
+    if (/(araldica|cognome|nome|famiglia|film|album|singolo|gruppo musicale|brano|romanzo|rivista|fumetto|serie|videogioco|personaggio|azienda|nave|squadra|programma|opera|canzone|band|disambigua)/.test(dom)) sc -= 2
     if (sc > bs) { bs = sc; best = v }
   })
   return { titolo: dati.voci[best][0], testo: dati.voci[best][1], indice: best }
@@ -117,7 +120,7 @@ function frasi(testo: string): string[] {
   return t.split(/(?<=[a-zàèéìòù0-9]{2})\.\s+(?=[A-ZÀÈÉÌÒÙ])/).map(s => s.trim()).filter(Boolean)
 }
 
-export interface Genere { parola: string; lemma: string; synset: number | null; tipo?: string; modificatori: string[]; frase: string }
+export interface Genere { parola: string; lemma: string; synset: number | null; sensoParola: number | null; tipo?: string; modificatori: string[]; frase: string }
 export interface Parte { parte: string; quantita: number | 'molti' | null; plurale: boolean; attributi: string[]; da?: string; frase: string }
 export interface Attributo { tipo: 'colore' | 'materiale' | 'misura' | 'taglia' | 'forma' | 'famiglia'; valore: string; numero?: number; fino?: number; unita?: string; di?: string; da?: string }
 export interface Analisi { titolo: string; definizione: string; genere: Genere | null; parti: Parte[]; attributi: Attributo[]; luoghi: string[]; funzioni: string[]; somiglianze: string[] }
@@ -129,7 +132,7 @@ export function analizza(parola: string, ctx?: Set<string>): Analisi | null {
   const hit = cache.get(v.indice); if (hit) return hit
   const fs = frasi(v.testo)
   const def = primaFrase(v.testo)
-  const a: Analisi = { titolo: v.titolo, definizione: def, genere: genereDa(def, parola), parti: [], attributi: [], luoghi: [], funzioni: [], somiglianze: [] }
+  const a: Analisi = { titolo: v.titolo, definizione: def, genere: genereDa(def, parola, v.testo), parti: [], attributi: [], luoghi: [], funzioni: [], somiglianze: [] }
   for (const f of fs) leggiFrase(f, a)
   if (cache.size > 5000) cache.clear()
   cache.set(v.indice, a)
@@ -140,7 +143,7 @@ export function definizione(parola: string, ctx?: Set<string>): string | null { 
 // «è un X», «sono una classe di X», «è l'organo …», «indica un X»
 const COPULA = new Set(['è', 'sono', 'era', 'erano', 'indica', 'indicano', 'designa', 'denota', 'rappresenta', 'costituisce', 'consiste', 'definisce'])
 const CONTENITORI = new Set(['tipo', 'tipi', 'genere', 'generi', 'specie', 'classe', 'famiglia', 'ordine', 'sottordine', 'gruppo', 'insieme', 'sorta', 'varietà', 'forma', 'categoria', 'termine', 'nome', 'parola', 'razza', 'sottospecie', 'complesso', 'serie', 'qualsiasi', 'qualunque', 'parte', 'porzione'])
-function genereDa(frase: string, parola: string): Genere | null {
+function genereDa(frase: string, parola: string, testo: string): Genere | null {
   const t = tok(frase)
   let k = t.findIndex((w, i) => COPULA.has(w) && i > 0)
   if (k < 0) return null
@@ -149,21 +152,39 @@ function genereDa(frase: string, parola: string): Genere | null {
   while (j < t.length) {
     const w = t[j]
     if (ART.has(w) || w === 'di' || NUM[w] !== undefined || w === 'genericamente' || w === 'qualsiasi' || w === 'qualunque') { j++; continue }
+    if (/^(genere|famiglia|ordine|classe|specie|sottospecie)$/.test(w) && /^(della|delle|del|dei|degli|dello|dell')$/.test(t[j + 1] ?? '')) { tipo ??= w; j += 2; continue }
+    if (tipo && /^(genere|famiglia|ordine|classe)$/.test(tipo) && /^[a-zàèéìòù]+$/.test(w) && !PREP.has(w) && !ART.has(w)) break
     if (CONTENITORI.has(w) && t[j + 1] === 'di') { const testa = t.slice(j + 2, j + 8).find(x => !ART.has(x) && isNome(x)); if (testa && w !== 'parte' && w !== 'porzione') { tipo = w; j += 2; continue } if (w === 'parte' || w === 'porzione') { tipo = w; break } }
-    if (isNome(w) && !(isAgg(w) && isNome(t[j + 1] ?? '') && !PREP.has(t[j + 1] ?? ''))) break
+    if (isNome(w) && !((tra(w, TAGLIA) || tra(w, COLORI) || !posDi(w).has('n')) && isNome(t[j + 1] ?? '') && !PREP.has(t[j + 1] ?? ''))) break
     j++; if (j - k > 8) return null
   }
   const testa = t[j]; if (!testa || PREP.has(testa)) return null
   const lemma = lemmaDi(testa)
   const mod: string[] = []
-  for (let i = j + 1; i < t.length && mod.length < 4; i++) { const w = t[i]; if (PREP.has(w) || ART.has(w) || /^[.,;:()–-]$/.test(w)) break; if (isAgg(w)) mod.push(w); else break }
+  for (let i = j + 1; i < t.length && mod.length < 4; i++) { const w = t[i]; if (PREP.has(w) || ART.has(w) || /^[.,;:()–-]$/.test(w)) break; if (isAgg(w) && !(/(ente|ante|ato|ata|ati|ate|ito|ita|uto|uta)$/.test(w) && (PREP.has(t[i + 1] ?? '') || ART.has(t[i + 1] ?? '')))) mod.push(w); else break }
   // il synset: tra i significati del genere quello che sta sulla catena degli iperonimi della parola (o il più comune)
-  let synset: number | null = null
-  const sp = senso(parola.toLowerCase())
-  const catena = sp ? new Set(catenaIperonimi(sp.i, 12)) : new Set<number>()
-  const sg = senses(lemma)
-  synset = sg.find(i => catena.has(i)) ?? sg.find(i => sensoInfo(i)?.pos === 'n') ?? null
-  return { parola: testa, lemma, synset, tipo, modificatori: mod, frase }
+  // tra i significati della parola, quello sulla cui catena sta il genere detto dal testo: così si sa anche quale «pianta» è
+  let synset: number | null = null, sensoParola: number | null = null
+  const tutti = tuttiSensi(parola.toLowerCase()).filter(i => sensoInfo(i)?.pos === 'n')
+  for (const i of tutti) {
+    const j = catenaIperonimi(i, 12).find(h => sensoInfo(h)?.lemmi.includes(lemma))
+    if (j !== undefined) { synset = j; sensoParola = i; break }
+  }
+  if (synset === null && tutti.length) {
+    // il significato della parola che somiglia di più al testo della voce (le parole della sua catena e la sua categoria)
+    const bag = new Set(tok(testo).map(lemmaDi))
+    const PAROLE_CAT: Record<string, RegExp> = { pianta: /\b(piant[ae]|botanic|fior[ei]|specie|arbust)/, animale: /\b(animal|specie|mammifer|uccell|pesc[ei]|insett)/, corpo: /\b(anatomi|organ|corpo)/, 'oggetto fatto': /\b(oggetto|strumento|usat|utilizzat|costruit)/ }
+    let best = -1, bs = -1
+    for (const i of tutti) {
+      const inf = sensoInfo(i)!
+      let sc = [i, ...catenaIperonimi(i, 6)].flatMap(h => sensoInfo(h)?.lemmi ?? []).filter(l => bag.has(l)).length
+      if (PAROLE_CAT[inf.categoria]?.test(testo.toLowerCase())) sc += 2
+      if (sc > bs) { bs = sc; best = i }
+    }
+    if (best >= 0) { sensoParola = best; synset = catenaIperonimi(best, 1)[0] ?? null }
+  }
+  if (synset === null) { const sg = senses(lemma).filter(i => sensoInfo(i)?.pos === 'n'); synset = sg.find(i => FISICO.has(sensoInfo(i)!.categoria)) ?? sg[0] ?? null }
+  return { parola: testa, lemma, synset, sensoParola, tipo, modificatori: mod, frase }
 }
 
 // ── le frasi: parti, attributi, luoghi, funzioni, somiglianze ──
@@ -229,7 +250,14 @@ function leggiParti(t: string[], i: number, a: Analisi, frase: string, dopoDa = 
     // aggettivi prima del nome
     const pre: string[] = []
     while (i < t.length && !isNome(t[i]) && isAgg(t[i]) && pre.length < 3) pre.push(t[i++])
-    const n = t[i]; if (!n || !isNome(n) || PREP.has(n)) return
+    const n = t[i]
+    if (!n || !isNome(n) || PREP.has(n)) {
+      // «formata da un piano … chiamato seduta …, e da uno schienale»: si salta alla prossima «e da»
+      if (!dopoDa) return
+      let k = i + 1; while (k < t.length && k < i + 30 && !(t[k] === 'da' && /^(e|ed|,)$/.test(t[k - 1])) && !/^[.;]$/.test(t[k])) k++
+      if (t[k] !== 'da') return
+      i = k + 1; q = null; continue
+    }
     const lemma = lemmaDi(n)
     if (!categorieNome(lemma).some(c => FISICO.has(c))) return
     const post: string[] = []; i++
@@ -269,36 +297,34 @@ export function rimandi(parola: string, ctx?: Set<string>): { parola: string; vo
   return out
 }
 
-/**
- * La catena dei generi: prima quello che dice l'enciclopedia («è un mammifero»), poi gli iperonimi
- * del lessico. Restituisce le parole, dalla più vicina alla più lontana.
- */
-export function catenaGeneri(parola: string, max = 8): string[] {
-  const out: string[] = [], visti = new Set([parola.toLowerCase()])
-  let w = parola
-  for (let k = 0; k < max; k++) {
-    const g = genere(w); let n: string | undefined = g && !g.tipo?.match(/^(parte|porzione|termine|nome|parola)$/) ? g.lemma : undefined
-    if (n && visti.has(n)) n = undefined
-    if (!n) {
-      const s = senso(w.toLowerCase()); const h = s ? catenaIperonimi(s.i, 1)[0] : undefined
-      const l = h !== undefined ? sensoInfo(h)?.lemmi[0] : undefined
-      if (l && !l.startsWith('(') && !visti.has(l)) n = l
-    }
-    if (!n) break
-    out.push(n); visti.add(n); w = n
-  }
-  return out
+const GENERICI = new Set(['struttura', 'insieme', 'interno', 'prodotto', 'parte', 'elemento', 'tipo', 'forma', 'numero', 'serie', 'gruppo', 'specie', 'presenza', 'caratteristica', 'oggetto', 'cosa', 'materiale', 'sostanza', 'corpo', 'organismo', 'unità', 'entità', 'genere', 'classe', 'ordine', 'famiglia', 'termine', 'nome', 'insieme', 'sistema', 'complesso', 'varietà', 'esemplare', 'individuo'])
+/** la catena dei significati sopra la parola: prima il genere detto dall'enciclopedia, poi gli iperonimi del lessico da lì */
+function catenaSensi(parola: string, max: number): number[] {
+  const g = genere(parola)
+  if (g?.synset != null) return [g.synset, ...catenaIperonimi(g.synset, max - 1)]
+  const s = senso(parola.toLowerCase()); return s ? catenaIperonimi(s.i, max) : []
 }
-
+/** la catena dei generi, dalla più vicina alla più lontana: cavallo → mammifero → vertebrato → … */
+export function catenaGeneri(parola: string, max = 8): string[] {
+  return [...new Set(catenaSensi(parola, max).map(i => sensoInfo(i)?.lemmi[0] ?? '').filter(l => l && !l.startsWith('(') && l !== parola))]
+}
+/** i generi da cui ereditare: solo quelli concreti (animale, pianta, oggetto…), letti nel senso giusto */
+function antenati(parola: string, max: number): { lemma: string; ctx: Set<string> }[] {
+  const ch = catenaSensi(parola, max)
+  const ctx = new Set(ch.flatMap(i => sensoInfo(i)?.lemmi ?? []).flatMap(l => l.split(' ')))
+  return ch.map(i => sensoInfo(i)!).filter(x => x && FISICO.has(x.categoria) && !GENERICI.has(x.lemmi[0]) && !x.lemmi[0].startsWith('(')).map(x => ({ lemma: x.lemmi[0], ctx }))
+}
+const parteBuona = (p: Parte, esclusi: Set<string>) => !GENERICI.has(p.parte) && !esclusi.has(p.parte)
 /** parti con quantità, anche quelle ereditate risalendo i generi (segnate con «da») */
 export function partiEreditate(parola: string, max = 6): Parte[] {
-  const out = parti(parola).slice()
-  for (const g of catenaGeneri(parola, max)) for (const p of parti(g)) if (!out.some(x => x.parte === p.parte)) out.push({ ...p, da: g })
+  const esc = new Set([parola, ...catenaGeneri(parola, 12), genere(parola)?.lemma ?? ''])
+  const out = parti(parola).filter(p => parteBuona(p, esc))
+  for (const g of antenati(parola, max)) for (const p of parti(g.lemma, g.ctx)) if (parteBuona(p, esc) && !out.some(x => x.parte === p.parte)) out.push({ ...p, da: g.lemma })
   return out
 }
 export function attributiEreditati(parola: string, max = 6): Attributo[] {
   const out = attributi(parola).slice()
-  for (const g of catenaGeneri(parola, max)) for (const x of attributi(g)) if (x.tipo !== 'misura' && x.tipo !== 'famiglia' && !out.some(y => y.tipo === x.tipo && y.valore === x.valore)) out.push({ ...x, da: g })
+  for (const g of antenati(parola, max)) for (const x of attributi(g.lemma, g.ctx)) if (x.tipo !== 'misura' && x.tipo !== 'famiglia' && !out.some(y => y.tipo === x.tipo && y.valore === x.valore)) out.push({ ...x, da: g.lemma })
   return out
 }
 

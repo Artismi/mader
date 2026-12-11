@@ -365,3 +365,5 @@ export function catenaIperonimi(i: number, max = 10): number[] {
   for (let k = 0; k < max; k++) { const h = rels(c, 'h')[0]; if (h === undefined || visti.has(h)) break; out.push(h); visti.add(h); c = h }
   return out
 }
+/** tutti i significati di una parola esatta (senza il limite dei quattro più comuni) */
+export function tuttiSensi(word: string): number[] { return data?.lex[word.toLowerCase()]?.slice() ?? senses(word) }
