@@ -3,7 +3,7 @@ import { ritaglia } from './ritaglio'
 // Serve un soggetto solo, intero, staccato da un fondo uniforme (la carta di un disegno, il fondale di una foto di museo),
 // che non sia un riquadro (un quadro, una copertina, una pagina) e non sia una scena. Se no, la lascia: meglio guardare
 // meno immagini ma leggibili. Restituisce anche la sagoma, nella griglia N×N, per chi poi la vuole capire.
-export type Giudizio = { ok: boolean; motivo: string; M?: Uint8Array; N: number; fondo?: [number, number, number]; /** se la cosa è dentro un foglio: il foglio (da guardare al posto dell'immagine intera) */ foglio?: HTMLCanvasElement }
+export type Giudizio = { ok: boolean; motivo: string; M?: Uint8Array; N: number; fondo?: [number, number, number]; /** se la cosa è dentro un foglio: il foglio (da guardare al posto dell'immagine intera) */ foglio?: HTMLCanvasElement; /** la sagoma fine, senza la chiusura (i vuoti stretti, come fra le gambe, restano vuoti) */ fine?: Uint8Array }
 
 export function leggibile(src: CanvasImageSource, w: number, h: number, N = 192, dentro = 0): Giudizio {
   const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true })!
@@ -60,5 +60,5 @@ export function leggibile(src: CanvasImageSource, w: number, h: number, N = 192,
   // una scena su un tavolo (una natura morta): la cosa occupa tutta la larghezza per molte righe
   { let piene = 0; for (let y = y0; y <= y1; y++) { let l = -1, r2 = -1; for (let x = ox; x < ox + W; x++) if (M[y * N + x]) { if (l < 0) l = x; r2 = x } if (l >= 0 && r2 - l > W * 0.9) piene++ } if (piene > H * 0.12) return { ok: false, motivo: 'è una scena su un piano (una natura morta, un paesaggio), non una cosa sola', N } }
   if (tb > (W + H) * 0.15) return { ok: false, motivo: 'la cosa esce dal quadro: ne vedo un pezzo', N }
-  return { ok: true, motivo: 'una cosa sola, intera, su un fondo uniforme', M, N, fondo: med }
+  return { ok: true, motivo: 'una cosa sola, intera, su un fondo uniforme', M, N, fondo: med, fine: Uint8Array.from(M, (v, i) => v && F[i] ? 1 : 0) }
 }

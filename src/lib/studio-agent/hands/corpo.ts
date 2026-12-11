@@ -8,6 +8,7 @@
 // orecchie, la criniera, gli zoccoli, col suo tratto. Non c'è niente dell'immagine nel disegno: c'è il modello.
 import { relationsOf } from '../reader/concepts'
 import type { Parti } from './parti'
+import { scheletro, attraversa } from './forme'
 type Pt = [number, number]
 
 // ── i piani del corpo (la conoscenza generale, come quella che Cohen diede ad AARON) ───────────────────────────────────
@@ -66,6 +67,85 @@ export function quadrupede(m: Misure, posa: { passo?: number; testa?: number; co
   return P
 }
 
+
+// ── leggere la figura: dove sono i piedi, la testa, la coda, la spina; da lì le misure e la posa di questa immagine ──────
+export type Lettura = { ok: true; misure: Misure; spalla: Pt; anca: Pt; verso: 1 | -1; L: number; rami: { ruolo: string; pts: Pt[] }[] } | { ok: false; perche: string }
+export function leggiQuadrupede(M0: Uint8Array, N: number): Lettura {
+  // la sagoma un po' ammorbidita (un pixel su o giù non deve fare un ramo)
+  const M = new Uint8Array(N * N); for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { let c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) c += M0[(y + dy) * N + x + dx]; M[y * N + x] = M0[y * N + x] && c >= 3 ? 1 : 0 }
+  // la base (un plinto, una lastra): righe in fondo piene da parte a parte, senza i vuoti tra le gambe; si toglie
+  { let a = N, b = 0, t = N, u = 0; for (let i = 0; i < N * N; i++) if (M[i]) { const x = i % N, y = (i / N) | 0; a = Math.min(a, x); b = Math.max(b, x); t = Math.min(t, y); u = Math.max(u, y) }
+    // salendo dal fondo, la prima riga in cui la figura si divide (le gambe); sotto, se non è troppo alta, è base
+    const pezzi = (y: number) => { let n = 0, c = 0; for (let x = a; x <= b + 1; x++) { const on = x <= b && M[y * N + x]; if (on) c++; else { if (c >= 2) n++; c = 0 } } return n }
+    const lungo = (y: number) => { let best = 0, c = 0; for (let x = a; x <= b; x++) { c = M[y * N + x] ? c + 1 : 0; best = Math.max(best, c) } return best }
+    let y = u; while (y > t + (u - t) * 0.7 && (pezzi(y) <= 1 || lungo(y) > (b - a) * 0.3)) y--; if (y <= t + (u - t) * 0.7) y = u
+    if (y < u) for (let yy = y + 1; yy <= u; yy++) for (let x = 0; x < N; x++) M[yy * N + x] = 0 }
+  // la distanza dal bordo (quanto è spessa la figura in ogni punto)
+  const D = new Float32Array(N * N); for (let i = 0; i < N * N; i++) D[i] = M[i] ? 1e9 : 0
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (!D[i]) continue; if (x) D[i] = Math.min(D[i], D[i - 1] + 1); if (y) D[i] = Math.min(D[i], D[i - N] + 1); if (x && y) D[i] = Math.min(D[i], D[i - N - 1] + 1.41); if (y && x < N - 1) D[i] = Math.min(D[i], D[i - N + 1] + 1.41) }
+  for (let y = N - 1; y >= 0; y--) for (let x = N - 1; x >= 0; x--) { const i = y * N + x; if (!D[i]) continue; if (x < N - 1) D[i] = Math.min(D[i], D[i + 1] + 1); if (y < N - 1) D[i] = Math.min(D[i], D[i + N] + 1); if (x < N - 1 && y < N - 1) D[i] = Math.min(D[i], D[i + N + 1] + 1.41); if (y < N - 1 && x) D[i] = Math.min(D[i], D[i + N - 1] + 1.41) }
+  const S = scheletro(M, N), vic = (i: number) => { const o: number[] = [], x = i % N, y = (i / N) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N && S[Y * N + X]) o.push(Y * N + X) } return o }
+  // via i rami corti (le barbe dello scheletro): un ramo che finisce entro lo spessore di dove nasce non è una parte
+  // (le punte e i nodi si contano per attraversamenti: 1 = punta, 3 o più = nodo; i gradini dello scheletro non contano)
+  const cn = (i: number) => attraversa(S, N, i);
+  for (let giro = 0; giro < 3; giro++) { const pt: number[] = []; for (let i = 0; i < N * N; i++) if (S[i] && cn(i) === 1) pt.push(i)
+    for (const i of pt) { if (!S[i]) continue; const ramo = [i], vis = new Set([i]); let cur = i, nodo = -1
+      while (ramo.length < N) { const v = vic(cur).filter(j => !vis.has(j)); if (!v.length) break; const j = v.find(q => cn(q) >= 3) ?? v[0]; if (cn(j) >= 3) { nodo = j; break } vis.add(j); ramo.push(j); cur = j }
+      if (nodo >= 0 && ramo.length < D[nodo] * 1.3) for (const q of ramo) S[q] = 0 } }
+  // la parte più grande dello scheletro
+  const comp = new Int32Array(N * N).fill(-1); let grande = -1, gn = 0
+  for (let i = 0; i < N * N; i++) { if (!S[i] || comp[i] >= 0) continue; const st = [i]; comp[i] = i; let n = 0; while (st.length) { const c = st.pop()!; n++; for (const j of vic(c)) if (comp[j] < 0) { comp[j] = i; st.push(j) } } if (n > gn) { gn = n; grande = i } }
+  if (grande < 0) return { ok: false, perche: 'niente scheletro' }
+  const punte: number[] = []; let y0 = N, y1 = 0; for (let i = 0; i < N * N; i++) if (M[i]) { const y = (i / N) | 0; y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+  for (let i = 0; i < N * N; i++) if (S[i] && comp[i] === grande && cn(i) === 1) punte.push(i)
+  const X = (i: number) => i % N, Y = (i: number) => (i / N) | 0, H = y1 - y0
+  // i piedi: gli appoggi in basso (dove la figura tocca la sua riga più bassa, a gruppi separati da vuoti); ogni appoggio si
+  // lega al punto dello scheletro più vicino
+  const banda = y1 - H * 0.1, appoggi: Pt[] = []; { let dentro = false, xa = 0; for (let x = 0; x <= N; x++) { let c = false; for (let y = Math.floor(banda); y <= y1 && x < N; y++) if (M[y * N + x]) { c = true; break }
+      if (c && !dentro) { dentro = true; xa = x } else if (!c && dentro) { dentro = false; appoggi.push([(xa + x - 1) / 2, y1]) } } }
+  const scheletroGrande: number[] = []; for (let i = 0; i < N * N; i++) if (S[i] && comp[i] === grande) scheletroGrande.push(i)
+  const piedi = [...new Set(appoggi.map(([ax, ay]) => scheletroGrande.reduce((b, i) => Math.hypot(X(i) - ax, Y(i) - ay) < Math.hypot(X(b) - ax, Y(b) - ay) ? i : b)))].filter(i => Y(i) > y1 - H * 0.35)
+  if (piedi.length < 2) return { ok: false, perche: 'non trova almeno due appoggi (gambe) ' + appoggi.map(q => q.map(Math.round).join(',')).join(' ') + ' y ' + y0 + '-' + y1 }
+  const altre = punte.filter(i => !piedi.includes(i)); if (!altre.length) return { ok: false, perche: 'non trova la testa' }
+  const fx = piedi.reduce((s, i) => s + X(i), 0) / piedi.length
+  // la testa: la punta alta e spessa; la coda: la punta dall'altra parte dei piedi
+  const spess = (i: number) => { let m = 0; const st = [i], vis = new Set([i]); for (let k = 0; k < 12 && st.length; k++) { const c = st.shift()!; m = Math.max(m, D[c]); for (const j of vic(c)) if (!vis.has(j)) { vis.add(j); st.push(j) } } return m }
+  const testa = altre.reduce((b, i) => (-Y(i) + spess(i) * 1.5 + Math.abs(X(i) - fx) * 0.3) > (-Y(b) + spess(b) * 1.5 + Math.abs(X(b) - fx) * 0.3) ? i : b)
+  const verso: 1 | -1 = X(testa) >= fx ? 1 : -1
+  const dietro = altre.filter(i => i !== testa && (X(i) - fx) * verso < 0); const coda = dietro.length ? dietro.reduce((b, i) => Math.abs(X(i) - fx) > Math.abs(X(b) - fx) ? i : b) : -1
+  // i cammini sullo scheletro
+  const cammino = (a: number, b: number): number[] => { const prec = new Map<number, number>([[a, -1]]), q = [a]; while (q.length) { const c = q.shift()!; if (c === b) break; for (const j of vic(c)) if (!prec.has(j)) { prec.set(j, c); q.push(j) } } if (!prec.has(b)) return []; const out: number[] = []; for (let c = b; c >= 0; c = prec.get(c)!) out.push(c); return out.reverse() }
+  // la spina: dalla testa alla coda, o fino al punto dello scheletro più lontano dietro
+  let fine = coda; if (fine < 0) { let best = -1; for (let i = 0; i < N * N; i++) if (S[i] && comp[i] === grande && (best < 0 || (X(i) - X(best)) * verso < 0)) best = i; fine = best }
+  const spina = cammino(testa, fine); if (spina.length < 6) return { ok: false, perche: 'non trova la spina' }
+  const suSpina = new Map(spina.map((i, k) => [i, k] as [number, number]))
+  const gambe = piedi.map(f => { const c = cammino(f, testa), k = c.findIndex(i => suSpina.has(i)); return k < 0 ? null : { piede: f, attacco: c[k], idx: suSpina.get(c[k])!, pts: c.slice(0, k + 1).reverse() } }).filter(Boolean) as { piede: number; attacco: number; idx: number; pts: number[] }[]
+  if (gambe.length < 2) return { ok: false, perche: 'le gambe non si attaccano alla spina' }
+  const ant = gambe.reduce((b, g) => g.idx < b.idx ? g : b), post = gambe.reduce((b, g) => g.idx > b.idx ? g : b)
+  const P = (i: number): Pt => [X(i), Y(i)], dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1])
+  const spalla = P(ant.attacco), anca = P(post.attacco), L = dist(spalla, anca) / 0.76
+  if (L < N * 0.08) return { ok: false, perche: 'spalla e anca coincidono: non si vedono due paia di gambe' }
+  // gli angoli nel verso del modello (muso a destra, y in giù)
+  const ang = (a: Pt, b: Pt) => Math.atan2(b[1] - a[1], (b[0] - a[0]) * verso), med = (xs: number[]) => { const o = [...xs].sort((a, b) => a - b); return o[o.length >> 1] ?? 0 }
+  const m: Misure = { ...QUADRUPEDE.misure }
+  m.busto_h = Math.max(...spina.slice(ant.idx, post.idx + 1).map(i => D[i])) * 2 / L
+  // collo e testa: dalla spalla alla punta del muso, piegati dove il cammino si allontana di più dalla corda
+  const cnk = spina.slice(0, ant.idx + 1).reverse(), tip = P(testa); let piega = Math.floor(cnk.length * 0.6), md = -1
+  for (let k = 2; k < cnk.length - 2; k++) { const p = P(cnk[k]), dd = Math.abs((tip[0] - spalla[0]) * (spalla[1] - p[1]) - (spalla[0] - p[0]) * (tip[1] - spalla[1])) / (dist(tip, spalla) || 1); if (dd > md) { md = dd; piega = k } }
+  if (md < L * 0.05) piega = Math.floor(cnk.length * 0.6)
+  const pp = P(cnk[piega]); m.collo_l = dist(spalla, pp) / L; m.collo_ang = ang(spalla, pp); m.testa_l = dist(pp, tip) / L * 1.1
+  m.testa_ang = ang(pp, tip) - m.collo_ang - Math.PI / 2 * 0.9; m.collo_w = med(cnk.slice(0, piega).map(i => D[i])) * 2 / L; m.testa_w = med(cnk.slice(piega).map(i => D[i])) * 2 / L
+  // le gambe: lunghezza dalla spina al piede, inclinazione del tratto alto
+  const misuraGamba = (g: typeof ant) => { const a = P(g.pts[0]), f = P(g.piede), mid = P(g.pts[Math.floor(g.pts.length / 2)]); return { l: dist(a, f) / L * 1.02, base: Math.PI / 2 - ang(a, mid), w: med(g.pts.slice(Math.floor(g.pts.length / 3)).map(i => D[i])) * 2 / L } }
+  const ga = gambe.filter(g => g.idx <= (ant.idx + post.idx) / 2).map(misuraGamba), gp = gambe.filter(g => g.idx > (ant.idx + post.idx) / 2).map(misuraGamba)
+  m.gamba_l = med([...ga, ...gp].map(g => g.l)) - m.busto_h * 0.15; m.gamba_w = med([...ga, ...gp].map(g => g.w)) / 1.05
+  if (ga.length) m.ant_ang = med(ga.map(g => g.base)); if (gp.length) m.post_ang = med(gp.map(g => g.base))
+  if (coda >= 0) { const c = P(coda), k = spina.length - 1; m.coda_l = Math.max(0.05, dist(anca, c) / L - 0.15); m.coda_ang = ang(P(spina[Math.min(k, post.idx)]), c) } else m.coda_l = 0.05
+  for (const k of Object.keys(m)) if (!isFinite(m[k])) m[k] = QUADRUPEDE.misure[k]
+  const rami = [{ ruolo: 'spina', pts: spina.map(P) }, ...gambe.map(g => ({ ruolo: g === ant || g.idx <= (ant.idx + post.idx) / 2 ? 'gamba anteriore' : 'gamba posteriore', pts: g.pts.map(P) })), { ruolo: 'piega collo/testa', pts: [pp] }]
+  return { ok: true, misure: m, spalla, anca, verso, L, rami }
+}
+
 // ── l'adattamento a un'immagine: dove sta il modello e come si piega, per spiegarne la sagoma ─────────────────────────
 const G = 80
 function rasterizza(P: Pezzo[], t: { x: number; y: number; s: number; spec: number }, N = G): Uint8Array {
@@ -80,7 +160,7 @@ const iou = (a: Uint8Array, b: Uint8Array) => { let i = 0, u = 0; for (let k = 0
 export const stranezza = (m: Misure, base: { misure: Misure; incertezza: Misure }) => { const kk = Object.keys(base.misure); return kk.reduce((s, k) => s + ((m[k] - base.misure[k]) / base.incertezza[k]) ** 2, 0) / kk.length }
 /** adattare il modello alla sagoma (N×N): cerca misure, posa e posto che la spiegano restando la cosa che è (un cavallo
  *  gonfiato fino a fare un vaso spiega il vaso, ma non è più un cavallo: si paga la stranezza) */
-export function adatta(M: Uint8Array, N: number, base: { misure: Misure; incertezza: Misure }, r: () => number, giri = 1100): { misure: Misure; spiega: number; strano: number; t: { x: number; y: number; s: number; spec: number } } {
+export function adatta(M: Uint8Array, N: number, base: { misure: Misure; incertezza: Misure }, r: () => number, giri = 1100, letto?: Lettura): { misure: Misure; spiega: number; strano: number; t: { x: number; y: number; s: number; spec: number } } {
   // l'immagine al centro di un campo più grande: quello che il modello mette fuori dall'immagine cade sul vuoto e si paga
   const B = 14, I = G - 2 * B, S = new Uint8Array(G * G); for (let y = 0; y < I; y++) for (let x = 0; x < I; x++) S[(y + B) * G + x + B] = M[Math.floor(y * N / I) * N + Math.floor(x * N / I)]
   let x0 = G, x1 = 0, y0 = G, y1 = 0; for (let i = 0; i < G * G; i++) if (S[i]) { const x = i % G, y = (i / G) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
@@ -92,12 +172,15 @@ export function adatta(M: Uint8Array, N: number, base: { misure: Misure; incerte
     const vuoti = vu ? vok / vu : 1, v = iou(R, S) * (0.55 + 0.45 * vuoti), st = stranezza(m, base); return { v, st, f: v - 0.07 * st } }
   // si prova in tutti e due i versi (muso a destra, muso a sinistra), ognuno con la sua ricerca, e si tiene il migliore
   let migliore: any = null
-  for (const spec of [1, -1]) { let best = { misure: { ...base.misure }, t: { x: (x0 + x1) / 2, y: y0 + (y1 - y0) * 0.45, s: (x1 - x0) * 0.55, spec }, spiega: -1, strano: 0, f: -9 }
+  // se la figura è stata letta si parte da lì (misure e posto di questa immagine) e si ritocca soltanto
+  const k0 = (G - 2 * B) / N, parti0 = letto?.ok ? [{ m: letto.misure, t: { x: B + (letto.spalla[0] + letto.anca[0]) / 2 * k0, y: B + (letto.spalla[1] + letto.anca[1]) / 2 * k0 + letto.misure.busto_h * letto.L * k0 * 0.1, s: letto.L * k0, spec: letto.verso } }] : [1, -1].map(spec => ({ m: base.misure, t: { x: (x0 + x1) / 2, y: y0 + (y1 - y0) * 0.45, s: (x1 - x0) * 0.55, spec } }))
+  const passo = letto?.ok ? 0.35 : 1; if (letto?.ok) giri = Math.round(giri * 0.5)
+  for (const p0 of parti0) { let best = { misure: { ...p0.m }, t: { ...p0.t }, spiega: -1, strano: 0, f: -9 }
     { const q = voto(best.misure, best.t); best = { ...best, spiega: q.v, strano: q.st, f: q.f } }
     // una ricerca a passi che si stringono: si prova a cambiare una misura o il posto, si tiene se spiega meglio
     for (let k = 0; k < giri; k++) { const f = 1 - k / giri, m = { ...best.misure }, t = { ...best.t }
-      if (r() < 0.3) { t.x += (r() - 0.5) * 7 * f; t.y += (r() - 0.5) * 6 * f; t.s *= 1 + (r() - 0.5) * 0.3 * f }
-      else { const kk = Object.keys(base.incertezza), q = kk[Math.floor(r() * kk.length)]; m[q] = Math.max(0.01, m[q] + (r() - 0.5) * 2 * base.incertezza[q] * f) }
+      if (r() < 0.3) { t.x += (r() - 0.5) * 7 * f * passo; t.y += (r() - 0.5) * 6 * f * passo; t.s *= 1 + (r() - 0.5) * 0.3 * f * passo }
+      else { const kk = Object.keys(base.incertezza), q = kk[Math.floor(r() * kk.length)]; m[q] = Math.max(0.01, m[q] + (r() - 0.5) * 2 * base.incertezza[q] * f * passo) }
       const q = voto(m, t); if (q.f > best.f) best = { misure: m, t, spiega: q.v, strano: q.st, f: q.f } }
     if (!migliore || best.f > migliore.f) migliore = best }
   const best = migliore
