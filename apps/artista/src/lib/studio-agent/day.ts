@@ -737,6 +737,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       type RicA = { chi: string; tema: string; stato?: string; ultimo: number; parti?: { nome: string; img?: string; voto?: number }[] }
       const VaA = Vs as unknown as { arte?: { ricerche?: RicA[] } } | null
       const mie = (VaA?.arte?.ricerche ?? []).filter(R => R.chi === saL.chi.id && R.parti?.some(p => p.img && !usatiSeq.has(`atelier:${R.chi}:${R.tema}:${p.nome}`))).sort((a, b) => b.ultimo - a.ultimo)
+      if (!mie.length) log(`(atelier: ${saL.chi.nome} non ha disegni suoi da mettere; ricerche nella città: ${(VaA?.arte?.ricerche ?? []).length})`)
       const RA = mie[0], pA = RA?.parti?.filter(q => q.img && !usatiSeq.has(`atelier:${RA.chi}:${RA.tema}:${q.nome}`)).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]
       if (RA && pA?.img) {
         const im = await new Promise<HTMLImageElement | null>(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = pA.img! })
