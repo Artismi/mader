@@ -131,17 +131,23 @@ export async function runStudio(
     // la scelta dello strumento: urgenza, più quello che ha imparato dal quaderno (com'è andato con questa parola),
     // più la curiosità per ciò che conosce poco; uno strumento che sa essere troppo lento per ora lo lascia
     const parola = intention.word ?? ''
-    const tool = weighted(r, avail.filter(t => (quadernoDi(st).schede[t.id]?.costo ?? 0) < 25000), t => urgency(t, sheet, st, intention, sheet.layers.length ? cur.f : null, st.mood) * (ctx.noText && SPERIMENTA.has(t.id) ? 1.8 : 1) * (ctx.preferiti?.includes(t.id) ? 2.5 : 1) * Math.exp(affinita(st, t.id, parola) * 6), T)
+    // la mano libera (se c'è chi fa): anche quale strumento prendere è un numero che dà il suo cervello
+    const fScelta = ctx.manoLibera?.('scelta:strumento') ?? null
+    const tool = weighted(fScelta?.r ?? r, avail.filter(t => (quadernoDi(st).schede[t.id]?.costo ?? 0) < 25000), t => urgency(t, sheet, st, intention, sheet.layers.length ? cur.f : null, st.mood) * (ctx.noText && SPERIMENTA.has(t.id) ? 1.8 : 1) * (ctx.preferiti?.includes(t.id) ? 2.5 : 1) * Math.exp(affinita(st, t.id, parola) * 6), T)
     if (!tool) break
     let next: Sheet
     // le regolazioni e il dove: le sceglie lui, dal quaderno (con la tavola vuota usa la proposta dello strumento)
-    const sc = sheet.layers.length ? scegli(st, tool, sheet, ctx, cur.f, r) : { p: tool.propose(sheet, ctx), dove: { modo: 'tutta' as const }, x: [] as number[] }
+    // e ogni numero che lo strumento chiede (dove, quanto, che colore, quale variante) viene dal suo cervello
+    const fMano = ctx.manoLibera?.(tool.id) ?? null, ctxM = fMano ? { ...ctx, r: fMano.r } : ctx
+    const sc = sheet.layers.length ? scegli(st, tool, sheet, ctxM, cur.f, fMano?.r ?? r) : { p: tool.propose(sheet, ctxM), dove: { modo: 'tutta' as const }, x: [] as number[] }
     const params = sc.p
     const t0 = performance.now()
-    try { next = await applicaDove(tool, sheet, params, ctx, sc.dove) } catch (e) { console.warn('[studio-agent] gesto fallito', tool.id, e); continue }
+    try { next = await applicaDove(tool, sheet, params, ctxM, sc.dove) } catch (e) { console.warn('[studio-agent] gesto fallito', tool.id, e); fMano?.fine(-0.05); continue }
     const ms = performance.now() - t0
     const nl = look(st, next, intention)
     const delta = nl.score - cur.score
+    // com'è andata torna alla mano: i numeri che hanno migliorato la tavola si rafforzano
+    fMano?.fine(delta); fScelta?.fine(delta)
     if (tool.id === 'fotocosmo') segna(st, 'fotocosmo', delta) // la palestra: quanto ha migliorato la tavola il fotografo, con queste manopole
     let keep = delta >= 0 || r() < Math.exp(delta / (TOL * T))
     // la direzione: un gesto che la tradisce non si tiene, anche se allo sguardo piace

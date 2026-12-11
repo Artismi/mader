@@ -782,6 +782,26 @@ Restano fuori:
 - l'unificazione dei tre sistemi di valore;
 - l'eredità dei parametri del cervello.
 
+**Azione libera, non elenchi** (Andrea: «non deve essere una lista di possibilità, deve essere azione libera: le regole
+alla base descrivono la somma di tutte le mosse possibili, dentro cui muoversi; un controllo capillare di ogni
+parametro»). File: `mind/mano-libera.ts`.
+- **L'idea.** Le regole di ogni strumento (`hands/tools*.ts`, `propose` e `apply`) e del gesto in città (`vita.gesto`)
+  descrivono già tutto lo spazio delle mosse. Ogni decisione dentro (dove, quanto, che colore, quale variante) è un
+  numero chiesto alla sorgente `r`. Ora quella sorgente è il cervello di chi fa.
+- **Come funziona.** Ogni numero vale Φ(b_k + W_k·x + ε_k), dove x è il contesto (il senso della parola su cui lavora
+  e i suoi bisogni) e ε è l'esplorazione. Una mano nuova dà numeri uniformi come il caso, quindi niente varietà persa.
+- **Come impara.** Dopo il gesto, il `delta` della tavola sposta ogni numero nella direzione della sua esplorazione
+  (perturbazione dei nodi, Werfel e altri 2005). L'esplorazione si allarga o si stringe con la regola di 1/5
+  (Rechenberg). I primi 24 numeri di ogni gesto sono suoi; oltre torna il caso.
+- **Dove agisce:**
+  - in `studio.runStudio` (opzione `ToolCtx.manoLibera`): la scelta dello strumento e tutti i suoi numeri;
+  - in `day.ts`, per chi ha la scheda o è al lavoro;
+  - nel gesto in città.
+- **Peso:** circa 1,5 KB per abitante nello stato (`manoLibera`).
+- **Prova** (`prova-mano-libera`): uno strumento con tre numeri liberi e due parole con mosse buone diverse. Dopo 400
+  gesti l'errore scende da 0,71 (a caso) a circa 0,23, e la mossa dipende dalla parola.
+- **Non verificato nel browser:** gli strumenti veri usano la tela, che nella prova non c'è.
+
 ## Per cominciare
 1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
    poi `PASSAGGIO-CITTA.md` (artista-osservatore).

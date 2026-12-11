@@ -38,6 +38,8 @@ import { rocciaTool } from './roccia'
 
 export interface ToolCtx {
   r: Rnd
+  /** la mano libera di chi fa (mind/mano-libera.ts): per ogni strumento la sorgente dei numeri dal suo cervello, e com'è andata */
+  manoLibera?: (strumento: string) => { r: Rnd; fine: (delta: number) => void } | null
   tone: Tone
   intention: Intention
   mood: Mood

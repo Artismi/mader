@@ -26,7 +26,7 @@ import { guardaMostra, consulta, insegna, dimentica, manoPerIlSito, type Mano, t
 import { formeCaricate, sognaUnaCosa } from './immagine'
 import { fungoDi, riposa, riponi } from './fungo'
 import { occhioComune, credenzeDalCorpo, trattiDaPn } from './guardare'
-import { cervelloDi, registra as registraCervello, impulsiDi, vuole, scegliPer } from './individuo'
+import { cervelloDi, registra as registraCervello, impulsiDi, vuole, scegliPer, manoLiberaPer } from './individuo'
 import { pensa } from './pensiero-unico'
 import { dormi } from './sonno'
 import { PULSIONI, STADI, registraAzioni, genesi, nasceDa, carattereDaGeni, fenotipoDi, tratti, percepisci, decidi, cultura, inizioOra, fineOra, cresce, inietta, contagio, sogno, ariaOra, versa, corpoPerIlSito, type Pulsione, type Corpo, type Candidato, type Scelta } from './cervello'
@@ -641,7 +641,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       // il gesto: libero, quando ne ha voglia, dove si trova
       if (L.tipo !== 'casa' && h >= 8 && h <= 22 && !/dorme/.test(b.perche) && V.gesti!.length < 40 && V.gesti!.filter(g => g.chi === a.id).length < (a.tipo === ('cittadino' as Abitante['tipo']) ? 1 : 2)) {
         const spinta = 0.04 + a.carattere.visionario * 0.05 + (1 - v.bisogni.ispirazione) * 0.04 + (b.perche === 'lavora' ? 0.05 : 0) + (b.perche.startsWith('segue') ? 0.25 : 0)
-        if (vuole(a.id, spinta, r, Object.keys(v.argomenti).slice(0, 2))) { const aff = V.tracce.filter(t => t.luogo === L.id).length + (gestiQui.get(L.id) ?? 0); const G = gesto(V, C, T, a, L, h, r, aff)
+        if (vuole(a.id, spinta, r, Object.keys(v.argomenti).slice(0, 2))) { const aff = V.tracce.filter(t => t.luogo === L.id).length + (gestiQui.get(L.id) ?? 0); const ml = manoLiberaPer(a.id, 'gesto', Object.keys(v.argomenti)[0] ?? L.tipo, r), G = gesto(V, C, T, a, L, h, ml?.r ?? r, aff) // ogni numero del gesto dal suo cervello
           if (G) { registra(V.fatti ??= { n: 0, l: [] }, { g: C.giorno, v: 'gesto', chi: a.id, parole: G.parola ? [G.parola] : [], a: { luogo: L.id }, testo: G.testo }); V.gesti!.push(G); gestiQui.set(L.id, (gestiQui.get(L.id) ?? 0) + 1); verbale.push({ fase: faseDi(L), chi: a.id, tipo: 'gesto', testo: G.testo }); nota(v, C.giorno, G.testo, 'gesto', 0.4, undefined, L.id); v.bisogni.ispirazione = clamp(v.bisogni.ispirazione - 0.2); v.bisogni.bellezza = clamp(v.bisogni.bellezza - 0.25); versa(V.aria!, L.id, 'bellezza', 0.12) } }
       }
       // l'atto: quello che domani si vedrà nella città (un graffito, un ritaglio, un velario, una tavola spostata…)

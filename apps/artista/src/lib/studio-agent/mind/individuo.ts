@@ -19,6 +19,7 @@
 import { PULSIONI, SOST, type Pulsione, type Corpo } from './cervello'
 import { fungoDi, riponi, senti, proiezione, glomeruli, dopamina, type Fungo, type FungoCompatto } from './fungo'
 import { sensoDi } from './guardare'
+import { manoDi, riponiMano, flusso, contesto } from './mano-libera'
 import { chiave, type Mente } from './mente'
 
 export interface StatoAbitante { fungo?: FungoCompatto; corpo?: Corpo; bisogni?: Record<string, number> }
@@ -127,4 +128,11 @@ export function vedeEImpara(id: string | undefined | null, pn: number[] | undefi
   const F = fungoDi(id!, x.store as { fungo?: FungoCompatto }); F.traccia.fill(0)
   senti(F, proiezione(Float32Array.from(pn), glomeruli(Object.assign({}, ...parole.slice(0, 3).map(w => sensoDi(w))))))
   dopamina(F, segnale); riponi(id!, x.store as { fungo?: FungoCompatto }, F); generazione.set(id!, (generazione.get(id!) ?? 0) + 1)
+}
+/** la mano libera di un abitante per un gesto (mano-libera.ts): la sorgente dei numeri dello strumento, e com'è andata */
+export function manoLiberaPer(id: string | undefined | null, strumento: string, parola: string, caso: () => number): { r: () => number; fine: (delta: number) => void } | null {
+  const x = id ? registro.get(id) : null; if (!x) return null
+  const st = x.store as StatoAbitante & { manoLibera?: import('./mano-libera').ManoCompatta }
+  const M = manoDi(id!, st), f = flusso(M, strumento, contesto(parola, st.bisogni ?? {}), caso)
+  return { r: f.r, fine: d => { f.fine(d); riponiMano(id!, st, M) } }
 }

@@ -32,7 +32,7 @@ const lum0 = (h: string) => { const m = h.replace('#', ''); if (m.length < 6) re
 import type { ToolCtx } from './hands/tools'
 import { measure, rasterize, palette } from './eyes/measure'
 import { occhioDiRaster } from './eyes/occhio-composto'
-import { vuole } from './mind/individuo'
+import { vuole, manoLiberaPer } from './mind/individuo'
 import { loadEnciclopedia } from './reader/enciclopedia'
 import { loadDescrizioni } from './reader/descrizione'
 import { caricaForme } from './mind/immagine'
@@ -590,7 +590,8 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     const chi = schedaAperta?.chi ?? null, lib = liberta(chi), rompe = !!chi && vuole(chi.id, lib, r)
     const passi = passiForza ?? (rompe ? gestiDi(chi, r) : dirCur.passi[0] + Math.floor(r() * (dirCur.passi[1] - dirCur.passi[0] + 1)))
     if (passiForza == null && rompe && (passi < dirCur.passi[0] || passi > dirCur.passi[1])) log(`${chi!.nome} non segue il copione del regista: ${passi} gesti invece di ${dirCur.passi[0]}-${dirCur.passi[1]}.`)
-    const res = await runStudio(st, r, s0, it, { ...tctxCur, liberta: lib }, passi, undefined, dirCur)
+    // la mano libera: chi fa la scheda decide ogni numero di ogni strumento col suo cervello (mind/mano-libera.ts)
+    const res = await runStudio(st, r, s0, it, { ...tctxCur, liberta: lib, manoLibera: chi ? (t: string) => manoLiberaPer(chi.id, t, it.word ?? '', r) : undefined }, passi, undefined, dirCur)
     learnTools(st, res.effects)
     gestiCur.push(...res.gestures)
     return res.sheet
@@ -1040,7 +1041,7 @@ async function tavola(
     } catch (e) { log(`Il codice non ha girato: ${e instanceof Error ? e.message : e}`) }
   }
   if (prog && tctx.solo) steps = Math.min(steps, 2 + ((alLavoro()?.mano.gusto.complessita ?? 0.5) > 0.6 ? 1 : 0))
-  const res0 = pag ? { sheet: start, gestures: [] as Gesture[], last: look(st, start, intention), effects: [], genome: [] } : await runStudio(st, r, start, intention, tctx, parent && !scena && !en && !dir ? Math.ceil(steps * 0.5) : steps, (s, g) => {
+  const res0 = pag ? { sheet: start, gestures: [] as Gesture[], last: look(st, start, intention), effects: [], genome: [] } : await runStudio(st, r, start, intention, { ...tctx, manoLibera: alLavoro() ? (t: string) => manoLiberaPer(alLavoro()!.id, t, intention.word ?? '', r) : undefined }, parent && !scena && !en && !dir ? Math.ceil(steps * 0.5) : steps, (s, g) => {
     log(`${g.kept ? '✓' : '✗'} ${g.tool} (${g.delta >= 0 ? '+' : ''}${g.delta})`)
     if (!fast) hooks.preview?.(flatten(s, 0.5))
   }, dir)
