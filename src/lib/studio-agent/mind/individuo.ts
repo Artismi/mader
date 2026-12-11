@@ -27,7 +27,7 @@ export interface Cervello {
   valuta: (parola: string) => number
   eccitazione: () => number
   /** fa partire le cellule della cosa (prima di farla o dirla): l'esito poi si lega a quelle */
-  attende: (parola: string) => void
+  attende: (parola: string, insieme?: boolean) => void
   esito: (segnale: Partial<Record<Pulsione, number>>) => void
   /** premio dal cambio dei bisogni: prima e dopo (scendere è premio) */
   esitoDaBisogni: (prima: Record<string, number>, dopo: Record<string, number>) => void
@@ -58,7 +58,9 @@ export function cervelloDi(id: string, store: StatoAbitante, mente?: Mente | nul
   }
   const sost = (k: string) => { const i = (SOST as readonly string[]).indexOf(k); return i >= 0 && store.corpo ? store.corpo.s[i] ?? 0 : 0 }
   const eccitazione = () => Math.min(1, sost('adrenalina') * 0.6 + sost('novita') * 0.4 + (bis().rabbia ?? 0) * 0.3 + (bis().paura ?? 0) * 0.3)
-  const attende = (w: string) => { senti(F(), proiezione(null, glomeruli(sensoDi(w)))) }
+  // l'attenzione su una cosa: le tracce delle cose sentite prima si spengono (sennò il premio di questa finirebbe anche su
+  // quelle: la paura del ragno sulla rosa vista in sogno un attimo prima); `insieme` tiene le tracce (più parole di una stessa cosa)
+  const attende = (w: string, insieme = false) => { const f = F(); if (!insieme) f.traccia.fill(0); senti(f, proiezione(null, glomeruli(sensoDi(w)))) }
   const esito = (seg: Partial<Record<Pulsione, number>>) => {
     if (!Object.values(seg).some(x => x && Math.abs(x) > 0.01)) return
     const f = F(); dopamina(f, seg); riponi(id, store as { fungo?: FungoCompatto }, f); generazione.set(id, gen() + 1)
@@ -74,7 +76,7 @@ export function cervelloDi(id: string, store: StatoAbitante, mente?: Mente | nul
     const beta = 3 + 6 * eccitazione()
     const pesi = opzioni.map(x => Math.exp(beta * ((x.base ?? 0) + x.parole.reduce((s, w) => s + valuta(w), 0) / Math.max(1, x.parole.length))))
     let t = r() * pesi.reduce((a, b) => a + b, 0)
-    for (let i = 0; i < opzioni.length; i++) if ((t -= pesi[i]) <= 0) { for (const w of opzioni[i].parole) attende(w); return opzioni[i].o }
+    for (let i = 0; i < opzioni.length; i++) if ((t -= pesi[i]) <= 0) { opzioni[i].parole.forEach((w, k) => attende(w, k > 0)); return opzioni[i].o }
     return opzioni[opzioni.length - 1].o
   }
   return { id, valuta, eccitazione, attende, esito, esitoDaBisogni, scegli }

@@ -178,7 +178,12 @@ const ASTRATTI = new Set(['cosa', 'ente', 'entità', 'oggetto', 'tutto', 'essere
  * (segnato con «da»). Se di lei non si sa niente, è tutta ereditata (propria = false).
  * Con lo schema degli schizzi (hands/schema.ts) aggiunge quante parti ha visto disegnate.
  */
+const cacheD = new Map<string, Descrizione | null>()
 export function descrizione(parola: string, schema?: { esemplari: { parti: unknown[] }[] } | null): Descrizione | null {
+  if (!schema && sezioni && diz) { const k = parola.toLowerCase().trim(); if (cacheD.has(k)) return cacheD.get(k)!; const D = descrizioneVera(parola, null); if (cacheD.size > 20000) cacheD.clear(); cacheD.set(k, D); return D }
+  return descrizioneVera(parola, schema)
+}
+function descrizioneVera(parola: string, schema?: { esemplari: { parti: unknown[] }[] } | null): Descrizione | null {
   const w = lemmaDi(parola.toLowerCase().trim())
   if (!senses(w).length && !diz?.[w] && !voce(w)) return null
   const P = propria(w)

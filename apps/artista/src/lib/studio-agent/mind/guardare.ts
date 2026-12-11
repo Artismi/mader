@@ -11,7 +11,7 @@
  */
 import { nuovoOcchio, guarda, type Immagine, type Occhio } from '../eyes/occhio-composto'
 import { nuovoFungo, glomeruli, proiezione, senti, kenyon, ricorda, riconosci, dopamina, type Fungo } from './fungo'
-import { descrizione } from '../reader/descrizione'
+import { descrizione, descrizioniPronte } from '../reader/descrizione'
 import type { Pulsione } from './cervello'
 import { art } from '../voice/lingua'
 import { impara } from './mente'
@@ -27,7 +27,12 @@ export function nuovaVista(seme: number): Vista { return { occhio: occhioComune(
  * Il senso di una parola come tratti pesati: la cosa stessa come genere (così il puledro, che è un cavallo, condivide
  * il tratto «g:cavallo» col cavallo), i generi sopra (sempre più deboli), le parti, gli attributi, gli aggettivi tipici.
  */
+const cacheS = new Map<string, Record<string, number>>()
 export function sensoDi(parola: string): Record<string, number> {
+  const hit = cacheS.get(parola); if (hit) return hit
+  const t = sensoVero(parola); if (descrizioniPronte()) { if (cacheS.size > 20000) cacheS.clear(); cacheS.set(parola, t) } return t
+}
+function sensoVero(parola: string): Record<string, number> {
   const D = descrizione(parola); const w = parola.toLowerCase()
   const t: Record<string, number> = { [`g:${w}`]: 1 }
   if (!D) return t

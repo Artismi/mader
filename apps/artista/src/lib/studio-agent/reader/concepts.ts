@@ -66,13 +66,18 @@ function forms(w: string): string[] {
 }
 
 /** significati di una parola, i più comuni per primi (nomi prima di tutto) */
+const sensiCache = new Map<string, number[]>()
 export function senses(word: string): number[] {
   if (!data) return []
+  const hit = sensiCache.get(word); if (hit) return hit
+  if (sensiCache.size > 50000) sensiCache.clear()
+  let out: number[] = []
   for (const f of forms(word.toLowerCase())) {
     const s = data.lex[f]
-    if (s?.length) return s.slice().sort((a, b) => (data!.syn[a][2] === 'n' ? 0 : 1) - (data!.syn[b][2] === 'n' ? 0 : 1)).slice(0, 4)
+    if (s?.length) { out = s.slice().sort((a, b) => (data!.syn[a][2] === 'n' ? 0 : 1) - (data!.syn[b][2] === 'n' ? 0 : 1)).slice(0, 4); break }
   }
-  return []
+  sensiCache.set(word, out)
+  return out
 }
 export const known = (w: string) => senses(w).length > 0
 /** le categorie grammaticali possibili di una parola (n nome, v verbo, a aggettivo, r avverbio), anche dalle forme flesse */
