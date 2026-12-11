@@ -34,6 +34,7 @@ import { measure, rasterize, palette } from './eyes/measure'
 import { occhioDiRaster } from './eyes/occhio-composto'
 import { loadEnciclopedia } from './reader/enciclopedia'
 import { loadDescrizioni } from './reader/descrizione'
+import { caricaForme } from './mind/immagine'
 import { histogram, learn, patches, seedCodebook } from './eyes/visual-words'
 import { addText, embed, freqOf, neighbors, similarity, type Embedding } from './reader/wordspace'
 import { salient, sentences, words } from './reader/tokenize'
@@ -209,6 +210,8 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   await loadInglese()
   // l'enciclopedia e le descrizioni delle cose (per sapere com'è fatta una cosa e legare quello che si vede alle parole)
   if (await loadEnciclopedia() && await loadDescrizioni()) log('Ho l\'enciclopedia: com\'è fatta ogni cosa, per concetto.')
+  // le forme del moscerino (stateyour): per immaginare le cose in volumi e guardarle con i propri occhi
+  if (await caricaForme()) log('Posso immaginare le cose: le forme di 90 cose disegnate, e le altre dalle loro parti.')
   const sc = ensureScuola(st, r)
   await loadGeneri()
 

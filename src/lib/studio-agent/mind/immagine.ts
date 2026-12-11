@@ -157,3 +157,19 @@ export function immagina(F: Forme, parola: string, V?: Vista | null): ImmagineMe
 export function ripensa(F: Forme, t: ImmagineMentale['pensiero']): Pezzo[] {
   return t.f === 'i' ? F.indirizzi[t.p]?.pezzi ?? [] : indirizzoDaParti(t.p, t.v).pezzi
 }
+
+export const formeCaricate = () => forme
+
+/**
+ * Di notte: un abitante immagina una delle cose a cui pensa, la guarda con i suoi occhi e la tiene come pensiero.
+ * Restituisce la frase per il diario (o null). `store` è il suo stato nella città (dove stanno fungo e immagini).
+ */
+export function sognaUnaCosa(id: string, store: { fungo?: import('./fungo').FungoCompatto; immagini?: ImmagineMentale['pensiero'][] }, parola: string, vista: Vista): string | null {
+  const F = forme; if (!F) return null
+  const m = immagina(F, parola, vista); if (!m) return null
+  store.immagini = [...(store.immagini ?? []).filter(x => x.p !== m.pensiero.p), m.pensiero].slice(-12)
+  const come = m.fonte === 'genere' ? ` (come ${m.da})` : ''
+  const ricorda = m.riconosciuto && m.riconosciuto.nome !== m.parola && m.riconosciuto.somiglianza > 0.2 ? `; mi ricorda «${m.riconosciuto.nome}»` : ''
+  const forma = m.pezzi.length > 1 ? `: ${m.pezzi.length} pezzi${m.pezzi.some(p => p.doppio) ? ', qualcosa a specchio' : ''}` : ''
+  return `Ho immaginato «${m.parola}»${come}${forma}${ricorda}.${m.valore > 0.05 ? ' Mi piace pensarci.' : m.valore < -0.05 ? ' Non mi piace.' : ''}`
+}

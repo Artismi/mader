@@ -14,7 +14,7 @@ import { loadDescrizioni } from '../src/lib/studio-agent/reader/descrizione'
 import { nuovaVista } from '../src/lib/studio-agent/mind/guardare'
 import { guarda } from '../src/lib/studio-agent/eyes/occhio-composto'
 import { kenyon, proiezione, ricorda, riconosci } from '../src/lib/studio-agent/mind/fungo'
-import { caricaForme, immagina, ripensa } from '../src/lib/studio-agent/mind/immagine'
+import { caricaForme, immagina, ripensa, sognaUnaCosa } from '../src/lib/studio-agent/mind/immagine'
 
 const SY = process.env.STATEYOUR ?? '/home/user/artismi/stateyour'
 globalThis.fetch = (async (u: string) => { try { return new Response(readFileSync(join(process.cwd(), 'public', u))) } catch { return new Response(null, { status: 404 }) } }) as typeof fetch
@@ -45,7 +45,12 @@ for (const p of nuove) { const m = immagina(F, p, V); if (!m) continue; nc++; co
 const m0 = immagina(F, 'giraffa', V)!, rif = ripensa(F, m0.pensiero)
 const uguale = JSON.stringify(rif) === JSON.stringify(m0.pezzi)
 console.log(`D. il pensiero ${JSON.stringify(m0.pensiero)} (${JSON.stringify(m0.pensiero).length} byte) rifà la forma: ${uguale ? 'sì' : 'no'}`)
+// E. di notte, nella vita della città: il diario e il pensiero conservato
+const store: Record<string, any> = {}
+const frasi = ['giraffa', 'casa', 'sedia'].map(w => sognaUnaCosa('ada', store, w, V))
+console.log('E. sogni:', frasi.join(' | '), `— pensieri tenuti: ${store.immagini?.length}`)
 let errori = 0
+if (frasi.some(f => !f) || store.immagini?.length !== 3) { console.log('✗ il sogno non lascia il pensiero'); errori++ }
 if (!(accB >= accA / 2 && accB > 5 / parole.length)) { console.log('✗ le immagini mentali si riconoscono troppo poco'); errori++ }
 if (!nc || coer / nc < 0.5) { console.log('✗ le immagini dalle parti non rispettano la descrizione'); errori++ }
 if (!uguale) { console.log('✗ il pensiero non rifà la forma'); errori++ }

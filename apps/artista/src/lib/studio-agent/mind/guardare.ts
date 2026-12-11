@@ -16,9 +16,11 @@ import type { Pulsione } from './cervello'
 import { art } from '../voice/lingua'
 
 export interface Vista { occhio: Occhio; fungo: Fungo }
-let occhioComune: Occhio | null = null
 /** gli occhi e il corpo a fungo di un abitante (l'occhio ha la stessa forma per tutti; il cablaggio del fungo è suo) */
-export function nuovaVista(seme: number): Vista { occhioComune ??= nuovoOcchio(); return { occhio: occhioComune, fungo: nuovoFungo(seme) } }
+/** l'occhio (stessa forma per tutti) */
+export function occhioComune(): Occhio { return (occhioComune_ ??= nuovoOcchio()) }
+let occhioComune_: Occhio | null = null
+export function nuovaVista(seme: number): Vista { return { occhio: occhioComune(), fungo: nuovoFungo(seme) } }
 
 /**
  * Il senso di una parola come tratti pesati: la cosa stessa come genere (così il puledro, che è un cavallo, condivide
