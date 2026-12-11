@@ -17,7 +17,7 @@ export type Mezzo = 'shader' | 'disegno' | 'testo' | 'deduzione'
 export type Idea = { g: number; mezzo: Mezzo; testo: string; da?: string }
 export type Parte = { nome: string; fatta: number; idee: Idea[] }
 export type RicercaArte = { id: string; chi: string; tema: string; desiderio: string; nata: number; stato: 'viva' | 'finita' | 'lasciata'; parti: Parte[]; visione: string[]; fonti: string[]; fame: number; versioni: { g: number; n: number; testo: string }[]; ultimo: number; generiche?: boolean }
-export type Arte = { spinte: Record<string, Spinte>; ricerche: RicercaArte[]; n: number; /** il gusto per i mezzi: cresce con quello che uno giudica riuscito */ gusto?: Record<string, Partial<Record<Mezzo, number>>> }
+export type Arte = { spinte: Record<string, Spinte>; ricerche: RicercaArte[]; n: number; /** le tavole vive di ognuno (mind/tavoleVive) */ tavole?: import('./tavoleVive').Tavole; /** il gusto per i mezzi: cresce con quello che uno giudica riuscito */ gusto?: Record<string, Partial<Record<Mezzo, number>>> }
 type VoceMin = { id: string; nome: string; t: string; def?: string; fatto?: string; testo?: string; parole?: string[] }
 
 const cl = (x: number) => Math.max(0.05, Math.min(1, x))
