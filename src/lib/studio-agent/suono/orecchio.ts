@@ -63,12 +63,26 @@ export const percentile = (ord: number[], x: number) => {
   const primo = (strett: boolean) => { let lo = 0, hi = ord.length; while (lo < hi) { const m = (lo + hi) >> 1; if (strett ? ord[m] < x : ord[m] <= x) lo = m + 1; else hi = m } return lo }
   return (primo(true) + primo(false)) / 2 / ord.length
 }
-/** il voto: per ogni tratto, quanto la frase sta dentro la distribuzione delle frasi vere (0 al centro, −∞ fuori);
- *  per la sorpresa il centro è il percentile `0,3 + 0,6·audacia` invece della mediana. Restituisce anche i dettagli. */
+/** densità di un tratto fra le frasi vere: stima a nuclei gaussiani, larghezza con la regola di Silverman (1986).
+ *  Una frase vale quanto le sue caratteristiche sono comuni fra le frasi vere: anche le frasi vere agli estremi
+ *  restano plausibili, mentre le combinazioni che Bach non fa mai valgono quasi nulla. */
+const cache = new WeakMap<number[], number>()
+function larghezza(o: number[]): number {
+  let h = cache.get(o); if (h !== undefined) return h
+  const n = o.length, media = o.reduce((a, b) => a + b, 0) / n, ds = Math.sqrt(o.reduce((a, b) => a + (b - media) ** 2, 0) / n)
+  const iqr = o[Math.floor(0.75 * n)] - o[Math.floor(0.25 * n)], sig = Math.min(ds, iqr > 0 ? iqr / 1.34 : ds) || ds || 1
+  h = 0.9 * sig * n ** -0.2; cache.set(o, h); return h
+}
+export function densita(o: number[], x: number): number {
+  const h = larghezza(o); let s = 0; for (const v of o) { const z = (x - v) / h; s += Math.exp(-0.5 * z * z) }
+  return s / (o.length * h * Math.sqrt(2 * Math.PI))
+}
+/** il voto: somma dei log-densità dei tratti (come se fossero indipendenti). L'audacia sposta il bersaglio della
+ *  sorpresa: la distribuzione vera viene fatta scorrere perché la sua mediana cada al percentile `0,3 + 0,6·audacia`. */
 export function voto(R: Riferimento, T: Tratti, audacia = 0.5): { voto: number; dettagli: Record<string, number> } {
   const dettagli: Record<string, number> = {}; let v = 0
-  for (const k of NOMI_TRATTI) { const o = R[k], p = percentile(o, T[k]), centro = k === 'sorpresa' ? 0.3 + 0.6 * audacia : 0.5
-    // distanza in «percentili»: 0 al centro, 0,5 agli estremi; fuori dalla distribuzione pesa di più
-    const d = Math.abs(p - centro) + (T[k] < o[0] || T[k] > o[o.length - 1] ? 0.5 : 0); dettagli[k] = -d * d * (k === 'sorpresa' ? 3 : 1); v += dettagli[k] }
+  for (const k of NOMI_TRATTI) { const o = R[k], n = o.length
+    const sposta = k === 'sorpresa' ? o[Math.min(n - 1, Math.floor((0.3 + 0.6 * audacia) * n))] - o[n >> 1] : 0
+    dettagli[k] = Math.log(densita(o, T[k] - sposta) + 1e-9); v += dettagli[k] }
   return { voto: v, dettagli }
 }
