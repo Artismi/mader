@@ -121,9 +121,9 @@ function frasi(testo: string): string[] {
 }
 
 export interface Genere { parola: string; lemma: string; synset: number | null; sensoParola: number | null; tipo?: string; modificatori: string[]; frase: string }
-export interface Parte { parte: string; quantita: number | 'molti' | null; plurale: boolean; attributi: string[]; da?: string; frase: string }
+export interface Parte { parte: string; quantita: number | 'molti' | null; plurale: boolean; attributi: string[]; /** dove sta: «sul collo», «in cima» */ dove?: string; da?: string; frase: string }
 export interface Attributo { tipo: 'colore' | 'materiale' | 'misura' | 'taglia' | 'forma' | 'famiglia'; valore: string; numero?: number; fino?: number; unita?: string; di?: string; da?: string }
-export interface Analisi { titolo: string; definizione: string; genere: Genere | null; parti: Parte[]; attributi: Attributo[]; luoghi: string[]; funzioni: string[]; somiglianze: string[] }
+export interface Analisi { titolo: string; /** la cosa di cui si parla (non è parte di sé stessa) */ soggetto?: string; definizione: string; genere: Genere | null; parti: Parte[]; attributi: Attributo[]; luoghi: string[]; funzioni: string[]; somiglianze: string[] }
 
 const cache = new Map<number, Analisi>()
 /** tutto quello che l'incipit dice, letto con le regole (una volta per voce) */
@@ -132,10 +132,27 @@ export function analizza(parola: string, ctx?: Set<string>): Analisi | null {
   const hit = cache.get(v.indice); if (hit) return hit
   const fs = frasi(v.testo)
   const def = primaFrase(v.testo)
-  const a: Analisi = { titolo: v.titolo, definizione: def, genere: genereDa(def, parola, v.testo), parti: [], attributi: [], luoghi: [], funzioni: [], somiglianze: [] }
+  const a: Analisi = { titolo: v.titolo, soggetto: parola.toLowerCase(), definizione: def, genere: genereDa(def, parola, v.testo), parti: [], attributi: [], luoghi: [], funzioni: [], somiglianze: [] }
   for (const f of fs) leggiFrase(f, a)
   if (cache.size > 5000) cache.clear()
   cache.set(v.indice, a)
+  return a
+}
+/**
+ * Legge un testo qualsiasi sulla cosa (una sezione «Descrizione», una definizione del dizionario) con le stesse regole.
+ * I titoli tra parentesi quadre («[Testa] …») dicono dove stanno le parti nominate sotto, se non lo dice la frase.
+ */
+export function leggiTesto(testo: string, soggetto: string, titolo = soggetto): Analisi {
+  const a: Analisi = { titolo, soggetto: soggetto.toLowerCase(), definizione: '', genere: null, parti: [], attributi: [], luoghi: [], funzioni: [], somiglianze: [] }
+  for (const pezzo of testo.split(/(?=\[[^\]]{2,40}\])/)) {
+    const m = pezzo.match(/^\[([^\]]+)\]\s*/); const titoloSez = m?.[1].toLowerCase().trim()
+    const prima = a.parti.length
+    for (const f of frasi(pezzo.slice(m?.[0].length ?? 0).replace(/\{[^}]*\}\s*/g, ''))) leggiFrase(f, a)
+    if (titoloSez && isNome(titoloSez) && categorieNome(lemmaDi(titoloSez)).includes('corpo')) {
+      const sez = lemmaDi(titoloSez)
+      for (const p of a.parti.slice(prima)) if (!p.dove && p.parte !== sez) p.dove = sez
+    }
+  }
   return a
 }
 export function definizione(parola: string, ctx?: Set<string>): string | null { return analizza(parola, ctx)?.definizione ?? null }
@@ -143,6 +160,8 @@ export function definizione(parola: string, ctx?: Set<string>): string | null { 
 // «è un X», «sono una classe di X», «è l'organo …», «indica un X»
 const COPULA = new Set(['è', 'sono', 'era', 'erano', 'indica', 'indicano', 'designa', 'denota', 'rappresenta', 'costituisce', 'consiste', 'definisce'])
 const CONTENITORI = new Set(['tipo', 'tipi', 'genere', 'generi', 'specie', 'classe', 'famiglia', 'ordine', 'sottordine', 'gruppo', 'insieme', 'sorta', 'varietà', 'forma', 'categoria', 'termine', 'nome', 'parola', 'razza', 'sottospecie', 'complesso', 'serie', 'qualsiasi', 'qualunque', 'parte', 'porzione'])
+/** il genere prossimo di una frase definitoria («X è un Y …») */
+export function genereDiFrase(frase: string, parola: string, testo = frase): Genere | null { return genereDa(frase, parola, testo) }
 function genereDa(frase: string, parola: string, testo: string): Genere | null {
   const t = tok(frase)
   let k = t.findIndex((w, i) => COPULA.has(w) && i > 0)
@@ -158,7 +177,12 @@ function genereDa(frase: string, parola: string, testo: string): Genere | null {
     if (isNome(w) && !((tra(w, TAGLIA) || tra(w, COLORI) || !posDi(w).has('n')) && isNome(t[j + 1] ?? '') && !PREP.has(t[j + 1] ?? ''))) break
     j++; if (j - k > 8) return null
   }
-  const testa = t[j]; if (!testa || PREP.has(testa)) return null
+  let testa = t[j]; if (!testa || PREP.has(testa)) return null
+  // «il cucciolo del cavallo», «la femmina del cane», «un giovane equino»: il genere è la cosa nominata dopo
+  if (/^(cucciolo|cuccioli|piccolo|piccoli|giovane|giovani|femmina|femmine|maschio|maschi|esemplare|esemplari|individuo|individui|varietà|razza|razze|figlio|figli|prole)$/.test(testa)) {
+    let k = j + 1; if (/^(del|della|dello|dell'|dei|degli|delle|di)$/.test(t[k] ?? '')) k++; while (ART.has(t[k] ?? '')) k++
+    if (t[k] && isNome(t[k]) && !PREP.has(t[k])) { tipo = testa; j = k; testa = t[k] }
+  }
   const lemma = lemmaDi(testa)
   const mod: string[] = []
   for (let i = j + 1; i < t.length && mod.length < 4; i++) { const w = t[i]; if (PREP.has(w) || ART.has(w) || /^[.,;:()–-]$/.test(w)) break; if (isAgg(w) && !(/(ente|ante|ato|ata|ati|ate|ito|ita|uto|uta)$/.test(w) && (PREP.has(t[i + 1] ?? '') || ART.has(t[i + 1] ?? '')))) mod.push(w); else break }
@@ -167,10 +191,10 @@ function genereDa(frase: string, parola: string, testo: string): Genere | null {
   let synset: number | null = null, sensoParola: number | null = null
   const tutti = tuttiSensi(parola.toLowerCase()).filter(i => sensoInfo(i)?.pos === 'n')
   for (const i of tutti) {
-    const j = catenaIperonimi(i, 12).find(h => sensoInfo(h)?.lemmi.includes(lemma))
+    const j = catenaIperonimi(i, 12).find(h => { const l = sensoInfo(h)?.lemmi ?? []; return l.includes(lemma) && !l.includes(parola.toLowerCase()) })
     if (j !== undefined) { synset = j; sensoParola = i; break }
   }
-  if (synset === null && tutti.length) {
+  if (synset === null && tutti.length && !senses(lemma).some(i => sensoInfo(i)?.pos === 'n')) {
     // il significato della parola che somiglia di più al testo della voce (le parole della sua catena e la sua categoria)
     const bag = new Set(tok(testo).map(lemmaDi))
     const PAROLE_CAT: Record<string, RegExp> = { pianta: /\b(piant[ae]|botanic|fior[ei]|specie|arbust)/, animale: /\b(animal|specie|mammifer|uccell|pesc[ei]|insett)/, corpo: /\b(anatomi|organ|corpo)/, 'oggetto fatto': /\b(oggetto|strumento|usat|utilizzat|costruit)/ }
@@ -183,7 +207,7 @@ function genereDa(frase: string, parola: string, testo: string): Genere | null {
     }
     if (best >= 0) { sensoParola = best; synset = catenaIperonimi(best, 1)[0] ?? null }
   }
-  if (synset === null) { const sg = senses(lemma).filter(i => sensoInfo(i)?.pos === 'n'); synset = sg.find(i => FISICO.has(sensoInfo(i)!.categoria)) ?? sg[0] ?? null }
+  if (synset === null) { const sg = senses(lemma).filter(i => sensoInfo(i)?.pos === 'n' && !sensoInfo(i)!.lemmi.includes(parola.toLowerCase())).sort((a, b) => (sensoInfo(a)!.lemmi[0] === lemma ? 0 : 1) - (sensoInfo(b)!.lemmi[0] === lemma ? 0 : 1)); synset = sg.find(i => FISICO.has(sensoInfo(i)!.categoria)) ?? sg[0] ?? null }
   return { parola: testa, lemma, synset, sensoParola, tipo, modificatori: mod, frase }
 }
 
@@ -193,6 +217,7 @@ const TRIG_DI = /^(dotat|munit|provvist|fornit|ricopert|copert|rivestit|armat)[o
 const TRIG_DA = /^(format|compost|costituit|caratterizzat)[oaie]$/
 function leggiFrase(f: string, a: Analisi) {
   const t = tok(f)
+  leggiSoggetti(t, a, f)
   for (let i = 0; i < t.length; i++) {
     const w = t[i]
     if (TRIG_PARTI.test(w)) leggiParti(t, i + 1, a, f)
@@ -265,12 +290,49 @@ function leggiParti(t: string[], i: number, a: Analisi, frase: string, dopoDa = 
     if (t[i] === 'di' && t[i + 1] && !ART.has(t[i + 1]) && isNome(t[i + 1]) && !NUM[t[i + 1]]) { post.push('di ' + t[i + 1]); i += 2 }
     // «con pigostilo», «ricoperti di piumaggio»: complemento della parte, si salta
     if (t[i] === 'con' || /^(ricopert|copert|rivestit)[oaie]$/.test(t[i] ?? '')) { i += 2 }
+    const [dove, i2] = luogoParte(t, i); i = i2
     const pl = plurale(n, lemma)
-    if (!a.parti.some(p => p.parte === lemma)) a.parti.push({ parte: lemma, quantita: q ?? (pl ? null : null), plurale: pl, attributi: [...pre, ...post], frase })
+    if (!a.parti.some(p => p.parte === lemma) && lemma !== a.soggetto) a.parti.push({ parte: lemma, quantita: q, plurale: pl, attributi: [...pre, ...post], dove, frase })
     for (const x of [...pre, ...post]) { if (tra(x, COLORI)) aggiungi(a.attributi, { tipo: 'colore', valore: x, di: lemma }); else if (tra(x, FORME)) aggiungi(a.attributi, { tipo: 'forma', valore: x, di: lemma }); else if (tra(x, TAGLIA)) aggiungi(a.attributi, { tipo: 'taglia', valore: x, di: lemma }) }
     q = null; preso++
   }
 }
+const LUOGO_P = /^(sul|sulla|sullo|sui|sulle|sugli|sull'|nel|nella|nello|nei|nelle|negli|nell'|al|alla|allo|ai|alle|agli|all'|lungo|intorno|attorno|sopra|sotto|dietro|davanti|dentro|presso|tra|fra|verso|alla)$/
+const POSTI = /^(cima|base|lati|lato|estremità|punta|apice|sommità|centro|fondo|bordo|bordi|margine|margini|parte|retro|fronte|dorso|ventre|sommità|interno|esterno)$/
+/** «sul collo», «ai lati della testa», «in cima», «alla base»: dove sta una parte */
+function luogoParte(t: string[], i: number): [string | undefined, number] {
+  let w = t[i]
+  if (w === 'in' && POSTI.test(t[i + 1] ?? '')) { let d = 'in ' + t[i + 1], k = i + 2; if (/^(al|alla|allo|ai|alle|agli|all'|del|della|dello|dei|degli|delle|dell')$/.test(t[k] ?? '') && isNome(t[k + 1] ?? '')) { d += ' ' + t[k] + ' ' + t[k + 1]; k += 2 } return [d, k] }
+  if (!w || !LUOGO_P.test(w)) return [undefined, i]
+  let k = i + 1; if (ART.has(t[k] ?? '')) k++
+  const n = t[k]; if (!n || n.length < 3 || ART.has(n) || PREP.has(n) || !isNome(n)) return [undefined, i]
+  const l = lemmaDi(n); if (!POSTI.test(n) && !categorieNome(l).some(c => c === 'corpo' || c === 'oggetto fatto' || c === 'pianta' || c === 'forma')) return [undefined, i]
+  let d = t.slice(i, k + 1).join(' ').replace("' ", "'"); k++
+  if (/^(del|della|dello|dei|degli|delle|dell')$/.test(t[k] ?? '') && isNome(t[k + 1] ?? '')) { d += ' ' + t[k] + ' ' + t[k + 1]; k += 2 }
+  return [d.replace(/' /g, "'"), k]
+}
+/** «le orecchie sono dritte», «la coda è lunga e folta»: una parte come soggetto, con i suoi aggettivi */
+function leggiSoggetti(t: string[], a: Analisi, frase: string) {
+  for (let i = 0; i < t.length - 3; i++) {
+    if (i > 0 && !/^[,;.:]$/.test(t[i - 1]) && !(i === 1 && /^(in|negli|nei)$/.test(t[0]))) continue
+    if (!ART.has(t[i])) continue
+    const n = t[i + 1]; if (!n || !isNome(n)) continue
+    const l = lemmaDi(n); if (l === a.soggetto || GEN_P.has(l) || !categorieNome(l).some(c => FISICO.has(c))) continue
+    let k = i + 2; const pre: string[] = []
+    while (k < t.length && isAgg(t[k]) && !/^(è|sono)$/.test(t[k]) && pre.length < 2) pre.push(t[k++])
+    if (!/^(è|sono|appare|appaiono|risulta|risultano)$/.test(t[k] ?? '')) continue
+    k++; if (/^(molto|piuttosto|abbastanza|più|meno|generalmente|solitamente|spesso|relativamente|leggermente|assai|ben)$/.test(t[k] ?? '')) k++
+    const att: string[] = []
+    while (k < t.length && att.length < 4) { const w = t[k]; if (w === 'e' || w === ',') { k++; continue } if (isAgg(w) && !isNome(w) || tra(w, COLORI) || tra(w, FORME) || tra(w, TAGLIA)) { att.push(w); k++ } else break }
+    if (!att.length) continue
+    const [dove] = luogoParte(t, k)
+    const p = a.parti.find(x => x.parte === l)
+    if (p) { for (const x of att) if (!p.attributi.includes(x)) p.attributi.push(x); p.dove ??= dove }
+    else a.parti.push({ parte: l, quantita: null, plurale: plurale(n, l), attributi: [...pre, ...att], dove, frase })
+    for (const x of att) { if (tra(x, COLORI)) aggiungi(a.attributi, { tipo: 'colore', valore: x, di: l }); else if (tra(x, FORME)) aggiungi(a.attributi, { tipo: 'forma', valore: x, di: l }); else if (tra(x, TAGLIA)) aggiungi(a.attributi, { tipo: 'taglia', valore: x, di: l }) }
+  }
+}
+const GEN_P = new Set(['specie', 'genere', 'famiglia', 'nome', 'termine', 'esemplare', 'esemplari', 'individuo', 'maschio', 'femmina', 'adulto', 'giovane', 'popolazione', 'parte', 'tipo', 'forma', 'colore', 'colorazione'])
 function aggiungi(xs: Attributo[], x: Attributo) { if (!xs.some(y => y.tipo === x.tipo && y.valore === x.valore && y.di === x.di)) xs.push(x) }
 function aggiungiS(xs: string[], s: string) { if (xs.length < 6 && !xs.includes(s)) xs.push(s) }
 

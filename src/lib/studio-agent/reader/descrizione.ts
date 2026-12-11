@@ -123,7 +123,11 @@ function propria(parola: string): Descrizione {
   const D: Descrizione = { parola, genere: null, catena: [], definizioni: [], parti: [], attributi: [], luoghi: [], funzioni: [], somiglianze: [], tipici: [], propria: false }
   const versa = (a: Analisi, fonte: Fonte) => {
     for (const p of a.parti) if (!NON_PARTI.has(p.parte) && p.parte !== parola) aggiungiParte(D.parti, { ...p, fonte })
-    for (const x of a.attributi) aggiungiAttr(D.attributi, { ...x, fonte })
+    for (const x of a.attributi) {
+      // dalle sezioni lunghe solo quello che si lega con certezza alla cosa o alle sue parti
+      if (fonte === 'descrizione' && (x.tipo === 'misura' && x.valore === 'dimensione' || (x.tipo === 'colore' || x.tipo === 'forma' || x.tipo === 'taglia') && x.di && x.di !== parola && !D.parti.some(p => p.parte === x.di))) continue
+      aggiungiAttr(D.attributi, { ...x, fonte })
+    }
     for (const [k, xs] of [['luoghi', a.luoghi], ['funzioni', a.funzioni], ['somiglianze', a.somiglianze]] as const) for (const s of xs) if (D[k].length < 6 && !D[k].includes(s)) D[k].push(s)
   }
   // 1. incipit
