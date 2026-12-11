@@ -28,6 +28,7 @@ import { fungoDi, riposa, riponi } from './fungo'
 import { occhioComune, credenzeDalCorpo } from './guardare'
 import { cervelloDi } from './individuo'
 import { pensa } from './pensiero-unico'
+import { dormi } from './sonno'
 import { PULSIONI, STADI, registraAzioni, genesi, nasceDa, carattereDaGeni, fenotipoDi, tratti, percepisci, decidi, cultura, inizioOra, fineOra, cresce, inietta, contagio, sogno, ariaOra, versa, corpoPerIlSito, type Pulsione, type Corpo, type Candidato, type Scelta } from './cervello'
 
 // i bisogni sono le pulsioni del corpo (cervello.ts): quanto crescono lo dice il genoma di ciascuno, non una tabella
@@ -795,6 +796,10 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       if (formeCaricate() && r() < 0.3) { const k = Object.entries(v.argomenti ?? {}).filter(([x]) => /^[a-zàèéìòù]+$/.test(x)).sort((x, y) => y[1] - x[1])[Math.floor(r() * 3)]?.[0]
         if (k) { const t = sognaUnaCosa(a.id, v as never, k, { occhio: occhioComune(), fungo: fungoDi(a.id, v as never) }); if (t) nota(v, V.giorno, t, 'immagine', 0.2) } }
       // quello che il corpo ha imparato guardando (il valore delle cose) diventa credenza, da sostenere in piazza
+      // il sonno (sonno.ts): ripassa la giornata, sogna ricombinando, guarda il sogno; poi l'omeostasi (riposa)
+      { const G = { g: V.giorno, ore: (v.oggi ?? []).map(x => ({ h: x.h, luogo: luogoDi(V, x.luogo)?.nome ?? '', fa: x.fa, con: x.con ?? [] })), diario: v.diario.filter(d => d.g === V.giorno).map(d => ({ testo: d.testo, peso: d.peso })) }
+        const Sg = dormi(a.id, v as never, G, { mente: menteDi(V, a.id, C, KP, r), vista: { occhio: occhioComune(), fungo: fungoDi(a.id, v as never) }, nome: nomeDi, r, fem: a.fem })
+        if (Sg) { nota(v, V.giorno, Sg.testo, Sg.incubo ? 'incubo' : 'sogno', Sg.incubo ? -0.2 : 0.2); if (Sg.incubo) inietta(v.corpo, { adrenalina: 0.15, punizione: 0.05 }); else if (Sg.tono > 0.1) inietta(v.corpo, { premio: 0.05 }) } }
       if ((v as { fungo?: unknown }).fungo) { const Fz = fungoDi(a.id, v as never); riposa(Fz); riponi(a.id, v as never, Fz) }
       if ((v as { fungo?: unknown }).fungo) { const parole = Object.keys(v.argomenti ?? {}).filter(x => /^[a-zàèéìòù]+$/.test(x)).slice(0, 8); credenzeDalCorpo(menteDi(V, a.id, C, KP, r), fungoDi(a.id, v as never), parole, V.giorno) }
       if (S.muore) morti.push(a) }

@@ -632,7 +632,8 @@ messaggio breve ad Andrea e alla sessione madre.
 | **il pensiero unico multilivello** | sì | `mind/pensiero-unico.ts`, `scripts/prova-pensiero.mts` | vedi sotto |
 | riposo del fungo (omeostasi notturna) | sì | `fungo.riposa`, `vita.ts` (notte) | |
 | un solo corpo a fungo con uscite forma | **no** | | |
-| il sonno coi macro-pezzi | **no** | | |
+| **il sonno: ripasso, sogni, oblio** | sì | `mind/sonno.ts`, `vita.ts` (notte), `scripts/prova-sonno.mts` | vedi sotto |
+| macro-pezzi nel sonno | **no** | | |
 | dibattito con vigilanza epistemica | **no** | (`conversa.ts` ha già ragioni, attacchi e fiducia) | |
 | circuito mano–occhio | **no** | | |
 | idioletto, memoria episodica, energia, orecchio, comunità | **no** | | |
@@ -714,6 +715,29 @@ relazionale, concettuale, musicale e ritmico, dinamico e rappresentativo, illust
     musica fatta insieme prenda modo, tempo, registro, timbro e ritmo dai pensieri di chi suona;
   - qualche genere grammaticale e plurale delle descrizioni è sbagliato («un rosacee»);
   - alcune misure di Wikipedia sono senza unità.
+
+**Il sonno** (`mind/sonno.ts`; Andrea: «di notte sognano»). Si aggiunge a quello che la notte già faceva, che resta:
+il sogno di Creatures, l'immagine mentale, le credenze dal corpo, il riposo del fungo. Le tappe:
+1. **Episodi.** La giornata (`v.oggi` più il diario di oggi) diventa episodi: dove, con chi, cosa, quanto valeva.
+   L'oblio segue Ebbinghaus, R = e^(−t/S).
+2. **Sonno lento.** Ripassa gli episodi carichi, da 1 a 3 volte secondo l'emozione (Wilson e McNaughton; Payne), e la
+   dopamina li rinforza.
+3. **REM.** Il sogno ricombina un episodio di oggi con un altro di oggi o di 5–7 giorni fa (dream-lag), a volte con un
+   salto lontano nel lessico (Stickgold; Cai). La minaccia pesa una volta e mezza (Revonsuo). La cosa sognata è
+   l'immagine mentale di due cose fuse.
+4. **Sveglia-sonno.** Gli occhi guardano l'ibrido e il fungo dice cosa ci riconosce; il legame diventa una credenza
+   debole «x con y», di fonte «sogno».
+5. **Risveglio.** Gli elementi del sogno diventano argomenti. L'incubo dà adrenalina, il bel sogno un po' di premio
+   (alla chimica, non al valore delle cose). Il diario: «Ho sognato: ero nel giardino con Bea, c'era un ragno che aveva
+   qualcosa di rosa; si sentiva qualcosa di sommesso, 2 colpi su 12, in minore».
+
+**Misure** (8 notti finte):
+- consolidamento: il ragno vale −0,36 per chi dorme, contro −0,26 per chi non dorme;
+- il ragno entra nell'88% dei sogni, contro il 33% delle giornate;
+- l'aquilone senza emozione è dimenticato, i ragni dei primi giorni no.
+
+**Rischio:** la minaccia che domina i sogni, più gli argomenti che i sogni rinforzano, può diventare un'ossessione
+(ruminazione). Il riposo del fungo la frena, ma va guardato sulla città vera.
 
 ## Per cominciare
 1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
