@@ -41,7 +41,17 @@ function forza(cv: HTMLCanvasElement) {
   for (let i = 0; i < d.length; i += 4) { const w = d[i + 3] / 255, x = lum(d[i], d[i + 1], d[i + 2]); m += x * w; m2 += x * x * w; a += w }
   const f = a ? Math.sqrt(Math.max(0, m2 / a - (m / a) ** 2)) * 2 + 0.15 * (a / (S * S)) : 0; forzaDi.set(cv, f); return f
 }
-const scatola = (s: Sheet, l: Layer) => { const side = Math.min(s.W, s.H) * l.scale, k = side / Math.max(l.canvas.width, l.canvas.height), w = l.canvas.width * k / s.W, h = l.canvas.height * k / s.H; return { x0: l.x - w / 2, x1: l.x + w / 2, y0: l.y - h / 2, y1: l.y + h / 2, w, h } }
+const inchiostroDi = new WeakMap<HTMLCanvasElement, [number, number, number, number]>()
+/** dove c'è davvero qualcosa nel livello (molti livelli sono grandi quanto il foglio, ma l'inchiostro sta in un angolo) */
+function inchiostro(cv: HTMLCanvasElement): [number, number, number, number] {
+  const v = inchiostroDi.get(cv); if (v) return v
+  const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(cv, 0, 0, S, S)
+  const d = g.getImageData(0, 0, S, S).data; let x0 = S, x1 = -1, y0 = S, y1 = -1
+  for (let i = 0; i < S * S; i++) if (d[i * 4 + 3] > 24) { const x = i % S, y = (i / S) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+  const b: [number, number, number, number] = x1 < 0 ? [0.5, 0.5, 0.5, 0.5] : [x0 / S, (x1 + 1) / S, y0 / S, (y1 + 1) / S]; inchiostroDi.set(cv, b); return b
+}
+const scatola = (s: Sheet, l: Layer) => { const side = Math.min(s.W, s.H) * l.scale, k = side / Math.max(l.canvas.width, l.canvas.height), W = l.canvas.width * k / s.W, H = l.canvas.height * k / s.H, [a, b, c, d] = inchiostro(l.canvas)
+  const x0 = l.x - W / 2 + a * W, x1 = l.x - W / 2 + b * W, y0 = l.y - H / 2 + c * H, y1 = l.y - H / 2 + d * H; return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 } }
 const interseca = (a: ReturnType<typeof scatola>, b: ReturnType<typeof scatola>) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0))
 
 /** guardare la tavola: scomporla (gli elementi e le macchie) e misurarla */
@@ -83,7 +93,7 @@ export function gustoDi(p: Seduto): { vuole: Vista; peso: Vista } {
 /** il voto di uno: quanto la vista è vicina al suo gusto (e al gusto della città); e la quantità che gli pesa di più */
 function giudica(p: Seduto, v: Vista, citta: number) {
   const { vuole, peso } = gustoDi(p), scarti = (Object.keys(QUANTITA) as (keyof Vista)[]).map(k => ({ k, d: peso[k] * (v[k] - vuole[k]) ** 2 }))
-  const voto = cl(1 - scarti.reduce((s, x) => s + x.d, 0) * 1.4 + (citta - 0.5) * 0.3)
+  const voto = cl(Math.exp(-scarti.reduce((s, x) => s + x.d, 0) * 1.6) + (citta - 0.5) * 0.2)
   return { voto, peggio: scarti.sort((a, b) => b.d - a.d)[0], vuole }
 }
 
