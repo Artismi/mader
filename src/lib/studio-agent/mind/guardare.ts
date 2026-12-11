@@ -90,3 +90,8 @@ export function credenzeDalCorpo(M: import('./mente').Mente, F: Fungo, parole: s
   }
   return dette
 }
+
+/** i tratti visivi di una cosa già vista (il suo codice di 64 numeri): luce, contrasto, figure, cielo, moto, bordi, colore */
+export function trattiDaPn(pn: number[]): Record<string, number> {
+  return { 'vista:luce': pn[56] ?? 0, 'vista:contrasto': pn[57] ?? 0, 'vista:figure': pn[58] ?? 0, 'vista:cielo-sopra': (pn[59] ?? 0.5) * 2 - 1, 'vista:bordi': pn[62] ?? 0, 'vista:blu-verde': (pn[63] ?? 0.5) - 0.5 }
+}

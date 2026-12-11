@@ -22,7 +22,7 @@
 import { cervelloDi, type StatoAbitante } from './individuo'
 import { posDi, relationsOf, verbi } from '../reader/concepts'
 import { lemmaDi } from '../reader/enciclopedia'
-import { immagina, rendi, formeCaricate, type Pezzo } from './immagine'
+import { immagina, rendi, formeCaricate, ripensa, type Pezzo } from './immagine'
 import { guarda } from '../eyes/occhio-composto'
 import { kenyon, proiezione, riconosci } from './fungo'
 import { impara, type Mente } from './mente'
@@ -34,7 +34,7 @@ export interface Episodio { g: number; dove: string; con: string[]; parole: stri
 export interface Sogno { g: number; testo: string; elementi: string[]; luogo: string; con: string[]; ibrido?: [string, string]; ricorda?: string; tono: number; incubo: boolean }
 export interface Ora { h: number; luogo: string; fa: string; con: string[] }
 export interface Giornata { g: number; ore: Ora[]; diario: { testo: string; peso: number }[] }
-type Store = StatoAbitante & { episodi?: Episodio[]; sogni?: Sogno[]; argomenti?: Record<string, number> }
+type Store = StatoAbitante & { episodi?: Episodio[]; sogni?: Sogno[]; argomenti?: Record<string, number>; immagini?: { p: string; f: 'i' | 'p'; v: number }[]; macro?: Record<string, number> }
 
 // le cose nominate: nomi che non sono anche verbi («guarda», «visto» no), al singolare
 const PARTICIPI = new Set(['visto', 'vista', 'fatto', 'fatta', 'detto', 'detta', 'preso', 'presa', 'messo', 'messa', 'scritto', 'letto', 'stato', 'stata', 'venuto', 'andato', 'trovato', 'guardato', 'sentito'])
@@ -123,6 +123,17 @@ export function dormi(id: string, store: Store, G: Giornata, o: { mente?: Mente 
   const tono = (e1.valore + e2.valore) / 2, incubo = tono < -0.15 || (e1.valore < -0.3 && r() < 0.6)
   let suono = ''
   try { const P = pensa(id, store, a, { mente: o.mente, vista: o.vista, r }); suono = `si sentiva qualcosa ${P.suono.registro === 'grave' ? 'di grave' : P.suono.registro === 'acuto' ? 'di acuto' : 'di sommesso'}, ${P.suono.pulsazioni} colpi su ${P.suono.passi}, in ${P.suono.modo}` } catch { /* senza dati: il sogno è muto */ }
+  // i macro-pezzi: nel sonno si ripassano anche le proprie immagini mentali, e le coppie di pezzi che tornano (un corpo
+  // con due colonne a specchio sotto, una palla sopra una colonna) diventano il suo modo di dare forma alle cose
+  // (l'idea delle astrazioni che si estraggono dai programmi già trovati: DreamCoder, Ellis e altri 2021; ShapeCoder)
+  if (F && store.immagini?.length) {
+    const m: Record<string, number> = {}
+    for (const t of store.immagini) {
+      const pz = ripensa(F, t).slice().sort((x, y) => y.cz - x.cz), firma = (p: Pezzo) => `${p.tolto ? '−' : ''}${p.tipo}${p.doppio ? '×2' : ''}`
+      for (let i = 0; i + 1 < pz.length; i++) { const k = `${firma(pz[i])} sopra ${firma(pz[i + 1])}`; m[k] = (m[k] ?? 0) + 1 }
+    }
+    store.macro = Object.fromEntries(Object.entries(m).sort((x, y) => y[1] - x[1]).slice(0, 8))
+  }
   // 5–6. il risveglio: il sogno resta come argomento e lascia un umore
   if (store.argomenti) for (const w of [a, b]) if (w) store.argomenti[w] = (store.argomenti[w] ?? 0) + 0.3
   // (l'umore del risveglio va alla chimica del corpo, non al valore delle cose: lo fa chi chiama, con `incubo` e `tono`)

@@ -23,9 +23,13 @@ export interface ManoMotoria {
   /** rumore che dipende dal segnale: deviazione per unità di velocità (px per px/s) */ rumore: number
   /** pressione media (0–1) e spessore di base (px) */ pressione: number; spessore: number
   /** stanchezza (0–1): sale lavorando, scende dormendo */ stanchezza: number
+  /** il circuito mano–occhio: quanto dello scarto visto si corregge (0 a occhi chiusi) */ occhio?: number
 }
 type P = [number, number]
 export interface Punto { x: number; y: number; t: number; w: number }
+
+import { statoRegistrato } from '../mind/individuo'
+import { manoGeni, SOST } from '../mind/cervello'
 
 function rng(seed: number) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 } }
 const gauss = (r: () => number) => { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) }
@@ -78,6 +82,10 @@ export function tratto(M: ManoMotoria, percorso: P[], seme = 1, dt = 1 / 120): P
   const fat = 1 + M.stanchezza
   const out: Punto[] = []
   let t = 0, acc = 0, fase = r() * 6.28, rum = 0, tPrima = 0
+  // il circuito mano–occhio: la vista vede lo scarto con circa 100 ms di ritardo (il tempo di reazione visivo) e la mano ne
+  // corregge una parte (Woodworth 1899; Elliott e altri 2001). Il tremore, troppo veloce, non si corregge: solo la deriva
+  const guad = M.occhio ?? 0.6, ritardo = 0.1
+  let visto = 0, tVisto = 0, corr = 0, lento = 0, tPrimaL = 0
   const vmax = M.K * 25 // solo per i tratti quasi dritti
   for (let i = 0; i < pts.length; i++) {
     const a = pts[Math.max(0, i - 2)], b = pts[i], c = pts[Math.min(pts.length - 1, i + 2)]
@@ -91,7 +99,12 @@ export function tratto(M: ManoMotoria, percorso: P[], seme = 1, dt = 1 / 120): P
     const nx = -(c[1] - a[1]), ny = c[0] - a[0], nn = Math.hypot(nx, ny) || 1
     // il rumore del comando è filtrato dal braccio: continuo nel tempo (costante di circa 50 ms), non un fruscio
     const al = Math.exp(-(t - tPrima) / 0.05); rum = rum * al + gauss(r) * Math.sqrt(1 - al * al); tPrima = t
-    const lat = rum * M.rumore * v * fat * fat + Math.sin(2 * Math.PI * M.trHz * t + fase) * M.trA * (1 + 2 * M.stanchezza) // la fatica muscolare alza il tremore fisiologico
+    // due rumori: uno veloce (il comando, ~50 ms) e una deriva lenta (~0,5 s: la mano che si sposta dalla linea)
+    const al2 = Math.exp(-(t - tPrimaL) / 0.5); lento = lento * al2 + gauss(r) * Math.sqrt(1 - al2 * al2); tPrimaL = t
+    const deriva = lento * M.rumore * 900 * fat
+    // l'occhio vede la deriva con 100 ms di ritardo e la mano ne toglie una parte; il veloce non fa in tempo a vederlo
+    if (t - tVisto >= ritardo) { corr += guad * (visto - corr); visto = deriva; tVisto = t }
+    const lat = rum * M.rumore * v * fat * fat + deriva - corr + Math.sin(2 * Math.PI * M.trHz * t + fase) * M.trA * (1 + 2 * M.stanchezza) // la fatica muscolare alza il tremore fisiologico
     const w = M.spessore * Math.max(0.2, M.pressione * (1 - 0.35 * v / vmax) + gauss(r) * 0.03)
     out.push({ x: b[0] + nx / nn * lat, y: b[1] + ny / nn * lat, t, w })
   }
@@ -131,6 +144,8 @@ export function firma(T0: Punto[]): number[] {
 const cache = new Map<string, ManoMotoria>()
 /** la mano di un abitante dal suo nome (sempre la stessa); con i geni e l'età del corpo, se ci sono */
 export function manoMotoriaDi(id: string, geni?: Partial<Record<'temperamento' | 'ordine' | 'forza', number>>, eta?: number): ManoMotoria {
+  // se non li passa nessuno, i geni e l'età vengono dal corpo dell'abitante (registrato dalla vita della città)
+  if (!geni) { const c = statoRegistrato(id)?.store.corpo; if (c) { const g = manoGeni(c); geni = { temperamento: g.temperamento, ordine: g.ordine, forza: g.forza }; const i = (SOST as readonly string[]).indexOf('eta'); if (i >= 0) eta = c.s[i] ?? eta } }
   const k = id + (geni ? JSON.stringify(geni) : '') + (eta ?? '')
   let M = cache.get(k); if (M) return M
   let s = 2166136261; for (let i = 0; i < id.length; i++) { s ^= id.charCodeAt(i); s = Math.imul(s, 16777619) }

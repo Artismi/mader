@@ -88,7 +88,10 @@ export function conversa(o: {
       for (const q of [p, ...(R?.via ?? [])]) if (q.r === 'vale') interpreta(M(Y), q.s, Y.id, o.giorno)
       const re = o.rel(Y.id, X.id), c = Y.carattere, prima = pesa(M(Y), p, r).s
       let reg = 0.6; if (R) for (const q of R.via) reg += pesa(M(Y), q, r).s * 0.4 // se crede alle premesse, la conclusione pesa di più
-      const fid = Math.max(0.03, (0.25 + re.stima * 0.3 + c.credulone * 0.3 - c.testardo * 0.25) * Math.max(0.1, reg))
+      // la vigilanza (Mercier e Sperber 2011): conta più la qualità dell'argomento (una catena di ragioni, premesse in cui
+      // crede) che chi lo dice; un'affermazione nuda o un «fidati» convincono meno di una ragione
+      const qual = R ? Math.min(1.5, 0.75 + 0.2 * (R.via.length - 1) - (R.tipo === 'fiducia' ? 0.3 : 0)) : 0.55
+      const fid = Math.max(0.03, (0.25 + re.stima * 0.18 + c.credulone * 0.3 - c.testardo * 0.25) * Math.max(0.1, reg) * qual)
       impara(M(Y), p, w, fid * 0.6, X.id, o.giorno); if (R) for (const q of R.via) if (chiave(q) !== chiave(p)) impara(M(Y), q, 1, fid * 0.35, X.id, o.giorno)
       const dopo = pesa(M(Y), p, r).s
       if (prima !== 0 && segno(prima) !== segno(dopo) && Math.abs(dopo) > 0.1) {

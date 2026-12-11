@@ -37,7 +37,10 @@ const menti = () => ({ ada: { cr: { 'rosa|vale|bene': { w: 0.5, c: 0.6, da: 'let
 // al corpo di Ada la nebbia pesa (le ha fatto paura): imparato prima
 const st: Record<string, any> = { ada: { bisogni: { paura: 0.8, compagnia: 0.5 } }, bea: { bisogni: { compagnia: 0.5 } } }
 const Ca = cervelloDi('ada', st.ada); for (let i = 0; i < 6; i++) { Ca.attende('nebbia'); Ca.esito({ paura: -1 }) }
-const prova = (conCervello: boolean) => { let neb = 0; for (let i = 0; i < 200; i++) { const M = menti(); const cv = conversa({ gente, luogo: { id: 'piazza', nome: 'la piazza' }, h: 18, giorno: 2, r, mente: id => M[id], rel: () => ({ aff: 0.2, stima: 0.2 }), nome: id => id, spunti: [], cervello: conCervello ? id => cervelloDi(id, st[id]) : undefined }); if (cv?.tema.includes('nebbia')) neb++ } return neb }
+// ogni conversazione parte dallo stesso cervello di Ada (una copia): si misura dove porta il cervello, non quello che
+// 200 conversazioni di fila gli insegnano (che è un altro effetto: parlarne in compagnia rende caro anche l'altro tema)
+const base = JSON.stringify(st)
+const prova = (conCervello: boolean) => { let neb = 0; for (let i = 0; i < 200; i++) { const M = menti(); const sti = JSON.parse(base); const cv = conversa({ gente, luogo: { id: 'piazza', nome: 'la piazza' }, h: 18, giorno: 2, r, mente: id => M[id], rel: () => ({ aff: 0.2, stima: 0.2 }), nome: id => id, spunti: [], cervello: conCervello ? id => cervelloDi(id + ':' + i, sti[id]) : undefined }); if (cv?.tema.includes('nebbia')) neb++ } return neb }
 const senza = prova(false), con = prova(true)
 // (le 400 conversazioni qui sopra hanno già insegnato molto ai loro funghi: per misurare l'effetto di UNA conversazione si
 // riparte da un'Ada nuova, con la stessa paura imparata)

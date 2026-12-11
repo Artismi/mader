@@ -79,3 +79,14 @@ export function cervelloDi(id: string, store: StatoAbitante, mente?: Mente | nul
   }
   return { id, valuta, eccitazione, attende, esito, esitoDaBisogni, scegli }
 }
+
+// ── il registro: chiunque nella città (mani, assemblea, atelier) può chiedere il cervello di un abitante ──
+const registro = new Map<string, { store: StatoAbitante; mente?: Mente | null }>()
+/** la vita registra ogni giorno lo stato di ognuno: da lì le altre parti del programma raggiungono il suo cervello */
+export function registra(id: string, store: StatoAbitante, mente?: Mente | null) { registro.set(id, { store, mente }) }
+/** il cervello di un abitante registrato (o null se non è della città, o la città non gira) */
+export function cervelloRegistrato(id: string): Cervello | null { const x = registro.get(id); return x ? cervelloDi(id, x.store, x.mente) : null }
+export const statoRegistrato = (id: string) => registro.get(id) ?? null
+
+/** quanti impulsi ha speso il suo fungo finora (vedere, sentire, pensare costano: la stanchezza ne viene) */
+export function impulsiDi(id: string, store: StatoAbitante): number { return store.fungo ? fungoDi(id, store as { fungo?: FungoCompatto }).impulsi : 0 }

@@ -51,4 +51,6 @@ if (aquilone || !ragnoVecchio) { console.log("✗ l'oblio non segue l'emozione")
 const idee = Object.entries(mente.cr).filter(([, x]: any) => x.da === 'sogno').map(([k]) => k)
 console.log(`4. idee nate nei sogni: ${idee.slice(0, 4).join(', ')}`)
 if (!idee.length) { console.log('✗ il sogno non lascia idee'); errori++ }
+console.log('5. il suo modo di dare forma (macro-pezzi):', JSON.stringify(dorme.macro ?? {}))
+if (!dorme.macro || !Object.keys(dorme.macro).length) { console.log('✗ niente macro-pezzi'); errori++ }
 console.log(errori ? `${errori} errori` : 'tutto bene'); process.exit(errori ? 1 : 0)

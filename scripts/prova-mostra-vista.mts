@@ -1,6 +1,7 @@
 // Prova della vista nella città: npx tsx scripts/prova-mostra-vista.mts
 // Alcuni abitanti guardano in mostra tavole col loro codice visivo; il corpo a fungo impara, si compatta nello stato
 // e torna uguale; la parola scelta dopo risente di quello che è piaciuto.
+let semeR = 99; const rr = () => ((semeR = (semeR * 1103515245 + 12345) >>> 0) / 4294967296) // caso con seme: la prova deve dare sempre lo stesso esito
 import { genesi } from '../src/lib/studio-agent/mind/cervello'
 import { manoDi, esito, guardaMostra } from '../src/lib/studio-agent/mind/mani'
 import { occhioDiRaster } from '../src/lib/studio-agent/eyes/occhio-composto'
@@ -20,7 +21,7 @@ for (let g = 1; g <= 6; g++) {
   V.giorno = g
   esito(V as never, 'ada', { id: 'r' + g, interest: 0.9, kept: true, parola: 'rosa', f: {}, tools: [], pn: rossa }, 'libero', g)
   esito(V as never, 'bruno', { id: 'g' + g, interest: 0.2, kept: true, parola: 'nebbia', f: {}, tools: [], pn: grigia }, 'libero', g)
-  guardaMostra(V as never, Math.random, id => id)
+  guardaMostra(V as never, rr, id => id)
 }
 let errori = 0
 const conFungo = Object.keys(V.ab).filter(k => V.ab[k].fungo)
@@ -33,7 +34,7 @@ console.log('diari:', Object.values(V.ab).flatMap((v: any) => v.diario.filter((d
 // dal corpo alla mente: il valore imparato diventa credenza «x vale», e la mente la sostiene
 const Mn = { cr: {}, stile: { diretto: 1, causa: 1, categoria: 1, analogia: 1, esempio: 1, opposto: 1, fiducia: 1 }, esp: 0, convinti: 0, convinto: 0 } as any
 const dette = credenzeDalCorpo(Mn, F, ['rosa', 'nebbia'], 7, 0.005)
-const cr = pesa(Mn, { s: 'rosa', r: 'vale', o: 'bene' }, Math.random).s, cn = pesa(Mn, { s: 'nebbia', r: 'vale', o: 'bene' }, Math.random).s
+const cr = pesa(Mn, { s: 'rosa', r: 'vale', o: 'bene' }, rr).s, cn = pesa(Mn, { s: 'nebbia', r: 'vale', o: 'bene' }, rr).s
 console.log(`credenze dal corpo: ${dette.join(', ')}; «la rosa vale» ${cr.toFixed(2)}, «la nebbia vale» ${cn.toFixed(2)}`)
 if (!(cr > 0 && cr > cn)) { console.log('✗ il corpo non arriva alla mente'); errori++ }
 if (conFungo.length < 3) { console.log('✗ pochi hanno guardato'); errori++ }

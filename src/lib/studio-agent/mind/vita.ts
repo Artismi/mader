@@ -25,8 +25,8 @@ import { nomeDelFiglio, soprannomi, rinomina, type Nomi } from './nomi'
 import { guardaMostra, consulta, insegna, dimentica, manoPerIlSito, type Mano, type Mostra } from './mani'
 import { formeCaricate, sognaUnaCosa } from './immagine'
 import { fungoDi, riposa, riponi } from './fungo'
-import { occhioComune, credenzeDalCorpo } from './guardare'
-import { cervelloDi } from './individuo'
+import { occhioComune, credenzeDalCorpo, trattiDaPn } from './guardare'
+import { cervelloDi, registra as registraCervello, impulsiDi } from './individuo'
 import { pensa } from './pensiero-unico'
 import { dormi } from './sonno'
 import { PULSIONI, STADI, registraAzioni, genesi, nasceDa, carattereDaGeni, fenotipoDi, tratti, percepisci, decidi, cultura, inizioOra, fineOra, cresce, inietta, contagio, sogno, ariaOra, versa, corpoPerIlSito, type Pulsione, type Corpo, type Candidato, type Scelta } from './cervello'
@@ -591,7 +591,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     if (t.tipo === 'sentiero' || t.tipo === 'pianta') f[0] = Math.max(f[0], Math.min(0.6, 0.1 * Math.log2(1 + t.volte)))
     if (t.tipo === 'festa' && V.giorno - t.ultimo <= 1) f[2] = Math.max(f[2], 0.5)
     if (t.tipo === 'opera' || t.tipo === 'restauro') f[3] = Math.max(f[3], Math.min(0.5, 0.08 * t.volte)) }
-  const oraDi = new Map<string, { azione: string; usato?: string; nuovo: boolean }>(), preOra = new Map<string, Record<string, number>>()
+  const oraDi = new Map<string, { azione: string; usato?: string; nuovo: boolean }>(), preOra = new Map<string, Record<string, number>>(), impulsiOra = new Map<string, number>()
   const piani = new Map(C.abitanti.map(a => [a.id, pianifica(V, C, a, r)]))
   for (const a of C.abitanti) V.ab[a.id].oggi = []
   V.atti = []; V.gesti = []; let oggiConv = 0; const temiOggi: Record<string, number> = {}
@@ -607,9 +607,12 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       // il cervello: guarda dove è, come sta, con chi era, che aria tira, a cosa pensa; poi sceglie tra la giornata che
       // aveva in serbo e quello che la città offre adesso. Chi dorme non si alza per un capriccio: solo un bisogno forte lo sveglia
       inizioOra(corpo, v.bisogni); preOra.set(a.id, { ...v.bisogni })
+      registraCervello(a.id, v as never, v.mente); impulsiOra.set(a.id, impulsiDi(a.id, v as never))
       const ieri = v.oggi!.at(-1), qua = luogoDi(V, ieri?.luogo ?? '') ?? luogoDi(V, 'casa:' + a.id) ?? V.luoghi[0]
       const parola = qua.q != null ? T.quartieri.find(q => q.id === qua.q)?.concetti[0]?.toLowerCase() : undefined, chiodo = Object.entries(v.argomenti).sort((x, y) => y[1] - x[1])[0]?.[0]
-      percepisci(corpo, tratti(corpo, { bis: v.bisogni, h, luogo: qua.tipo, vicini: (ieri?.con ?? []).map(id => relDi(v, id).aff), aria: V.aria[qua.id], progetto: !!b.progetto, fase: Object.values(PERCHE_FASE).includes(b.perche), lavoro: b.perche === 'lavora', parole: [parola, chiodo].filter(Boolean) as string[] }))
+      // la vista nel giro di ogni ora: quello che c'è da vedere dove si trova (le tavole in mostra nelle sale, coi loro occhi)
+      const vistaDi = (luogo: string, ora: number): Record<string, number> => { const tv = (V.mostra ?? []).filter(o => o.pn && o.k); if (!tv.length || !/sala|museo|galleria|piazza/.test(luogoDi(V, luogo)?.tipo ?? '')) return {}; const o = tv[(luogo.length * 31 + ora + V.giorno) % tv.length]; return trattiDaPn(o.pn!) }
+      percepisci(corpo, { ...vistaDi(qua.id, h), ...tratti(corpo, { bis: v.bisogni, h, luogo: qua.tipo, vicini: (ieri?.con ?? []).map(id => relDi(v, id).aff), aria: V.aria[qua.id], progetto: !!b.progetto, fase: Object.values(PERCHE_FASE).includes(b.perche), lavoro: b.perche === 'lavora', parole: [parola, chiodo].filter(Boolean) as string[] }) })
       let azione = 'programma'
       if (b.ogg !== 'letto' || h >= 6 || PULSIONI.some(p => p !== 'sonno' && v.bisogni[p] > 0.8)) {
         const cerv = cervelloDi(a.id, v as never, v.mente)
@@ -770,6 +773,8 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       const aria = (V.aria![io.luogo] ??= [0, 0, 0, 0])
       // il cervello impara dall'ora: la cosa fatta (le sue cellule) e i bisogni scesi o saliti (premio o punizione)
       { const w = (x.usato ?? x.azione ?? '').replace(/^motivo:/, ''), pre = preOra.get(a.id); if (pre && /^[a-zàèéìòù]+$/.test(w)) { const cv = cervelloDi(a.id, v as never, v.mente); cv.attende(w); cv.esitoDaBisogni(pre, v.bisogni) } }
+      // l'energia: vedere, sentire e pensare hanno speso impulsi (il fungo li conta); la fatica va al bisogno di sonno
+      { const spesi = impulsiDi(a.id, v as never) - (impulsiOra.get(a.id) ?? 0); if (spesi > 0) v.bisogni.sonno = clamp((v.bisogni.sonno ?? 0) + spesi * 2e-5) }
       const R = fineOra(v.corpo, v.bisogni, { aria, emetti: (k, q) => { aria[k] = clamp(aria[k] + q) }, azione: x.azione, usato: x.usato, nuovo: x.nuovo })
       if (Math.abs(R) > 0.02 && io.con?.length) { const k = 0.2 * fenotipoDi(v.corpo).cer.legame; for (const id of io.con) { const Rl = relDi(v, id); Rl.aff = clamp(Rl.aff + k * R, -1, 1) } } }
     ariaOra(V.aria!, fondo); oraDi.clear()

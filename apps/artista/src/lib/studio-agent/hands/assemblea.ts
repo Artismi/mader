@@ -20,6 +20,7 @@ import { flatten } from './sheet'
 import { animazioneACaso, pianoTavola, disegnaTavola, rigeneratore } from './animata'
 import { riunisci, type OperaIn, type Persona } from '../mind/riunione'
 import { componi as componiInsieme, wavDi, type Musicista, type Sezione } from '../suono/insieme'
+import { cervelloRegistrato } from '../mind/individuo'
 import { suonaCanzone } from '../suono/canzone'
 import { leggi, suona as suonaPotenza, figura as campoPotenza, type Spettro } from '../suono/potenza'
 import { figuraDi, disegnaFigura, MATERIALI, picchi, vibrazione, modi, type Lastra } from '../suono/figura'
@@ -184,7 +185,13 @@ export function musicaDi(D: Decisione, P: Partecipante[], temi: string[], o: { s
   if (D.musica === 'brano' && o.brano) { const L = o.brano.getChannelData(0), R = o.brano.numberOfChannels > 1 ? o.brano.getChannelData(1) : L
     return { L, R, sr: o.brano.sampleRate, durata: o.brano.duration, descrizione: ['il brano già scritto'], wav: wavBlob(L, R, o.brano.sampleRate) } }
   if (D.musica === 'insieme' || (D.musica === 'brano' && !o.brano)) {
-    const mus: Musicista[] = [...new Set(D.sezioni.map(s => s.chi))].map(id => { const p = P.find(q => q.id === id)!; return { chi: id, gusto: p.geni, tema: temi[D.ordine[D.sezioni.findIndex(s => s.chi === id)]] ?? '' } })
+    // ognuno suona col suo cervello: quanto è acceso fa la musica più fitta, quello che il tema vale per lui la fa più
+    // piena o più storta (la valenza va nel modo: Hevner; Juslin e Laukka), la calma lascia più vuoto
+    const conCervello = (id: string, g: Record<string, number>, tema: string) => { const c = cervelloRegistrato(id); if (!c) return g
+      const e = c.eccitazione(), v = tema ? tema.toLowerCase().split(/\s+/).filter(w => /^[a-zàèéìòù]{4,}$/.test(w)).slice(0, 3).reduce((s, w) => s + c.valuta(w), 0) : 0
+      const m = (k: string, x: number) => Math.max(0, Math.min(1, (g[k] ?? 0.5) * 0.6 + x * 0.4))
+      return { ...g, densita: m('densita', 0.3 + 0.6 * e), vuoto: m('vuoto', 0.6 - 0.5 * e), squilibrio: m('squilibrio', v < 0 ? 0.8 : 0.2), contrasto: m('contrasto', Math.min(1, Math.abs(v) * 2)) } }
+    const mus: Musicista[] = [...new Set(D.sezioni.map(s => s.chi))].map(id => { const p = P.find(q => q.id === id)!, tema = temi[D.ordine[D.sezioni.findIndex(s => s.chi === id)]] ?? ''; return { chi: id, gusto: conCervello(id, p.geni, tema), tema } })
     const sez: Sezione[] = D.sezioni.map((s, k) => ({ chi: s.chi, tema: temi[D.ordine[k]] ?? '', energia: 0.3 + 0.5 * Math.sin(Math.PI * (k + 0.5) / D.sezioni.length), secondi: o.secondi[k] + (k === 0 ? 1 : 0) + (k === D.sezioni.length - 1 ? 1 : 0) }))
     const B = componiInsieme(mus, sez, o.seme, sr); return { ...B, durata: B.L.length / sr, wav: wavBlob(B.L, B.R, sr) }
   }

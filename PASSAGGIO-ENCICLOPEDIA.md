@@ -631,12 +631,20 @@ messaggio breve ad Andrea e alla sessione madre.
 | **il cervello di ognuno, da cui passano le azioni** | sì | `mind/individuo.ts`, `scripts/prova-individuo.mts` | vedi sotto |
 | **il pensiero unico multilivello** | sì | `mind/pensiero-unico.ts`, `scripts/prova-pensiero.mts` | vedi sotto |
 | riposo del fungo (omeostasi notturna) | sì | `fungo.riposa`, `vita.ts` (notte) | |
-| un solo corpo a fungo con uscite forma | **no** | | |
 | **il sonno: ripasso, sogni, oblio** | sì | `mind/sonno.ts`, `vita.ts` (notte), `scripts/prova-sonno.mts` | vedi sotto |
-| macro-pezzi nel sonno | **no** | | |
-| dibattito con vigilanza epistemica | **no** | (`conversa.ts` ha già ragioni, attacchi e fiducia) | |
-| circuito mano–occhio | **no** | | |
-| idioletto, memoria episodica, energia, orecchio, comunità | **no** | | |
+| macro-pezzi nel sonno | sì, prima versione | `sonno.ts` (`store.macro`) | si contano le coppie di pezzi ricorrenti; non ancora usati per immaginare |
+| dibattito con vigilanza epistemica | sì | `conversa.ts` (`ascoltano`) | la qualità dell'argomento pesa più della stima; non c'è ancora una prova dedicata |
+| circuito mano–occhio | sì | `hands/manoCorpo.ts` (`occhio`) | nel tratto lento lo scarto scende da 1,70 a 1,27 px; nei gesti veloci non serve (Woodworth) |
+| memoria episodica | sì | `sonno.ts` | |
+| energia: la fatica del pensare va al sonno | sì | `vita.ts` (impulsi del fungo → bisogno di sonno) | |
+| vista nel giro di ogni ora (le sale) | sì | `vita.ts` (`vistaDi`, `guardare.trattiDaPn`) | |
+| registro dei cervelli: ogni parte del programma li raggiunge | sì | `individuo.registra` / `cervelloRegistrato` | |
+| musica d'insieme dal cervello di chi suona | sì | `hands/assemblea.ts` (`musicaDi`) | eccitazione → densità e vuoto, valore del tema → squilibrio e contrasto |
+| mano dai geni e dall'età | sì | `manoCorpo.manoMotoriaDi` (dal registro) | |
+| un solo corpo a fungo con uscite forma | **no** | | |
+| idioletto, lingua della comunità | **no** | | |
+| orecchio (il suono nel fungo) | **no** | | |
+| comunità (diffusione, prestigio, conformismo, legami) | **no** | | |
 
 **Dettagli dei passi fatti:**
 - **Esperimento 1.** Il moscerino impara dal maestro sulle 56 parole viste, poi dice le 28 mai viste; le soglie erano

@@ -34,4 +34,10 @@ if (giusti / tot < 0.8) { console.log('✗ le mani non si riconoscono'); errori+
 const j0 = firma(tratto(M0, soggetti[1], 9, 1 / 1000))[2]; stanca(M0, 0.8); const j1 = firma(tratto(M0, soggetti[1], 9, 1 / 1000))[2]
 console.log(`4. tremore (log): riposato ${j0.toFixed(2)}, stanco ${j1.toFixed(2)}`)
 if (!(j1 > j0)) { console.log('✗ la stanchezza non si vede'); errori++ }
+// 5. il circuito mano–occhio: in un tratto lento e accurato (la vista corregge i gesti lenti, non quelli balistici:
+//    Woodworth 1899), guardando la punta resta più vicina alla linea voluta che a occhi chiusi
+{ const dev = (o: number) => { const M = { ...manoMotoria(4242, { ordine: 0 }, 0.3), occhio: o, K: 60 }; let d = 0, n = 0; for (let k = 0; k < 6; k++) for (const p of tratto(M, cerchio(200, 200, 120), 500 + k, 1 / 1000)) { d += Math.abs(Math.hypot(p.x - 200, p.y - 200) - 120); n++ } return d / n }
+  const chiusi = dev(0), aperti = dev(0.6)
+  console.log(`5. scarto dalla linea voluta: a occhi chiusi ${chiusi.toFixed(2)} px, guardando ${aperti.toFixed(2)} px`)
+  if (!(aperti < chiusi * 0.9)) { console.log('✗ il circuito mano–occhio non corregge'); errori++ } }
 console.log(errori ? `${errori} errori` : 'tutto bene'); process.exit(errori ? 1 : 0)
