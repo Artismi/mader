@@ -1,0 +1,47 @@
+enciclopedia.json.gz — incipit delle voci di Wikipedia in lingua italiana
+=======================================================================
+
+Fonte: Wikipedia in lingua italiana (https://it.wikipedia.org), dump CirrusSearch
+"itwiki_content" del 2026-12-06 (https://dumps.wikimedia.org/other/cirrus_search_index/).
+
+Licenza: Creative Commons Attribuzione - Condividi allo stesso modo 4.0
+(CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/deed.it).
+Autori: i contributori di Wikipedia; la cronologia di ogni voce è su
+https://it.wikipedia.org/wiki/<Titolo>?action=history.
+
+Modifiche: del testo di ogni voce si tiene solo l'incipit (prima della prima sezione),
+ripulito dal wikitesto (template, note, immagini, tabelle) e troncato a ~700 caratteri
+(~320 per le voci aggiunte perché citate da altri incipit). Questo file, in quanto opera
+derivata, è distribuito con la stessa licenza CC BY-SA 4.0.
+
+Contenuto (JSON compresso gzip):
+  fonte, licenza, data
+  voci: [titolo, testo, [superficie, indice voce, superficie, indice voce, ...]]
+        (i collegamenti dell'incipit verso altre voci presenti nel file)
+  idx:  parola minuscola → indici delle voci (più d'uno quando la parola ha più sensi,
+        risolti da una pagina di disambiguazione)
+
+Copertura: 37.297 voci — 23.732 per i nomi del lessico (24.311 dei 36.934 nomi del
+lessico hanno almeno una voce), più 13.565 voci citate dai loro incipit.
+
+Rigenerare: scripts/enciclopedia/ (scarica.sh per ogni pezzo 00000..00011 del dump,
+poi costruisci.py public/lessico/lessico.json enciclopedia.json.gz).
+Lettura e rete di significato: src/lib/studio-agent/reader/enciclopedia.ts (solo regole,
+nessun modello).
+
+descrizioni.json.gz — sezioni descrittive delle stesse voci
+-----------------------------------------------------------
+Stessa fonte e licenza (CC BY-SA 4.0, autori di Wikipedia). Per 13.345 delle voci sopra, le sezioni
+Descrizione, Morfologia, Anatomia, Caratteristiche, Aspetto, Struttura, Habitat, Uso… (con le loro
+sottosezioni, il cui titolo è tra parentesi quadre: «[Testa] …»), ripulite e troncate a 2.500 caratteri.
+Formato: {fonte, licenza, s: {titolo voce: testo}}. Rigenerare: scripts/enciclopedia/sez.sh e costruisci_sez.py.
+
+dizionario.json.gz — Wikizionario
+---------------------------------
+Fonte: Wikizionario in lingua italiana (https://it.wiktionary.org), dump itwiktionary del 2026-12-01.
+Licenza: CC BY-SA 4.0, autori di Wikizionario. Per 17.601 nomi del lessico: le definizioni del sostantivo
+italiano (con l'ambito tra quadre, es. «[zoologia]»), gli aggettivi correlati, gli iperonimi.
+Formato: {fonte, licenza, voci: {parola: {d: [definizioni], a: [aggettivi], h: [iperonimi]}}}.
+Rigenerare: bzcat itwiktionary-…-pages-articles.xml.bz2 | python3 scripts/enciclopedia/wikt.py dizionario.json.gz public/lessico/lessico.json
+
+Uso: src/lib/studio-agent/reader/descrizione.ts (solo regole, nessun modello).
