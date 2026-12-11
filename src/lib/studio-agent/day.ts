@@ -777,6 +777,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
         const SF = st as AgentState & { facilitatori?: string[] }
         const S2 = seduta({ tavola: sheet, seduti, pezzi, r, gusto: f => gustoC(st, f), facilitatori: SF.facilitatori, carta: tone.bg })
         sheet = S2.tavola; SF.facilitatori = [...(SF.facilitatori ?? []), S2.facilitatore].slice(-6)
+        const SO = st as AgentState & { sedutiOggi?: string[] }; SO.sedutiOggi = [...new Set([...(SO.sedutiOggi ?? []).slice(-40), ...seduti.map(p => p.id)])]
         for (const v of S2.verbale) log(`Seduta (${i + 1}): ${v}`)
         gestiCur.push({ tool: 'seduta', params: { seduti: seduti.map(p => p.nome).join(', '), prima: +S2.prima.toFixed(2), dopo: +S2.dopo.toFixed(2) }, kept: true, delta: S2.dopo - S2.prima })
       }
@@ -1328,7 +1329,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     // (curatore, tipografo, redazione, le voci «chi pensa a…»); se si è in pochi vengono gli amici di chi ha fatto, che
     // portano le loro competenze. (Il vecchio criterio: chi cura più gli autori, e gli amici di chi cura.)
     const vero = (x: string | undefined): x is string => !!x && /^c\d+-/.test(x) && !!Va?.ab?.[x]?.corpo
-    const ids = [...new Set((t.autori ?? []).filter(vero))]
+    const ids = [...new Set([...(t.autori ?? []), ...((st0 as AgentState & { sedutiOggi?: string[] }).sedutiOggi ?? []).slice(-12)].filter(vero))].slice(0, 8)
     for (const a of [...ids]) if (Va?.ab?.[a]?.rel) for (const [id, x] of Object.entries(Va.ab[a].rel!).sort((p, q) => (q[1].aff ?? 0) - (p[1].aff ?? 0)).slice(0, 2)) { if (ids.length >= 6) break; if (vero(id) && !ids.includes(id) && (x.aff ?? 0) > 0.2) ids.push(id) }
     // e chi lavora agli stessi temi nella sua ricerca: porta la sua competenza al tavolo
     { const RA = (Va as unknown as { arte?: { ricerche?: { chi: string; tema: string; stato?: string }[] } })?.arte?.ricerche ?? [], temiT = new Set([t.parola, ...fogli.map(f => f.layers.map(l => String(l.meta?.text ?? '')).join(' '))].join(' ').toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 3))

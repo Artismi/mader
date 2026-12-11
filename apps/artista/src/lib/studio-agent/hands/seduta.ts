@@ -29,7 +29,7 @@ const TXT = (l: Layer) => !!l.meta?.text || /testo|tipografia|etichette|firma|pi
 /** le quantità che si guardano, coi loro nomi (per dirle) */
 export const QUANTITA = { squilibrio: 'lo squilibrio', vuoto: 'il vuoto', contrasto: 'il contrasto', complessita: 'la complessità', terzi: 'i punti forti', simmetria: 'la simmetria',
   macchie: 'quante macchie si vedono', dominio: 'quanto comanda la macchia più forte', gerarchia: 'quanto comanda la figura sugli altri elementi', coperto: 'quanto i testi coprono le figure',
-  tagliato: 'quanto le figure escono dal foglio', leggi: 'quanto si leggono i testi' } as const
+  tagliato: 'quanto le figure escono dal foglio', leggi: 'quanto si leggono i testi', rumore: 'quanto è granulosa' } as const
 export type Vista = Record<keyof typeof QUANTITA, number>
 
 const forzaDi = new WeakMap<HTMLCanvasElement, number>()
@@ -77,7 +77,7 @@ export function guarda(s: Sheet): Vista {
     m /= n; const agit = Math.sqrt(Math.max(0, m2 / n - m * m)), hex = '#' + Math.round(m * 255).toString(16).padStart(2, '0').repeat(3)
     return cl((ratio(t.meta!.color, hex) - 1) / 6) * 0.7 + cl(1 - agit * 4) * 0.3 })) : 1
   return { squilibrio: f.squilibrio, vuoto: f.vuoto, contrasto: f.contrasto, complessita: f.complessita, terzi: f.terzi, simmetria: f.simmetria,
-    macchie: cl(sopra.length / 30), dominio: cl((sopra[1] ?? 0) / Math.max(1, W * H - fondo) * 2), gerarchia: tot ? el[0].peso / tot : 0, coperto, tagliato: el.slice(0, 2).reduce((m, e) => Math.max(m, e.fuori), 0), leggi }
+    macchie: cl(sopra.length / 30), dominio: cl((sopra[1] ?? 0) / Math.max(1, W * H - fondo) * 2), gerarchia: tot ? el[0].peso / tot : 0, coperto, tagliato: el.slice(0, 2).reduce((m, e) => Math.max(m, e.fuori), 0), leggi, rumore: cl((f.rumore ?? 0) * 1.5) }
 }
 
 // ── il gusto: dove vuole ogni quantità e quanto ci tiene, dai geni ──────────────────────────────────────────────────
@@ -85,9 +85,9 @@ export function gustoDi(p: Seduto): { vuole: Vista; peso: Vista } {
   const v = (k: string) => G(p, k)
   return {
     vuole: { squilibrio: 0.15 + 0.35 * (1 - v('simmetria')) * v('novita'), vuoto: 0.2 + 0.55 * v('vuoto'), contrasto: 0.3 + 0.55 * v('contrasto'), complessita: 0.15 + 0.6 * v('complessita'), terzi: 0.3 + 0.5 * (1 - v('simmetria')), simmetria: 0.2 + 0.6 * v('simmetria'),
-      macchie: 0.1 + 0.5 * v('complessita') * (1 - v('vuoto')), dominio: 0.3 + 0.5 * v('forza'), gerarchia: 0.35 + 0.5 * v('forza'), coperto: 0.25 * v('novita'), tagliato: 0.3 * v('novita') * v('ostinazione'), leggi: 0.55 + 0.45 * v('testi') },
+      macchie: 0.1 + 0.5 * v('complessita') * (1 - v('vuoto')), dominio: 0.3 + 0.5 * v('forza'), gerarchia: 0.35 + 0.5 * v('forza'), coperto: 0.25 * v('novita'), tagliato: 0.3 * v('novita') * v('ostinazione'), leggi: 0.55 + 0.45 * v('testi'), rumore: 0.05 + 0.4 * v('complessita') * v('novita') },
     peso: { squilibrio: 0.6 + v('simmetria'), vuoto: 0.4 + v('vuoto'), contrasto: 0.4 + v('contrasto'), complessita: 0.4 + v('complessita'), terzi: 0.3 + (1 - v('simmetria')) * 0.6, simmetria: 0.2 + v('simmetria') * 0.6,
-      macchie: 0.3 + v('vuoto') * 0.6, dominio: 0.3 + v('forza') * 0.6, gerarchia: 0.5 + v('forza'), coperto: 0.4 + v('testi'), tagliato: 0.3 + (1 - v('novita')), leggi: 0.6 + v('testi') * 1.2 },
+      macchie: 0.3 + v('vuoto') * 0.6, dominio: 0.3 + v('forza') * 0.6, gerarchia: 0.5 + v('forza'), coperto: 0.4 + v('testi'), tagliato: 0.3 + (1 - v('novita')), leggi: 0.6 + v('testi') * 1.2, rumore: 0.5 + (1 - v('complessita')) },
   }
 }
 /** il voto di uno: quanto la vista è vicina al suo gusto (e al gusto della città); e la quantità che gli pesa di più */
@@ -101,7 +101,7 @@ function giudica(p: Seduto, v: Vista, citta: number) {
 function prova(s: Sheet, p: Seduto, pezzi: Pezzo[], r: () => number, carta: string): { s: Sheet; detto: string } | null {
   const L = s.layers.map(l => ({ ...l })), el = L.filter(l => !TXT(l) && l.kind !== 'fondo'), testi = L.filter(l => l.meta?.text)
   const scegli = <T>(a: T[]) => a[Math.floor(r() * a.length)], n = (x: number) => (r() - 0.5) * 2 * x
-  const op = Math.floor(r() * 8), e = el.length ? scegli(el) : undefined, nome = (l: Layer) => l.kind === 'disegno' ? 'il disegno' : l.kind === 'fascia' ? 'la fascia' : `il pezzo «${l.kind}»`
+  const op = Math.floor(r() * 9), e = el.length ? scegli(el) : undefined, nome = (l: Layer) => l.kind === 'disegno' ? 'il disegno' : l.kind === 'fascia' ? 'la fascia' : `il pezzo «${l.kind}»`
   if (op === 0 && e) { e.x = cl(e.x + n(0.18), 0.05, 0.95); e.y = cl(e.y + n(0.18), 0.05, 0.95); return { s: { ...s, layers: L }, detto: `sposto ${nome(e)}` } }
   if (op === 1 && e) { const f = Math.exp(n(0.35)); e.scale = cl(e.scale * f, 0.08, 1.4); return { s: { ...s, layers: L }, detto: `${f > 1 ? 'ingrandisco' : 'riduco'} ${nome(e)}` } }
   if (op === 2 && e) { const f = Math.exp(n(0.5)); e.alpha = cl(e.alpha * f, 0.1, 1); return { s: { ...s, layers: L }, detto: `${f > 1 ? 'rinforzo' : 'schiarisco'} ${nome(e)}` } }
@@ -112,6 +112,10 @@ function prova(s: Sheet, p: Seduto, pezzi: Pezzo[], r: () => number, carta: stri
     const g = c.getContext('2d')!; g.fillStyle = carta; g.fillRect(0, 0, c.width, c.height)
     L.splice(L.indexOf(t), 0, { id: uid(), kind: 'fascia', canvas: c, x: t.x, y: t.y, scale: Math.max(c.width, c.height) / Math.min(s.W, s.H), rot: t.rot, alpha: 0.6 + r() * 0.35, blend: 'source-over' })
     return { s: { ...s, layers: L }, detto: 'metto una fascia di carta sotto il testo' } }
+  if (op === 8) { const f = L.filter(l => !TXT(l)).sort((a, b) => b.scale - a.scale)[0]; if (!f) return null
+    const c = document.createElement('canvas'); c.width = f.canvas.width; c.height = f.canvas.height; const g = c.getContext('2d')!
+    if (r() < 0.5) { g.fillStyle = carta; g.fillRect(0, 0, c.width, c.height); f.canvas = c; f.genera = undefined; return { s: { ...s, layers: L }, detto: 'spoglio il fondo: carta nuda' } }
+    g.filter = `blur(${Math.round(c.width / 60)}px)`; g.drawImage(f.canvas, 0, 0); f.canvas = c; f.genera = undefined; return { s: { ...s, layers: L }, detto: 'sfoco il fondo, che stia dietro' } }
   if (op === 7) { const liberi = pezzi.filter(x => !L.some(l => l.id === 'pz:' + x.id)), x = liberi.find(z => z.chi === p.id && r() < 0.7) ?? (liberi.length ? scegli(liberi) : undefined); if (!x) return null
     const at = L.findIndex(TXT); L.splice(at < 0 ? L.length : at, 0, { id: 'pz:' + x.id, kind: 'disegno', canvas: x.cv, x: 0.2 + r() * 0.6, y: 0.25 + r() * 0.5, scale: 0.2 + r() * 0.3, rot: n(0.08), alpha: 0.7 + r() * 0.3, blend: r() < 0.6 ? 'multiply' : 'source-over' })
     return { s: { ...s, layers: L }, detto: `porto ${x.parte} della ${x.chi === p.id ? 'mia' : 'sua'} ricerca su «${x.tema}», che ci sta` } }
