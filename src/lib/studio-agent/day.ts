@@ -758,6 +758,29 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
         }
       }
     }
+    // la seduta: la tavola si calcola discutendo. Siedono chi l'ha fatta, i suoi amici e chi ricerca gli stessi temi; ognuno
+    // porta i suoi lavori dell'atelier e dice perché li ha fatti così; poi, coi metri della città pesati dal proprio gusto,
+    // si nominano i difetti, si propongono mosse, si provano davvero e si tengono solo se nessuno le rifiuta (hands/seduta)
+    if (saL) try {
+      type RicS = { chi: string; tema: string; desiderio?: string; stato?: string; parti?: { nome: string; img?: string; voto?: number; idee?: { mezzo?: string }[] }[] }
+      const VS = Vs as unknown as { ab: Record<string, { corpo?: Parameters<typeof manoGeni>[0]; rel?: Record<string, { aff?: number }> }>; arte?: { ricerche?: RicS[] } }
+      const RS = (VS.arte?.ricerche ?? []).filter(R => R.stato === 'viva'), mio = RS.find(R => R.chi === saL.chi.id)
+      const ids = [saL.chi.id, ...Object.entries(VS.ab[saL.chi.id]?.rel ?? {}).filter(([id, x]) => (x.aff ?? 0) > 0.2 && /^c\d+-/.test(id) && VS.ab[id]?.corpo).sort((a, b) => (b[1].aff ?? 0) - (a[1].aff ?? 0)).slice(0, 2).map(([id]) => id),
+        ...RS.filter(R => R.chi !== saL.chi.id && (R.tema === mio?.tema || R.tema === (sc.a ?? intention.word)) && VS.ab[R.chi]?.corpo).slice(0, 2).map(R => R.chi)]
+      const seduti = [...new Set(ids)].map(id => ({ id, nome: nomeDi(st, id), geni: (VS.ab[id]?.corpo ? manoGeni(VS.ab[id].corpo!) : {}) as Record<string, number>, tema: RS.find(R => R.chi === id)?.tema }))
+      const carica = (src: string) => new Promise<HTMLCanvasElement | null>(ok => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d')!.drawImage(i, 0, 0); ok(c) }; i.onerror = () => ok(null); i.src = src })
+      const pezzi: import('./hands/seduta').Pezzo[] = []
+      for (const p of seduti) { const R = RS.find(x => x.chi === p.id), q = R?.parti?.filter(x => x.img).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]; if (!R || !q?.img) continue
+        const cv = await carica(q.img); if (cv) pezzi.push({ id: `${R.chi}:${R.tema}:${q.nome}`, chi: R.chi, tema: R.tema, parte: q.nome, cv, perche: `porto ${q.nome} della mia ricerca su «${R.tema}», fatto ${q.idee?.[q.idee.length - 1]?.mezzo === 'shader' ? 'con uno shader' : q.idee?.[q.idee.length - 1]?.mezzo === 'disegno' ? 'a mano' : 'a parole'}${R.desiderio ? `, perché ${R.desiderio.replace(/^./, x => x.toLowerCase())}` : ''}.` }) }
+      if (seduti.length >= 2) {
+        const { seduta } = await import('./hands/seduta'), { gusto: gustoC } = await import('./eyes/gusto')
+        const SF = st as AgentState & { facilitatori?: string[] }
+        const S2 = seduta({ tavola: sheet, seduti, pezzi, r, gusto: f => gustoC(st, f), facilitatori: SF.facilitatori, carta: tone.bg })
+        sheet = S2.tavola; SF.facilitatori = [...(SF.facilitatori ?? []), S2.facilitatore].slice(-6)
+        for (const v of S2.verbale) log(`Seduta (${i + 1}): ${v}`)
+        gestiCur.push({ tool: 'seduta', params: { seduti: seduti.map(p => p.nome).join(', '), prima: +S2.prima.toFixed(2), dopo: +S2.dopo.toFixed(2) }, kept: true, delta: S2.dopo - S2.prima })
+      }
+    } catch (e) { log(`Seduta (${i + 1}): ${e instanceof Error ? e.message : e}`) }
     // il mestiere: a volte la tavola la impagina il motore del software (stile e impaginazione dal linguaggio), con dentro la sua arte
     let impaginata = false
     if (motoreSeq) {
