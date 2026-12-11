@@ -144,9 +144,9 @@ function componi(R: RicercaM, immagini: Map<string, HTMLCanvasElement>, r: () =>
 }
 
 /** il lavoro di oggi: chi ha lavorato (nella mente) a una parte la fa con le mani; al massimo `quanti` in un giro */
-export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; nome: (id: string) => string; ingl?: (w: string) => string; tempo?: number; fatto?: (x: { chi: string; tema: string; parte: string; mezzo: string; testo: string }) => void }): Promise<string[]> {
+export async function lavoraRicerche(A: Arte, o: { g: number; r: () => number; nome: (id: string) => string; ingl?: (w: string) => string; tempo?: number; /** solo queste persone (la giornata libera: chi sceglie di studiare) */ chi?: string[]; fatto?: (x: { chi: string; tema: string; parte: string; mezzo: string; testo: string }) => void }): Promise<string[]> {
   const { r, g } = o, out: string[] = [], ingl = o.ingl ?? ((w: string) => w), t0 = Date.now()
-  const oggi = (A.ricerche as RicercaM[]).filter(R => R.stato === 'viva' && R.ultimo >= g - 1 && R.parti.some(p => p.idee.length))
+  const oggi = (A.ricerche as RicercaM[]).filter(R => R.stato === 'viva' && (o.chi ? o.chi.includes(R.chi) : R.ultimo >= g - 1) && R.parti.some(p => p.idee.length))
     // a turno: prima chi da più tempo non ci mette le mani (poi, a parità, chi ha più ambizione); così ci lavorano tutti
     .sort((a, b) => ((a as RicercaM & { mani?: number }).mani ?? -1) - ((b as RicercaM & { mani?: number }).mani ?? -1) || spinteDi(A, b.chi).ambizione - spinteDi(A, a.chi).ambizione)
   for (const R of oggi) {

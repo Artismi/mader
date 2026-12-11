@@ -817,6 +817,13 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     { const sa = schedaAperta as Turno | null; if (sa) { restituisci(st, sa, saved); sa.togli(); schedaAperta = null } else if (tReg) restituisci(st, tReg, saved) }
     // nel cassetto, con i suoi livelli: potrà tornare in un discorso tra più giornate
     try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(sheet))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
+    // la tavola diventa una tavola viva del suo autore: nei giorni dopo ci può tornare sopra, animarla, collegarla
+    if (saL && /^c\d+-/.test(saL.chi.id)) try {
+      const VA = Vs as unknown as { arte?: import('./mind/arte').Arte } | null
+      if (VA?.arte) { const TV = await import('./mind/tavoleVive'), concetto = sc.a ?? intention.word, TT = TV.tavoleDi(VA.arte)
+        const { T: tv } = TV.nuova(TT, saL.chi.id, concetto, [concetto, intention.word, ...(plan.titolo ?? '').toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 4)], (st as AgentState & { citta?: { giorno?: number } }).citta?.giorno ?? st.day)
+        TV.versione(tv, { g: tv.nata, foglio: saved.id, anima: [], voto: Math.max(0, Math.min(1, saved.interest)), nota: 'nata nella sequenza', chi: saL.chi.id, elementi: sheet.layers.filter(l => !l.meta?.text).map(l => ({ kind: l.kind })) }) }
+    } catch { /* la tavola resta solo nella sequenza */ }
     // la misura delle muffe impara da come è venuta la tavola (interesse e gusto per la materia insieme)
     imparaScalaMuffa(st, sheet, 0.5 * saved.interest + 0.5 * gustoVisivo(st, f))
     imparaCollezione(st, sheet, 0.5 * saved.interest + 0.5 * gustoVisivo(st, f))
@@ -1322,6 +1329,34 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   // liberamente tutte le mani (hands/assemblea). Se vince un modo intero, lo gira quel modo; se vince il reel a strati,
   // ogni tavola la anima chi l'ha fatta, e gli altri ci mettono sopra la loro mano
   let modoAssemblea: ModoReel | undefined
+  // la co-progettazione: quando tocca uscire, il reel si fa con le tavole vive della città (pronte, o le migliori),
+  // scelte perché raccontano una storia insieme; tra due tavole che hanno qualcosa in comune si passa con quell'elemento,
+  // animato da solo; ogni tavola porta le animazioni che chi l'ha fatta ci ha messo dentro
+  const daTavole: ({ anima: import('./mind/tavoleVive').AnimaStrato[]; chi: string; id?: string } | null)[] = []
+  try {
+    const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null
+    if (VA?.arte) { const TV = await import('./mind/tavoleVive'), { ricostruisci } = await import('./hands/cassetto'), TT = TV.tavoleDi(VA.arte)
+      const pool = TV.proponibili(TT).filter(x => /^c\d+-/.test(x.chi)).sort((a, b) => (b.stato === 'pronta' ? 1 : 0) - (a.stato === 'pronta' ? 1 : 0) || TV.migliore(b)!.voto - TV.migliore(a)!.voto)
+      if (pool.length >= 3) {
+        // la storia: si parte dalla più forte, poi ogni volta la tavola più vicina a quella di prima (meglio se di un altro)
+        const catena = [pool[0]]
+        while (catena.length < 5) { const ult = catena[catena.length - 1], nx = pool.filter(x => !catena.includes(x)).map(x => ({ x, v: TV.affinita(ult, x) + (x.chi !== ult.chi ? 0.05 : 0) + (ult.legami.includes(x.id) ? 0.3 : 0) })).sort((a, b) => b.v - a.v)[0]; if (!nx || nx.v < 0.08) break; catena.push(nx.x) }
+        if (catena.length >= 3) {
+          const fogliT: Sheet[] = [], infoT: { interesse: number }[] = [], autoriT: string[] = []
+          for (let k = 0; k < catena.length; k++) { const tv = catena[k], v = TV.migliore(tv)!, j = await T.prendiFoglio(v.foglio).catch(() => null); if (!j) continue
+            const sh = await ricostruisci(JSON.parse(j)).catch(() => null); if (!sh) continue
+            // il passaggio dalla tavola di prima: se hanno un elemento in comune, quell'elemento da solo fa da ponte
+            const prima = k ? catena[k - 1] : null, ic = prima ? TV.inComune(prima, tv) : null, fp = fogliT[fogliT.length - 1]
+            if (ic && fp) { const el = fp.layers.filter(l => l.kind === ic.a.kind && !l.meta?.text).sort((a, b) => b.scale - a.scale)[0]
+              if (el) { fogliT.push({ W: fp.W, H: fp.H, bg: fp.bg, layers: [{ ...el, x: 0.5, y: 0.5, scale: Math.min(0.9, el.scale * 1.2), alpha: 1 }] }); infoT.push({ interesse: 0.4 }); autoriT.push(tv.chi); daTavole.push({ anima: [{ mano: 'inchiostro', chi: tv.chi, fondi: 'source-over', alfa: 1 }, { mano: 'figura', chi: prima!.chi, fondi: 'multiply', alfa: 0.5 }], chi: tv.chi })
+                log(`Co-progettazione del reel: da «${prima!.concetto}» di ${nomeDi(st0, prima!.chi)} a «${tv.concetto}» di ${nomeDi(st0, tv.chi)} si passa con un elemento in comune (${ic.perche}).`) } }
+            fogliT.push(sh); infoT.push({ interesse: v.voto }); autoriT.push(tv.chi); daTavole.push({ anima: v.anima, chi: tv.chi, id: tv.id }) }
+          if (fogliT.length >= 3) { fogli = fogliT; info = infoT; t = { ...t, autori: autoriT }
+            log(`Co-progettazione del reel: la storia di oggi è ${catena.map(x => `«${x.concetto}» (${nomeDi(st0, x.chi)})`).join(' → ')}.`) } else daTavole.length = 0
+        }
+      }
+    }
+  } catch (e) { daTavole.length = 0; log(`Co-progettazione: ${e instanceof Error ? e.message : e}`) }
   try {
     const { assemblea, musicaDi, giraAssemblea } = await import('./hands/assemblea')
     const Va = vitaDi(st0) as unknown as { ab?: Record<string, { corpo?: Parameters<typeof manoGeni>[0]; argomenti?: Record<string, number>; rel?: Record<string, { aff?: number }> }>; popolo?: { id: string }[] } | null
@@ -1341,6 +1376,8 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
       const temi = fogli.map(temaDi)
       const D = assemblea({ partecipanti, fogli, autori: t.autori ?? [], temi, voti: info.map(x => x.interesse), titolo: t.parola, r, possibili: W_.__reelModo ? [W_.__reelModo as never] : undefined })
       for (const v of D.verbale) log(`Assemblea del reel: ${v}`)
+      // le animazioni che stanno nelle tavole vive valgono: la tavola si anima come l'ha pensata chi l'ha fatta
+      if (daTavole.length === fogli.length && D.modo === 'strati') for (let k = 0; k < D.ordine.length; k++) { const x = daTavole[D.ordine[k]]; if (x?.anima.length) D.sezioni[k] = { chi: x.chi, strati: x.anima.map(a => ({ ...a, mano: a.mano as never, fondi: a.fondi as GlobalCompositeOperation })) } }
       if (D.modo === 'strati') {
         const secondi = D.ordine.map(i => 4 + Math.min(3, (info[i]?.interesse ?? 0.5) * 4))
         // si ascolta prima di usarla: se quasi non si sente (tutta sotto le frequenze che l'orecchio coglie, o troppo debole),
@@ -1351,7 +1388,8 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
           log(`Assemblea del reel: ascoltano ${D.musica}: quasi non si sente (baricentro ${Math.round(a.centro)} Hz, forza ${a.forza.toFixed(3)}); rifanno con ${alt}.`); D.musica = alt; suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio }) }
         log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; musica: ${suono.descrizione.slice(0, 2).join('; ')}.`)
         const video = await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
-        if (video instanceof Blob) return { video, audio: suono.wav }
+        if (video instanceof Blob) { try { const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null; if (VA?.arte) for (const x of daTavole) { const tv = x?.id ? VA.arte.tavole?.l.find(z => z.id === x.id) : undefined; if (tv) { tv.stato = 'uscita'; tv.uscita = st0.day } } } catch { /* */ }
+          return { video, audio: suono.wav } }
       } else modoAssemblea = D.modo as ModoReel
     }
   } catch (e) { log(`Assemblea del reel: ${e instanceof Error ? e.message : e}`) }

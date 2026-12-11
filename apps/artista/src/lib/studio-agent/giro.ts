@@ -39,6 +39,7 @@ const nuovaSoglia = (st: AgentState) => 0.9 + Math.random() * 1.2 + (st.temperat
 
 export async function giro(o: { studi: number; sequenza?: boolean; epN: number; reel?: boolean; forza?: boolean; deve?: string[]; log: (m: string) => void; oreTraPost?: number; oreMax?: number }) {
   let st: AgentState = await loadOrCreate()
+  ;(globalThis as { __deve?: string[] }).__deve = o.deve // la giornata libera sa se si avvicina l'uscita di un reel
   const fatte: string[] = []
   // il fotografo del cosmo: prima di lavorare, una foto di un pianeta vero (l'ultima scoperta dell'osservatorio, o un indirizzo
   // del giorno). Va nel rullino: lo strumento «Fotografia del cosmo» ne prende mare, coste, rocce o il disco intero.
@@ -532,6 +533,24 @@ export async function cittaGiro(o: { log: (m: string) => void }) {
       for (const t of await lavoraRicerche(Va.arte, { g: S.citta.giorno, r: rng(st.day * 389 + S.citta.giorno), nome: nomeDi, ingl: w => Cn.inglese(w) ?? w, fatto })) { o.log(t); v.push({ fase: 'bottega', chi: 'atelier', tipo: 'atelier', testo: t } as never) }
       Va.arte.riferimenti = Object.fromEntries(Object.entries(Rf.riferimentiNoti()).map(([k, x]) => [k, x.slice(-3)]))
     } catch (e) { o.log(`atelier saltato: ${e instanceof Error ? e.message : e}`) } }
+  // la giornata libera: ognuno sceglie dal suo stato cosa fare sulle sue tavole vive e su quelle degli altri (iniziarne una,
+  // tornarci sopra, studiare, portare un pezzo, animare, collegare); poi l'assemblea del giorno, fissa (hands/giornata)
+  { const Va = (S.citta as unknown as { vita?: { arte?: import('./mind/arte').Arte; ab?: Record<string, { corpo?: import('./mind/cervello').Corpo; mano?: { firma?: { tone?: string; face?: string } } }> } }).vita
+    if (Va?.arte && Va.ab) try {
+      const { giornataLibera, assembleaDelGiorno } = await import('./hands/giornata'), { manoGeni } = await import('./mind/cervello'), { fraseSua } = await import('./mind/maniDay'), Cn = await import('./reader/concepts')
+      const nomeDi = (id: string) => S.citta!.abitanti.find(a => a.id === id)?.nome ?? id, r = rng(st.day * 977 + S.citta.giorno)
+      const vicini = new Map<string, Set<string>>(), viciniDi = (w: string) => { let x = vicini.get(w); if (!x) { x = new Set(Cn.relationsOf(w, 1).map(t => t.b)); vicini.set(w, x) } return x }
+      const legame = (a: string, b: string) => a === b ? 1 : viciniDi(a).has(b) || viciniDi(b).has(a) ? 0.6 : [...viciniDi(a)].some(x => viciniDi(b).has(x)) ? 0.3 : 0
+      const C = { A: Va.arte as never, ab: Va.ab as never, g: S.citta.giorno, r, nome: nomeDi, legame, ingl: (w: string) => Cn.inglese(w) ?? w,
+        geni: (id: string) => (Va.ab![id]?.corpo ? manoGeni(Va.ab![id].corpo!) : {}) as Record<string, number>, frase: (id: string) => fraseSua(st, id, r),
+        gusto: (f: import('./core/types').Features) => gusto(st, f), reelVicino: !!((globalThis as { __deve?: string[] }).__deve ?? []).includes('reel'), tempo: 160000, log: o.log,
+        tono: (id: string) => { const fi = Va.ab![id]?.mano?.firma, t = TONES.find(x => x.id === fi?.tone) ?? TONES[1]; return { bg: t.bg, ink: t.ink, face: fi?.face && fi.face in FACES ? fi.face : 'grotesk' } } }
+      const fatti = await giornataLibera(C)
+      const SA = Va.arte as import('./mind/arte').Arte & { facilitatori?: string[] }
+      const A = assembleaDelGiorno(C, fatti, SA.facilitatori); SA.facilitatori = [...(SA.facilitatori ?? []), A.facilitatore].filter(Boolean).slice(-8)
+      for (const t of A.verbale) o.log(t)
+      v.push({ fase: 'bottega', chi: 'assemblea', tipo: 'assemblea', testo: A.verbale.join(' ') } as never)
+    } catch (e) { o.log(`giornata libera saltata: ${e instanceof Error ? e.message : e}`) } }
   if ((globalThis as { __officina?: boolean }).__officina && !S.citta.officina?.richieste.length) { // per le prove: un giro d'officina forzato
     const m = S.citta.abitanti.filter(a => a.tipo === 'mestiere'), a = m[Math.floor(Math.random() * m.length)]
     S.citta.officina ??= { richieste: [], esiti: [], tenuti: [] }
