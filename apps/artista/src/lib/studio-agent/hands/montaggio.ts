@@ -213,7 +213,7 @@ export async function rendiReel(o: { brano: Brano; tavole: Tavola[]; riprese: Ri
     c.font = `700 ${corpo}px '${car}', Georgia, serif`; c.textBaseline = 'alphabetic'; c.textAlign = 'left'
     const righe: string[][] = [[]]
     for (const p of parole) { const prova = [...righe[righe.length - 1], p].join(' '); if (c.measureText(prova).width > W - 160 && righe[righe.length - 1].length) righe.push([]); righe[righe.length - 1].push(p) }
-    const hTot = righe.length * corpo * 1.08, y0 = centro ? (H - hTot) / 2 + corpo : H - 300 - hTot + corpo
+    const hTot = righe.length * corpo * 1.08, y0 = centro ? (H - hTot) / 2 + corpo : H - 680 - hTot + corpo /* sopra la fascia che Instagram copre (il 35% in basso) */
     // le parole entrano sui sedicesimi, poi restano
     let k = 0
     righe.forEach((riga, ri) => {
@@ -309,7 +309,7 @@ export async function rendiReel(o: { brano: Brano; tavole: Tavola[]; riprese: Ri
     c.font = "24px ui-monospace, Menlo, monospace"; c.textAlign = 'left'; c.textBaseline = 'middle'
     const pl = Math.floor(t / (beat / 4)) % 16
     for (let i = 0; i < 16; i++) { c.fillStyle = i === pl ? cl.acc : cl.ink; c.globalAlpha = i === pl ? 1 : 0.3; c.fillRect(80 + i * 22, 90, 14, i === pl ? 10 : 5) }
-    c.globalAlpha = 0.85; c.fillStyle = cl.ink; c.fillText(`${o.nome.toLowerCase()} · ${br.bpm} bpm`, 80, 130); c.globalAlpha = 1
+    c.globalAlpha = 0.85; c.fillStyle = cl.ink; c.fillText(`${o.nome.toLowerCase()} · ${br.bpm} bpm`, 80, 300); c.globalAlpha = 1
     const fr = new VideoFrame(cv, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) })
     ve.encode(fr, { keyFrame: f % (FPS * 2) === 0 }); fr.close()
     if (ve.encodeQueueSize > 8) await new Promise(res => setTimeout(res, 5))

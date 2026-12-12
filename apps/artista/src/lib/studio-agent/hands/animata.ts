@@ -9,7 +9,7 @@
  * Da qui: il reel di tavole animate (intere, a tempo di musica) e la tavola animata da sola (post).
  */
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
-import { drawLayer, type Layer, type Sheet } from './sheet'
+import { drawLayer, ANELLO, type Layer, type Sheet } from './sheet'
 import { toolById, ANIMABILI, type ToolCtx } from './tools'
 import type { Brano } from '../suono/beat'
 import { nuvolaDi, disegnaNuvola, type Nuvola, type OpzioniRaccolta } from './raccolta'
@@ -92,9 +92,9 @@ export async function disegnaTavola(g: CanvasRenderingContext2D, W: number, H: n
     if (!TXT(l) && l.scale < 0.99 && a.vita) { const d = (i + 1) / s.layers.length; lay = { ...lay, x: lay.x + a.vita * 0.006 * d * Math.sin(t * 0.55 + i * 1.7), y: lay.y + a.vita * 0.004 * d * Math.cos(t * 0.45 + i * 2.3), rot: lay.rot + a.vita * 0.006 * d * Math.sin(t * 0.3 + i) } }
     if (TXT(l) && a.parole === 'scrive' && u < 1) {
       // scritta che si svela da sinistra
-      g.save(); const side = Math.min(s.W, s.H) * l.scale, x0 = l.x * s.W - side / 2; g.beginPath(); g.rect(x0, 0, side * v, s.H); g.clip(); drawLayer(g, s, { ...l }); g.restore(); continue
+      g.save(); const side = Math.min(s.W, s.H) * l.scale, x0 = l.x * s.W - side / 2; g.beginPath(); g.rect(x0, 0, side * v, s.H); g.clip(); drawLayer(g, s, { ...l }, t); g.restore(); continue
     }
-    drawLayer(g, s, lay)
+    drawLayer(g, s, lay, t) // con il suo moto nativo
   }
   g.restore()
   // la luce: una macchia morbida che attraversa il fotogramma (in schermo sui fondi scuri, in moltiplica sui chiari… no: sempre morbida)
@@ -167,4 +167,32 @@ export async function giraTavole(o: { fogli: Sheet[]; anim: Animazione[]; brano:
   if (provini) return raccolti
   await ve!.flush(); muxer!.finalize()
   return new Blob([muxer!.target.buffer], { type: 'video/mp4' })
+}
+
+/** la tavola come vive da sola: un anello di ANELLO secondi (ogni moto torna al suo inizio, il post si ripete senza salto) */
+export async function anelloTavola(s: Sheet, W = 1080, FPS = 24): Promise<Blob | null> {
+  if (typeof VideoEncoder === 'undefined' || !s.layers.some(l => l.moto && l.moto.tipo !== 'fermo')) return null
+  const H = Math.round(W * s.H / s.W / 2) * 2, k = W / s.W
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!
+  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' })
+  let errore: unknown = null
+  const ve = new VideoEncoder({ output: (ch, m) => muxer.addVideoChunk(ch, m), error: e => { errore = e } })
+  ve.configure({ codec: 'avc1.640028', width: W, height: H, bitrate: 5_000_000, framerate: FPS })
+  for (let f = 0; f < ANELLO * FPS; f++) {
+    const t = f / FPS
+    g.save(); g.fillStyle = s.bg; g.fillRect(0, 0, W, H); g.scale(k, k); for (const l of s.layers) drawLayer(g, s, l, t); g.restore()
+    const fr = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); ve.encode(fr, { keyFrame: f % (FPS * 2) === 0 }); fr.close()
+    if (ve.encodeQueueSize > 6) await new Promise(res => setTimeout(res, 3))
+    if (errore) throw errore
+  }
+  await ve.flush(); muxer.finalize()
+  return new Blob([muxer.target.buffer], { type: 'video/mp4' })
+}
+
+/** la tavola viva su una tela della pagina (per chi la guarda nel sito): restituisce la funzione per fermarla */
+export function suonaTavola(cv: HTMLCanvasElement, s: Sheet): () => void {
+  const g = cv.getContext('2d')!, t0 = performance.now(); let id = 0
+  const giro = () => { const t = ((performance.now() - t0) / 1000) % ANELLO, k = cv.width / s.W
+    g.save(); g.fillStyle = s.bg; g.fillRect(0, 0, cv.width, cv.height); g.scale(k, k); for (const l of s.layers) drawLayer(g, s, l, t); g.restore(); id = requestAnimationFrame(giro) }
+  giro(); return () => cancelAnimationFrame(id)
 }

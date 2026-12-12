@@ -224,8 +224,8 @@ export function smonta(fogli: Sheet[], r: () => number, part?: Partitura, fissa 
       // Vince il più calmo sotto, ma non lo stesso della tavola prima (le parole non stanno sempre nell'angolo)
       const larghezza = Math.max(...tutte.map(x => { mis.font = fontCss(x.f as never, x.px); return mis.measureText(x.t).width + 8 }))
       const posti = [
-        { id: 'alto', y: 200, cx: false }, { id: 'basso', y: H - 330 - alto, cx: false },
-        { id: 'meta', y: Math.round(H * 0.47 - alto / 2), cx: false }, { id: 'centro', y: 200, cx: true },
+        { id: 'alto', y: 280, cx: false }, { id: 'basso', y: H - 680 - alto, cx: false }, /* sopra la fascia che Instagram copre (profilo e didascalia, il 35% in basso) */
+        { id: 'meta', y: Math.round(H * 0.47 - alto / 2), cx: false }, { id: 'centro', y: 280, cx: true },
       ].map(p => { const x0 = p.cx ? Math.round((48 + W - 150) / 2 - larghezza / 2) : 48, x1 = Math.min(W - 150, x0 + larghezza); return { ...p, x0, f: sottoTesto(p.y, p.y + alto, x0, x1), occ: occupato(p.y, p.y + alto, x0, x1) } })
       const scelto = posti.map(p => ({ p, v: p.f.sd + 1.5 * p.occ + (p.id === ultimoPosto ? 0.1 : 0) + (p.id === fascia ? -0.02 : 0) + r() * 0.03 })).sort((a, b) => a.v - b.v)[0].p
       ultimoPosto = scelto.id

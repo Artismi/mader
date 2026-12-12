@@ -45,31 +45,32 @@ export type Interesse = keyof typeof INTERESSI
 
 export type Traccia = 'sentiero' | 'parola' | 'stampa' | 'macchia' | 'ologramma' | 'pianta' | 'capo' | 'scritta' | 'restauro' | 'misura' | 'cosmo' | 'scavo' | 'festa' | 'incontro' | 'opera'
 type Ogg = { label: string; dove: string[]; h?: [number, number]; once?: Partial<Record<Bisogno, number>>; perH?: Partial<Record<Bisogno, number>>; costo?: number; int?: Interesse; traccia?: Traccia; fa: string; giorni?: number[]; sost?: Partial<Record<string, number>> }
-// gli oggetti intelligenti della città. Basta aggiungere una riga perché tutti trovino da soli il nuovo comportamento.
+// gli oggetti intelligenti della città (la noia: cresce di ~0,035 l'ora da svegli (dormendo no: vedi l'ora in viviGiornata), e un'ora di svago vero la
+// toglie più di quanto cresca: prima lo svago pareggiava appena la crescita e la noia stava a 0,96 in ogni modo di decidere). Basta aggiungere una riga perché tutti trovino da soli il nuovo comportamento.
 export const OGG: Record<string, Ogg> = {
   letto:     { label: 'il letto', dove: ['casa'], perH: { sonno: -0.17, rabbia: -0.03, paura: -0.02 }, fa: 'dorme' },
   cucina:    { label: 'la cucina di casa', dove: ['casa'], once: { fame: -0.7 }, int: 'cucina', fa: 'cucina a casa' },
   catino:    { label: 'il catino', dove: ['casa'], once: { cura: -0.9 }, fa: 'si lava' },
   tavolata:  { label: 'la tavolata della mensa', dove: ['mensa'], h: [12, 23], once: { fame: -0.75, compagnia: -0.2 }, costo: 1, traccia: 'incontro', fa: 'mangia alla mensa' },
-  bancone:   { label: 'il bancone della mensa', dove: ['mensa'], h: [17, 25], perH: { compagnia: -0.08, svago: -0.06, rabbia: -0.03 }, sost: { vino: 0.35 }, int: 'chiacchiere', traccia: 'incontro', fa: 'beve qualcosa al bancone' },
-  panchina:  { label: 'una panchina', dove: ['piazza', 'fontana', 'confine'], h: [7, 23], perH: { svago: -0.06, compagnia: -0.07 }, int: 'chiacchiere', traccia: 'incontro', fa: 'fa due chiacchiere' },
+  bancone:   { label: 'il bancone della mensa', dove: ['mensa'], h: [17, 25], perH: { compagnia: -0.08, svago: -0.14, rabbia: -0.03 }, sost: { vino: 0.35 }, int: 'chiacchiere', traccia: 'incontro', fa: 'beve qualcosa al bancone' },
+  panchina:  { label: 'una panchina', dove: ['piazza', 'fontana', 'confine'], h: [7, 23], perH: { svago: -0.12, compagnia: -0.07 }, int: 'chiacchiere', traccia: 'incontro', fa: 'fa due chiacchiere' },
   fontana:   { label: 'la fontana', dove: ['fontana'], h: [6, 22], once: { cura: -0.3 }, perH: { paura: -0.04 }, fa: 'si rinfresca alla fontana' },
-  leggio:    { label: 'gli scaffali della biblioteca', dove: ['biblioteca'], h: [8, 20], perH: { ispirazione: -0.12, svago: -0.04 }, int: 'parola', traccia: 'parola', fa: 'legge in biblioteca' },
-  torchio:   { label: 'il torchio', dove: ['bottega'], h: [8, 20], perH: { ispirazione: -0.06, svago: -0.05, bellezza: -0.05 }, costo: 1, int: 'stampa', traccia: 'stampa', fa: 'stampa al torchio' },
-  cavalletto:{ label: 'il cavalletto', dove: ['sala', 'confine', 'piazza'], h: [7, 20], perH: { ispirazione: -0.08, rabbia: -0.04, bellezza: -0.08 }, costo: 0.5, int: 'colore', traccia: 'macchia', fa: 'dipinge' },
-  forbici:   { label: 'il tavolo dei ritagli', dove: ['bottega', 'sala'], h: [8, 21], perH: { ispirazione: -0.07, svago: -0.04, bellezza: -0.06 }, costo: 0.3, int: 'carta', traccia: 'opera', fa: 'ritaglia e incolla' },
+  leggio:    { label: 'gli scaffali della biblioteca', dove: ['biblioteca'], h: [8, 20], perH: { ispirazione: -0.12, svago: -0.08 }, int: 'parola', traccia: 'parola', fa: 'legge in biblioteca' },
+  torchio:   { label: 'il torchio', dove: ['bottega'], h: [8, 20], perH: { ispirazione: -0.06, svago: -0.1, bellezza: -0.05 }, costo: 1, int: 'stampa', traccia: 'stampa', fa: 'stampa al torchio' },
+  cavalletto:{ label: 'il cavalletto', dove: ['sala', 'confine', 'piazza'], h: [7, 20], perH: { ispirazione: -0.08, rabbia: -0.04, bellezza: -0.08, svago: -0.08 }, costo: 0.5, int: 'colore', traccia: 'macchia', fa: 'dipinge' },
+  forbici:   { label: 'il tavolo dei ritagli', dove: ['bottega', 'sala'], h: [8, 21], perH: { ispirazione: -0.07, svago: -0.1, bellezza: -0.06 }, costo: 0.3, int: 'carta', traccia: 'opera', fa: 'ritaglia e incolla' },
   vetri:     { label: 'il banco dei vetri', dove: ['officina'], h: [9, 20], perH: { ispirazione: -0.08, bellezza: -0.06 }, costo: 0.5, int: 'luce', traccia: 'ologramma', fa: 'lavora i vetri' },
-  telescopio:{ label: 'il telescopio', dove: ['osservatorio'], h: [19, 27], perH: { ispirazione: -0.14, paura: -0.03, bellezza: -0.03 }, int: 'cosmo', traccia: 'cosmo', fa: 'guarda il cielo' },
+  telescopio:{ label: 'il telescopio', dove: ['osservatorio'], h: [19, 27], perH: { ispirazione: -0.14, paura: -0.03, bellezza: -0.03, svago: -0.08 }, int: 'cosmo', traccia: 'cosmo', fa: 'guarda il cielo' },
   simulatore:{ label: 'il simulatore degli universi', dove: ['osservatorio'], h: [8, 19], perH: { ispirazione: -0.1 }, int: 'cosmo', traccia: 'cosmo', fa: 'misura i mondi col simulatore' },
-  orto:      { label: "un pezzo d'orto", dove: ['giardino', 'confine'], h: [6, 20], perH: { svago: -0.06, rabbia: -0.05, bellezza: -0.04 }, int: 'crescita', traccia: 'pianta', fa: "cura l'orto" },
-  telaio:    { label: 'il telaio del guardaroba', dove: ['guardaroba'], h: [8, 20], perH: { svago: -0.05, bellezza: -0.04 }, costo: 1, int: 'tessuto', traccia: 'capo', fa: 'tesse' },
+  orto:      { label: "un pezzo d'orto", dove: ['giardino', 'confine'], h: [6, 20], perH: { svago: -0.12, rabbia: -0.05, bellezza: -0.04 }, int: 'crescita', traccia: 'pianta', fa: "cura l'orto" },
+  telaio:    { label: 'il telaio del guardaroba', dove: ['guardaroba'], h: [8, 20], perH: { svago: -0.12, bellezza: -0.04 }, costo: 1, int: 'tessuto', traccia: 'capo', fa: 'tesse' },
   muro:      { label: 'un muro lungo la strada', dove: ['strada'], h: [6, 27], once: { rabbia: -0.3, bellezza: -0.1 }, costo: 0.3, int: 'parola', traccia: 'scritta', fa: 'lascia un verso su un muro' },
   scaffali:  { label: "gli scaffali dell'archivio", dove: ['archivio'], h: [8, 19], perH: { ispirazione: -0.05, paura: -0.03, bellezza: -0.03 }, int: 'memoria', traccia: 'restauro', fa: 'restaura le cose vecchie' },
   banco:     { label: "il banco dell'officina", dove: ['officina'], h: [8, 21], perH: { ispirazione: -0.06, bellezza: -0.04 }, costo: 0.5, int: 'misura', traccia: 'misura', fa: 'costruisce in officina' },
-  scavo:     { label: 'il punto di scavo', dove: ['confine', 'giardino'], h: [7, 18], perH: { rabbia: -0.06, svago: -0.04 }, int: 'terra', traccia: 'scavo', fa: 'scava e raccoglie pietre' },
-  sentiero:  { label: 'il sentiero', dove: ['strada', 'confine'], h: [6, 22], perH: { ispirazione: -0.07, svago: -0.05, rabbia: -0.03 }, int: 'cammino', traccia: 'sentiero', fa: 'cammina' },
+  scavo:     { label: 'il punto di scavo', dove: ['confine', 'giardino'], h: [7, 18], perH: { rabbia: -0.06, svago: -0.1 }, int: 'terra', traccia: 'scavo', fa: 'scava e raccoglie pietre' },
+  sentiero:  { label: 'il sentiero', dove: ['strada', 'confine'], h: [6, 22], perH: { ispirazione: -0.07, svago: -0.12, rabbia: -0.03 }, int: 'cammino', traccia: 'sentiero', fa: 'cammina' },
   mercato:   { label: 'il mercato dei materiali', dove: ['piazza'], h: [8, 13], once: { materiali: -0.6, compagnia: -0.1 }, int: 'chiacchiere', fa: 'scambia materiali al mercato', giorni: [1, 4] },
-  palco:     { label: "il palco dell'assemblea", dove: ['assemblea'], h: [19, 25], perH: { compagnia: -0.1, svago: -0.1 }, int: 'rito', traccia: 'festa', fa: 'sta sotto il palco' },
+  palco:     { label: "il palco dell'assemblea", dove: ['assemblea'], h: [19, 25], perH: { compagnia: -0.1, svago: -0.25 }, int: 'rito', traccia: 'festa', fa: 'sta sotto il palco' },
   // i farmaci della città: quello che fanno lo dicono i canali del genoma di ciascuno (tolleranza e astinenza comprese)
   caffe:     { label: 'il caffè della mensa', dove: ['mensa'], h: [6, 12], once: { compagnia: -0.04 }, sost: { caffe: 0.6 }, costo: 0.2, int: 'chiacchiere', fa: 'prende un caffè' },
   erbe:      { label: "le erbe dell'orto comune", dove: ['giardino'], h: [16, 23], sost: { tisana: 0.6 }, int: 'crescita', fa: 'si fa una tisana di erbe' },
@@ -486,6 +487,9 @@ const NON_PERSONE = /^(corpo|mestiere:|a cuore|letto|pensato|tavola|dubbio)/
 // il perché di una scelta, detto da chi la fa: è il motivo vero (quello che ha pesato di più nel cervello), non una battuta
 function perche(S: Scelta, nome: (id: string) => string): string {
   const fa = S.a.startsWith('motivo:') ? `stende il motivo «${S.a.slice(7)}»` : OGG[S.a]?.fa ?? S.a, tolto = S.p ? TOLTO[S.p] : ''
+  if (S.tipo === 'piano') return `${fa}: così dopo ${S.poi && OGG[S.poi] ? OGG[S.poi].fa : 'potrò fare di meglio'}`
+  if (S.tipo === 'ricordo') return `${fa}: me lo ricordo, le altre volte qui è andata bene`
+  if (S.tipo === 'previsto') return tolto ? `${fa}: mi toglierà ${tolto}` : `${fa}: mi farà bene`
   if (S.tipo === 'corpo') return tolto ? `${fa}: l'ultima volta mi ha tolto ${tolto}` : `${fa}: mi ha fatto bene`
   if (S.tipo === 'detto' && S.chi === 'corpo') return `${fa}: lo so, ${tolto ? 'toglie ' + tolto : 'fa bene'}`
   if (S.tipo === 'detto') return S.chi && !NON_PERSONE.test(S.chi) ? `${fa}: ${nome(S.chi)} dice che ${tolto ? 'toglie ' + tolto : 'fa bene'}` : `${fa}: ${tolto ? 'dicono che toglie ' + tolto : 'dicono che fa bene'}`
@@ -603,9 +607,10 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
     for (const a of C.abitanti) {
       const v = V.ab[a.id]
       const corpo = v.corpo!
-      for (const p of PULSIONI) v.bisogni[p] = clamp((v.bisogni[p] ?? 0) + cresce(corpo, p)) // quanto crescono, lo dice il genoma
-      for (const k of Object.keys(v.voglia) as Interesse[]) v.voglia[k] = clamp((v.voglia[k] ?? 0) + 0.15 / 24)
       let b = piani.get(a.id)!.find(x => h >= x.h0 && h < x.h1) ?? { h0: h, h1: h + 1, luogo: 'casa:' + a.id, perche: 'riposa' }
+      // quanto crescono, lo dice il genoma; la noia cresce solo da svegli
+      for (const p of PULSIONI) if (p !== 'svago' || b.ogg !== 'letto') v.bisogni[p] = clamp((v.bisogni[p] ?? 0) + cresce(corpo, p))
+      for (const k of Object.keys(v.voglia) as Interesse[]) v.voglia[k] = clamp((v.voglia[k] ?? 0) + 0.15 / 24)
       // il cervello: guarda dove è, come sta, con chi era, che aria tira, a cosa pensa; poi sceglie tra la giornata che
       // aveva in serbo e quello che la città offre adesso. Chi dorme non si alza per un capriccio: solo un bisogno forte lo sveglia
       inizioOra(corpo, v.bisogni); preOra.set(a.id, { ...v.bisogni })
@@ -626,7 +631,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         if (dove) { azione = S.a
           b = { h0: h, h1: h + 1, luogo: dove.id, ogg: OGG[S.a] ? S.a : undefined, perche: perche(S, nomeDi), cervello: true, motivo: S.a.startsWith('motivo:') ? S.a.slice(7) : undefined }
           // si dice ad alta voce solo un perché che non è ovvio (dormire perché si ha sonno non fa notizia)
-          if ((S.tipo === 'detto' || (S.tipo === 'corpo' && S.p && !['sonno', 'fame', 'cura'].includes(S.p))) && !['letto', 'cucina', 'catino'].includes(S.a) && r() < 0.01) parla(a.id, cap(b.perche) + '.', faseDi(dove)) }
+          if ((S.tipo === 'detto' || ((S.tipo === 'corpo' || S.tipo === 'previsto') && S.p && !['sonno', 'fame', 'cura'].includes(S.p))) && !['letto', 'cucina', 'catino'].includes(S.a) && r() < 0.01) parla(a.id, cap(b.perche) + '.', faseDi(dove)) }
       }
       const ogg = b.ogg && oggettiIn(V, b.luogo, h, gs, v).includes(b.ogg) ? b.ogg : sceglie(V, a, v, b.luogo, h, gs, r, b.perche === 'lavora')
       if (!qui.has(b.luogo)) qui.set(b.luogo, []); qui.get(b.luogo)!.push({ a, ogg, b })

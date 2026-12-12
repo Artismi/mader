@@ -284,7 +284,7 @@ export async function nuovaRegia(o: { linguaggio: string; nome: string; N: numbe
       }
       g.font = "26px ui-monospace, Menlo, monospace"; g.textBaseline = 'middle'; g.textAlign = 'left'
       g.fillStyle = alfa(ink, 0.85)
-      g.fillText(`${o.nome.toLowerCase()} · ${String(k).padStart(2, '0')}/${String(o.N).padStart(2, '0')} · ${o.bpm} bpm`, 80, 120)
+      g.fillText(`${o.nome.toLowerCase()} · ${String(k).padStart(2, '0')}/${String(o.N).padStart(2, '0')} · ${o.bpm} bpm`, 80, 300)
       // il titolo: sotto la tavola, grande, su un fondo pieno; ogni parola sul suo battito, poi fermo fino alla fine
       if (parole.length && t >= tParola(0)) {
         const L = parole.join(' ').length, corpo = L > 110 ? 48 : L > 70 ? 54 : L > 35 ? 62 : 80
@@ -292,7 +292,7 @@ export async function nuovaRegia(o: { linguaggio: string; nome: string; N: numbe
         const righe: string[][] = [[]]; const maxW = W - 160
         parole.forEach((p, i) => { const prova = [...righe[righe.length - 1], p].join(' '); if (g.measureText(prova).width > maxW && righe[righe.length - 1].length) righe.push([]); righe[righe.length - 1].push(p); void i })
         let idx = 0
-        const y0 = box.y + box.h + 110 + corpo * 0.4
+        const y0 = Math.min(box.y + box.h + 110 + corpo * 0.4, H - 680 - (Math.min(5, righe.length) - 1) * corpo * 1.12) /* mai nella fascia che Instagram copre (il 35% in basso) */
         righe.slice(0, 5).forEach((riga, ri) => {
           let x = 80
           const y = y0 + ri * corpo * 1.12

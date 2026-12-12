@@ -7,7 +7,7 @@
 
 import type { Abitante } from './citta'
 import type { Cervello } from './individuo'
-import { type Mente, type Prop, type Ragione, chiave, pesa, impara, frase, spiega, np, aNp, ragioni, profondita, guarda, interpreta, breve } from './mente'
+import { type Mente, type Prop, type Ragione, chiave, pesa, impara, frase, spiega, np, aNp, ragioni, profondita, guarda, interpreta, breve, detto as sentitoDire, credeChe, NOMI, nomeDi, udito, capito, colMioNome } from './mente'
 
 export type Turno = { chi: string; a?: string; atto: string; testo: string; pensa?: string; cambia?: string }
 export type Conversazione = { g: number; h: number; luogo: string; chi: string[]; tema: string; parole: string[]; turni: Turno[]; esito: string }
@@ -49,7 +49,7 @@ export function conversa(o: {
   const M = (a: Ab) => o.mente(a.id), detti = o.detti ?? {}, [A, B] = gente
   // ── il tema: dove le loro menti si toccano. Prima i punti su cui la pensano diversamente (lì si discute), poi quelli
   // che uno ha a cuore e l'altro conosce, poi uno spunto da fuori (una tavola vista, una notizia, il gesto di un altro)
-  type Cand = { p: Prop; v: number; apre?: string; tema: string }
+  type Cand = { p: Prop; v: number; apre?: string; tema: string; corregge?: boolean }
   const cand: Cand[] = []
   for (const [k, x] of Object.entries(M(A).cr)) {
     const p = propDi(k); if (p.s.startsWith('tavola:') && (p.r !== 'vale' || r() < 0.5)) continue
@@ -58,7 +58,10 @@ export function conversa(o: {
     const dis = Math.max(...bs.map(z => Math.abs(x.w - z) * (z !== 0 ? 1 : 0.3)))
     // quello che uno ha provato sulla sua pelle da poco ha voglia di essere raccontato
     const vissuto = x.da === 'corpo' && o.giorno - x.g <= 2 && !/^(letto|cucina|catino|tavolata)\|/.test(k) ? 2.2 : 1 // (che il letto toglie il sonno non fa notizia)
-    cand.push({ p, v: (dis * 2 + Math.abs(x.w) * x.c * 0.6 + (b !== 0 ? 0.3 : 0)) * (p.r === 'vale' ? 1.2 : 0.8) * vissuto / (1 + (detti[p.s] ?? 0) * 0.9) * (0.6 + r() * 0.8), tema: p.s.startsWith('tavola:') ? `l'opera «${breve(p.s.slice(7))}»` : p.s })
+    // quello che penso che l'altro sappia già non vale la pena di dirlo; quello che penso che creda al contrario, sì
+    // (la mente dell'altro: mente.ts, credeChe). Si parla per cambiare quello che l'altro ha in testa, non per ripetere
+    const kB = credeChe(M(A), B.id, p), giaSa = kB !== undefined && segno(kB) === segno(x.w) && Math.abs(kB) > 0.3, sbaglia = kB !== undefined && segno(kB) !== segno(x.w) && Math.abs(kB) > 0.3 && Math.abs(x.w) > 0.3
+    cand.push({ p, v: (dis * 2 + Math.abs(x.w) * x.c * 0.6 + (b !== 0 ? 0.3 : 0)) * (p.r === 'vale' ? 1.2 : 0.8) * vissuto / (1 + (detti[p.s] ?? 0) * 0.9) * (0.6 + r() * 0.8) * (giaSa ? 0.3 : sbaglia ? 1.8 : 1), tema: p.s.startsWith('tavola:') ? `l'opera «${breve(p.s.slice(7))}»` : p.s, corregge: sbaglia })
   }
   for (const sp of o.spunti) {
     if (sp.tipo === 'tavola') { for (const g of gente) guarda(M(g), sp.testo, sp.parole, o.giorno, r, g.id); const v = pesa(M(A), { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, r).s; cand.push({ p: { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, v: (0.7 + Math.abs(v)) * (0.6 + r() * 0.8) / (1 + (detti[sp.testo] ?? 0)), apre: pick(r, [`Sono passat${(A as Ab & { fem?: boolean }).fem ? 'a' : 'o'} davanti a «${breve(sp.testo)}».`, `Hai visto «${breve(sp.testo)}»?`, `Ci penso da stamattina, a «${breve(sp.testo)}».`]), tema: `l'opera «${breve(sp.testo)}»` }) }
@@ -70,6 +73,7 @@ export function conversa(o: {
   const cA = o.cervello?.(A.id)
   if (cA) for (const x of cand) x.v *= 1 + 1.5 * Math.min(1, Math.abs(cA.valuta(x.p.s.replace(/^tavola:/, ''))) * 4)
   cand.sort((a, b) => b.v - a.v); const T0 = cand[0], nomeT = T0.p.s.replace(/^tavola:/, '')
+  if (T0.corregge && !T0.apre) { const kB = credeChe(M(A), B.id, T0.p)!; T0.apre = `${o.nome(B.id)}, l'altra volta dicevi che ${frase(T0.p, kB, r)}. Io invece la vedo così:` }
   detti[nomeT] = (detti[nomeT] ?? 0) + 1
   // ── il dibattito ──
   const turni: Turno[] = [], parole = new Set<string>([nomeT]), detto = new Set<string>(), posizione: Record<string, number> = {}
@@ -80,9 +84,14 @@ export function conversa(o: {
   const maxT = 3 + Math.floor(r() * 3) + gente.length + Math.floor(Math.abs(iniziali[A.id] - iniziali[B.id]) * 3)
   const citate = new Set<string>()
   const ripulisci = (t: string) => { t = t.replace(/l'opera «([^»]+)»|«([^»]+)»/g, (m, a, b) => { const k = a ?? b; if (!citate.has(k)) { citate.add(k); return m } return a ? "quell'opera" : m }); return t.replace(/([?.!]) ([a-zàèéìòù])/g, (_m, p, c) => p + ' ' + c.toUpperCase()) }
-  const di = (X: Ab, a: Ab | null, atto: string, testo: string, R: Ragione | null) => { turni.push({ chi: X.id, a: a?.id, atto, testo: ripulisci(cap(testo.replace(/\s+/g, ' ').replace(/ ([,.:?])/g, '$1').replace(/([,:])([,.])/g, '$2').trim())), pensa: traccia(R, M(X)) || undefined }); nTurni++ }
+  const nomina = (X: Ab, t: string) => { for (const [k, c] of Object.entries(NOMI)) if (t.toLowerCase().includes(c[0])) t = colMioNome(t, k, nomeDi(M(X), k, r)); return t }
+  const di = (X: Ab, a: Ab | null, atto: string, testo: string, R: Ragione | null) => { turni.push({ chi: X.id, a: a?.id, atto, testo: ripulisci(nomina(X, cap(testo.replace(/\s+/g, ' ').replace(/ ([,.:?])/g, '$1').replace(/([,:])([,.])/g, '$2').trim()))), pensa: traccia(R, M(X)) || undefined }); nTurni++ }
   // ascoltare: tutti tranne chi parla pesano quello che sentono e un po' cambiano
   const ascoltano = (X: Ab, p: Prop, w: number, R: Ragione | null) => {
+    // chi c'è sa che X lo pensa, e sa che gli altri presenti l'hanno sentito (ma non se ci credono: metà peso)
+    // e il nome della cosa: chi ascolta lo prende da chi parla (o se lo segna), chi parla si rafforza se l'hanno capito
+    for (const k of [p.s, p.o]) if (NOMI[k]) { const n = nomeDi(M(X), k, r); let ok = false; for (const Y of gente) if (Y !== X && udito(M(Y), k, n)) ok = true; if (ok) capito(M(X), k, n) }
+    sentitoDire(o.mente, X.id, gente.map(g => g.id), p, w, o.giorno)
     for (const Y of gente) { if (Y === X) continue
       // prima di farsi convincere ci pensa con la sua testa: legge la cosa con il suo mestiere
       for (const q of [p, ...(R?.via ?? [])]) if (q.r === 'vale') interpreta(M(Y), q.s, Y.id, o.giorno)

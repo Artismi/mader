@@ -160,6 +160,28 @@ function forma(g: Genoma, sc: number[], secondi: number, r: () => number): SezC[
   return sez
 }
 
+/** la forma, libera: a ogni passo uno di loro propone che cosa viene dopo (riprendere la strofa, il ritornello, un assolo,
+ *  un ponte) e quanto dura, col suo gusto. Il tema apre (dopo un'introduzione, se chi apre ama il vuoto), torna almeno una
+ *  volta, e ogni materiale riporta la sua armonia; la chiusa la scrive il compositore dopo. */
+function formaLibera(g: Genoma, sc: number[], secondi: number, r: () => number, M: Musicista[]): SezC[] {
+  const bar = 240 / g.bpm, voglio = secondi / bar, frase = g.bpm >= 125 ? 16 : 8, sez: SezC[] = [], mat = new Map<string, Accordo[]>()
+  const en = (ru: SezC['ruolo']) => ({ I: 0.4, A: 0.6 - 0.2 * g.contrasto, B: 0.6 + 0.4 * g.contrasto, C: 0.5, S: 0.8, O: 0.5 })[ru]
+  const di = (x: string, b: number) => { const k = x + b; if (!mat.has(k)) mat.set(k, progressione(g, sc, b, r, ({ A: 0, B: 3, C: 5, I: 0 } as Record<string, number>)[x] ?? 0)); return mat.get(k)! }
+  const metti = (nome: string, ruolo: SezC['ruolo'], battute: number, x = ruolo === 'S' ? 'A' : ruolo) => { sez.push({ nome, ruolo, battute, accordi: di(x, battute), energia: en(ruolo) + (r() - 0.5) * 0.2 }); return battute }
+  const p0 = M[0], chi = () => M[Math.floor(r() * M.length)] ?? p0
+  let usate = 0
+  if (r() < 0.25 + 0.5 * G(p0, 'vuoto')) usate += metti('intro', 'I', Math.max(2, frase / 4))
+  usate += metti('strofa', 'A', frase)
+  while (usate < voglio * 0.85 && sez.length < 11) { const p = chi(), ult = sez[sez.length - 1].ruolo
+    const w: [SezC['ruolo'], number][] = [['A', 0.3 + 0.6 * G(p, 'ostinazione') + 0.3 * G(p, 'ordine') - (ult === 'A' ? 0.6 : 0)], ['B', 0.35 + 0.7 * G(p, 'contrasto') - (ult === 'B' ? 0.5 : 0)],
+      ['S', 0.1 + 0.6 * G(p, 'novita') + 0.3 * G(p, 'curiosita') - (ult === 'S' ? 0.3 : 0)], ['C', 0.1 + 0.5 * G(p, 'vuoto') + 0.3 * G(p, 'complessita') - (ult === 'C' ? 0.6 : 0)]]
+    let x = r() * w.reduce((a, y) => a + Math.max(0.02, y[1]), 0), ru: SezC['ruolo'] = 'A'; for (const [k, v] of w) if ((x -= Math.max(0.02, v)) <= 0) { ru = k; break }
+    const b = r() < 0.3 + 0.5 * G(p, 'densita') ? frase : frase / 2
+    usate += metti(ru === 'A' ? 'strofa' : ru === 'B' ? 'ritornello' : ru === 'C' ? 'ponte' : ult === 'S' ? 'scambio' : 'assolo', ru, ru === 'A' ? frase : b) }
+  if (sez.filter(z => z.ruolo === 'A').length < 2) metti('strofa', 'A', frase)
+  return sez
+}
+
 // ── comporre e suonare ──────────────────────────────────────────────────────────────────────────────────────────────
 const NOMI_MODO = ['ionio', 'dorico', 'frigio', 'lidio', 'misolidio', 'eolio'], DAL_CHIARO = [3, 0, 4, 1, 5, 2]
 /** quello che serve per rifare lo stesso brano (è deterministico): si salva con l'episodio, si suona quando serve */
@@ -173,7 +195,10 @@ export function componiOpera(o: SpecOpera & { sr?: number; soloProgetto?: boolea
   const D = decidi(M, r, o.carattere), assi = D.assi, g: Genoma = genomaDa(assi, r)
   const nm = DAL_CHIARO[Math.min(5, Math.floor((1 - D.luce) * 6))], sc = modo(nm), tonica = 36 + Math.floor(r() * 12)
   const secondi = o.secondi ?? Math.round(95 + 85 * D.lunghezza)
-  let sez = forma(g, sc, secondi, rngDa(o.seme ^ 0x9e37))
+  // la forma: una che conoscono (la canzone, o tema–assoli–tema) se chi apre ama l'ordine; altrimenti la inventano
+  const nota = r() < 0.2 + 0.4 * G(M[0], 'ordine') - 0.3 * G(M[0], 'novita')
+  let sez = nota ? forma(g, sc, secondi, rngDa(o.seme ^ 0x9e37)) : formaLibera(g, sc, secondi, rngDa(o.seme ^ 0x9e37), M)
+  descr.push(nota ? `${M[0].chi} propone una forma che conoscono, e la tengono` : `la forma la inventano strada facendo: ognuno propone che cosa viene dopo`)
   // le cadenze: chi non gira in tondo chiude ogni sezione passando dal quinto grado alla tonica
   const cad = (acc: Accordo[], battute: number): Accordo[] => { if (g.loop > 0.6 || acc.length < 2) return acc
     const x = acc.slice(); const ult = x[x.length - 1], pen = x[x.length - 2]
@@ -221,27 +246,46 @@ export function componiOpera(o: SpecOpera & { sr?: number; soloProgetto?: boolea
   const jB = umano(1), jA = umano(2), jV = umano(3), jD = umano(4), dietro = 0.008 * (1 - g.distorsione)
   const cassaT: number[] = [], rullT: number[] = [], hatT: number[] = [], battere: number[] = [], sezioni: Opera['sezioni'] = [], energie: { da: number; a: number; e: number }[] = []
   const rv = rngDa(o.seme ^ 0x51ed)
+  // l'orchestrazione: ogni sezione ha i suoi piatti, il suo basso, i suoi accordi (si parte dal carattere del brano); poi
+  // ogni strumento del simulatore che non ha ancora suonato entra in una sezione dove il suo ruolo ha senso, e le voci che
+  // nessuno ha preso (il sassofono, la chitarra…) le prendono in mano i solisti e chi fa il ponte. Alla fine si sono
+  // sentiti tutti
+  type Cat = 'hat' | 'bas' | 'arm'
+  const OPZ: Record<Cat, string[]> = { hat: ['charleston', 'ride', 'spazzole'], bas: ['corda', 'sub'], arm: ['piano', 'elettrico', 'chitarra'] }
+  const DOVE: Record<string, SezC['ruolo'][]> = { charleston: ['A', 'B'], ride: ['S', 'A', 'B'], spazzole: ['C', 'A', 'I'], corda: ['A', 'C', 'S'], sub: ['B', 'A'], piano: ['I', 'C', 'A'], elettrico: ['A', 'S', 'B'], chitarra: ['B', 'S', 'A'] }
+  const def: Record<Cat, string> = { hat: spazz ? 'spazzole' : g.ride > 0.5 ? 'ride' : 'charleston', bas: g.loop > 0.6 ? 'sub' : 'corda', arm: chitarraArm ? 'chitarra' : ep ? 'elettrico' : 'piano' }
+  const orch = sez.map(() => ({ ...def })), toccato = sez.map(() => new Set<Cat>())
+  for (const c of ['hat', 'bas', 'arm'] as Cat[]) for (const x of OPZ[c]) if (!orch.some(z => z[c] === x)) {
+    const cand = sez.map((S, i) => ({ i, k: DOVE[x].indexOf(S.ruolo) })).filter(z => z.k >= 0 && !toccato[z.i].has(c) && sez[z.i].ruolo !== 'O').sort((a, b) => a.k - b.k || b.i - a.i)
+    const i = cand[0]?.i ?? sez.findIndex((S, j) => S.ruolo !== 'O' && !toccato[j].has(c)); if (i >= 0) { orch[i][c] = x; toccato[i].add(c) } }
+  const TUTTE_LEAD: Lead[] = ['fiato', 'chitarra', 'pianoforte', 'elettrico', 'proprio'], libere = TUTTE_LEAD.filter(l => !leads.includes(l))
+  const prende = new Map<number, Lead>(); for (const [i, S] of sez.entries()) if ((S.ruolo === 'S' || S.ruolo === 'C') && libere.length) prende.set(i, libere.shift()!)
+  const restano = libere.slice() // se non c'è assolo né ponte: le suona chi fa gli accordi, all'ultima ripresa con tutti
+  const conGtr = orch.some(z => z.arm === 'chitarra') || leads.includes('chitarra') || [...prende.values()].includes('chitarra')
   // la voce di ciascuno
-  const suonaVoce = (m: Musicista, t: number, midi: number, dur: number, vel: number, pan: number) => { const s = strumento.get(m.chi)!, tj = t + jV() * 0.01
-    if (s.lead === 'fiato') fiato(lead, tj, hz(midi), dur, vel, pan, rv)
-    else if (s.lead === 'chitarra') corda(lead, tj, hz(midi), dur, vel * 0.8, pan, { punto: 0.12, brillante: 0.85, tenuta: 4 }, rv)
-    else if (s.lead === 'pianoforte') piano(lead, tj, midi, dur, vel * 0.9, pan)
-    else if (s.lead === 'elettrico') elettrico(lead, tj, midi, dur, vel, pan)
+  const suonaVoce = (m: Musicista, t: number, midi: number, dur: number, vel: number, pan: number, altro?: Lead) => { const s = strumento.get(m.chi)!, tj = t + jV() * 0.01, ld = altro ?? s.lead
+    if (ld === 'fiato') fiato(lead, tj, hz(midi), dur, vel, pan, rv)
+    else if (ld === 'chitarra') corda(lead, tj, hz(midi), dur, vel * 0.8, pan, { punto: 0.12, brillante: 0.85, tenuta: 4 }, rv)
+    else if (ld === 'pianoforte') piano(lead, tj, midi, dur, vel * 0.9, pan)
+    else if (ld === 'elettrico') elettrico(lead, tj, midi, dur, vel, pan)
     else suonaProprio(s.proprio, { t: tj, dur, f: hz(midi) / Math.pow(2, s.proprio.ottava), vel: vel * 2.2, pan: pan * 0.5 }, lead.L, lead.R, sr, rv) }
   const gradoMidi = (gd: number, base: number) => { const o7 = Math.floor(gd / 7), d = ((gd % 7) + 7) % 7; return base + 12 * o7 + sc[d] }
   const base = tonica + 24 // il registro delle voci
   let t = 0, prima: number[] = [], giroVoce = 0, linea = base
+  const orchD: string[] = []
   const ultimaA = sez.map((s, i) => s.ruolo === 'A' || s.ruolo === 'B' ? i : -1).filter(i => i >= 0).slice(-1)[0]
   for (const [si, S] of sez.entries()) {
     const rs = rngDa(hash(S.nome + S.ruolo + si) ^ o.seme), E = S.energia * (0.75 + 0.5 * assi.energia), t0s = t, prossima = sez[si + 1]
+    const O_ = orch[si], spazzS = O_.hat === 'spazzole' ? 1 : 0, rideS = O_.hat === 'ride', chitS = O_.arm === 'chitarra', epS = O_.arm === 'elettrico', altroS = prende.get(si)
     const ultima = S === chiusa, rall = (b: number) => ultima ? 1 + 0.12 * (b + 1) : 1 // la chiusa rallenta
     const nk = Math.round(1 + 3 * E * (1 - 0.7 * g.ride)), cand = Array.from({ length: 15 }, (_, k) => k + 1).filter(k => k !== 4 && k !== 12)
     const kick = [0, ...cand.map(k => [k, (1 - g.sincope) * peso(k) + g.sincope * (1 - peso(k)) * 0.9 + 0.25 * rs()] as [number, number]).sort((a, b) => b[1] - a[1]).slice(0, Math.max(0, nk - 1)).map(x => x[0])].sort((a, b) => a - b)
     const fantasmi = cand.filter(k => k % 2 === 0 && rs() < g.sincope * 0.25), sedicesimi = g.loop > 0.6 && E > 0.5, drive = g.distorsione * Math.max(0, (g.bpm - 100) / 80)
     // chi canta qui: nella strofa domanda e risposta fra due, nel ritornello due insieme, all'ultima ripresa tutti
     const v1 = voci_[giroVoce % voci_.length], v2 = voci_[(giroVoce + 1) % voci_.length], tutti = si === ultimaA
+    const vociT = voci_.map((_, j) => voci_[(giroVoce + j) % voci_.length]) // tutti insieme, ma con la voce di turno davanti
     const scambio = S.nome === 'scambio' && soliste.length > 1, sol1 = soliste[nAssolo % soliste.length], sol2 = soliste[(nAssolo + 1) % soliste.length], tratto = S.battute >= 16 ? 4 : 2
-    const chi = S.ruolo === 'I' ? [armonia.chi] : S.ruolo === 'S' ? (scambio ? [sol1.chi, sol2.chi] : [sol1.chi]) : S.ruolo === 'C' ? [v1.chi, v2.chi] : tutti ? voci_.map(m => m.chi) : S.ruolo === 'O' ? voci_.map(m => m.chi) : [v1.chi, v2.chi]
+    const chi = S.ruolo === 'I' ? [armonia.chi] : S.ruolo === 'S' ? (scambio ? [sol1.chi, sol2.chi] : [sol1.chi]) : S.ruolo === 'C' ? [v1.chi, v2.chi] : tutti ? vociT.map(m => m.chi) : S.ruolo === 'O' ? voci_.map(m => m.chi) : [v1.chi, v2.chi]
     let ia = 0, ta = 0, tb = t
     for (let b = 0; b < S.battute; b++) {
       const bt = beat * rall(b), barB = bt * 4
@@ -256,11 +300,12 @@ export function componiOpera(o: SpecOpera & { sr?: number; soloProgetto?: boolea
       else if (S.ruolo !== 'I' || b >= S.battute / 2) {
         const dj = () => jD() * 0.004
         for (const k of kick) { if (fineSez && k >= 8) continue; cassa(bat, quando(tb, k, bt) + dj(), (g.ride > 0.6 ? 0.35 : 0.85) * (0.9 + 0.1 * jD()), g.ride, rs); cassaT.push(quando(tb, k, bt)) }
-        for (const k of [4, 12]) { if (fineSez && k === 12) continue; rullante(bat, quando(tb, k, bt) + dj(), (0.2 + 0.7 * g.backbeat) * (0.92 + 0.08 * jD()), spazz, rs); rullT.push(quando(tb, k, bt)) }
-        if (fineSez && !spazz) { const passo = E > 0.55 ? 1 : 2; for (let k = 8; k < 16; k += passo) rullante(bat, quando(tb, k, bt), (0.25 + 0.5 * (k - 8) / 8) * (0.4 + 0.6 * g.backbeat), 0, rs) }
-        else for (const k of fantasmi) rullante(bat, quando(tb, k, bt) + dj(), 0.13, spazz, rs)
-        if (spazz) for (let q = 0; q < 4; q++) strisciata(bat, tb + q * bt, bt, 0.8, rs)
-        if (g.ride > 0.5) { for (const k of [0, 4, 6, 8, 12, 14]) ride(bat, quando(tb, k, bt) + dj(), (k % 4 ? 0.5 : 0.8) * (0.9 + 0.1 * jD()), rs); for (const k of [4, 12]) charleston(bat, quando(tb, k, bt), 0.45, false, rs) }
+        for (const k of [4, 12]) { if (fineSez && k === 12) continue; rullante(bat, quando(tb, k, bt) + dj(), (0.2 + 0.7 * g.backbeat) * (0.92 + 0.08 * jD()), spazzS, rs); rullT.push(quando(tb, k, bt)) }
+        if (fineSez && !spazzS) { const passo = E > 0.55 ? 1 : 2; for (let k = 8; k < 16; k += passo) rullante(bat, quando(tb, k, bt), (0.25 + 0.5 * (k - 8) / 8) * (0.4 + 0.6 * g.backbeat), 0, rs) }
+        else for (const k of fantasmi) rullante(bat, quando(tb, k, bt) + dj(), 0.13, spazzS, rs)
+        if (spazzS) for (let q = 0; q < 4; q++) strisciata(bat, tb + q * bt, bt, 0.8, rs)
+        if (spazzS) { for (const k of [4, 12]) charleston(bat, quando(tb, k, bt), 0.4, false, rs) }
+        else if (rideS) { for (const k of [0, 4, 6, 8, 12, 14]) ride(bat, quando(tb, k, bt) + dj(), (k % 4 ? 0.5 : 0.8) * (0.9 + 0.1 * jD()), rs); for (const k of [4, 12]) charleston(bat, quando(tb, k, bt), 0.45, false, rs) }
         else for (let k = 0; k < 16; k += sedicesimi ? 1 : 2) { charleston(bat, quando(tb, k, bt) + dj(), (k % 4 === 0 ? 0.75 : 0.45) * (0.5 + 0.5 * E) * (0.85 + 0.15 * jD()), drive > 0.6 && k % 8 === 4, rs); hatT.push(quando(tb, k, bt)) }
         if (b === 0 && si > 0 && S.ruolo !== 'S') piatto(bat, tb, 0.55 + 0.3 * E, rs) // la sezione nuova si apre col piatto
       }
@@ -268,20 +313,20 @@ export function componiOpera(o: SpecOpera & { sr?: number; soloProgetto?: boolea
       const opzB = { punto: 0.25, brillante: 0.35 - 0.2 * assi.acustico, tenuta: 1.6, corpo: assi.acustico > 0.5 ? 110 : undefined }
       if (colpoFinale) corda(bas, tb + dietro, hz(fondo), barB * 1.6, 0.8, 0, opzB, rs)
       else if (S.ruolo === 'I' && b < S.battute / 2) { /* il basso entra con la batteria */ }
-      else if (g.walking >= 0.5) { let m = fondo; const prox = S.accordi[ia + 1] ?? prossima?.accordi[0] ?? acc
+      else if (g.walking >= 0.5 && O_.bas !== 'sub') { let m = fondo; const prox = S.accordi[ia + 1] ?? prossima?.accordi[0] ?? acc
         for (let q = 0; q < 4; q++) { if (q === 0) m = fondo; else if (q === 3) m = tonica + prox.grado + (rs() < 0.5 ? 1 : -1); else m = rs() < 0.6 ? vicinoAcc(m + (rs() < 0.5 ? 3 : -3)) : passoScala(m, rs() < 0.5 ? 1 : -1)
           while (m > tonica + 17) m -= 12; while (m < tonica - 5) m += 12
           corda(bas, quando(tb, q * 4, bt) + dietro + jB() * 0.006, hz(m), bt * 0.92, 0.75 * (0.9 + 0.1 * jB()), -0.15, opzB, rs) } }
       else { const col = drive > 0.5 ? [0, 2, 4, 6, 8, 10, 12, 14] : kick
         col.forEach((k, j) => { const d = ((col[j + 1] ?? 16) - k) * bt / 4 * 0.9
-          if (g.loop > 0.6) sub(bas, quando(tb, k, bt) + dietro, hz(fondo), d, 0.8); else corda(bas, quando(tb, k, bt) + dietro + jB() * 0.004, hz(fondo), d, 0.7, 0, { ...opzB, brillante: 0.3 + 0.3 * g.distorsione }, rs) }) }
+          if (O_.bas === 'sub') sub(bas, quando(tb, k, bt) + dietro, hz(fondo), d, 0.8); else corda(bas, quando(tb, k, bt) + dietro + jB() * 0.004, hz(fondo), d, 0.7, 0, { ...opzB, brillante: 0.3 + 0.3 * g.distorsione }, rs) }) }
       // accordi: voci vicine a quelle di prima
       const v = g.estensioni < 0.17 ? [fondo + 12, fondo + 19, fondo + 24].map(x => x + (fondo + 12 < 50 ? 12 : 0)) : voci(acc.pc, tonica, prima, 52, 74); prima = v
-      const colpiA = colpoFinale ? [0] : g.ride > 0.5 ? [2, 6, 10, 14, 0, 8].filter(() => rs() < 0.3 + 0.2 * g.sincope).slice(0, 3) : chitarraArm ? (drive > 0.5 && E > 0.55 ? [0, 2, 4, 6, 8, 10, 12, 14] : E > 0.55 ? [0, 4, 8, 12] : [0, 8]) : g.loop > 0.6 ? [0] : [0, 8]
-      const dc = colpoFinale ? barB * 2.2 : g.ride > 0.5 ? bt * 0.6 : colpiA.length > 1 ? barB / colpiA.length * (chitarraArm && drive > 0.5 ? 0.55 : 0.92) : barB * Math.min(1, acc.battute) * 0.97
+      const colpiA = colpoFinale ? [0] : g.ride > 0.5 ? [2, 6, 10, 14, 0, 8].filter(() => rs() < 0.3 + 0.2 * g.sincope).slice(0, 3)   : chitS ? (drive > 0.5 && E > 0.55 ? [0, 2, 4, 6, 8, 10, 12, 14] : E > 0.55 ? [0, 4, 8, 12] : [0, 8]) : g.loop > 0.6 ? [0] : [0, 8]
+      const dc = colpoFinale ? barB * 2.2 : g.ride > 0.5 ? bt * 0.6 : colpiA.length > 1 ? barB / colpiA.length * (chitS && drive > 0.5 ? 0.55 : 0.92) : barB * Math.min(1, acc.battute) * 0.97
       for (const k of colpiA) { const t0 = quando(tb, k, bt) + jA() * 0.008, forza = (k % 8 === 0 ? 0.75 : 0.6) * (0.85 + 0.15 * jA()) * (S.ruolo === 'I' ? 0.8 : 1)
-        v.forEach((m, j) => { if (chitarraArm) corda(gtr, t0 + j * 0.008, hz(m), dc, 0.5 * forza, 0.35 - j * 0.12, { punto: 0.13, brillante: 0.7, tenuta: 2.5 }, rs)
-          else if (ep) elettrico(arm, t0 + j * 0.002, m, dc, forza * 0.8, 0.2)
+        v.forEach((m, j) => { if (chitS) corda(gtr, t0 + j * 0.008, hz(m), dc, 0.5 * forza, 0.35 - j * 0.12, { punto: 0.13, brillante: 0.7, tenuta: 2.5 }, rs)
+          else if (epS) elettrico(arm, t0 + j * 0.002, m, dc, forza * 0.8, 0.2)
           else piano(arm, t0 + j * 0.003, m, dc, forza * 0.85, 0.2 + (j - 1) * 0.08) }) }
       // le voci
       if (S.ruolo === 'S') { let dir = rs() < 0.5 ? 1 : -1; const sol = scambio && Math.floor(b / tratto) % 2 ? sol2 : sol1, prox = S.accordi[ia + 1] ?? prossima?.accordi[0] ?? acc
@@ -291,28 +336,31 @@ export function componiOpera(o: SpecOpera & { sr?: number; soloProgetto?: boolea
           else if (k % 4 === 0) linea = vicinoAcc(passoScala(linea, dir))
           else linea = rs() < 0.2 * assi.improvvisazione ? linea + dir : passoScala(linea, dir)
           while (linea > base + 19) { linea -= 12; dir = -1 } while (linea < base - 2) { linea += 12; dir = 1 }
-          suonaVoce(sol, quando(tb, k, bt), linea, bt * 0.52, (k % 4 ? 0.42 : 0.5) * (0.9 + 0.1 * jV()), 0.05) } }
+          suonaVoce(sol, quando(tb, k, bt), linea, bt * 0.52, (k % 4 ? 0.42 : 0.5) * (0.9 + 0.1 * jV()), 0.05, sol === sol1 ? altroS : undefined) } }
       else if (S.ruolo === 'C') { // il ponte: un frammento del motivo, una battuta a testa, rovesciato da chi risponde
         const m = M.find(x => x.chi === (b % 2 ? v2.chi : v1.chi))!, fr = motA.slice(0, 3), verso = b % 2 ? -1 : 1; let gd = vicinoA(2 + (b % 4), TONI(sc.indexOf(acc.grado)))
-        ;[4, 4, 8].forEach((d, k) => { if (k) gd += fr[k % fr.length] * verso; suonaVoce(m, quando(tb, k === 2 ? 8 : k * 4, bt), gradoMidi(gd, base), d * bt / 4 * 0.92, 0.5, b % 2 ? 0.3 : -0.3) }) }
+        ;[4, 4, 8].forEach((d, k) => { if (k) gd += fr[k % fr.length] * verso; suonaVoce(m, quando(tb, k === 2 ? 8 : k * 4, bt), gradoMidi(gd, base), d * bt / 4 * 0.92, 0.5, b % 2 ? 0.3 : -0.3, b % 2 ? undefined : altroS) }) }
       else if (colpoFinale) { voci_.forEach((m, j) => suonaVoce(m, tb + j * 0.01, base + (j % 3 === 1 ? 12 : j % 3 === 2 ? sc[2] : 0), barB * 1.8, 0.45, (j - (voci_.length - 1) / 2) * 0.35)) }
       else if (S.ruolo === 'O') { /* la penultima della chiusa: il quinto grado lo tengono gli accordi, le voci respirano */ }
       else if (S.ruolo === 'I') { // l'introduzione: chi fa gli accordi accenna il tema nelle ultime due battute
         if (b >= S.battute - 2 && A0) for (const nt of temaDi(A0).filter(x => x.b === b - (S.battute - 2))) suonaVoce(M.find(x => x.chi === armonia.chi)!, quando(tb, nt.p, bt), gradoMidi(nt.g, base), nt.d * bt / 4 * 0.9, 0.34, 0.25) }
       else { const T = temaDi(S), meta = Math.floor(S.battute / 2)
         for (const nt of T.filter(x => x.b === b)) { const dur = nt.d * bt / 4 * 0.94, quandoN = quando(tb, nt.p, bt), forte = nt.p % 8 === 0
-          if (tutti) voci_.forEach((m, j) => suonaVoce(m, quandoN + j * 0.006, gradoMidi(nt.g + (j % 2 ? -7 : 0), base) + (j % 3 === 2 ? 12 : 0), dur, (0.42 + (forte ? 0.1 : 0)) * (j ? 0.75 : 1), (j - (voci_.length - 1) / 2) * 0.3))
+          if (tutti) { vociT.forEach((m, j) => suonaVoce(m, quandoN + j * 0.006, gradoMidi(nt.g + (j % 2 ? -7 : 0), base) + (j % 3 === 2 ? 12 : 0), dur, (0.42 + (forte ? 0.1 : 0)) * (j ? 0.75 : 1), (j - (vociT.length - 1) / 2) * 0.3))
+            restano.forEach((l, j) => suonaVoce(armonia, quandoN + 0.01 + j * 0.006, gradoMidi(nt.g - 7, base) + 12, dur, 0.3, 0.4 - 0.3 * j, l)) }
           else if (S.ruolo === 'B') { suonaVoce(v1, quandoN, gradoMidi(nt.g, base), dur, 0.5 + (forte ? 0.1 : 0), -0.25); if (v2 !== v1) suonaVoce(v2, quandoN + 0.008, gradoMidi(nt.g - 2, base), dur, 0.38 + (forte ? 0.08 : 0), 0.3) }
           else { const chiCanta = b < meta ? v1 : v2; suonaVoce(chiCanta, quandoN, gradoMidi(nt.g, base), dur, 0.5 + (forte ? 0.12 : 0), b < meta ? -0.2 : 0.2) } } }
       tb += barB
     }
     if (S.ruolo === 'A' || S.ruolo === 'C') giroVoce++
     if (S.ruolo === 'S') nAssolo++
-    t = tb; sezioni.push({ nome: S.nome, da: t0s, a: t, chi }); energie.push({ da: t0s, a: t, e: E })
+    t = tb; sezioni.push({ nome: S.nome, da: t0s, a: t, chi }); orchD.push(`${S.nome}: ${O_.hat}, ${O_.bas === 'corda' ? 'contrabbasso' : 'sub'}, ${O_.arm}${altroS ? `, ${NOME_LEAD[altroS]} in mano a ${S.ruolo === 'S' ? sol1.chi : v1.chi}` : ''}`); energie.push({ da: t0s, a: t, e: E })
   }
   const fine = t + bar * 2.4 // l'accordo finale resta a suonare
+  { const sentiti = new Set<string>(['cassa', 'rullante']); for (const z of orch) { sentiti.add(z.hat); sentiti.add(z.bas); sentiti.add(z.arm) } for (const l of [...leads, ...prende.values(), ...restano]) sentiti.add(l)
+    descr.push(`orchestrazione: ${orchD.join(' | ')}; si sentono ${sentiti.size} strumenti su 13 (${[...sentiti].join(', ')})`) }
   // 5. il missaggio: ogni gruppo al suo livello (misurato, non a orecchio), poi lo spazio, la compressione e il limite
-  if (chitarraArm) amplificatore(gtr, g.distorsione)
+  if (conGtr) amplificatore(gtr, Math.max(0.2, g.distorsione))
   const nFine = Math.min(n, Math.ceil(fine * sr)), rms = (B: Bus) => { let s = 0, k = 0; for (let i = 0; i < nFine; i += 4) { const x = B.L[i] + B.R[i]; if (x) { s += x * x; k++ } } return Math.sqrt(s / Math.max(1, k)) || 1 }
   const livelli: [Bus, number][] = [[bat, 0.16], [bas, 0.15], [arm, 0.1], [gtr, 0.1], [lead, 0.17]]
   const L = new Float32Array(nFine), R = new Float32Array(nFine)

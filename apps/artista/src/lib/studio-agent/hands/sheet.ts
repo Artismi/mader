@@ -21,6 +21,27 @@ export interface Layer {
   meta?: { text: string; color: string; size: number; font?: { family: string; weight: number; italic?: boolean; upper?: boolean }; ruolo?: 'titolo' | 'corpo' | 'fonte' | 'numero' }
   /** come è nato: lo strumento, i suoi parametri e (se ne aveva bisogno) l'immagine su cui ha lavorato. Serve per ridisegnarlo in un altro momento della sua vita (crescita, fase) */
   genera?: { tool: string; p: Record<string, unknown>; fonte?: HTMLCanvasElement }
+  /** come si muove: le cose nascono animate; stare ferme è una scelta (tipo 'fermo'), non il caso di partenza */
+  moto?: Moto
+}
+
+/** il movimento di un livello, in un anello che si chiude (periodo in secondi, divisore dell'anello): ampiezza in
+ *  frazioni (spostamenti e scala) o radianti (rotazione), fase per non muoversi tutti insieme */
+export type Moto = { tipo: 'fermo' | 'respiro' | 'deriva' | 'ondeggia' | 'pulsa' | 'scorre' | 'gira'; amp: number; periodo: number; fase: number; perche?: string }
+export const ANELLO = 16 // secondi: ogni moto torna al punto di partenza in un anello di 16 s (il post si ripete senza salto)
+/** il livello come è al tempo t */
+export function muovi(l: Layer, t: number): Layer {
+  const m = l.moto; if (!m || m.tipo === 'fermo') return l
+  const w = 2 * Math.PI * (t / m.periodo) + m.fase, sn = Math.sin(w), cs = Math.cos(w)
+  switch (m.tipo) {
+    case 'respiro': return { ...l, scale: l.scale * (1 + m.amp * sn) }
+    case 'deriva': return { ...l, x: l.x + m.amp * sn, y: l.y + m.amp * 0.7 * Math.sin(2 * w) }
+    case 'ondeggia': return { ...l, rot: l.rot + m.amp * sn }
+    case 'pulsa': return { ...l, alpha: l.alpha * (1 - m.amp * (0.5 + 0.5 * sn)) }
+    case 'scorre': return { ...l, scale: l.scale * (1 + 2 * m.amp), x: l.x + m.amp * sn, y: l.y + m.amp * cs } // la pelle scivola, un po' più grande perché non si vedano i bordi
+    case 'gira': return { ...l, rot: l.rot + 2 * Math.PI * (t / m.periodo) * Math.sign(m.amp || 1) }
+  }
+  return l
 }
 
 export interface Sheet {
@@ -44,7 +65,8 @@ export function replaceLayer(s: Sheet, id: string, patch: Partial<Layer>): Sheet
   return { ...s, layers: s.layers.map(l => (l.id === id ? { ...l, ...patch, ...(patch.canvas ? { genera: undefined } : {}) } : l)) }
 }
 
-export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l: Layer) {
+export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l0: Layer, t?: number) {
+  const l = t === undefined ? l0 : muovi(l0, t)
   const side = Math.min(s.W, s.H) * l.scale
   const k = side / Math.max(l.canvas.width, l.canvas.height)
   ctx.save()
@@ -58,13 +80,13 @@ export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l: Layer) {
   ctx.restore()
 }
 
-export function flatten(s: Sheet, scale = 1): HTMLCanvasElement {
+export function flatten(s: Sheet, scale = 1, t?: number): HTMLCanvasElement {
   const c = newCanvas(s.W * scale, s.H * scale)
   const ctx = c.getContext('2d')!
   ctx.scale(scale, scale)
   ctx.fillStyle = s.bg
   ctx.fillRect(0, 0, s.W, s.H)
-  for (const l of s.layers) drawLayer(ctx, s, l)
+  for (const l of s.layers) drawLayer(ctx, s, l, t)
   return c
 }
 
