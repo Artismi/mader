@@ -59,7 +59,7 @@ const VUOLE_MANO: Record<Mano, (p: Partecipante) => number> = {
   ritmo: p => 0.1 + G(p, 'temperamento') * 0.45 + G(p, 'forza') * 0.3,
 }
 const NOMI_MANO: Record<Mano, string> = { tavola: 'la tavola che si costruisce', inchiostro: 'l\'inchiostro che rivela', figura: 'la sabbia che la musica disegna', campo: 'il campo dei numeri della musica', parola: 'la parola che respira', ritmo: 'il ritmo che pulsa' }
-const NOMI_MUSICA: Record<Musica, string> = { brano: 'il brano già scritto', insieme: 'una musica suonata insieme, una sezione a testa', canzone: 'la canzone letta dal titolo', potenza: 'la musica in potenza, dove figura e ritmo sono gli stessi numeri' }
+const NOMI_MUSICA: Record<Musica, string> = { brano: 'il brano che hanno composto insieme', insieme: 'una musica suonata insieme, una sezione a testa', canzone: 'la canzone letta dal titolo', potenza: 'la musica in potenza, dove figura e ritmo sono gli stessi numeri' }
 const NOMI_MODO: Record<Modo, string> = { strati: 'il reel a strati, ognuno con la sua mano', tavole: 'le tavole animate intere', coreografo: 'il coreografo', montaggio: 'il montaggio a inquadrature', regia: 'la regia di carte' }
 
 /** il voto: ognuno dà le sue preferenze (più netto chi ha più temperamento), si sommano; vince la più votata */
@@ -116,7 +116,7 @@ export function assemblea(o: { partecipanti: Partecipante[]; fogli: Sheet[]; aut
   // (il voto e il suo racconto restano qui sotto, non si usano più: si decide per consenso)
   void vota; void racconta
   const vm = possibili.length === 1 ? { vince: possibili[0] } : consensua(P, possibili, (p, k) => VUOLE_MODO[k](p, n), r, NOMI_MODO, nome, 'come', verbale)
-  const vs = consensua(P, MUSICHE, (p, k) => VUOLE_MUSICA[k](p, n), r, NOMI_MUSICA, nome, 'la musica', verbale)
+  const vs = consensua(P, ['brano'] as Musica[], (p, k) => VUOLE_MUSICA[k](p, n), r, NOMI_MUSICA, nome, 'la musica', verbale)
   // l'ordine e le frasi: la riunione (chi porta cosa, il filo dei legami tra i temi)
   const opere: OperaIn[] = o.fogli.map((_, i) => ({ id: String(i), chi: o.autori[i] ?? P[i % n].id, nome: nome(o.autori[i] ?? P[i % n].id), tema: o.temi[i] ?? o.titolo, parte: '', voto: o.voti[i] ?? 0.5, img: '' }))
   const persone: Persona[] = P.map(p => ({ chi: p.id, nome: p.nome, gusto: p.geni, interessi: p.interessi }))
@@ -183,7 +183,7 @@ const wavBlob = (L: Float32Array, R: Float32Array, sr: number) => new Blob([wavD
 export function musicaDi(D: Decisione, P: Partecipante[], temi: string[], o: { secondi: number[]; seme: number; brano?: AudioBuffer }): Suono {
   const sr = 44100, tot = o.secondi.reduce((a, b) => a + b, 0) + 2
   if (D.musica === 'brano' && o.brano) { const L = o.brano.getChannelData(0), R = o.brano.numberOfChannels > 1 ? o.brano.getChannelData(1) : L
-    return { L, R, sr: o.brano.sampleRate, durata: o.brano.duration, descrizione: ['il brano già scritto'], wav: wavBlob(L, R, o.brano.sampleRate) } }
+    return { L, R, sr: o.brano.sampleRate, durata: o.brano.duration, descrizione: ['il brano che hanno composto insieme'], wav: wavBlob(L, R, o.brano.sampleRate) } }
   if (D.musica === 'insieme' || (D.musica === 'brano' && !o.brano)) {
     // ognuno suona col suo cervello: quanto è acceso fa la musica più fitta, quello che il tema vale per lui la fa più
     // piena o più storta (la valenza va nel modo: Hevner; Juslin e Laukka), la calma lascia più vuoto

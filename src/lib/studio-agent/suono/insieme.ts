@@ -10,7 +10,7 @@
 export type Gusto = Record<string, number>
 export type Musicista = { chi: string; gusto: Gusto; tema: string }
 export type Sezione = { chi: string; tema: string; energia: number; secondi: number; legame?: string }
-type Nota = { t: number; dur: number; f: number; vel: number; pan: number }
+export type Nota = { t: number; dur: number; f: number; vel: number; pan: number }
 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
 const rngDa = (seed: number) => { let s = seed || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917); s ^= s >>> 16; return (s >>> 0) / 4294967296 } }
@@ -30,7 +30,7 @@ export function strumentoDi(M: Musicista): Strumento {
 }
 
 /** suonare una nota con lo strumento, sommandola nei due canali */
-function suona(S: Strumento, n: Nota, L: Float32Array, R: Float32Array, sr: number, r: () => number) {
+export function suonaNota(S: Strumento, n: Nota, L: Float32Array, R: Float32Array, sr: number, r: () => number) {
   const i0 = Math.floor(n.t * sr), len = Math.floor((n.dur + S.rilascio) * sr), f = n.f * Math.pow(2, S.ottava), tot = S.pesi.fm + S.pesi.parziali + S.pesi.corda + S.pesi.rumore + S.pesi.grani || 1
   const pl = Math.cos((S.pan + n.pan + 1) * Math.PI / 4), pr = Math.sin((S.pan + n.pan + 1) * Math.PI / 4)
   // la corda: Karplus-Strong (un ritardo pieno di rumore che si smorza)
@@ -110,16 +110,16 @@ function scrivi(musicisti: Musicista[], sezioni: Sezione[], seme: number, sr: nu
     if (r() < 0.5) giro = giro.map(x => x + (r() < 0.3 ? [1, -1, 2][Math.floor(r() * 3)] : 0))
     const accordoA = (t: number) => grado + giro[Math.floor((t - t0) / battuta) % giro.length]
     if (basso) { const S = strumenti.get(basso.chi)!, rb = rngDa(hash(basso.chi) + si)
-      for (let t = t0; t < fine - 0.1; t += battuta / (rb() < 0.5 ? 1 : 2)) suona(S, { t, dur: battuta * 0.45, f: freq(accordoA(t), -1), vel: 0.55, pan: 0 }, L, R, sr, rb) }
+      for (let t = t0; t < fine - 0.1; t += battuta / (rb() < 0.5 ? 1 : 2)) suonaNota(S, { t, dur: battuta * 0.45, f: freq(accordoA(t), -1), vel: 0.55, pan: 0 }, L, R, sr, rb) }
     if (accordi && accordi !== basso) { const S = strumenti.get(accordi.chi)!, ra = rngDa(hash(accordi.chi) + si * 7), arpeggio = ra() < 0.5
-      for (let t = t0; t < fine - 0.1; t += arpeggio ? beat : battuta) for (const [k, d] of (arpeggio ? [[0, [0, 2, 4, 2][Math.floor((t - t0) / beat) % 4]]] : [[0, 0], [1, 2], [2, 4]]) as [number, number][]) suona(S, { t: t + k * 0.012, dur: arpeggio ? beat * 0.8 : battuta * 0.9, f: freq(accordoA(t) + d), vel: 0.28, pan: (k - 1) * 0.3 }, L, R, sr, ra) }
+      for (let t = t0; t < fine - 0.1; t += arpeggio ? beat : battuta) for (const [k, d] of (arpeggio ? [[0, [0, 2, 4, 2][Math.floor((t - t0) / beat) % 4]]] : [[0, 0], [1, 2], [2, 4]]) as [number, number][]) suonaNota(S, { t: t + k * 0.012, dur: arpeggio ? beat * 0.8 : battuta * 0.9, f: freq(accordoA(t) + d), vel: 0.28, pan: (k - 1) * 0.3 }, L, R, sr, ra) }
     if (ritmo && ritmo !== basso && ritmo !== accordi) { const S = strumenti.get(ritmo.chi)!, rr = rngDa(hash(ritmo.chi) + si * 13), n = [8, 16, 12][Math.floor(rr() * 3)], k = Math.max(2, Math.round(n * (0.2 + g0(ritmo.gusto, 'densita') * 0.3) * (1 - calma))), pat = euclide(k, n, Math.floor(rr() * 3)), passo = battuta / n
-      let i = 0; for (let t = t0; t < fine; t += passo, i++) if (pat[i % n]) suona(S, { t, dur: passo * 0.6, f: freq(accordoA(t) + 4, 1), vel: 0.22 + (i % n === 0 ? 0.15 : 0), pan: 0.5 }, L, R, sr, rr) }
+      let i = 0; for (let t = t0; t < fine; t += passo, i++) if (pat[i % n]) suonaNota(S, { t, dur: passo * 0.6, f: freq(accordoA(t) + 4, 1), vel: 0.22 + (i % n === 0 ? 0.15 : 0), pan: 0.5 }, L, R, sr, rr) }
     // la guida: il motivo della sua opera, per gradi vicini (i salti sono rari), in frasi con un respiro fra l'una e l'altra
     const mot = motivo(sz.tema || guida.tema).map(x => Math.max(-2, Math.min(2, Math.round(x / 2)))), gesti = Object.keys(SVILUPPI), usati: string[] = []; let t = t0 + beat * 2
     while (t < fine - battuta) { const gesto = gesti[Math.floor(r() * gesti.length)], fr = SVILUPPI[gesto](mot, r); usati.push(gesto)
       let deg = accordoA(t) + [0, 2, 4][Math.floor(r() * 3)]
-      for (const [j, passo] of fr.entries()) { deg += passo; const d = beat * (j === fr.length - 1 ? 2 : [1, 1, 2, 0.5][Math.floor(r() * 4)]) * (1 + calma * 0.5); if (t + d > fine) break; suona(Sg, { t, dur: d * 0.92, f: freq(deg, 1), vel: 0.55 + r() * 0.25, pan: 0 }, L, R, sr, r); t += d }
+      for (const [j, passo] of fr.entries()) { deg += passo; const d = beat * (j === fr.length - 1 ? 2 : [1, 1, 2, 0.5][Math.floor(r() * 4)]) * (1 + calma * 0.5); if (t + d > fine) break; suonaNota(Sg, { t, dur: d * 0.92, f: freq(deg, 1), vel: 0.55 + r() * 0.25, pan: 0 }, L, R, sr, r); t += d }
       t += battuta * (0.5 + r() * (0.5 + calma)) }
     descr.push(`${Math.round(t0)}–${Math.round(fine)}s: canta ${guida.chi} col motivo di «${sz.tema}» (${[...new Set(usati)].slice(0, 3).join(', ')}); ${basso ? `basso ${basso.chi}` : ''}${accordi && accordi !== basso ? `, accordi ${accordi.chi}` : ''}${ritmo && ritmo !== basso && ritmo !== accordi ? `, ritmo ${ritmo.chi}` : ''}`)
     grado += [3, 4, -3, 2][Math.floor(r() * 4)]; t0 = fine }

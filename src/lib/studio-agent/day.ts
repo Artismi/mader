@@ -1348,17 +1348,23 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   const forte0 = info.reduce((m, x, i) => (x.interesse > info[m].interesse ? i : m), 0)
   // il brano dura quanto le tavole: ognuna si costruisce e si legge una volta, e torna al massimo una volta, più breve
   const servono = lettura.slice(0, 6).reduce((a, b) => a + Math.max(b + 1.2, 3.2) * 1.45, 0)
-  let migliore: { audio: AudioBuffer; brano: Awaited<ReturnType<typeof suonaBeat>>['brano']; voto: number; stile: ReturnType<typeof scegliStile>; orecchio: ReturnType<typeof ascoltaBeat> } | null = null
-  for (let k = 0; k < 3; k++) {
-    const stile = scegliStile(gusto, r, st.day)
-    const b = await suonaBeat(stile, { seme: Math.floor(r() * 1e9), parola: t.parola, secondi: Math.max(8, Math.min(40, servono)), memoria: gusto.pattern })
-    const o = ascoltaBeat(b.audio, b.brano.cassa, b.brano.rullante)
-    premiaStile(gusto, stile.id, Math.max(0, Math.min(1, (o.voto + 1) / 3)))
-    if (!migliore || o.voto > migliore.voto) migliore = { ...b, voto: o.voto, stile, orecchio: o }
-  }
-  const { audio, brano, stile, orecchio } = migliore!
-  ;(st as ConMovimento & { ultimoReelStile?: string }).ultimoReelStile = stile.id
-  gusto.pattern = [...gusto.pattern, brano.pattern].slice(-24)
+  // la musica la compongono loro, ogni volta: un brano intero (forma libera, un tema che torna), suonato con tutti gli
+  // strumenti del simulatore da chi ha fatto le tavole e da chi cura. Niente beat già fatti, niente pezzi riusati
+  const { componiOpera } = await import('./suono/opera')
+  const Vm = vitaDi(st0) as unknown as { ab?: Record<string, { corpo?: Parameters<typeof manoGeni>[0] }> } | null
+  const idsM = [...new Set([...(t.autori ?? []), alLavoro()?.id].filter((x): x is string => !!x && !!Vm?.ab?.[x]))]
+  const musici = idsM.map(id => ({ chi: id, nome: nomeDi(st0, id), gusto: (Vm!.ab![id].corpo ? manoGeni(Vm!.ab![id].corpo!) : {}) as Record<string, number>, tema: t.parola }))
+  if (!musici.length) musici.push({ chi: 'copibolo', nome: 'Copibolo', gusto: {}, tema: t.parola })
+  const opera = componiOpera(musici, { titolo: t.parola, secondi: Math.max(40, servono), seme: Math.floor(r() * 1e9) })
+  for (const d of opera.descrizione) log(`Musica: ${d}`)
+  const audio = new AudioBuffer({ length: opera.L.length, numberOfChannels: 2, sampleRate: opera.sr }); audio.copyToChannel(opera.L as Float32Array<ArrayBuffer>, 0); audio.copyToChannel(opera.R as Float32Array<ArrayBuffer>, 1)
+  const cassaT = opera.colpi.filter(c => c.chi === 'cassa').map(c => c.t).sort((a, b) => a - b), rullT = opera.colpi.filter(c => c.chi === 'rullante').map(c => c.t).sort((a, b) => a - b)
+  const enF = (() => { const w = Math.round(opera.sr / 30), e: number[] = []; for (let i = 0; i < opera.L.length; i += w) { let q = 0; for (let j = i; j < Math.min(opera.L.length, i + w); j++) q += opera.L[j] * opera.L[j]; e.push(Math.sqrt(q / w)) } const m = Math.max(1e-6, ...e); return e.map(x => x / m) })()
+  const stile = scegliStile(gusto, r, st.day)
+  const brano = { stile, descr: opera.descrizione.slice(0, 2).join('; '), bpm: opera.bpm, beat: opera.beat, battute: Math.round(opera.durata / (opera.beat * 4)), durata: opera.durata, cassa: cassaT, rullante: rullT, hat: [], battere: cassaT, cambio: opera.sezioni[1]?.da ?? 0,
+    energia: (x: number) => enF[Math.max(0, Math.min(enF.length - 1, Math.round(x * 30)))] ?? 0, pattern: { cassa: [], rullante: [], hat: [], perc: [] } } as Awaited<ReturnType<typeof suonaBeat>>['brano']
+  const orecchio = ascoltaBeat(audio, cassaT, rullT)
+  ;(st as ConMovimento & { ultimoReelStile?: string }).ultimoReelStile = 'composto'
   // la regia del reel (mind/regista): chi cura guarda di che cosa sono fatte le tavole e decide il modo — tavole animate
   // intere, coreografo che le smonta, montaggio a inquadrature, regia di carte su un campo a passi — e lo comanda nei dettagli
   const chiR = alLavoro()
@@ -1447,9 +1453,8 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
         // si ascolta prima di usarla: se quasi non si sente (tutta sotto le frequenze che l'orecchio coglie, o troppo debole),
         // si rifà con la proposta che veniva dopo nel consenso
         const { ascolta, MUSICHE: TUTTE } = await import('./hands/assemblea')
-        let suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio })
-        for (const alt of TUTTE.filter(m => m !== D.musica)) { const a = ascolta(suono); if (a.centro > 140 && a.forza > 0.02) break
-          log(`Assemblea del reel: ascoltano ${D.musica}: quasi non si sente (baricentro ${Math.round(a.centro)} Hz, forza ${a.forza.toFixed(3)}); rifanno con ${alt}.`); D.musica = alt; suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio }) }
+        D.musica = 'brano' // il brano che hanno composto (sopra): la musica del reel è sempre la loro
+        const suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio }); void ascolta; void TUTTE
         log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; musica: ${suono.descrizione.slice(0, 2).join('; ')}.`)
         const video = await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
         if (video instanceof Blob) { try { const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null; if (VA?.arte) for (const x of daTavole) { const tv = x?.id ? VA.arte.tavole?.l.find(z => z.id === x.id) : undefined; if (tv) { tv.stato = 'uscita'; tv.uscita = st0.day } } } catch { /* */ }
