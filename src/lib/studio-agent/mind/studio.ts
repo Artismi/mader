@@ -10,6 +10,7 @@ import { M, attiva, segna } from './palestra'
 import type { AgentState, Features, Gesture, Intention, ToolSense } from '../core/types'
 import { weighted, type Rnd } from '../core/rng'
 import { flatten, rettangoloVuoto, type Sheet } from '../hands/sheet'
+import { bordoPieno } from '../hands/sagoma'
 import { TOOLS, type Tool, type ToolCtx } from '../hands/tools'
 import { applica } from '../hands/tools'
 import { tradisce, type Registro } from './direzione'
@@ -50,10 +51,12 @@ export function look(st: AgentState, s: Sheet, intention: Intention): Look {
   const figureL = s.layers.filter(l => !MAT.test(l.kind) && !TXT.test(l.kind) && l.scale < 0.99)
   const grande = figureL.reduce((m, l) => (l.scale > (m?.scale ?? 0) ? l : m), undefined as typeof figureL[0] | undefined)
   const vuoti = figureL.filter(l => l !== grande && rettangoloVuoto(l.canvas)).length + s.layers.filter(l => l.scale >= 0.99 && l.kind === 'grafico' && rettangoloVuoto(l.canvas)).length
-  const noiseVuoti = Math.min(0.5, vuoti * 0.15)
+  // e i fogli incollati: figure opache fino al bordo, appoggiate senza fondersi (si vedono come rettangoli sovrapposti)
+  const incollati = figureL.filter(l => l.blend === 'source-over' && l.alpha > 0.6 && l.scale > 0.15 && bordoPieno(l.canvas)).length
+  const noiseVuoti = Math.min(0.5, vuoti * 0.15 + Math.max(0, incollati - (grande && bordoPieno(grande.canvas) ? 1 : 0)) * 0.1)
   const struct = 0.27 * dominance + 0.25 * vuotoBuono + 0.15 * f.terzi + 0.23 * (f.forma ?? 0.5) + 0.1 * strati
   // rumore: tanti elementi diversi, pelle troppo fitta, nessuno che comanda
-  const noise = Math.max(0, Math.min(1, Math.max(0.45 * f.elementi + 0.35 * f.complessita + 0.25 * f.entropia - 0.5 * dominance, (f.rumore ?? 0) * 1.3)))
+  const noise = Math.max(0, Math.min(1, Math.max(0.45 * f.elementi + 0.35 * f.complessita + 0.25 * f.entropia - 0.5 * dominance, (f.rumore ?? 0) * 1.0))) // la grana da sola pesa meno: una pelle che lega non è disordine
   const noisePenalty = noise > 0.45 ? (noise - 0.45) / 0.55 : 0
   // la materia (il suo gusto, che impara): bordi, tinte, poco vuoto. Prima mancava: l'interesse premiava solo novità e progresso
   const materia = gusto(st, f) * Math.min(1.5, st.voices.materia ?? 1)

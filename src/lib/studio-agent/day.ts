@@ -25,6 +25,7 @@ import { cerca, merita, raccontato, decidiForma } from './mind/curatore'
 import { buone, tavoleAdHoc } from './mind/adhoc'
 import { TONES } from '@/components/studio/genera/recipes'
 import { emptySheet, flatten, newCanvas, type Sheet } from './hands/sheet'
+import { ePagina, scontorna } from './hands/sagoma'
 import { occhio } from './hands/occhio'
 import { fiducia, ipotesi, stima, type Giudice, type Tratti } from './mind/giudice'
 import { disegnaMuffa } from './hands/muffa'
@@ -594,7 +595,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   // quello che vale per la tavola di adesso: il regista propone, chi la fa decide se seguirlo
   let Lcur = L, dirCur = dirS, tctxCur = tctx, coloriCur = colori
   const studio = async (s0: Sheet) => {
-    const it: Intention = { ...intention, targets: {}, tools: [...strumentiDi(Lcur), 'materia', 'luce', 'shader', 'traccia', 'taglia'] }
+    const it: Intention = { ...intention, targets: {}, tools: [...strumentiDi(Lcur), 'materia', 'luce', 'shader', 'grana', 'filtro', 'traccia', 'taglia'] }
     if (schedaAperta) gustoInIntenzione(it, schedaAperta.chi.mano)
     // il copione del regista è un consiglio: chi fa la tavola lo segue o fa quanti gesti vuole lui
     const chi = schedaAperta?.chi ?? null, lib = liberta(chi), rompe = !!chi && vuole(chi.id, lib, r)
@@ -671,7 +672,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       else if (att === 'interroga') { const m = parolaSua(st, saL.chi.id, r), fr = fraseSua(st, saL.chi.id, r); if (m && sc.a && m !== sc.a) scL = { ...sc, titolo: `E se ${sc.a} fosse ${m}?`, corpo: fr ?? sc.corpo }; else if (fr) scL = { ...sc, corpo: fr } }
       else if (att === 'anima') effortAnima.push(effortDi(saL.chi))
       else if (att === 'correggi') passiForza = 2 + Math.floor(r() * 3)
-      else if (att === 'componi') passiForza = 1 + Math.floor(r() * 2) // la composizione è già fatta: solo una finitura
+      else if (att === 'componi') passiForza = 2 + Math.floor(r() * 2) // la composizione è fatta: una finitura che la lega (materia, luce, grana)
       // una frase che la sequenza ha già detto (anche solo lo stesso attacco) non si ripete: chi fa la tavola ne mette una sua
       if (scL.titolo && detti.includes(attacco(scL.titolo))) {
         const fr = fraseSua(st, saL.chi.id, r), m = parolaMia ?? parolaSua(st, saL.chi.id, r)
@@ -748,11 +749,19 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       for (const p of pezziDaStratificare(Bn, saL.chi, r, 1 + Math.floor(r() * 3), usatiSeq)) {
         const j = await T.prendiFoglio(p.workId).catch(() => null); if (!j) continue
         try {
-          const s2 = await ricostruisci(JSON.parse(j)), cand = s2.layers.filter(l => !TXT0(l) && l.kind !== 'fondo').slice(-2)
-          if (!cand.length) continue
+          // le figure dell'altro (non i suoi trattamenti a tutta pagina), scontornate: entrano come inchiostri, non come fogli
+          const s2 = await ricostruisci(JSON.parse(j)), cand = s2.layers.filter(l => !TXT0(l) && l.kind !== 'fondo' && !ePagina(s2, l)).slice(-2)
+          const pelle = s2.layers.filter(l => ePagina(s2, l) && l.kind !== 'fondo').slice(-1)
+          if (!cand.length && !pelle.length) continue
           const g = saL.chi.mano.gusto, k = sheet.layers.findIndex(TXT0), at = k < 0 ? sheet.layers.length : k
-          const blend = ((g.contrasto ?? 0.5) > 0.6 ? (tone.dark ? 'screen' : 'multiply') : (g.superfici ?? 0.5) > 0.6 ? 'overlay' : 'source-over') as Sheet['layers'][number]['blend']
-          sheet.layers.splice(at, 0, ...cand.map(l => ({ ...l, id: uid(), alpha: Math.min(1, l.alpha) * (0.45 + 0.5 * (g.densita ?? 0.5)), blend, x: l.x + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)), y: l.y + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)) })))
+          const inchiostro = (tone.dark ? 'screen' : 'multiply') as Sheet['layers'][number]['blend']
+          const nuovi: Sheet['layers'] = []
+          for (const l of cand) { const cv = scontorna(l.canvas, s2.bg, 0) ?? l.canvas
+            nuovi.push({ ...l, canvas: cv, genera: undefined, id: uid(), alpha: Math.min(1, l.alpha) * (0.55 + 0.45 * (g.densita ?? 0.5)), blend: (g.contrasto ?? 0.5) > 0.7 && r() < 0.4 ? 'source-over' : inchiostro, x: l.x + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)), y: l.y + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)) }) }
+          // la sua grana, la sua luce: su tutta la tavola, allineata, morbida (lega quello che c'è invece di coprirlo)
+          if (pelle.length && r() < 0.3 + 0.5 * Math.max(g.rumore ?? 0.4, g.superfici ?? 0.4)) for (const l of pelle) nuovi.push({ ...l, id: uid(), x: 0.5, y: 0.5, rot: 0, alpha: Math.min(0.7, l.alpha) * 0.6, blend: /grana|materia/.test(l.kind) ? 'overlay' : /retino|dither/.test(l.kind) ? 'multiply' : 'soft-light' })
+          if (!nuovi.length) continue
+          sheet.layers.splice(at, 0, ...nuovi)
           genitori.push(p.workId); usatiSeq.add(p.workId); usatiSeq.add(`a:${p.autore}`); presi.push(`${p.tipo} di ${p.nome}`)
         } catch { /* pezzo illeggibile */ }
       }

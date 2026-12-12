@@ -12,6 +12,7 @@
 // più scontento sta meglio. Si va avanti finché nessuno ha più obiezioni forti o i giri finiscono.
 import type { Sheet, Layer } from './sheet'
 import { flatten } from './sheet'
+import { scontorna } from './sagoma'
 import { rasterize, measure } from '../eyes/measure'
 import { ratio } from '../eyes/judgement'
 import type { Features } from '../core/types'
@@ -114,10 +115,12 @@ function prova(s: Sheet, p: Seduto, pezzi: Pezzo[], r: () => number, carta: stri
     return { s: { ...s, layers: L }, detto: 'metto una fascia di carta sotto il testo' } }
   if (op === 8) { const f = L.filter(l => !TXT(l)).sort((a, b) => b.scale - a.scale)[0]; if (!f) return null
     const c = document.createElement('canvas'); c.width = f.canvas.width; c.height = f.canvas.height; const g = c.getContext('2d')!
-    if (r() < 0.5) { g.fillStyle = carta; g.fillRect(0, 0, c.width, c.height); f.canvas = c; f.genera = undefined; return { s: { ...s, layers: L }, detto: 'spoglio il fondo: carta nuda' } }
+    if (r() < 0.2) { g.fillStyle = carta; g.fillRect(0, 0, c.width, c.height); f.canvas = c; f.genera = undefined; return { s: { ...s, layers: L }, detto: 'spoglio il fondo: carta nuda' } }
     g.filter = `blur(${Math.round(c.width / 60)}px)`; g.drawImage(f.canvas, 0, 0); f.canvas = c; f.genera = undefined; return { s: { ...s, layers: L }, detto: 'sfoco il fondo, che stia dietro' } }
   if (op === 7) { const liberi = pezzi.filter(x => !L.some(l => l.id === 'pz:' + x.id)), x = liberi.find(z => z.chi === p.id && r() < 0.7) ?? (liberi.length ? scegli(liberi) : undefined); if (!x) return null
-    const at = L.findIndex(TXT); L.splice(at < 0 ? L.length : at, 0, { id: 'pz:' + x.id, kind: 'disegno', canvas: x.cv, x: 0.2 + r() * 0.6, y: 0.25 + r() * 0.5, scale: 0.2 + r() * 0.3, rot: n(0.08), alpha: 0.7 + r() * 0.3, blend: r() < 0.6 ? 'multiply' : 'source-over' })
+    const at = L.findIndex(TXT); const scura = /^#?([0-9a-f]{6})$/i.test(carta.replace('#', '')) ? (() => { const v = parseInt(carta.replace('#', ''), 16); return ((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255) < 300 })() : false
+    // il disegno entra scontornato (senza la sua carta) e come inchiostro: si fonde con quello che c'è sotto
+    L.splice(at < 0 ? L.length : at, 0, { id: 'pz:' + x.id, kind: 'disegno', canvas: scontorna(x.cv, carta) ?? x.cv, x: 0.2 + r() * 0.6, y: 0.25 + r() * 0.5, scale: 0.2 + r() * 0.3, rot: n(0.08), alpha: 0.7 + r() * 0.3, blend: scura ? 'screen' : 'multiply' })
     return { s: { ...s, layers: L }, detto: `porto ${x.parte} della ${x.chi === p.id ? 'mia' : 'sua'} ricerca su «${x.tema}», che ci sta` } }
   return null
 }

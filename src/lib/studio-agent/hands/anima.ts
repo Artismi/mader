@@ -116,10 +116,10 @@ export async function nuovoReel(o: { linguaggio: string; nome: string; N: number
       g.restore()
     }
     g.restore()
-    g.fillStyle = s.bg; g.globalAlpha = 0.85; g.fillRect(0, H - 96, W, 96); g.globalAlpha = 1
+    g.fillStyle = s.bg; g.globalAlpha = 0.85; g.fillRect(0, 270, W, 96); g.globalAlpha = 1 // in alto, sotto la testata di Instagram: il fondo del reel lo copre il profilo
     g.font = '28px ui-monospace, Menlo, monospace'; g.textBaseline = 'middle'
     g.fillStyle = pi.inchiostro
-    g.fillText(`${o.nome} · ${n}/${o.N}`, 40, H - 48)
+    g.fillText(`${o.nome} · ${n}/${o.N}`, 40, 318)
   }
 
   interface Piano { ruoli: Ruolo[]; ingresso: number[]; durIngresso: number[]; fase: number[]; inchiostro: string }

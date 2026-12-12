@@ -10,6 +10,7 @@ import type { AlLavoro } from './mani'
 import { TOOLS, type Params, type ToolCtx } from '../hands/tools'
 import { emptySheet, flatten, newCanvas, sfuma, type Sheet, type Layer } from '../hands/sheet'
 import { look } from './studio'
+import { ePagina, scontorna, finestra } from '../hands/sagoma'
 import { rasterize, palette } from '../eyes/measure'
 import { occhi, piaceA, type Visto } from '../eyes/occhioDi'
 
@@ -130,7 +131,7 @@ export function daTrattare(st: AgentState, chi: AlLavoro, r: () => number): Elem
 }
 
 // ── il curatore: sceglie, abbina, compone, migliora ──
-export type Struttura = 'asse' | 'terzi' | 'diagonale' | 'griglia' | 'costellazione'
+export type Struttura = 'asse' | 'terzi' | 'diagonale' | 'griglia' | 'costellazione' | 'libera'
 export function puoComporre(st: AgentState, usati: Set<string>) { const el = messiDaParte(st).elementi.filter(e => !usati.has(e.workId)); return el.length >= 3 && new Set(el.map(e => e.autore)).size >= 2 }
 
 export async function componiElementi(st: AgentState, r: () => number, chi: AlLavoro, ctx: ToolCtx, usati: Set<string>, carica: (id: string) => Promise<Sheet | null>, log: (m: string) => void): Promise<{ base: Sheet; usati: Elemento[]; struttura: Struttura; perche: string } | null> {
@@ -145,15 +146,18 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
   const quanti = Math.max(1, Math.min(4, Math.round(1 + 3 * gu(chi, 'densita') - gu(chi, 'vuoto'))))
   const comp = figure.filter(e => e !== prot).map(e => ({ e, w: (contrasto ? dist(e.f, prot.f) : 1 - dist(e.f, prot.f)) + (e.autore !== prot.autore ? 0.3 : 0) + 0.15 * r() })).sort((a, b) => b.w - a.w).slice(0, quanti).map(x => x.e)
   const campo = campi.length && r() < 0.35 + 0.4 * gu(chi, 'superfici') ? campi.filter(e => e !== prot).sort((a, b) => val(b) - val(a))[0] : undefined
-  const struttura: Struttura = gu(chi, 'simmetria') > 0.6 ? 'asse' : G(chi, 'ordine') > 0.62 ? 'griglia' : gu(chi, 'diagonali') > 0.58 ? 'diagonale' : G(chi, 'curiosita') > 0.62 ? 'costellazione' : 'terzi'
-  // gli elementi ritagliati dal loro foglio (la figura sola, con un po' d'aria), i campi sfumati ai bordi
+  const struttura: Struttura = r() < 0.35 + 0.4 * G(chi, 'novita') ? 'libera' : gu(chi, 'simmetria') > 0.6 ? 'asse' : G(chi, 'ordine') > 0.62 ? 'griglia' : gu(chi, 'diagonali') > 0.58 ? 'diagonale' : G(chi, 'curiosita') > 0.62 ? 'costellazione' : 'terzi'
+  // gli elementi scontornati dal loro foglio: la figura sola, col bordo morbido, senza il suo fondo; i trattamenti a tutta
+  // pagina (grana, shader, retino, duotono...) restano a parte e tornano dopo, come pelle di tutta la tavola
+  const pelli: { kind: string; canvas: HTMLCanvasElement; blend: Layer['blend']; alpha: number }[] = []
   const ritaglia = async (e: Elemento): Promise<HTMLCanvasElement | null> => {
     const s = await carica(e.workId); if (!s) return null
-    const c = flatten({ ...s, bg: 'rgba(0,0,0,0)' }, 1)
-    if (e.forma === 'campo') return sfuma(c, 0.1)
-    const ing = ingombro(s), m = 0.03, x0 = Math.max(0, ing.x0 - m) * c.width, y0 = Math.max(0, ing.y0 - m) * c.height, w = Math.min(1, ing.x1 + m) * c.width - x0, h = Math.min(1, ing.y1 + m) * c.height - y0
-    if (w < 8 || h < 8) return null
-    const out = newCanvas(Math.round(w), Math.round(h)); out.getContext('2d')!.drawImage(c, x0, y0, w, h, 0, 0, w, h); return out
+    if (e.forma === 'campo') return sfuma(flatten({ ...s, bg: 'rgba(0,0,0,0)' }, 1), 0.18)
+    const fig = s.layers.filter(l => !ePagina(s, l))
+    for (const l of s.layers) if (ePagina(s, l) && l.kind !== 'fondo') pelli.push({ kind: l.kind, canvas: l.canvas, blend: l.blend, alpha: l.alpha })
+    // se il foglio era tutto un trattamento (un duotono che ha fuso tutto), la figura si cerca dentro l'immagine intera
+    const c = flatten({ ...s, layers: fig.length ? fig : s.layers, bg: 'rgba(0,0,0,0)' }, 1)
+    return scontorna(c, s.bg)
   }
   const vuoto = gu(chi, 'vuoto')
   const posti = (n: number): { x: number; y: number; s: number }[] => {
@@ -162,6 +166,11 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
     if (struttura === 'griglia') { const g = Math.ceil(Math.sqrt(n + 1)); return Array.from({ length: n + 1 }, (_, k) => ({ x: (k % g + 0.5) / g, y: 0.12 + 0.76 * (Math.floor(k / g) + 0.5) / g, s: 0.8 / g })) }
     if (struttura === 'diagonale') return Array.from({ length: n + 1 }, (_, k) => ({ x: 0.3 + 0.45 * k / Math.max(1, n), y: 0.3 + 0.45 * k / Math.max(1, n), s: P * Math.pow(0.6, k) }))
     if (struttura === 'costellazione') return [{ x: 0.35 + 0.3 * r(), y: 0.35 + 0.3 * r(), s: P }, ...Array.from({ length: n }, () => ({ x: 0.15 + 0.7 * r(), y: 0.15 + 0.7 * r(), s: q * (0.5 + r()) }))]
+    // libera: come gli pare, ma con un peso che regge (il protagonista vicino a un punto forte, gli altri gli girano
+    // intorno a distanze diverse, sovrapponendosi un poco: un assemblaggio, non un'esposizione)
+    if (struttura === 'libera') { const cx = [1 / 3, 2 / 3, 0.5][Math.floor(r() * 3)], cy = [0.38, 0.5, 0.62][Math.floor(r() * 3)], a0 = r() * 6.28
+      return [{ x: cx, y: cy, s: P * (0.9 + 0.3 * r()) }, ...Array.from({ length: n }, (_, k) => { const a = a0 + k * 2.4 + (r() - 0.5) * 0.6, d = 0.16 + 0.14 * r()
+        return { x: cl(cx + Math.cos(a) * d, 0.18, 0.82), y: cl(cy + Math.sin(a) * d * 1.1, 0.15, 0.8), s: q * (0.7 + 0.8 * r()) } })] }
     return [{ x: 2 / 3, y: 1 / 3, s: P }, ...Array.from({ length: n }, (_, k) => ({ x: k % 2 ? 1 / 3 : 0.25 + 0.15 * k, y: 2 / 3 + 0.08 * (k % 2), s: q }))]
   }
   const scelti = [prot, ...comp], P = posti(comp.length), layers: Layer[] = [], presi: Elemento[] = []
@@ -169,23 +178,34 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
   for (let k = 0; k < scelti.length; k++) {
     const cv = await ritaglia(scelti[k]); if (!cv) continue
     const pt = P[k] ?? P[P.length - 1]
-    layers.push({ id: `el-${scelti[k].workId}`, kind: `elemento:${scelti[k].tool}`, canvas: cv, x: pt.x, y: pt.y, scale: pt.s, rot: struttura === 'costellazione' ? (r() - 0.5) * 0.4 : 0, alpha: 1, blend: k && gu(chi, 'contrasto') > 0.62 ? (ctx.tone.dark ? 'screen' : 'multiply') : 'source-over' })
+    const rot = struttura === 'costellazione' || struttura === 'libera' ? (r() - 0.5) * 0.4 * (0.3 + gu(chi, 'diagonali')) : 0
+    // la finestra: il protagonista fatto della materia del campo di un altro, sotto la sua figura (due mani in una)
+    if (k === 0 && layers[0]?.kind === 'elemento:campo' && r() < 0.3 + 0.5 * gu(chi, 'superfici')) layers.push({ id: `fin-${scelti[k].workId}`, kind: 'elemento:finestra', canvas: finestra(cv, layers[0].canvas), x: pt.x, y: pt.y, scale: pt.s, rot, alpha: 0.85, blend: 'source-over' })
+    // le figure si posano come inchiostri: si sovrappongono e si vedono attraverso (in moltiplica sulla carta chiara, in luce sulla scura)
+    const inchiostro: Layer['blend'] = ctx.tone.dark ? 'screen' : 'multiply'
+    layers.push({ id: `el-${scelti[k].workId}`, kind: `elemento:${scelti[k].tool}`, canvas: cv, x: pt.x, y: pt.y, scale: pt.s, rot, alpha: k ? 0.8 + 0.2 * r() : 1, blend: k === 0 && !layers.some(l => l.kind === 'elemento:finestra') && gu(chi, 'contrasto') > 0.5 ? 'source-over' : inchiostro })
     presi.push(scelti[k])
   }
   if (presi.length < 2) return null
+  // la pelle comune: uno o due dei trattamenti che le mani avevano messo sui loro fogli tornano su tutta la tavola, sopra a
+  // tutte le figure insieme, così la materia (grana, luce, retino, colore) le lega invece di restare chiusa nei rettangoli
+  const nP = Math.min(pelli.length, Math.round(0.6 + gu(chi, 'rumore') + gu(chi, 'superfici') + 0.5 * gu(chi, 'densita')))
+  const SOFT: Record<string, Layer['blend']> = { grana: 'overlay', shader: 'soft-light', retino: 'multiply', duotono: 'color', sfasa: 'screen', pattern: 'soft-light', luce: 'screen', materia: 'overlay', dither: 'multiply' }
+  for (const pl of pelli.sort(() => r() - 0.5).slice(0, nP)) { const k0 = Object.keys(SOFT).find(k => pl.kind.startsWith(k))
+    layers.push({ id: `pelle-${pl.kind}-${layers.length}`, kind: `pelle:${pl.kind}`, canvas: pl.canvas, x: 0.5, y: 0.5, scale: 1000 / 800, rot: 0, alpha: cl(0.25 + 0.45 * gu(chi, 'rumore') + 0.2 * r(), 0.2, 0.8), blend: k0 ? SOFT[k0] : 'soft-light' }) }
   let base: Sheet = { W: 800, H: 1000, bg: ctx.tone.bg, layers }
   // migliorare: qualche ritocco di posto e misura, tenuto se il suo occhio la vede meglio
   const it: Intention = { ...ctx.intention, targets: Object.fromEntries(Object.entries(chi.mano.gusto).filter(([, x]) => Math.abs(x - 0.45) > 0.15)) }
   const guarda = (s: Sheet) => { const x = visto(st, s, it); return 0.4 * x.score + vedi(st, chi, x.v) }
   let bv = guarda(base), ritocchi = 0
   for (let k = 0; k < 4 + Math.round(4 * G(chi, 'ordine')); k++) {
-    const i = Math.floor(r() * base.layers.length), l = base.layers[i]
+    const mob = base.layers.map((l, j) => l.kind.startsWith('pelle:') ? -1 : j).filter(j => j >= 0), i = mob[Math.floor(r() * mob.length)], l = base.layers[i]
     const nl = { ...l, x: cl(l.x + (r() - 0.5) * 0.12, 0.1, 0.9), y: cl(l.y + (r() - 0.5) * 0.12, 0.1, 0.9), scale: l.scale * (0.85 + 0.3 * r()) }
     const prova = { ...base, layers: base.layers.map((x, j) => j === i ? nl : x) }, v = guarda(prova)
     if (v > bv) { base = prova; bv = v; ritocchi++ }
   }
   for (const e of presi) e.usi++
-  const perche = `${struttura}, ${contrasto ? 'per contrasto' : 'per affinità'}: ${presi.map(e => `${e.tool} di ${e.nome}`).join(', ')}; ${ritocchi} ritocchi`
+  const perche = `${struttura}, ${contrasto ? 'per contrasto' : 'per affinità'}: ${presi.map(e => `${e.tool} di ${e.nome}`).join(', ')}${nP ? `; sopra, la pelle di ${pelli.slice(0, nP).map(x => x.kind).join(' e ')}` : ''}; ${ritocchi} ritocchi`
   log(`${chi.nome} compone dai messi da parte (${new Set(presi.map(e => e.nome)).size} mani): ${perche}.`)
   return { base, usati: presi, struttura, perche }
 }
