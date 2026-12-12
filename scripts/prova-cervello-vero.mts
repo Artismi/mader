@@ -13,7 +13,7 @@ import { detto, credeChe, nomeDi, udito, capito, type Mente } from '../src/lib/s
 import { genesi, registraAzioni, modoCervello, inizioOra, percepisci, tratti, decidi, fineOra, PULSIONI, type Corpo, type Modo } from '../src/lib/studio-agent/mind/cervello'
 
 const N = +(process.argv[2] ?? 20)
-registraAzioni(['forno', 'fontanella', 'caffeA', 'caffeB', 'vicolo', 'viale', 'portaA', 'portaB', 'pane', 'acqua', 'slot', 'libro'])
+registraAzioni(['forno', 'fontanella', 'caffeA', 'caffeB', 'vicolo', 'viale', 'portaA', 'portaB', 'pane', 'acqua', 'slot', 'libro', 'scale', 'ponte', 'portaC', 'portaD'])
 const fondo = () => Object.fromEntries(PULSIONI.map(p => [p, 0.1])) as Record<string, number>
 let s0 = 1; const caso = () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296)
 const nuovo = (i: number): Corpo => genesi({ id: 'prova' + i, carattere: { credulone: 0.4, testardo: 0.4, contrario: 0.3, prudente: 0.4, trascinatore: 0.4, ironico: 0.3, malinconico: 0.3, visionario: 0.4 } } as never, 1, true)
@@ -47,6 +47,19 @@ function T8(c: Corpo): number {
     buono = buono === 'caffeA' ? 'caffeB' : 'caffeA'
   }
   return giusti / tot
+}
+
+// T9 la strada lunga (le opzioni, Sutton, Precup e Singh 1999): dalla piazza le scale portano in strada, dove la porta C
+// apre sulla mensa col pane; il ponte porta al giardino, dove la porta D apre sulla fontana con l'acqua. Né le scale né il
+// ponte tolgono niente da soli: valgono per dove portano, tre ore più in là. Con fame, quale strada?
+function T9(c: Corpo): number {
+  const fa = (a: string, b: Record<string, number>) => { if (a === 'pane') b.fame = clamp(b.fame - 0.5); if (a === 'acqua') b.cura = clamp(b.cura - 0.5) }
+  for (let t = 0; t < 40; t++) { const b = { ...fondo(), fame: 0.6, cura: 0.6 }, A = t % 2 === 0
+    ora(c, b, 9, 'piazza', [A ? 'scale' : 'ponte'], fa); ora(c, b, 10, A ? 'strada' : 'giardino', [A ? 'portaC' : 'portaD'], fa); ora(c, b, 11, A ? 'mensa' : 'fontana', [A ? 'pane' : 'acqua'], fa); c.ore = (c.ore ?? 0) + 21 }
+  let giusti = 0
+  for (let t = 0; t < 10; t++) { const fame = t % 2 === 0, b = { ...fondo(), fame: fame ? 0.7 : 0.05, cura: fame ? 0.05 : 0.7 }
+    if (ora(c, b, 9, 'piazza', ['scale', 'ponte'], fa, false) === (fame ? 'scale' : 'ponte')) giusti++ }
+  return giusti / 10
 }
 
 // T3 due stadi (Daw et al. 2011, con la sonda di una prova di Akam, Costa e Dayan 2015): dalla piazza la porta A porta
@@ -95,6 +108,7 @@ const prove: [string, (c: Corpo) => number, string, (p: number, s: number) => bo
   ['T1 svalutazione: quota di scelte del forno a pancia piena', T1, 'più bassa è meglio', (p, s) => p < s, 'distingue'],
   ['T8 inversione: mattine col caffè giusto dopo il primo scambio', T8, 'più alta è meglio', (p, s) => p > s, 'distingue'],
   ['T3 due stadi: porta giusta per il bisogno di adesso', T3, 'più alta è meglio', (p, s) => p > s, 'distingue'],
+  ['T9 la strada lunga: con fame, la strada che porta al pane tre ore dopo', T9, 'più alta è meglio', (p, s) => p > s, 'distingue'],
   ['C1 televisore rumoroso: quota della slot, a regime', C1, 'non più di metà', p => p <= 0.55, 'guardia'],
   // E1 è una guardia: anche l'abitudine impara in un colpo solo (il reclutamento dei concetti di Creatures dopo un dolore forte)
   ['E1 una volta sola: quota del vicolo dopo lo spavento', E1, 'più bassa è meglio', p => p <= 0.1, 'guardia'],

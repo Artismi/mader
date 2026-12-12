@@ -134,8 +134,8 @@ export function genomaBase(car?: Partial<Carattere>): Gene[] {
   add(GT.car, 0, MUT, ...CARATTERE.map(k => by((car?.[k] ?? 0.45) / 0.9)))
   // [concetti, velocità d'apprendimento, traccia (2 h), STW → LTW (1 giorno), consolidamento notturno, curiosità, costanza,
   //  ascolto (quanto contano le credenze), sogno (quanto si impara rivivendo la giornata), atrofia, legame (quanto il
-  //  premio condiviso avvicina)]
-  add(GT.cer, 0, MUT, 48, 128, 48, 105, 64, 64 + by((car?.visionario ?? 0.4) * 0.3), 128 + by((car?.testardo ?? 0.4) * 0.3), 96 + by((car?.credulone ?? 0.4) * 0.4), 128, 128, 128)
+  //  premio condiviso avvicina), lungimiranza (quanto pesa il futuro nel piano), memoria (quanto si crede ai ricordi)]
+  add(GT.cer, 0, MUT, 48, 128, 48, 105, 64, 64 + by((car?.visionario ?? 0.4) * 0.3), 128 + by((car?.testardo ?? 0.4) * 0.3), 96 + by((car?.credulone ?? 0.4) * 0.4), 128, 128, 128, 128 + by((car?.prudente ?? 0.4) * 0.2) - by(0.08), 128)
   // la vita: [mezza vita dell'età (≈ 2.900 ore), soglie dei tre passaggi, soglia della morte]. Si diventa giovani a ~18
   // giorni, adulti a ~62, vecchi a ~210, si muore verso i 440 (meno con lo stress)
   add(GT.vita, 0, MUT, 216, by(0.9), by(0.7), by(0.3), by(0.08))
@@ -148,13 +148,13 @@ export function genomaBase(car?: Partial<Carattere>): Gene[] {
 type Ist = { f: string[]; a: string; segno: number; liv: number; st: number }
 type Fen = {
   cresce: number[]; gp: number[]; gn: number[]; can: number[][]; rea: number[][]; mv: number[]; ist: Ist[]; car: number[]
-  cer: { n: number; lr: number; fTr: number; fRil: number; consol: number; curio: number; persist: number; ascolto: number; sogno: number; atrofia: number; legame: number }
+  cer: { n: number; lr: number; fTr: number; fRil: number; consol: number; curio: number; persist: number; ascolto: number; sogno: number; atrofia: number; legame: number; lungi: number; memo: number }
   vita: { fEta: number; soglie: number[]; morte: number }
   mano: number[]
 }
 function fenotipo(G: Gene[], st: number): Fen {
   const F: Fen = { cresce: PULSIONI.map(() => 0.02), gp: PULSIONI.map(() => 1), gn: PULSIONI.map(() => 1), can: [], rea: [], mv: SOST.map(() => 0.5), ist: [], car: CARATTERE.map(() => 128),
-    cer: { n: 48, lr: 0.1, fTr: fattore(48), fRil: fattore(105), consol: 0.25, curio: 0.3, persist: 0.6, ascolto: 0.45, sogno: 0.5, atrofia: 1, legame: 0.5 },
+    cer: { n: 48, lr: 0.1, fTr: fattore(48), fRil: fattore(105), consol: 0.25, curio: 0.3, persist: 0.6, ascolto: 0.45, sogno: 0.5, atrofia: 1, legame: 0.5, lungi: 0.7, memo: 1 },
     vita: { fEta: fattore(216), soglie: [0.9, 0.7, 0.3], morte: 0.08 }, mano: MANO.map(() => 128) }
   for (const g of G) {
     const [t, gst, , , ...d] = g
@@ -165,7 +165,7 @@ function fenotipo(G: Gene[], st: number): Fen {
     else if (t === GT.rea && d.length >= 4 && d[0] >= S0 && d[0] < A0) F.rea.push(d.slice(0, 4))
     else if (t === GT.mv && d.length >= 2 && d[0] >= S0 && d[0] - S0 < SOST.length) F.mv[d[0] - S0] = fattore(d[1])
     else if (t === GT.car && d.length >= 8) F.car = d.slice(0, 8)
-    else if (t === GT.cer && d.length >= 11) F.cer = { n: Math.max(8, Math.min(96, d[0])), lr: d[1] / 255 * 0.2, fTr: fattore(d[2]), fRil: fattore(d[3]), consol: d[4] / 255, curio: d[5] / 255, persist: d[6] / 255, ascolto: d[7] / 255, sogno: d[8] / 255, atrofia: d[9] / 128, legame: d[10] / 255 }
+    else if (t === GT.cer && d.length >= 11) F.cer = { n: Math.max(8, Math.min(96, d[0])), lr: d[1] / 255 * 0.2, fTr: fattore(d[2]), fRil: fattore(d[3]), consol: d[4] / 255, curio: d[5] / 255, persist: d[6] / 255, ascolto: d[7] / 255, sogno: d[8] / 255, atrofia: d[9] / 128, legame: d[10] / 255, lungi: d.length > 11 ? 0.5 + d[11] / 255 * 0.4 : 0.7, memo: d.length > 12 ? d[12] / 128 : 1 }
     else if (t === GT.mano && d.length >= MANO.length) F.mano = d.slice(0, MANO.length)
     else if (t === GT.vita && d.length >= 5) F.vita = { fEta: fattore(d[0]), soglie: [d[1] / 255, d[2] / 255, d[3] / 255], morte: d[4] / 255 }
   }
@@ -401,7 +401,10 @@ export function umore(c: Corpo, bis: Record<string, number>): 'calmo' | 'ansioso
 // migliore che lì si potrà fare. È la ricerca in avanti fermata alle foglie dai valori di un passo (Keramati et al. 2016,
 // «plan-until-habit»; Dyna, Sutton 1990); il valore della seconda ora dipende dai bisogni di adesso, quindi cambia subito
 // quando cambiano (Daw et al. 2011). Costa poco: ogni opzione per le cose possibili nel luogo dove porta.
-export const GAMMA = 0.7
+export const GAMMA = 0.7 // la lungimiranza di partenza; ognuno ha la sua nel gene del cervello (lungi), e la passa ai figli
+/** quanto si è ancora giovani (1 appena nati, metà dopo 20 giorni vissuti): da giovani si esplora e si impara di più,
+ * poi si va più per quello che si sa (Gopnik 2020: l'infanzia come fase di esplorazione) */
+const giov = (c: Corpo) => Math.exp(-(c.ore ?? 0) / (24 * 29))
 const luogoDiTratti = (f: Record<string, number>) => { for (const k in f) if (k.startsWith('l:')) return k.slice(2); return '' }
 function guardaMappa(c: Corpo, f: Record<string, number>, cand: Candidato[], uA?: string) {
   const L = luogoDiTratti(f); if (!L) return
@@ -444,14 +447,14 @@ export function decidi(c: Corpo, cand: Candidato[], voce: (a: string) => Voce | 
     // seguire la giornata non è un oggetto: non si immagina né si ricorda, il suo valore resta quello imparato
     const prog0 = k.a === 'programma'
     const nA = c.ogg[k.a]?.n ?? 0, wh = prevede ? 0.5 * Math.min(1, nA / 5) / (1 + 8 * (c.ogg[k.a]?.e ?? 0)) : 0
-    const wm = prevede ? 0.3 + I.fid : 0, we = E.conf * 1.5, W = wm + we + wh
+    const wm = prevede ? 0.3 + I.fid : 0, we = E.conf * 1.5 * F.cer.memo, W = wm + we + wh
     // il valore non si legge, si campiona: tanto più largo quanto meno si sa (Thompson 1933; come esplorano persone e animali,
     // Gershman 2018). Così una cosa poco conosciuta ogni tanto sembra la migliore e si va a vedere
     // Ma chi si è scottato non esplora lì: l'incertezza su un costo (paura, dolore) frena invece di attirare, tanto più nei prudenti
     const costo = (c.ogg[k.a]?.su ?? []).reduce((t, x, i) => t + x * F.gn[i], 0)
     // tanto più largo quanto meno ci si fida della propria previsione (poche prove, errori grandi, tempo passato): in un mondo
     // che cambia anche una cosa rumorosa va ricontrollata; la curiosità per il progresso, sopra, non si incanta col rumore
-    const sigma = prevede && !prog0 ? 0.25 * F.cer.curio / 0.3 * (1 - Math.min(1, I.fid)) / (1 + 10 * costo) * (1 - 0.5 * F.car[3] / 255) * Psi!.esplora : 0
+    const sigma = prevede && !prog0 ? (1 + giov(c)) * 0.25 * F.cer.curio / 0.3 * (1 - Math.min(1, I.fid)) / (1 + 10 * costo) * (1 - 0.5 * F.car[3] / 255) * Psi!.esplora : 0
     const val = W ? (wm * I.v + we * E.media + wh * sb) / W + sigma * gaussC(c) : 0
     const prog = prog0
     const im = prog ? 0 : W ? val * wm / W : 0, ep = prog ? 0 : W ? val * we / W : 0, sbm = prevede && !prog ? (W ? val * wh / W : 0) : sb
@@ -466,6 +469,15 @@ export function decidi(c: Corpo, cand: Candidato[], voce: (a: string) => Voce | 
     // ogni opzione ha la sua ora dopo (anche rifare la stessa cosa, anche la giornata in programma): se non so dove porta,
     // penso di restare qui. Altrimenti chi ha un futuro immaginato vince su chi non ce l'ha
     const qui = luogoDiTratti(T.feats)
+    // e più in là: quanto vale arrivare in un luogo, contando anche dove si può andare da lì (fino a tre ore avanti: una
+    // iterazione del valore sui luoghi della mappa, con i bisogni di adesso). Le opzioni sono «andare in quel posto»
+    // (Sutton, Precup e Singh 1999); così si fa una strada che da sola non toglie niente, perché porta dove serve
+    const V0: Record<string, number> = {}, VA: Record<string, string> = {}
+    for (const [L, ys] of Object.entries(M.av)) { let m = 0; for (const [y, n] of Object.entries(ys)) { if (n < 2 || !c.ogg[y]?.n) continue; const v = immagina(c, y, bis, fascia).v; if (v > m) m = v } V0[L] = m }
+    let V = { ...V0 }
+    for (let k = 0; k < 2; k++) { const V2 = { ...V0 }
+      for (const [L, ys] of Object.entries(M.av)) for (const [y, n] of Object.entries(ys)) { if (n < 2) continue; const L2 = dove(M, y); if (!L2 || L2 === L || L2 === qui) continue; /* tornare qui non aggiunge niente: da qui lo posso fare subito */ const v = F.cer.lungi * (V[L2] ?? 0); if (v > V2[L]) { V2[L] = v; VA[L] = y } }
+      V = V2 }
     for (const x of tutti) {
       const L = (x.a !== 'programma' && dove(M, x.a)) || qui; if (!L) continue
       const S = c.ogg[x.a], D = S ? previsto(S, fascia) : undefined
@@ -473,7 +485,9 @@ export function decidi(c: Corpo, cand: Candidato[], voce: (a: string) => Voce | 
       let m = 0, a2: string | undefined
       for (const [y, n] of Object.entries(M.av[L] ?? {})) { if (n < 2 || !c.ogg[y]?.n) continue; const v = immagina(c, y, b2, fascia).v; if (v > m) { m = v; a2 = y } }
       // conta solo quello che la seconda ora aggiunge a quello che si potrebbe fare comunque da qui (il valore di stare lì)
-      if (a2) { const g = GAMMA * m * x.fm; /* sulla stessa scala dell'ora presente, dove la previsione pesa per la sua parte */ x.s += g; if (a2 !== x.a) { x.info.pg = g; x.poi = a2 } SPIA?.(x.a, { piano: g }) }
+      // se da lì si arriva più lontano a qualcosa di meglio, vale quello (e il «così dopo» è la strada)
+      if ((V[L] ?? 0) > m * 1.0001 && VA[L]) { m = V[L]; a2 = VA[L] }
+      if (a2) { const g = F.cer.lungi * m * x.fm; /* sulla stessa scala dell'ora presente, dove la previsione pesa per la sua parte */ x.s += g; if (a2 !== x.a) { x.info.pg = g; x.poi = a2 } SPIA?.(x.a, { piano: g }) }
     }
   }
   for (const x of tutti) if (x.s > bv) { bv = x.s; best = x.a; info = x.info; poi = x.poi }
@@ -537,7 +551,7 @@ export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): numb
   // alla giornata resta un istinto ereditato, e gli oggetti imparano anche quando si usano perché era in programma
   const az = o.usato ?? o.azione
   // la novità apre la plasticità (come la dopamina)
-  const lr = F.cer.lr * (1 + 2 * c.s[iS('novita')])
+  const lr = F.cer.lr * (1 + 2 * c.s[iS('novita')]) * (1 + 0.5 * giov(c))
   // le tracce di prima: un premio che arriva adesso tocca anche quello che si è fatto un'ora o due fa
   for (const [k, e] of T.tr) { const e2 = e * F.cer.fTr; if (e2 < 0.02) { T.tr.delete(k); continue } T.tr.set(k, e2)
     if (Math.abs(ora) < 0.02) continue; const j = k.indexOf('|'), C = c.c[+k.slice(0, j)]; if (!C?.f.length) continue; const w = (C.w[k.slice(j + 1)] ??= [0, 0]); w[0] = clamp(w[0] + lr * 0.3 * ora * e2, -1, 1) }

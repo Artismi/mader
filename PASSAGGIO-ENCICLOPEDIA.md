@@ -848,6 +848,16 @@ intero la noia resta a 0,35 (0,07 con l'abitudine): sceglie l'ora per l'ora e lo
 È il limite del passo 3 (la mappa e la pianificazione su più ore), il prossimo da fare.
 Costo: ~16 s per giorno come prima; lo stato sale da ~10 a 11,5 MB.
 
+
+### Passi 3–8 (fatti)
+- **3 Mappa e piano** (`cervello.ts`, `guardaMappa`, `dove`): ognuno impara dove porta ogni azione e che cosa c'è in ogni luogo; per ogni opzione immagina l'ora dopo.
+- **7 Opzioni / strada lunga**: iterazione del valore sui luoghi fino a tre ore avanti, senza tornare da dove si è (prova T9: 0,81 contro 0,50 dell'abitudine).
+- **4 Psi**: bisogni di certezza e competenza (`c.ps`), modulatori (`psi`, `umore`), curiosità per il progresso dell'apprendimento (guardia C1 «televisore rumoroso»).
+- **5 Altre menti** (`mente.ts`: `altri`, `sente`, `detto`, `credeChe`): ognuno sa che cosa credono gli altri; nelle conversazioni si dice quello che l'altro non sa, o lo si corregge («l'altra volta dicevi che…»). Prova Sally-Anne T18.
+- **6 Nomi delle cose** (`NOMI`, `nomeDi`, `udito`, `capito`, `colMioNome`): gioco dei nomi; ognuno parla col suo nome («la pressa», «la pedana») e la città converge (prova L1; `giro-citta` stampa il consenso).
+- **8 Eredità**: il gene del cervello ha due byte nuovi, lungimiranza (`lungi`, sostituisce GAMMA) e fiducia nei ricordi (`memo`); i giovani esplorano e imparano di più (`giov`).
+- Non fatto: memoria di lavoro a slot, NARS, gusto. Prove: `npx tsx scripts/prova-cervello-vero.mts 20` (tutto bene).
+
 ## Per cominciare
 1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
    poi `PASSAGGIO-CITTA.md` (artista-osservatore).
