@@ -402,7 +402,9 @@ export function decidi(c: Corpo, cand: Candidato[], voce: (a: string) => Voce | 
     const costo = (c.ogg[k.a]?.su ?? []).reduce((t, x, i) => t + x * F.gn[i], 0)
     const sigma = prevede ? 0.25 * F.cer.curio / 0.3 * (1 - Math.min(1, I.fid)) / (1 + 10 * costo) * (1 - 0.5 * F.car[3] / 255) : 0
     const val = W ? (wm * I.v + we * E.media + wh * sb) / W + sigma * gaussC(c) : 0
-    const im = W ? val * wm / W : 0, ep = W ? val * we / W : 0, sbm = prevede ? (W ? val * wh / W : 0) : sb
+    // seguire la giornata non è un oggetto: non si immagina né si ricorda, il suo valore resta quello imparato
+    const prog = k.a === 'programma'
+    const im = prog ? 0 : W ? val * wm / W : 0, ep = prog ? 0 : W ? val * we / W : 0, sbm = prevede && !prog ? (W ? val * wh / W : 0) : sb
     const s = sbm + si + sc + nov + inc + per + im + ep + (rnd(c) - 0.5) * 0.15 * F.cer.curio - k.dist * 0.15
     SPIA?.(k.a, { abitudine: sbm, istinto: si, detto: sc, novita: nov + inc, persevera: per, immagina: im, ricordo: ep, distanza: -k.dist * 0.15, totale: s })
     if (s > bv) { bv = s; best = k.a; info = { sb: sbm, si, sc, nov: nov + inc, per, cu, im, ip: I.p, ep } }

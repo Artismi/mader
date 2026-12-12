@@ -824,6 +824,30 @@ le regole di ogni attività descrivono lo spazio delle mosse, e ogni numero che 
 - **Prove**: `scripts/prova-agire.mts` (uniforme prima di imparare; impara anche sui numeri dal 25° al 60°; fuori dalla pila
   agisce Copibolo). `giro-citta`: 200 cervelli su 200 imparano dalle loro ore, circa 16 s al giorno, 9–10 MB.
 
+## Verso un cervello vero: previsione, incertezza, memoria (ramo `claude/tender-galileo-z8gs4l`)
+
+Piano e fonti: il rapporto «Cervello vero per gli abitanti» nel repo `stateyour` (`reports/`, ramo `claude/tender-galileo-z8gs4l`).
+Fatti i passi 0–2 del piano, tutti in `mind/cervello.ts`:
+- **immaginazione** (`immagina`): per ogni oggetto il calo atteso di ogni bisogno e ora anche quanto lo fa salire (`su`, il
+  costo), per fascia del giorno (`fb/fn`), ricombinati coi bisogni di adesso e di tra due ore. Le cose mai provate valgono a
+  priori quanto la media delle cose note (`priore`), e la stima sta tra osservato e priore secondo la fiducia;
+- **incertezza**: passo di Kalman per oggetto (`p`), una sorpresa la riapre, l'errore medio (`e`) è l'affidabilità, e quello
+  che non si prova da dieci giorni perde metà della fiducia (`u`);
+- **memoria degli episodi** (`c.epi`, 64 per abitante): si scrive per sorpresa o per peso, sopravvive alla notte, si richiama
+  per somiglianza dei tratti, recenza e forza; il sogno ripassa per primi gli episodi che i concetti prevedono peggio;
+- **decisione** (`decidi`): previsione, ricordo e abitudine sono tre stime della stessa cosa, fuse per fiducia (non sommate);
+  il valore si campiona (Thompson), frenato dove si conoscono costi e nei prudenti; la perseveranza cala dopo una delusione;
+- **modi** per le prove: `modoCervello('pieno' | 'abitudine' | 'stretta' | 'nosogno' | 'giornata' | 'caso')`, `MISURA`,
+  `spiaDecisioni`;
+- **la noia** (`vita.ts`): non cresce dormendo, e lo svago la toglie davvero (prima stava a 0,96 in ogni modo).
+
+Prove: `npx tsx scripts/prova-cervello-vero.mts` (svalutazione e inversione distinguono il cervello intero dall'abitudine;
+lo spavento è una guardia, perché anche l'abitudine impara in un colpo solo). Città: `npx tsx scripts/misura-cervello.mts
+<modo> 6 <seme>`. Su 3 semi: ore con un bisogno sopra 0,8 pieno 37%, solo abitudine 47%, programma 71%; ma col cervello
+intero la noia resta a 0,35 (0,07 con l'abitudine): sceglie l'ora per l'ora e lo svago, che rende poco per volta, perde.
+È il limite del passo 3 (la mappa e la pianificazione su più ore), il prossimo da fare.
+Costo: ~16 s per giorno come prima; lo stato sale da ~10 a 11,5 MB.
+
 ## Per cominciare
 1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
    poi `PASSAGGIO-CITTA.md` (artista-osservatore).
