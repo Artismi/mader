@@ -14,7 +14,10 @@ export type Rel = 'è' | 'porta' | 'serve' | 'con' | 'contro' | 'vale'
 export type Prop = { s: string; r: Rel; o: string }
 export type Credenza = { w: number; c: number; da: string; g: number }
 export type Mossa = 'diretto' | 'causa' | 'categoria' | 'analogia' | 'esempio' | 'opposto' | 'fiducia'
-export type Mente = { cr: Record<string, Credenza>; stile: Record<Mossa, number>; esp: number; convinti: number; convinto: number }
+// altri: che cosa credo che credano gli altri (chi → proposizione → [segno, giorno]). È la teoria della mente di primo
+// livello: si aggiorna solo con quello che ho sentito dire a qualcuno o che qualcuno ha sentito davanti a me, quindi può
+// restare indietro rispetto a quello che so io (la falsa credenza di Sally-Anne: Wimmer e Perner 1983)
+export type Mente = { cr: Record<string, Credenza>; stile: Record<Mossa, number>; esp: number; convinti: number; convinto: number; altri?: Record<string, Record<string, [number, number]>> }
 export type Ragione = { tipo: Mossa; via: Prop[]; forza: number; da?: string }
 
 export const chiave = (p: Prop) => `${p.s}|${p.r}|${p.o}`
@@ -100,6 +103,25 @@ export function interpreta(M: Mente, w: string, chi: string, g: number) {
 }
 
 /** imparare: una credenza nuova entra; una vecchia si sposta verso quella sentita, tanto più quanto chi la porta è creduto */
+const ALTRI_MAX = 30, PROP_MAX = 40
+/** so che `chi` crede p (gliel'ho sentito dire, o l'ha sentito davanti a me e ci crede quanto w) */
+export function sente(M: Mente, chi: string, p: Prop, w: number, g: number) {
+  const A = (M.altri ??= {})
+  if (!A[chi] && Object.keys(A).length >= ALTRI_MAX) { // si dimentica la persona di cui si sa da più tempo
+    let v = '', m = 1e9; for (const [id, x] of Object.entries(A)) { const u = Math.max(...Object.values(x).map(y => y[1])); if (u < m) { m = u; v = id } } delete A[v] }
+  const X = (A[chi] ??= {}), k = chiave(p)
+  if (!X[k] && Object.keys(X).length >= PROP_MAX) { let v = '', m = 1e9; for (const [kk, y] of Object.entries(X)) if (y[1] < m) { m = y[1]; v = kk } delete X[v] }
+  X[k] = [r2(clamp(w)), g]
+}
+/** `chi` dice p davanti ai `presenti`: ognuno sa che lui lo pensa, e sa che gli altri presenti l'hanno sentito (ma non se
+ * ci credono: metà peso, se di loro su questo non sapeva niente o se gli attribuiva il contrario). Chi non c'era non lo sa, e chi c'era lo sa di lui */
+export function detto(mente: (id: string) => Mente, chi: string, presenti: string[], p: Prop, w: number, g: number) {
+  for (const y of presenti) { if (y === chi) continue; const M = mente(y); sente(M, chi, p, w, g)
+    for (const z of presenti) if (z !== chi && z !== y) { const v = credeChe(M, z, p); if (v === undefined || v * w < 0) sente(M, z, p, w * 0.5, g) } }
+}
+/** che cosa credo che `chi` creda di p (undefined: non ne so niente) */
+export const credeChe = (M: Mente, chi: string, p: Prop): number | undefined => M.altri?.[chi]?.[chiave(p)]?.[0]
+
 export function impara(M: Mente, p: Prop, w: number, c: number, da: string, g: number) {
   if (p.s === p.o) return
   const k = chiave(p), x = M.cr[k]

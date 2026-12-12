@@ -9,6 +9,7 @@
 //  T3 due stadi: due porte, dietro ciascuna una cosa diversa; quale porta, quando cambia il bisogno?
 //  C1 (guardia) televisore rumoroso: una cosa a caso non deve incantare la curiosità
 //  E1 (guardia) una volta sola: due strade uguali; in una, una volta, uno spavento. Il giorno dopo, a paura passata, quale si prende?
+import { detto, credeChe, type Mente } from '../src/lib/studio-agent/mind/mente'
 import { genesi, registraAzioni, modoCervello, inizioOra, percepisci, tratti, decidi, fineOra, PULSIONI, type Corpo, type Modo } from '../src/lib/studio-agent/mind/cervello'
 
 const N = +(process.argv[2] ?? 20)
@@ -99,6 +100,20 @@ const prove: [string, (c: Corpo) => number, string, (p: number, s: number) => bo
   ['E1 una volta sola: quota del vicolo dopo lo spavento', E1, 'più bassa è meglio', p => p <= 0.1, 'guardia'],
 ]
 let ok = true
+// T18 Sally-Anne (Wimmer e Perner 1983; Baron-Cohen et al. 1985), con il controllo della credenza vera: Carla dice che il
+// forno è buono davanti ad Anna e Bruno; Bruno se ne va; Carla dice ad Anna sola che non lo è più. Che cosa crede Bruno,
+// secondo Anna? Se Bruno resta (controllo), deve saperlo anche lui. Passa per costruzione della mente di primo livello: è
+// una guardia che non si rompa
+{
+  const nuovaM = (): Mente => ({ cr: {}, stile: {} as Mente['stile'], esp: 0, convinti: 0, convinto: 0 })
+  const forno = { s: 'forno', r: 'vale' as const, o: 'bene' }
+  const prova = (resta: boolean) => { const MM: Record<string, Mente> = { anna: nuovaM(), bruno: nuovaM(), carla: nuovaM() }, m = (id: string) => MM[id]
+    detto(m, 'carla', ['anna', 'bruno', 'carla'], forno, 1, 1); detto(m, 'carla', resta ? ['anna', 'bruno', 'carla'] : ['anna', 'carla'], forno, -1, 2)
+    return { bruno: credeChe(MM.anna, 'bruno', forno) ?? 0, carla: credeChe(MM.anna, 'carla', forno) ?? 0 } }
+  const falsa = prova(false), vera = prova(true), bene = falsa.bruno > 0 && falsa.carla < 0 && vera.bruno < 0
+  if (!bene) ok = false
+  console.log(`T18 Sally-Anne: per Anna, Bruno (uscito) crede ${falsa.bruno > 0 ? 'ancora che è buono' : 'che non lo è'}; Carla ${falsa.carla < 0 ? 'che non lo è' : 'che lo è'}; con Bruno rimasto, Bruno ${vera.bruno < 0 ? 'sa che non lo è' : 'crede che lo sia'} → ${bene ? 'tenuto (guardia)' : 'NON passa'}`)
+}
 for (const [nome, f, verso, passa, tipo] of prove) {
   const ris: Record<string, number[]> = {}
   for (const m of ['pieno', 'stretta'] as Modo[]) { modoCervello(m); s0 = 1; ris[m] = Array.from({ length: N }, (_, i) => f(nuovo(i))) }
