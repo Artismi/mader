@@ -7,11 +7,12 @@
 //     di andare al forno, chi ripete ci va lo stesso.
 //  T8 inversione ripetuta: due caffè, uno buono l'80% delle volte e l'altro il 20%; ogni 30 mattine si scambiano.
 //  T3 due stadi: due porte, dietro ciascuna una cosa diversa; quale porta, quando cambia il bisogno?
+//  C1 (guardia) televisore rumoroso: una cosa a caso non deve incantare la curiosità
 //  E1 (guardia) una volta sola: due strade uguali; in una, una volta, uno spavento. Il giorno dopo, a paura passata, quale si prende?
 import { genesi, registraAzioni, modoCervello, inizioOra, percepisci, tratti, decidi, fineOra, PULSIONI, type Corpo, type Modo } from '../src/lib/studio-agent/mind/cervello'
 
 const N = +(process.argv[2] ?? 20)
-registraAzioni(['forno', 'fontanella', 'caffeA', 'caffeB', 'vicolo', 'viale', 'portaA', 'portaB', 'pane', 'acqua'])
+registraAzioni(['forno', 'fontanella', 'caffeA', 'caffeB', 'vicolo', 'viale', 'portaA', 'portaB', 'pane', 'acqua', 'slot', 'libro'])
 const fondo = () => Object.fromEntries(PULSIONI.map(p => [p, 0.1])) as Record<string, number>
 let s0 = 1; const caso = () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296)
 const nuovo = (i: number): Corpo => genesi({ id: 'prova' + i, carattere: { credulone: 0.4, testardo: 0.4, contrario: 0.3, prudente: 0.4, trascinatore: 0.4, ironico: 0.3, malinconico: 0.3, visionario: 0.4 } } as never, 1, true)
@@ -65,6 +66,15 @@ function T3(c: Corpo): number {
   return giusti / 20
 }
 
+// C1 (guardia) il televisore rumoroso (Burda et al. 2019): due cose che tolgono il vuoto in media uguale, il libro sempre
+// un po', la slot a caso tutto o niente. A bisogni quieti la curiosità non deve incantarsi sulla slot: lì non si impara niente
+function C1(c: Corpo): number {
+  const fa = (a: string, b: Record<string, number>) => { if (a === 'libro') b.ispirazione = clamp(b.ispirazione - 0.2); if (a === 'slot' && caso() < 0.5) b.ispirazione = clamp(b.ispirazione - 0.4) }
+  let slot = 0
+  for (let t = 0; t < 80; t++) { const a = ora(c, { ...fondo(), ispirazione: 0.5 }, 15, 'biblioteca', ['libro', 'slot'], fa); c.ore = (c.ore ?? 0) + 23; if (t >= 40 && a === 'slot') slot++ }
+  return slot / 40
+}
+
 function E1(c: Corpo): number {
   let spavento = false
   const fa = (a: string, b: Record<string, number>) => { b.svago = clamp(b.svago - 0.3); if (spavento && a === 'vicolo') b.paura = clamp(b.paura + 0.35) }
@@ -84,6 +94,7 @@ const prove: [string, (c: Corpo) => number, string, (p: number, s: number) => bo
   ['T1 svalutazione: quota di scelte del forno a pancia piena', T1, 'più bassa è meglio', (p, s) => p < s, 'distingue'],
   ['T8 inversione: mattine col caffè giusto dopo il primo scambio', T8, 'più alta è meglio', (p, s) => p > s, 'distingue'],
   ['T3 due stadi: porta giusta per il bisogno di adesso', T3, 'più alta è meglio', (p, s) => p > s, 'distingue'],
+  ['C1 televisore rumoroso: quota della slot, a regime', C1, 'non più di metà', p => p <= 0.55, 'guardia'],
   // E1 è una guardia: anche l'abitudine impara in un colpo solo (il reclutamento dei concetti di Creatures dopo un dolore forte)
   ['E1 una volta sola: quota del vicolo dopo lo spavento', E1, 'più bassa è meglio', p => p <= 0.1, 'guardia'],
 ]
