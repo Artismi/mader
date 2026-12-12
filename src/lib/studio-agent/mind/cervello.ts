@@ -173,9 +173,15 @@ function fenotipo(G: Gene[], st: number): Fen {
 
 // ── il corpo (quello che si salva) e lo stato di un giorno (quello che no) ──────────────────────────────────────────
 export type Conc = { f: string[]; s: number; o: 0 | 1; w: Record<string, [number, number]> } // o = 1: nato da un istinto
-export type Stat = { n: number; r: number; d: number[] } // per oggetto: volte, premio medio, calo medio di ogni bisogno
-export type Corpo = { gen: string; s: number[]; z: number; st: number; c: Conc[]; ogg: Record<string, Stat>; ult?: string; nato: number; gn: number; genitori?: string[]; fond?: boolean; figli?: number; uf?: number; mr?: number } // mr: il premio di un'ora qualunque, per lui
-type Episodio = { f: Record<string, number>; a: string; R: number }
+// per oggetto: volte, premio medio, calo medio di ogni bisogno (d), aumento medio (k: il costo, quello che l'oggetto
+// aggiunge: lo spavento del vicolo, la rabbia di un litigio), quanto si è incerti della stima (u: la varianza di Kalman) e
+// l'ora in cui lo si è provato l'ultima volta (t, sull'orologio del corpo)
+export type Stat = { n: number; r: number; d: number[]; k?: number[]; u?: number; t?: number }
+// un ricordo: quello che si è fatto, in quale situazione (i tratti più forti), com'è andata, e quanto ha sorpreso. I ricordi
+// sopravvivono alla notte (non come gli episodi della giornata) e pesano di più quanto più erano inattesi
+export type Ricordo = { a: string; f: string[]; R: number; s: number; w: number }
+export type Corpo = { gen: string; s: number[]; z: number; st: number; c: Conc[]; ogg: Record<string, Stat>; ult?: string; nato: number; gn: number; genitori?: string[]; fond?: boolean; figli?: number; uf?: number; mr?: number; ore?: number; dl?: number; mem?: Ricordo[] } // mr: il premio di un'ora qualunque, per lui; ore: il suo orologio; dl: l'ultima scelta ha deluso
+type Episodio = { f: Record<string, number>; a: string; R: number; sp?: number }
 type Oggi = { fen: Fen; st: number; pre: number[]; att: number[]; feats: Record<string, number>; tr: Map<string, number>; trc: number[]; ep: Episodio[]; prev?: number }
 const OGGI = new WeakMap<Corpo, Oggi>()
 function oggi(c: Corpo): Oggi {
@@ -299,17 +305,53 @@ export const azzeraMisura = () => { for (const k of Object.keys(MISURA) as (keyo
 // prevede da uno che ripete: Dickinson 1985; Daw, Niv e Dayan 2005). Quanto conta la previsione dipende da quanto è
 // affidabile: un oggetto provato poche volte si immagina male.
 export const ANTICIPO = 2 // quante ore avanti si guarda: un bisogno che sta per diventare urgente conta già un po'
-export function immagina(c: Corpo, a: string, bis: Record<string, number>): { v: number; p?: Pulsione; fid: number } {
-  const S = c.ogg[a]; if (!S?.n) return { v: 0, fid: 0 }
-  const F = oggi(c).fen; let v = 0, m = 0, p: Pulsione | undefined
+// L'incertezza (Kalman 1960; per il valore delle azioni: Daw e altri 2005, Gershman 2015): ogni stima ha una varianza. Una
+// cosa mai provata parte dalla media delle cose provate (non da zero e non dall'ora media vissuta: quella mescola il sonno e
+// la fame) con l'incertezza piena; ogni prova la stringe; il tempo che passa senza provarla la riallarga (il mondo cambia), e
+// una sorpresa grande la riapre di colpo. Quando si immagina, si pesca dentro l'incertezza (Thompson 1933): così quello di
+// cui si è incerti ogni tanto sembra migliore e si torna a provarlo, invece di restare per sempre sulla prima scelta.
+export const U0 = 0.05, RUMORE = 0.02, DERIVA = 0.0004
+const incerto = (c: Corpo, S: Stat) => Math.min(U0, (S.u ?? RUMORE / Math.max(1, S.n)) + DERIVA * Math.max(0, (c.ore ?? 0) - (S.t ?? c.ore ?? 0)))
+/** la stima a priori: la media di quello che fanno le cose già provate */
+export function priori(c: Corpo): { d: number[]; k: number[] } {
+  const L = Object.values(c.ogg).filter(S => S.n > 0), d = PULSIONI.map(() => 0), k = PULSIONI.map(() => 0)
+  for (const S of L) PULSIONI.forEach((_, i) => { d[i] += S.d[i] / L.length; k[i] += (S.k?.[i] ?? 0) / L.length })
+  return { d, k }
+}
+const gauss = (c: Corpo) => { const u = Math.max(1e-9, rnd(c)), v = rnd(c); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) }
+export function immagina(c: Corpo, a: string, bis: Record<string, number>, o: { pesca?: boolean; pr?: { d: number[]; k: number[] } } = {}): { v: number; p?: Pulsione; fid: number } {
+  const S = c.ogg[a], F = oggi(c).fen, pr = S?.n ? undefined : (o.pr ?? priori(c))
+  const u = S?.n ? incerto(c, S) : U0, fid = clamp(1 - u / U0), sd = o.pesca ? Math.sqrt(u) : 0
+  let v = 0, m = 0, p: Pulsione | undefined
   PULSIONI.forEach((q, i) => {
     const ora = bis[q] ?? 0, poi = clamp(ora + ANTICIPO * Math.max(0, F.cresce[i]))
-    // lo stesso premio che il corpo darà a fine ora (fineOra): il calo vale quanto il bisogno era forte
-    const x = Math.min(S.d[i], poi) * Math.max(ora, 0.6 * poi) * F.gp[i] * 2
-    v += x; if (x > m) { m = x; p = q }
+    const d = Math.max(0, (S?.n ? S.d[i] : pr!.d[i]) + (sd ? sd * gauss(c) : 0)), k = Math.max(0, S?.n ? S.k?.[i] ?? 0 : pr!.k[i])
+    // lo stesso premio che il corpo darà a fine ora (fineOra): il calo vale quanto il bisogno era forte; il costo, quanto pesa a lui
+    const x = Math.min(d, poi) * Math.max(ora, 0.6 * poi) * F.gp[i] * 2
+    v += x - k * F.gn[i]; if (x > m) { m = x; p = q }
   })
-  const fid = S.n / (S.n + 2)
-  return { v: v * fid, p, fid }
+  return { v, p, fid }
+}
+// ── la memoria degli episodi: «l'ultima volta, qui, in questo stato, ho fatto così ed è andata così» ─────────────────
+export const MEM = 16
+// la somiglianza: il luogo, l'ora, la compagnia fanno media; un bisogno che c'era allora e adesso no la spegne quasi tutta
+// (il pane ricordato con la fame non dice niente a pancia piena: la memoria è dello stato, non solo del posto)
+const simile = (R: Ricordo, f: Record<string, number>) => {
+  let s = 0, n = 0, b = 1
+  for (const t of R.f) { const x = Math.min(1, f[t] ?? 0); if (t.startsWith('b:')) b *= 0.1 + 0.9 * x; else { s += x; n++ } }
+  return (n ? s / n : 1) * b
+}
+/** quello che i ricordi dicono di un'azione adesso: la media dei loro esiti pesata per somiglianza, e quanto pesano */
+export function ricorda(c: Corpo, a: string, f: Record<string, number>): { v: number; w: number } {
+  let s = 0, w = 0; for (const R of c.mem ?? []) { if (R.a !== a) continue; const x = simile(R, f) ** 2 * R.w; s += x * R.R; w += x }
+  return { v: w ? s / w : 0, w }
+}
+function memorizza(c: Corpo, a: string, f: Record<string, number>, R: number, sp: number) {
+  const M = (c.mem ??= []), t = Object.entries(f).filter(([, v]) => v > 0.2).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k]) => k)
+  const w = clamp(0.4 + sp), i = M.findIndex(x => x.a === a && x.f.join() === t.join())
+  if (i >= 0) { const x = M[i]; x.R = r3(x.R + 0.5 * (R - x.R)); x.s = r3(Math.max(x.s, sp)); x.w = r3(Math.max(x.w, w)); return }
+  M.push({ a, f: t, R: r3(R), s: r3(sp), w: r3(w) })
+  if (M.length > MEM) { let j = 0; M.forEach((x, k) => { if (x.w < M[j].w) j = k }); M.splice(j, 1) }
 }
 /** quello che la mente crede di un'azione, pesato da quanto adesso servirebbe: la cultura che spinge */
 export function cultura(M: Mente | undefined, k: string, bis: Record<string, number>): Voce | null {
@@ -323,16 +365,24 @@ export function decidi(c: Corpo, cand: Candidato[], voce: (a: string) => Voce | 
   if (MODO === 'giornata' || !cand.length) { c.ult = 'programma'; T.prev = undefined; return { a: 'programma', tipo: 'programma' } }
   if (MODO === 'caso') { const k = cand[Math.floor(rnd(c) * cand.length)]; c.ult = k.a; T.prev = undefined; return { a: k.a, tipo: k.a === 'programma' ? 'programma' : 'istinto' } }
   let best = cand[0]?.a ?? 'programma', bv = -1e9, info = { sb: 0, si: 0, sc: 0, nov: 0, per: 0, cu: null as Voce | null, im: 0, ip: undefined as Pulsione | undefined }
+  const pr = MODO === 'pieno' ? priori(c) : undefined
   for (const k of cand) {
     let sb = 0, si = 0
     for (let ci = 0; ci < T.att.length; ci++) { const x = T.att[ci]; if (!x) continue; const C = c.c[ci], w = C.w[k.a]?.[0]; if (!w) continue; if (C.o) si += x * w; else sb += x * w }
     const cu = k.a === 'programma' ? null : voce(k.a), sc = (cu?.v ?? 0) * F.cer.ascolto * cred
     const nov = k.a !== 'programma' && !c.ogg[k.a]?.n ? 0.12 * F.cer.curio : 0
-    const per = k.a === c.ult ? F.cer.persist * 0.25 : 0
+    // la perseveranza: rifare quello che si stava facendo. Dopo una delusione la spinta a ripetere quasi si spegne
+    const per = k.a === c.ult ? F.cer.persist * 0.25 * (c.dl ? 0.2 : 1) : 0
     // l'immaginazione prende il posto dell'abitudine in proporzione a quanto si fida della sua previsione: dove il modello
-    // sa, decide lui; dove non sa, restano l'abitudine e gli istinti
-    const I = MODO === 'pieno' && k.a !== 'programma' ? immagina(c, k.a, bis) : { v: 0, fid: 0, p: undefined }
-    const im = I.v, sbm = sb * (1 - 0.6 * I.fid)
+    // sa, decide lui; dove non sa, restano l'abitudine e gli istinti. I ricordi non si sommano alla previsione (stimano la
+    // stessa cosa: contarli tutti e due vorrebbe dire contare due volte il familiare): si fondono in una stima sola, ciascuno
+    // pesato per quanto è affidabile
+    const I = MODO === 'pieno' && k.a !== 'programma' ? immagina(c, k.a, bis, { pesca: true, pr }) : { v: 0, fid: 0, p: undefined }
+    const Rm = MODO === 'pieno' && k.a !== 'programma' ? ricorda(c, k.a, T.feats) : { v: 0, w: 0 }
+    const wI = MODO === 'pieno' && k.a !== 'programma' ? 0.5 + 1.5 * I.fid : 0, wM = 2 * Rm.w
+    const fi = clamp(I.fid + Rm.w), im = (wI + wM ? (I.v * wI + Rm.v * wM) / (wI + wM) : 0) * (MODO === 'pieno' ? 0.3 + 0.7 * fi : 1)
+    // l'arbitraggio (Daw, Niv e Dayan 2005): quanto la previsione è affidabile, tanto prende il posto dell'abitudine
+    const sbm = sb * (1 - 0.9 * fi)
     const s = sbm + si + sc + nov + per + im + (rnd(c) - 0.5) * 0.15 * F.cer.curio - k.dist * 0.15
     if (s > bv) { bv = s; best = k.a; info = { sb: sbm, si, sc, nov, per, cu, im, ip: I.p } }
   }
@@ -387,6 +437,7 @@ export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): numb
   // la misura dell'ora (e di quanto l'immaginazione ci aveva preso: il premio dei bisogni previsto contro quello avuto)
   MISURA.ore++; MISURA.premio += ora
   { let m = 0, sof = 0; PULSIONI.forEach((p, i) => { const x = bis[p] ?? 0; m += x; MISURA.per[i] += x; if (x > 0.8) { sof = 1; MISURA.alto[i]++ } }); MISURA.bisogno += m / PULSIONI.length; MISURA.soffre += sof }
+  const prev = T.prev
   if (T.prev !== undefined) { let rel = 0; PULSIONI.forEach((p, i) => { const d = (T.pre[i] ?? 0) - (bis[p] ?? 0); if (d > 0) rel += d * (T.pre[i] ?? 0) * F.gp[i] * 2 }); MISURA.previste++; MISURA.errore += Math.abs(rel - T.prev); if (T.prev > 0) MISURA.immaginate++; T.prev = undefined }
   // il merito va a quello che si è fatto davvero (l'oggetto usato), non alla decisione di seguire la giornata: la fedeltà
   // alla giornata resta un istinto ereditato, e gli oggetti imparano anche quando si usano perché era in programma
@@ -408,11 +459,24 @@ export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): numb
     C.s = clamp(C.s + 0.3 * Math.abs(R) * (T.trc[ci] ?? 0) - 0.004 * ash * F.cer.atrofia)
     if (C.s <= 0) { c.c[ci] = vuoto(); T.trc[ci] = 0; for (const k of [...T.tr.keys()]) if (k.startsWith(ci + '|')) T.tr.delete(k) } })
   // la migrazione: un premio (o un dolore) forte fa nascere un concetto dalla situazione che l'ha preceduto
-  T.ep.push({ f: T.feats, a: az, R: ora })
+  // la sorpresa: quanto l'ora è andata diversa da come la si era immaginata (o, senza immaginazione, dal solito per quella cosa)
+  const Su = o.usato ? c.ogg[o.usato] : undefined, sp = Math.abs(ora - (prev ?? Su?.r ?? c.mr ?? 0))
+  T.ep.push({ f: T.feats, a: az, R: ora, sp })
+  if (o.usato && (sp > 0.2 || Math.abs(ora) > 0.3)) memorizza(c, o.usato, T.feats, ora, sp)
+  c.dl = o.usato && o.usato === c.ult && ora < (prev ?? Su?.r ?? 0) - 0.05 ? 1 : 0
+  c.ore = (c.ore ?? 0) + 1
   if (Math.abs(ora) > 0.25) recluta(c, T, ora, lr)
   // quello che l'oggetto ha fatto davvero: la memoria del corpo, da cui la mente prende le sue credenze
-  if (o.usato) { const S = (c.ogg[o.usato] ??= { n: 0, r: 0, d: PULSIONI.map(() => 0) }); S.n++; const al = 1 / Math.min(S.n, 10)
-    S.r += al * (ora - S.r); PULSIONI.forEach((p, i) => { S.d[i] += al * (Math.max(0, (T.pre[i] ?? 0) - (bis[p] ?? 0)) - S.d[i]) }) }
+  // (Kalman: parte dalla media delle cose provate con l'incertezza piena; il guadagno è quanto si è incerti; una sorpresa
+  // grande, oltre due deviazioni, riapre l'incertezza)
+  if (o.usato) { const nuovo = !c.ogg[o.usato]?.n, P0 = nuovo ? priori(c) : undefined
+    const S = (c.ogg[o.usato] ??= { n: 0, r: 0, d: PULSIONI.map(() => 0) }); if (nuovo) { S.d = [...P0!.d]; S.k = [...P0!.k]; S.u = U0; S.r = c.mr ?? 0 }
+    const u = incerto(c, S); S.n++; const al = 1 / Math.min(S.n, 10)
+    const ob = PULSIONI.map((p, i) => Math.max(0, (T.pre[i] ?? 0) - (bis[p] ?? 0))), ok = PULSIONI.map((p, i) => Math.max(0, (bis[p] ?? 0) - (T.pre[i] ?? 0)))
+    S.k ??= PULSIONI.map(() => 0); let e2 = 0; PULSIONI.forEach((_, i) => { e2 = Math.max(e2, (ob[i] - S.d[i]) ** 2, (ok[i] - S.k![i]) ** 2) })
+    const u2 = e2 > 4 * (u + RUMORE) ? Math.min(U0, u + 0.5 * e2) : u, K2 = u2 / (u2 + RUMORE) // la sorpresa riapre prima di imparare
+    PULSIONI.forEach((_, i) => { S.d[i] += K2 * (ob[i] - S.d[i]); S.k![i] += K2 * (ok[i] - S.k![i]) })
+    S.r += al * (ora - S.r); S.u = (1 - K2) * u2; S.t = c.ore }
   const scarto = ora - (c.mr ?? 0); c.mr = r3((c.mr ?? 0) + 0.02 * scarto)
   return scarto
 }
@@ -445,7 +509,10 @@ export function sogno(c: Corpo, o: { g: number; mente?: Mente; stima?: (id: stri
   // 1. la giornata rivista: ogni ora riceve quello che è venuto dopo, meno quello che sarebbe arrivato comunque
   const ep = T.ep, G = ep.map((_, t) => { let s = 0, g = 1; for (let k = t; k < Math.min(ep.length, t + 6); k++) { s += g * ep[k].R; g *= 0.7 } return s })
   const media = G.reduce((a, b) => a + b, 0) / (G.length || 1), lr = F.cer.lr * F.cer.sogno
-  ep.forEach((e, t) => { const A = G[t] - media; if (Math.abs(A) < 0.05) return
+  // si ripassano per primi gli episodi previsti peggio: sono quelli che hanno più da insegnare, e la notte è corta
+  // (ogni ripasso dopo il primo insegna un po' meno: Mattar e Daw 2018, in piccolo)
+  const ordine = ep.map((_, t) => t).sort((x, y) => (ep[y].sp ?? 0) - (ep[x].sp ?? 0))
+  ordine.forEach((t, rk) => { const e = ep[t], A = (G[t] - media) * 0.98 ** rk * (1 + (e.sp ?? 0)); if (Math.abs(A) < 0.05) return
     for (const C of c.c) { const x = attiva(C, e.f); if (!x) continue; const w = (C.w[e.a] ??= [0, 0]); w[0] = clamp(w[0] + lr * A * x * 0.5, -1, 1) } })
   // 2. il consolidamento: il breve termine passa nel lungo; i pesi quasi nulli si buttano
   for (const C of c.c) for (const a of Object.keys(C.w)) { const w = C.w[a]; w[1] += F.cer.consol * (w[0] - w[1]); if (Math.abs(w[0]) < 0.01 && Math.abs(w[1]) < 0.01) delete C.w[a] }
@@ -467,9 +534,11 @@ export function sogno(c: Corpo, o: { g: number; mente?: Mente; stima?: (id: stri
     }
   }
   // 5. si riparte: le tracce e gli episodi non si salvano; i numeri si arrotondano per la memoria
+  // i ricordi sopravvivono alla notte, ma sbiadiscono; quelli quasi spenti si dimenticano
+  if (c.mem) { for (const R of c.mem) R.w = r3(R.w * 0.93); c.mem = c.mem.filter(R => R.w > 0.08) }
   T.ep = []; T.tr.clear(); T.trc = []
   c.s = c.s.map(r3); for (const C of c.c) { C.s = r3(C.s); for (const w of Object.values(C.w)) { w[0] = r3(w[0]); w[1] = r3(w[1]) } }
-  for (const S of Object.values(c.ogg)) { S.r = r3(S.r); S.d = S.d.map(r3) }
+  for (const S of Object.values(c.ogg)) { S.r = r3(S.r); S.d = S.d.map(r3); if (S.k) S.k = S.k.map(r3); if (S.u != null) S.u = Math.round(S.u * 1e5) / 1e5 }
   return out
 }
 
