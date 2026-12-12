@@ -160,16 +160,33 @@ export function ripensa(F: Forme, t: ImmagineMentale['pensiero']): Pezzo[] {
 
 export const formeCaricate = () => forme
 
+/** la forma immaginata detta a parole, dalla sua descrizione («+ blocco(0.87, 0.5, 0.5) a (0.06, 0)» per riga):
+ *  il pezzo più grande e gli altri rispetto a lui («un blocco largo, con due blocchi piccoli a specchio sotto e una palla a destra») */
+export function comeE(lingua: string): string {
+  const P = [...lingua.matchAll(/([+−-])\s*(\w+)\(([^)]*)\)\s*a\s*\(([-\d.]+),\s*([-\d.]+)\)(\s*×2)?/g)].map(m => ({ via: m[1] !== '+', tipo: m[2], d: m[3].split(',').map(Number), x: +m[4], z: +m[5], doppio: !!m[6] }))
+  if (!P.length) return ''
+  const NOME: Record<string, [string, string, string]> = { palla: ['una palla', 'due palle', 'f'], blocco: ['un blocco', 'due blocchi', 'm'], colonna: ['una colonna', 'due colonne', 'f'], cono: ['un cono', 'due coni', 'm'], anello: ['un anello', 'due anelli', 'm'], disco: ['un disco', 'due dischi', 'm'], cilindro: ['un cilindro', 'due cilindri', 'm'] }
+  const nome = (p: typeof P[0]) => { const n = NOME[p.tipo] ?? [`un ${p.tipo}`, `due ${p.tipo}`, 'm'], v = Math.max(...p.d), f = n[2] === 'f', pl = p.doppio
+    const agg = v > 0.75 ? (pl ? 'grandi' : 'grande') : v < 0.35 ? (pl ? (f ? 'piccole' : 'piccoli') : (f ? 'piccola' : 'piccolo')) : p.d.length >= 3 && p.d[1] > p.d[0] * 1.4 ? (pl ? (f ? 'alte' : 'alti') : (f ? 'alta' : 'alto')) : p.d.length >= 3 && p.d[0] > p.d[1] * 1.4 ? (pl ? 'larghi' : f ? 'larga' : 'largo') : ''
+    return `${pl ? n[1] : n[0]}${agg ? ' ' + agg : ''}${pl ? ' a specchio' : ''}` }
+  const [a, ...resto] = P.filter(p => !p.via), buchi = P.filter(p => p.via)
+  const dove = (p: typeof P[0]) => { const dz = p.z - a.z, dx = p.x - a.x; return Math.abs(dz) > Math.abs(dx) * 0.8 && Math.abs(dz) > 0.12 ? (dz > 0 ? 'sopra' : 'sotto') : Math.abs(dx) > 0.15 && !p.doppio ? (dx > 0 ? 'a destra' : 'a sinistra') : 'accanto' }
+  if (!a) return ''
+  const altri = resto.slice(0, 3).map(p => `${nome(p)} ${dove(p)}`)
+  return `${nome(a)}${altri.length ? ', con ' + (altri.length > 1 ? altri.slice(0, -1).join(', ') + ' e ' + altri[altri.length - 1] : altri[0]) : ''}${buchi.length ? ', e un vuoto scavato dentro' : ''}`
+}
+
 /**
  * Di notte: un abitante immagina una delle cose a cui pensa, la guarda con i suoi occhi e la tiene come pensiero.
  * Restituisce la frase per il diario (o null). `store` è il suo stato nella città (dove stanno fungo e immagini).
  */
 export function sognaUnaCosa(id: string, store: { fungo?: import('./fungo').FungoCompatto; immagini?: ImmagineMentale['pensiero'][] }, parola: string, vista: Vista): string | null {
-  const F = forme; if (!F) return null
+  const F = forme; if (!F || /^(bene|cose?|resto)$/.test(parola)) return null
   const m = immagina(F, parola, vista); if (!m) return null
   store.immagini = [...(store.immagini ?? []).filter(x => x.p !== m.pensiero.p), m.pensiero].slice(-12)
   const come = m.fonte === 'genere' ? ` (come ${m.da})` : ''
   const ricorda = m.riconosciuto && m.riconosciuto.nome !== m.parola && m.riconosciuto.somiglianza > 0.2 ? `; mi ricorda «${m.riconosciuto.nome}»` : ''
-  const forma = m.pezzi.length > 1 ? `: ${m.pezzi.length} pezzi${m.pezzi.some(p => p.doppio) ? ', qualcosa a specchio' : ''}` : ''
-  return `Ho immaginato «${m.parola}»${come}${forma}${ricorda}.${m.valore > 0.05 ? ' Mi piace pensarci.' : m.valore < -0.05 ? ' Non mi piace.' : ''}`
+  const forma = comeE(m.lingua)
+  const dopo = m.valore > 0.05 ? [' Mi piace pensarci.', ' Ci tornerei sopra.', ' Potrebbe stare in una tavola.'] : m.valore < -0.05 ? [' Non mi piace.', ' Mi mette a disagio.'] : ['', ' Non so ancora cosa farne.']
+  return `Ho immaginato «${m.parola}»${come}${forma ? ': ' + forma : ''}${ricorda}.${dopo[Math.floor(Math.abs(m.valore) * 97) % dopo.length]}`
 }

@@ -84,14 +84,14 @@ export function valoreParola(F: Fungo, parola: string): number { return senti(F,
 
 /**
  * Dal corpo alla mente: quello che il corpo a fungo ha imparato (il valore delle cose viste e vissute) diventa credenza
- * «x vale», con poca fiducia e la fonte «corpo». Così l'atteggiamento, che nessuno ha scritto, entra nei discorsi: in
+ * «x vale», con poca fiducia e la fonte «pelle» (l'istinto: la fonte «corpo» è per le cose provate davvero). Così l'atteggiamento, che nessuno ha scritto, entra nei discorsi: in
  * piazza ognuno lo sostiene o lo difende con le ragioni della sua mente (mente.ts, conversa.ts).
  */
 export function credenzeDalCorpo(M: import('./mente').Mente, F: Fungo, parole: string[], g: number, soglia = 0.04): string[] {
   const dette: string[] = []
   for (const w of parole) {
     const v = valoreParola(F, w); if (Math.abs(v) < soglia) continue
-    impara(M, { s: w, r: 'vale', o: 'bene' }, Math.tanh(v * 8), 0.35, 'corpo', g); dette.push(w)
+    impara(M, { s: w, r: 'vale', o: 'bene' }, Math.tanh(v * 8), 0.35, 'pelle', g); dette.push(w) // una sensazione, non un'esperienza: «lo sento a pelle», non «ci sono passato»
   }
   return dette
 }

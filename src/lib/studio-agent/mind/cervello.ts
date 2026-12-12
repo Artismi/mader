@@ -182,7 +182,7 @@ export type Stat = { n: number; r: number; d: number[]; p?: number; e?: number; 
 // (av: luogo → azione → volte). È il modello delle transizioni che manca a Creatures: con questo si pensa due passi avanti
 export type Mappa = { t: Record<string, Record<string, number>>; av: Record<string, Record<string, number>> }
 // un episodio: i tratti che c'erano (per numero), che cosa si è fatto, com'è andata, a che ora della vita
-export type Ricordo = { t: number[]; a: string; R: number; o: number; s?: number; x?: number[] } // x: che cosa è successo ai bisogni, a coppie [bisogno, quanto] (negativo: è sceso) // s: quanto ha colpito (premio o sorpresa)
+export type Ricordo = { t: number[]; a: string; R: number; o: number; s?: number; x?: number[]; d?: number } // d: la sorpresa (com'è andata meno come me l'aspettavo), quando è stata grande // x: che cosa è successo ai bisogni, a coppie [bisogno, quanto] (negativo: è sceso) // s: quanto ha colpito (premio o sorpresa)
 export type Corpo = { gen: string; s: number[]; z: number; st: number; c: Conc[]; ogg: Record<string, Stat>; ult?: string; nato: number; gn: number; genitori?: string[]; fond?: boolean; figli?: number; uf?: number; mr?: number; epi?: Ricordo[]; ore?: number; mu?: number[]; mappa?: Mappa; ps?: { cert: number; comp: number } } // ps: i bisogni di certezza e di competenza (Psi) // mu: quanto di solito fa salire i bisogni fare qualcosa (il costo atteso); mr: il premio di un'ora qualunque, per lui; epi: la memoria degli episodi; ore: le ore vissute
 type Episodio = { f: Record<string, number>; a: string; R: number }
 type Oggi = { fen: Fen; st: number; pre: number[]; att: number[]; feats: Record<string, number>; tr: Map<string, number>; trc: number[]; ep: Episodio[]; prev?: number; delu?: number; uA?: string }
@@ -363,7 +363,7 @@ export function ricorda(c: Corpo, a: string, f: Record<string, number>, bis?: Re
   const conf = sw / (sw + 0.5); return { v: (sv / sw) * conf, conf, media: sv / sw }
 }
 function scriviRicordo(c: Corpo, f: Record<string, number>, a: string, R: number, sorpresa: number, x?: number[]) {
-  const E = (c.epi ??= []), ora = c.ore ?? 0, sal = Math.max(Math.abs(R), Math.abs(sorpresa)), e: Ricordo = { t: insieme(f), a, R: r3(R), o: ora, s: r3(sal), ...(x?.length ? { x } : {}) }
+  const E = (c.epi ??= []), ora = c.ore ?? 0, sal = Math.max(Math.abs(R), Math.abs(sorpresa)), e: Ricordo = { t: insieme(f), a, R: r3(R), o: ora, s: r3(sal), ...(x?.length ? { x } : {}), ...(Math.abs(sorpresa) > 0.2 ? { d: r3(sorpresa) } : {}) }
   if (E.length < EPI_MAX) { E.push(e); return }
   // si dimentica il ricordo che pesa meno adesso (poco forte e vecchio). Una delusione colpisce quanto un premio
   let j = 0, m = 1e9; E.forEach((x, i) => { const p = (x.s ?? Math.abs(x.R)) * OBLIO ** (ora - x.o); if (p < m) { m = p; j = i } }); if (sal > m) E[j] = e

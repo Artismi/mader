@@ -178,7 +178,7 @@ function pota(M: Mente) {
 const lista = (M: Mente) => Object.entries(M.cr).map(([k, x]) => ({ p: daChiave(k), x }))
 export function ragioni(M: Mente, p: Prop, prof = 2, evita = new Set<string>()): Ragione[] {
   const out: Ragione[] = [], k = chiave(p), L = lista(M); evita = new Set(evita); evita.add(k)
-  const d = M.cr[k]; if (d) { const persona = !/^(mestiere:|a cuore|letto|pensato|tavola|dubbio|corpo)/.test(d.da); out.push({ tipo: persona ? 'fiducia' : 'diretto', via: [p], forza: d.w * Math.sqrt(d.c), da: persona || d.da.startsWith('mestiere:') || d.da === 'corpo' ? d.da : undefined }) }
+  const d = M.cr[k]; if (d) { const persona = !/^(mestiere:|a cuore|letto|pensato|tavola|dubbio|corpo|pelle)/.test(d.da); out.push({ tipo: persona ? 'fiducia' : 'diretto', via: [p], forza: d.w * Math.sqrt(d.c), da: persona || d.da.startsWith('mestiere:') || d.da === 'corpo' || d.da === 'pelle' ? d.da : undefined }) }
   // il contrario detto all'incontrario: «x vale» ↔ «x contro y» e «y vale»
   const k2 = chiave({ s: p.o, r: p.r, o: p.s }); if ((p.r === 'con' || p.r === 'contro') && M.cr[k2]) out.push({ tipo: 'diretto', via: [{ s: p.o, r: p.r, o: p.s }], forza: M.cr[k2].w * Math.sqrt(M.cr[k2].c) })
   if (prof <= 0) return out
@@ -255,10 +255,19 @@ const VERBI: Record<Rel, [string[], string[]]> = {
   vale: [['conta', 'funziona', 'è necessario', 'vale'], ['non regge', 'è un problema', 'non serve a niente', 'è debole']],
 }
 export function frase(p: Prop, w: number, r: () => number): string {
+  const pr = PRATICA[p.o]; if (p.r === 'contro' && pr) return `${np(p.s)} ${pick(r, w >= 0 ? pr[0] : pr[1])}`
   const [si, no] = VERBI[p.r], v = pick(r, w >= 0 ? si : no), sog = np(p.s)
   if (p.r === 'vale') { const v2 = v === 'è necessario' && /^(la |l'«?[a-zàèéìòù]+[aà]\b)/.test(sog) ? 'è necessaria' : v; return `${sog} ${v2}` }
   const ogg = v.endsWith(' a') ? prep(A_, v.slice(0, -2), p.o) : v.endsWith(' in') ? prep(IN_, v.slice(0, -3), p.o) : v.endsWith(' per') || v.endsWith(' con') ? `${v} ${np(p.o)}` : v.endsWith(' di') ? prep(DI_, v.slice(0, -3), p.o) : `${v} ${np(p.o)}`
   return `${sog} ${ogg}`
+}
+// quello che una cosa fa a un bisogno, detto come lo dice chi l'ha provato
+const PRATICA: Record<string, [string[], string[]]> = {
+  fame: [['toglie la fame', 'sazia'], ['non sazia', 'lascia la fame']], sonno: [['fa riposare'], ['non fa riposare', 'non lascia dormire']], sporcizia: [['ti rimette in sesto', 'pulisce'], ['non pulisce', 'sporca']],
+  solitudine: [['fa compagnia', 'toglie la solitudine'], ['lascia soli', 'non fa compagnia']], noia: [['toglie la noia', 'diverte'], ['annoia', 'non diverte per niente']],
+  rabbia: [['calma la rabbia', 'fa sbollire'], ['fa arrabbiare', 'non calma']], paura: [['toglie la paura', 'rassicura'], ['fa paura', 'non rassicura']],
+  vuoto: [['dà idee', 'fa venire idee'], ['non dà idee', 'lascia vuoti']], penuria: [['dà i materiali che servono'], ['non dà materiali']],
+  bruttezza: [['fa vedere cose belle', 'mette bellezza intorno'], ['non ha niente di bello', 'è brutto']],
 }
 const CONN: Record<Mossa, string[]> = { causa: ['perché', 'visto che', 'dato che'], categoria: ['perché', 'visto che'], analogia: ['come', 'un po\' come'], esempio: ['guarda:', 'pensa a', 'basta vedere che'], opposto: ['mentre', 'e invece'], diretto: ['', ''], fiducia: ['me l\'ha detto', 'l\'ho sentito da'] }
 /** rendere una ragione: la catena, da quello che si dice al suo perché */
@@ -267,6 +276,7 @@ export function spiega(R: Ragione, r: () => number, nome: (id: string) => string
   if (R.tipo === 'fiducia') { if (!R.da) return ''; const c = pick(r, CONN.fiducia), n = nome(R.da), m = n.match(/^(il|lo|la|i|gli|le) (.*)$/), DA: Record<string, string> = { il: 'dal', lo: 'dallo', la: 'dalla', i: 'dai', gli: 'dagli', le: 'dalle' }
     return c.endsWith(' da') && m ? `${c.slice(0, -3)} ${DA[m[1]]} ${m[2]}` : c.endsWith(' da') && /^l'/.test(n) ? `${c.slice(0, -3)} dal${n}` : `${c} ${n}` }
   if (R.tipo === 'diretto' && R.da?.startsWith('mestiere:')) return pick(r, [`lo sa chiunque fa ${R.da.slice(9)}`, `chi fa ${R.da.slice(9)} lo vede tutti i giorni`, `è il mestiere: ${R.da.slice(9)}`])
+  if (R.tipo === 'diretto' && R.da === 'pelle') return R.forza >= 0 ? pick(r, ['lo sento a pelle', 'mi piace d\'istinto', 'non so perché, ma mi tira']) : pick(r, ['a pelle non mi convince', 'd\'istinto mi respinge'])
   if (R.tipo === 'diretto' && R.da === 'corpo') return pick(r, ['l\'ho provato io', 'l\'ho sentito addosso', 'ci sono passato', 'lo so per esperienza'])
   if (R.tipo === 'diretto' || R.via.length < 2) return ''
   const [q, ...resto] = R.via, c = pick(r, CONN[R.tipo])

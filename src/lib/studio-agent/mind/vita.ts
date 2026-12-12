@@ -7,6 +7,7 @@
 // chi si trova insieme allo stesso oggetto e condivide un interesse fa un'opera a più mani.
 // Puro: niente DOM, niente rete. Tutto dal seme e dalla storia.
 
+import { fattiDi } from './vissuto'
 import { vestitoDi, type Citta, type Abitante, type Battuta, type Cella } from './citta'
 import { radice, type Territorio } from './territorio'
 import { raccoltePerIlSito } from './raccolte'
@@ -694,7 +695,7 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
         // l'opera a più mani: stesso oggetto, un interesse in comune, abbastanza stima
         else if (stessoOgg && OGG[A.ogg!].traccia && OGG[A.ogg!].traccia !== 'incontro' && OGG[A.ogg!].int && comune.includes(OGG[A.ogg!].int!) && ra.stima > 0.15 && r() < 0.08) {
           const int = OGG[A.ogg!].int!, L = luogoDi(V, luogo)!, t = lascia(V, 'opera', L, [A.a.id, B.a.id], int, pick(r, tavolozzaDi(A.a.id)), r)
-          t.parola = t.parola ?? `${INTERESSI[int]}`; nota(va, V.giorno, `abbiamo fatto una cosa insieme con ${B.a.nome}`, 'opera', 0.7, B.a.id, luogo); nota(vb, V.giorno, `abbiamo fatto una cosa insieme con ${A.a.nome}`, 'opera', 0.7, A.a.id, luogo)
+          t.parola = t.parola ?? `${INTERESSI[int]}`; const cosaF = `${NOI[A.ogg!] ?? 'abbiamo lavorato insieme'}${t.parola && !/^(il|lo|la|le|i|gli|l') /.test(t.parola) ? `, su «${t.parola}»` : ''}`; nota(va, V.giorno, `con ${B.a.nome} ${cosaF}`, 'opera', 0.7, B.a.id, luogo); nota(vb, V.giorno, `con ${A.a.nome} ${cosaF}`, 'opera', 0.7, A.a.id, luogo)
           if (t.volte === 1) parla(A.a.id, dice(A.a, 'opera', { b: B.a.nome, dove: a_(L.nome), noi: NOI[A.ogg!] ?? 'abbiamo lavorato insieme' }, r), faseDi(L))
         }
       }
@@ -716,7 +717,8 @@ export function viviGiornata(C: Citta & { vita?: Vita }, T: Territorio, r: () =>
       if (lib.length && r() < 0.3) { const x = lib[Math.floor(r() * lib.length)], f = x.t.split(/(?<=[.!?])\s/)[0].slice(0, 160); spunti.push({ tipo: 'fuori', testo: f, parole: paroleDi(x.t, KP) }) }
       const fu = (V.fuori ?? []).slice(-12); if (fu.length && r() < 0.4) { const f = fu[Math.floor(r() * fu.length)]; spunti.push({ tipo: 'fuori', testo: f.t, parole: paroleDi(f.t, KP) }) }
       const ge = (V.gesti ?? []).filter(g => !gruppo.some(x => x.id === g.chi) && /«([^»]+)»/.test(g.testo)); if (ge.length && r() < 0.4) { const g = ge[Math.floor(r() * ge.length)], w = g.testo.match(/«([^»]+)»/)![1]; spunti.push({ tipo: 'gesto', testo: `cosa ha fatto ${nomeDi(g.chi)} con «${w}»`, parole: paroleDi(w, KP) }) }
-      const cv = conversa({ gente: gruppo, luogo: L, h, giorno: V.giorno, r, mente: id => menteDi(V, id, C, KP, r), rel: (a2, b2) => relDi(V.ab[a2], b2), nome: nomeDi, spunti, detti: temiOggi, cervello: id => V.ab[id] ? cervelloDi(id, V.ab[id] as never, menteDi(V, id, C, KP, r)) : null })
+      const cv = conversa({ gente: gruppo, luogo: L, h, giorno: V.giorno, r, mente: id => menteDi(V, id, C, KP, r), rel: (a2, b2) => relDi(V.ab[a2], b2), nome: nomeDi, spunti, detti: temiOggi, cervello: id => V.ab[id] ? cervelloDi(id, V.ab[id] as never, menteDi(V, id, C, KP, r)) : null,
+        fatti: id => fattiDi((V.ab[id] as { corpo?: Corpo } | undefined)?.corpo, { label: a2 => OGG[a2]?.label, dove: a2 => OGG[a2]?.dove ?? [], fem: !!(gruppo.find(x => x.id === id) as { fem?: boolean } | undefined)?.fem }) })
       if (!cv) continue
       for (const id of cv.chi) occupati.add(id)
       oggiConv++; dopo(cv, id => V.ab[id].argomenti, (a2, b2) => relDi(V.ab[a2], b2))

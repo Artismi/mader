@@ -858,6 +858,26 @@ Costo: ~16 s per giorno come prima; lo stato sale da ~10 a 11,5 MB.
 - **8 Eredità**: il gene del cervello ha due byte nuovi, lungimiranza (`lungi`, sostituisce GAMMA) e fiducia nei ricordi (`memo`); i giovani esplorano e imparano di più (`giov`).
 - Non fatto: memoria di lavoro a slot, NARS, gusto. Prove: `npx tsx scripts/prova-cervello-vero.mts 20` (tutto bene).
 
+### Ragionare con quello che si è vissuto (`mind/vissuto.ts`)
+Prima le conversazioni giravano su slogan di mestiere («il racconto conta, è il mestiere»), alla domanda «perché?» un
+abitante su tre non sapeva rispondere e l'altro si fidava lo stesso; «ci sono passato» veniva detto anche del «ragno»
+(era una sensazione del fungo davanti a una parola, non un'esperienza). Adesso:
+- gli episodi del cervello (`Ricordo`, con la sorpresa `d`) diventano **fatti** raccontabili: quando, dove, con chi, che
+  cosa è cambiato nei bisogni, se me l'aspettavo («ieri sera ero al bancone: la noia è sparita, e non me l'aspettavo»);
+- si parla anche **della propria vita**: chi apre può raccontare un fatto che l'altro non sa (15% delle conversazioni);
+- le **prove**: al «perché?» si risponde prima con un caso proprio; chi è d'accordo porta il suo («anche a me…»), chi non
+  lo è porta il caso contrario; un caso vissuto convince più di un principio (vigilanza epistemica);
+- l'**induzione della condizione** (NARS in piccolo: casi pro e contro, `prove`, `veritaDa`): due casi opposti si
+  confrontano su ora, compagnia e posto, e ne esce «allora dipende da quando ci vai: la mattina sì, la sera no»;
+- senza risposta al perché, chi ha chiesto non si fida a scatola chiusa (salvo i creduloni);
+- l'istinto del fungo sulle parole ha la sua fonte, `pelle` («lo sento a pelle»); `corpo` resta per le cose provate;
+- le frasi pratiche sono dette come le dice chi le ha provate («la tavolata sazia», «l'orto fa compagnia»);
+- sogni senza «3 colpi su 12» (la musica del sogno detta a parole, non sempre), senza ripetizioni e senza «di il»;
+  l'immagine mentale detta a parole (`comeE`: «un blocco grande, con due blocchi a specchio accanto e una palla a
+  destra»); il diario dell'opera a più mani dice che cosa hanno fatto.
+Prova: `npx tsx scripts/prova-ragionare.mts 3` (soglie fissate prima; tutto bene). Il «dipende» è ancora raro (poche
+volte in tre giorni): i casi contrari sullo stesso oggetto sono pochi finché la città è giovane.
+
 ## Per cominciare
 1. Leggi questo file (anche «Un cervello per ognuno» e «Tutti gli apparati»), poi `PASSAGGIO-MOSCERINO.md` e `FORME.md` (stateyour, ramo `claude/focused-einstein-mjdi0e`),
    poi `PASSAGGIO-CITTA.md` (artista-osservatore).

@@ -7,6 +7,8 @@
 
 import type { Abitante } from './citta'
 import type { Cervello } from './individuo'
+import { TRATTI } from './cervello'
+import { type Fatto, prove } from './vissuto'
 import { type Mente, type Prop, type Ragione, chiave, pesa, impara, frase, spiega, np, aNp, ragioni, profondita, guarda, interpreta, breve, detto as sentitoDire, credeChe, NOMI, nomeDi, udito, capito, colMioNome } from './mente'
 
 export type Turno = { chi: string; a?: string; atto: string; testo: string; pensa?: string; cambia?: string }
@@ -44,12 +46,14 @@ export function conversa(o: {
   spunti: Spunto[]; detti?: Record<string, number>
   /** il cervello di ognuno (individuo.ts): cosa gli preme, quanto è acceso, e com'è andata */
   cervello?: (id: string) => Cervello | null
+  /** i fatti della vita di ognuno (vissuto.ts): di che parlare, e le prove quando si discute */
+  fatti?: (id: string) => Fatto[]
 }): Conversazione | null {
   const { r } = o, gente = o.gente.filter((x, i, l) => l.findIndex(y => y.id === x.id) === i); if (gente.length < 2) return null
   const M = (a: Ab) => o.mente(a.id), detti = o.detti ?? {}, [A, B] = gente
   // ── il tema: dove le loro menti si toccano. Prima i punti su cui la pensano diversamente (lì si discute), poi quelli
   // che uno ha a cuore e l'altro conosce, poi uno spunto da fuori (una tavola vista, una notizia, il gesto di un altro)
-  type Cand = { p: Prop; v: number; apre?: string; tema: string; corregge?: boolean }
+  type Cand = { p: Prop; v: number; apre?: string; tema: string; corregge?: boolean; racconto?: number }
   const cand: Cand[] = []
   for (const [k, x] of Object.entries(M(A).cr)) {
     const p = propDi(k); if (p.s.startsWith('tavola:') && (p.r !== 'vale' || r() < 0.5)) continue
@@ -67,6 +71,12 @@ export function conversa(o: {
     if (sp.tipo === 'tavola') { for (const g of gente) guarda(M(g), sp.testo, sp.parole, o.giorno, r, g.id); const v = pesa(M(A), { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, r).s; cand.push({ p: { s: 'tavola:' + sp.testo, r: 'vale', o: 'bene' }, v: (0.7 + Math.abs(v)) * (0.6 + r() * 0.8) / (1 + (detti[sp.testo] ?? 0)), apre: pick(r, [`Sono passat${(A as Ab & { fem?: boolean }).fem ? 'a' : 'o'} davanti a «${breve(sp.testo)}».`, `Hai visto «${breve(sp.testo)}»?`, `Ci penso da stamattina, a «${breve(sp.testo)}».`]), tema: `l'opera «${breve(sp.testo)}»` }) }
     else for (const w of sp.parole.slice(0, 2)) cand.push({ p: { s: w, r: 'vale', o: 'bene' }, v: 0.5 * (0.6 + r() * 0.8) / (1 + (detti[w] ?? 0)), apre: sp.tipo === 'fuori' ? `Hai letto? «${sp.testo}».` : `Hai visto ${sp.testo}?`, tema: w })
   }
+  // quello che mi è successo e che l'altro non sa: si racconta (la vita, non solo i principi del mestiere)
+  const FA = (X: Ab) => o.fatti?.(X.id) ?? []
+  for (const f of FA(A).filter(f => f.ore <= 40 && !/^(letto|cucina|catino)$/.test(f.a)).slice(0, 4)) { // (che il letto fa dormire non fa notizia)
+    const kB = credeChe(M(A), B.id, f.p); if (kB !== undefined && segno(kB) === segno(f.w)) continue
+    cand.push({ p: f.p, v: (0.9 + 2.5 * f.forza) * (0.6 + r() * 0.8) / (1 + (detti[f.p.s] ?? 0) * 0.9), apre: cap(f.testo) + '.', tema: f.p.s, racconto: f.w })
+  }
   if (!cand.length) return null
   // il cervello di chi apre: l'attenzione va a quello che per il suo corpo conta adesso (bene o male), non solo a
   // quello su cui le menti divergono
@@ -82,7 +92,14 @@ export function conversa(o: {
   let P = T0.p, wP = 0, R0: Ragione | null = null, chi = A, ultimo: Ab = A, nTurni = 0, cambi = 0, domanda = false
   const iniziali = Object.fromEntries(gente.map(g => [g.id, pesa(M(g), T0.p, r).s]))
   const maxT = 3 + Math.floor(r() * 3) + gente.length + Math.floor(Math.abs(iniziali[A.id] - iniziali[B.id]) * 3)
-  const citate = new Set<string>()
+  const citate = new Set<string>(), dedotte: string[] = []
+  const insisteGia = (X: Ab, s: number) => posizione[X.id] !== undefined && segno(posizione[X.id]) === segno(s)
+  // dove due casi opposti differiscono: l'ora, il posto o con chi si era. Detto come condizione
+  const dipende = (a: Fatto, b: Fatto, aSi: boolean) => { const T = (f: Fatto, p: string) => f.ep.t.map(i => TRATTI[i]).find(x => x?.startsWith(p))
+    for (const [pre, dd] of [['h:', 'da quando ci vai'], ['c:', 'da con chi sei'], ['l:', 'da dove']] as [string, string][]) { const x = T(a, pre), y = T(b, pre)
+      if (x && y && x !== y) { const nm = (z: string) => ({ 'h:mattina': 'la mattina', 'h:pomeriggio': 'il pomeriggio', 'h:sera': 'la sera', 'h:notte': 'di notte', 'c:solo': 'da soli', 'c:gente': 'in mezzo alla gente', 'c:amico': 'con un amico', 'c:rivale': 'con chi non sopporti' } as Record<string, string>)[z] ?? z.slice(2)
+        return `${dd}: ${nm(x)} ${aSi ? 'sì' : 'no'}, ${nm(y)} ${aSi ? 'no' : 'sì'}` } }
+    return '' }
   const ripulisci = (t: string) => { t = t.replace(/l'opera «([^»]+)»|«([^»]+)»/g, (m, a, b) => { const k = a ?? b; if (!citate.has(k)) { citate.add(k); return m } return a ? "quell'opera" : m }); return t.replace(/([?.!]) ([a-zàèéìòù])/g, (_m, p, c) => p + ' ' + c.toUpperCase()) }
   const nomina = (X: Ab, t: string) => { for (const [k, c] of Object.entries(NOMI)) if (t.toLowerCase().includes(c[0])) t = colMioNome(t, k, nomeDi(M(X), k, r)); return t }
   const di = (X: Ab, a: Ab | null, atto: string, testo: string, R: Ragione | null) => { turni.push({ chi: X.id, a: a?.id, atto, testo: ripulisci(nomina(X, cap(testo.replace(/\s+/g, ' ').replace(/ ([,.:?])/g, '$1').replace(/([,:])([,.])/g, '$2').trim()))), pensa: traccia(R, M(X)) || undefined }); nTurni++ }
@@ -99,7 +116,7 @@ export function conversa(o: {
       let reg = 0.6; if (R) for (const q of R.via) reg += pesa(M(Y), q, r).s * 0.4 // se crede alle premesse, la conclusione pesa di più
       // la vigilanza (Mercier e Sperber 2011): conta più la qualità dell'argomento (una catena di ragioni, premesse in cui
       // crede) che chi lo dice; un'affermazione nuda o un «fidati» convincono meno di una ragione
-      const qual = R ? Math.min(1.5, 0.75 + 0.2 * (R.via.length - 1) - (R.tipo === 'fiducia' ? 0.3 : 0)) : 0.55
+      const qual = R ? (R.da === 'vissuto' ? 1.2 : Math.min(1.5, 0.75 + 0.2 * (R.via.length - 1) - (R.tipo === 'fiducia' ? 0.3 : 0))) : 0.55 // un caso visto con i propri occhi convince più di un principio
       const fid = Math.max(0.03, (0.25 + re.stima * 0.18 + c.credulone * 0.3 - c.testardo * 0.25) * Math.max(0.1, reg) * qual)
       impara(M(Y), p, w, fid * 0.6, X.id, o.giorno); if (R) for (const q of R.via) if (chiave(q) !== chiave(p)) impara(M(Y), q, 1, fid * 0.35, X.id, o.giorno)
       const dopo = pesa(M(Y), p, r).s
@@ -110,11 +127,21 @@ export function conversa(o: {
       else if (R && Math.abs(prima) > 0.2 && segno(prima) !== segno(w)) M(X).stile[R.tipo] = Math.round(Math.max(0.3, M(X).stile[R.tipo] - 0.04) * 100) / 100
     }
   }
+  // le prove dalla propria vita: un caso mio che regge (o smentisce) quello che si dice, non ancora raccontato qui
+  const usati = new Set<number>()
+  const VIS = (p: Prop, w: number): Ragione => ({ tipo: 'esempio', via: [p], forza: w, da: 'vissuto' })
+  const provaDi = (X: Ab, p: Prop, w: number) => { const { pro, contro } = prove(FA(X), p), l = (w >= 0 ? pro : contro).filter(f => !usati.has(f.ep.o)); const f = l[0]; if (f) usati.add(f.ep.o); return f ? { ...f, testo: f.testo[0].toLowerCase() + f.testo.slice(1) } : f }
+  const ultimaProva: Record<number, Fatto | undefined> = {}
   // apre A: quello che pensa, con il suo perché
-  { const { s, migliore } = pesa(M(A), P, r); wP = s || 0.3; R0 = migliore; posizione[A.id] = wP
-    const sp = R0 && (R0.via.length > 1 || R0.da) && r() < 0.8 ? nuovaRag(R0, M(A)) : ''
+  { const { s, migliore } = pesa(M(A), P, r); wP = T0.racconto !== undefined ? (segno(s) === segno(T0.racconto) && s ? s : T0.racconto * 0.6) : s || 0.3; R0 = T0.racconto !== undefined ? VIS(P, wP) : migliore; posizione[A.id] = wP
+    if (T0.racconto !== undefined) impara(M(A), P, T0.racconto, 0.6, 'corpo', o.giorno) // quello che racconto l'ho vissuto: lo so
+    if (T0.racconto !== undefined) usati.add(FA(A).find(f => f.p.s === P.s && f.p.o === P.o && segno(f.w) === segno(wP))?.ep.o ?? -1)
+    const sp = T0.racconto === undefined && R0 && (R0.via.length > 1 || R0.da) && r() < 0.8 ? nuovaRag(R0, M(A)) : ''
     di(A, B, 'apre', `${T0.apre ? T0.apre + ' ' : ''}${incerto(wP, r)}${frase(P, wP, r)}${sp ? ', ' + sp : ''}.`, R0)
-    detto.add(chiave(P) + segno(wP)); ascoltano(A, P, wP, R0) }
+    detto.add(chiave(P) + segno(wP)); ascoltano(A, P, wP, R0)
+    // chi ha casi suoi in tutte e due le direzioni ci ragiona sopra: dove stanno di differenza? (l'induzione della condizione)
+    if (T0.racconto !== undefined) { const { pro, contro } = prove(FA(A), P), a = (wP >= 0 ? pro : contro).find(f => usati.has(f.ep.o)) ?? (wP >= 0 ? pro : contro)[0], b = (wP >= 0 ? contro : pro)[0], dip = a && b && dipende(a, b, wP >= 0)
+      if (dip) { usati.add(b.ep.o); di(A, B, 'deduce', `Però non sempre: ${b.testo[0].toLowerCase() + b.testo.slice(1)}. ${pick(r, ['Allora dipende', 'Credo che dipenda'])} ${dip}.`, null); dedotte.push(dip) } } }
   while (nTurni < maxT) {
     // parla chi ha la reazione più forte a quello che è appena stato detto (o chi deve rispondere a un perché)
     const parlante = ultimo
@@ -122,12 +149,18 @@ export function conversa(o: {
     if (!pronti.length) break // nessuno ha più niente da dire
     const scelto = pronti[0], X = scelto.X
     let s = scelto.s
-    if (domanda) { // risponde al perché: una ragione più profonda o diversa da quella già detta
+    if (domanda) { // risponde al perché: prima un caso suo (l'ha visto succedere), poi una ragione più profonda o diversa da quella già detta
+      const f = provaDi(X, P, wP)
+      if (f) { di(X, parlante, 'spiega', `${pick(r, ['Ti dico com\'è andata:', 'Te lo dico per esperienza:', 'Guarda,'])} ${f.testo}. ${pick(r, ['Per questo', 'Quindi', 'Ecco perché'])} ${frase(P, wP, r)}.`, VIS(P, wP)); ascoltano(X, P, wP, VIS(P, wP)); ultimaProva[segno(wP)] = f; R0 = VIS(P, wP); domanda = false; ultimo = X; continue }
       const R = ragioni(M(X), P, profondita(M(X)) + 1).filter(z => (z.via.length > 1 || z.da?.startsWith('mestiere:')) && Math.sign(z.forza) === Math.sign(wP) && !spiegate.has(z.tipo + z.via.map(chiave).join())).sort((a, b) => Math.abs(b.forza) * M(X).stile[b.tipo] - Math.abs(a.forza) * M(X).stile[a.tipo])[0]
       if (R) { spiegate.add(R.tipo + R.via.map(chiave).join()); di(X, parlante, 'spiega', `${cap(spiega(R, r, o.nome, M(X)))}. ${pick(r, ['Per questo', 'Ecco perché', 'Quindi'])} ${frase(P, wP, r)}.`, R); ascoltano(X, P, wP, R); R0 = R }
       else { di(X, parlante, 'ammette', `${pick(r, ['Non lo so spiegare', 'Non ho un perché', 'Lo sento, ma non so dirti perché'])}. ${pick(r, ['Forse mi sbaglio.', 'Ci devo pensare.', 'Però lo penso.'])}`, null); const k = M(X).cr[chiave(P)]; if (k) k.c *= 0.8 }
       domanda = false; ultimo = X; continue
     }
+    // chi aveva chiesto perché e non ha avuto risposta non si fida a scatola chiusa (salvo i creduloni): lo dice, e finisce lì
+    if (turni[turni.length - 1]?.atto === 'ammette' && X.carattere.credulone < 0.6) { const f = provaDi(X, P, -wP)
+      di(X, parlante, 'contro', f ? `${pick(r, ['Allora ti dico la mia:', 'Io invece:'])} ${f.testo}.` : pick(r, ['Allora non mi hai convinto.', 'Se non sai dire perché, non ci credo.', 'Ci penserò, ma così no.']), f ? VIS(P, -wP) : null)
+      if (f) ascoltano(X, P, -wP, VIS(P, -wP)); break }
     let { migliore } = pesa(M(X), P, r)
     if (Math.abs(s) < 0.15 && P.r === 'vale' && interpreta(M(X), P.s, X.id, o.giorno)) { const z = pesa(M(X), P, r); if (Math.abs(z.s) >= 0.15) { migliore = z.migliore; s = z.s } }
     if (Math.abs(s) < 0.15) { // non sa: chiede perché, oppure si fida e lo lega a una cosa sua
@@ -140,7 +173,9 @@ export function conversa(o: {
       if (ws) { impara(M(X), { s: P.s, r: 'con', o: ws }, 0.5, 0.3, 'pensato', o.giorno); parole.add(ws) }
       di(X, parlante, 'si fida', `${segnoDi(X, 'fida', r)} ${frase(P, wP, r)}.${lega}`, null); ascoltano(X, P, wP, null); ultimo = X; continue
     }
-    if (segno(s) === segno(wP)) { // d'accordo: aggiunge del suo — una conseguenza o una ragione diversa
+    if (segno(s) === segno(wP)) { // d'accordo: aggiunge del suo — un caso suo, una conseguenza o una ragione diversa
+      const f = r() < 0.7 ? provaDi(X, P, wP) : undefined
+      if (f) { di(X, parlante, 'conferma', `${posizione[X.id] !== undefined ? pick(r, ['E non è la prima volta:', 'E un\'altra volta,']) : pick(r, ['Anche a me:', 'Pure io:', 'Lo so,'])} ${f.testo}.`, VIS(P, wP)); ascoltano(X, P, wP, VIS(P, wP)); ultimaProva[segno(wP)] ??= f; posizione[X.id] = s; ultimo = X; continue }
       const n = Object.entries(M(X).cr).map(([k, x]) => ({ p: propDi(k), x }))
         .filter(({ p, x }) => !p.s.startsWith('tavola:') && (p.s === P.s || p.s === P.o) && !detto.has(chiave(p) + segno(x.w)) && chiave(p) !== chiave(P) && Math.abs(x.w) > 0.3 && p.r !== 'vale')
         .sort((a, b) => Math.abs(b.x.w) * b.x.c - Math.abs(a.x.w) * a.x.c + (r() - 0.5) * 0.3)[0]
@@ -158,6 +193,15 @@ export function conversa(o: {
       }
       ultimo = X; continue
     }
+    // non d'accordo, e ho un caso mio che dice il contrario: lo porto. Se dall'altra parte c'era un caso, si cerca dove
+    // stanno di differenza (l'ora, il posto, la compagnia): l'induzione trova la condizione, «allora dipende»
+    { const f = segno(s) !== segno(wP) ? provaDi(X, P, s) : undefined
+      if (f && r() < 0.85) { di(X, parlante, insisteGia(X, s) ? 'insiste' : 'contro', `${segnoDi(X, 'contro', r)} ${f.testo}. ${pick(r, ['Per me', 'Quindi', 'Io dico che'])} ${frase(P, s, r)}.`, VIS(P, s))
+        ascoltano(X, P, s, VIS(P, s)); posizione[X.id] = s; const altro = ultimaProva[segno(wP)]; ultimaProva[segno(s)] = f; R0 = VIS(P, s); wP = s; ultimo = X
+        const dip = altro && dipende(altro, f, s < 0) // altro reggeva la posizione di prima, opposta a s
+        if (dip && nTurni < maxT) { const terzo = gente.find(g => g !== X && g !== parlante) ?? parlante
+          di(terzo, X, 'deduce', `${pick(r, ['Allora dipende', 'Forse dipende', 'Avete ragione tutti e due: dipende'])} ${dip}.`, null); dedotte.push(dip); break }
+        continue } }
     // non d'accordo: se nella ragione dell'altro c'è una premessa che non crede, attacca quella; se no oppone la sua
     const prem = (R0?.via ?? []).map(q => ({ q, s: pesa(M(X), q, r).s })).filter(z => z.s < -0.1 && chiave(z.q) !== chiave(P) && !detto.has('!' + chiave(z.q))).sort((a, b) => a.s - b.s)[0]
     if (prem && r() < 0.65) {
@@ -179,7 +223,7 @@ export function conversa(o: {
   for (const g of gente) M(g).esp++
   const finali = gente.map(g => pesa(M(g), T0.p, r).s), tutti = finali.every(x => segno(x) === segno(finali[0]) && Math.abs(x) > 0.1)
   const nuove = [...parole].filter(w => w !== nomeT)
-  const esito = cambi ? `${cambi === 1 ? 'qualcuno ha' : cambi + ' volte qualcuno ha'} cambiato idea${tutti ? ': ora la pensano uguale' : ''}`
+  const esito = dedotte.length ? `hanno capito che dipende ${dedotte[0]}` : cambi ? `${cambi === 1 ? 'qualcuno ha' : cambi + ' volte qualcuno ha'} cambiato idea${tutti ? ': ora la pensano uguale' : ''}`
     : tutti && nuove.length ? `d'accordo, e sono arrivati ${nuove.slice(0, 2).map(aNp).join(' e ')}`
     : tutti ? 'un accordo' : turni.some(t => t.atto === 'ammette') ? 'una domanda rimasta aperta' : 'ognuno è rimasto della sua idea'
   // l'esito torna al cervello di ognuno, legato al tema: stare d'accordo e farsi capire placa il bisogno di compagnia,
