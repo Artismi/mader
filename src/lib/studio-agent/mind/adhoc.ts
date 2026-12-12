@@ -10,6 +10,7 @@ import type { AgentState, Intention, Reading, Work } from '../core/types'
 import { rng, pick, weighted, uid } from '../core/rng'
 import * as T from '../transport'
 import { serializza } from '../hands/cassetto'
+import { conMoti } from '../hands/moto'
 import { gusto } from '../eyes/gusto'
 import { GENERICI } from './pensiero'
 import { posDi } from '../reader/concepts'
@@ -160,7 +161,7 @@ export async function tavoleAdHoc(st: AgentState, r0: () => number, o: { log: (m
     const tm = meglio.chi ? prendiMano(st, meglio.chi, r0) : null
     let saved: Work
     try { saved = await T.saveWork(work, final.toDataURL('image/png')); if (tm) restituisci(st, tm, saved) } finally { tm?.togli() }
-    try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(sheet))) } catch (e) { o.log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
+    try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(conMoti(sheet, (tm?.chi.mano.gusto ?? {}) as Record<string, number>)))) } catch (e) { o.log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
     out.works.push(saved); out.fogli.push(sheet); out.info.push({ rel: sc.rel, interesse: saved.interest })
     if (conCorpo >= quante && i < schede.length - 1) { o.log(`Per il post ${i + 1}/${schede.length}: ho le ${quante} tavole che servono (sguardo ${meglio.look.toFixed(2)}, materia ${meglio.materia.toFixed(2)}).`); break }
     o.log(`Per il post ${i + 1}/${schede.length}: ${voti.length} variant${voti.length === 1 ? 'e' : 'i'} (${voti.join(', ')}), tengo la migliore — sguardo ${meglio.look.toFixed(2)}, materia ${meglio.materia.toFixed(2)}${sc.titolo ? `: ${sc.titolo}` : ''}.`)

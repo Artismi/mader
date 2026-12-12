@@ -11,6 +11,7 @@ import { TOOLS, type Params, type ToolCtx } from '../hands/tools'
 import { emptySheet, flatten, newCanvas, sfuma, type Sheet, type Layer } from '../hands/sheet'
 import { look } from './studio'
 import { ePagina, scontorna, finestra } from '../hands/sagoma'
+import { posaRispetto } from '../hands/posa'
 import { rasterize, palette } from '../eyes/measure'
 import { occhi, piaceA, type Visto } from '../eyes/occhioDi'
 
@@ -173,7 +174,7 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
         return { x: cl(cx + Math.cos(a) * d, 0.18, 0.82), y: cl(cy + Math.sin(a) * d * 1.1, 0.15, 0.8), s: q * (0.7 + 0.8 * r()) } })] }
     return [{ x: 2 / 3, y: 1 / 3, s: P }, ...Array.from({ length: n }, (_, k) => ({ x: k % 2 ? 1 / 3 : 0.25 + 0.15 * k, y: 2 / 3 + 0.08 * (k % 2), s: q }))]
   }
-  const scelti = [prot, ...comp], P = posti(comp.length), layers: Layer[] = [], presi: Elemento[] = []
+  const scelti = [prot, ...comp], P = posti(comp.length), layers: Layer[] = [], presi: Elemento[] = [], relazioni: string[] = []
   if (campo) { const cv = await ritaglia(campo); if (cv) { layers.push({ id: `el-${campo.workId}`, kind: 'elemento:campo', canvas: cv, x: 0.5, y: 0.5, scale: struttura === 'griglia' ? 1.25 : 0.95, rot: 0, alpha: 0.5 + 0.4 * gu(chi, 'superfici'), blend: 'source-over' }); presi.push(campo) } }
   for (let k = 0; k < scelti.length; k++) {
     const cv = await ritaglia(scelti[k]); if (!cv) continue
@@ -183,7 +184,10 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
     if (k === 0 && layers[0]?.kind === 'elemento:campo' && r() < 0.3 + 0.5 * gu(chi, 'superfici')) layers.push({ id: `fin-${scelti[k].workId}`, kind: 'elemento:finestra', canvas: finestra(cv, layers[0].canvas), x: pt.x, y: pt.y, scale: pt.s, rot, alpha: 0.85, blend: 'source-over' })
     // le figure si posano come inchiostri: si sovrappongono e si vedono attraverso (in moltiplica sulla carta chiara, in luce sulla scura)
     const inchiostro: Layer['blend'] = ctx.tone.dark ? 'screen' : 'multiply'
-    layers.push({ id: `el-${scelti[k].workId}`, kind: `elemento:${scelti[k].tool}`, canvas: cv, x: pt.x, y: pt.y, scale: pt.s, rot, alpha: k ? 0.8 + 0.2 * r() : 1, blend: k === 0 && !layers.some(l => l.kind === 'elemento:finestra') && gu(chi, 'contrasto') > 0.5 ? 'source-over' : inchiostro })
+    const nuovo: Layer = { id: `el-${scelti[k].workId}`, kind: `elemento:${scelti[k].tool}`, canvas: cv, x: pt.x, y: pt.y, scale: pt.s, rot, alpha: k ? 0.8 + 0.2 * r() : 1, blend: k === 0 && !layers.some(l => l.kind === 'elemento:finestra') && gu(chi, 'contrasto') > 0.5 ? 'source-over' : inchiostro }
+    // fuori dalle strutture rigide (asse, griglia) ogni pezzo dopo il primo si posa guardando quelli che ci sono già
+    if (k > 0 && struttura !== 'griglia' && struttura !== 'asse') { const P2 = posaRispetto({ W: 800, H: 1000, bg: ctx.tone.bg, layers }, nuovo, chi.mano.gusto as Record<string, number>, r); nuovo.x = P2.x; nuovo.y = P2.y; relazioni.push(`il ${scelti[k].tool} di ${scelti[k].nome} ${P2.detto}`) }
+    layers.push(nuovo)
     presi.push(scelti[k])
   }
   if (presi.length < 2) return null
@@ -205,7 +209,7 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
     if (v > bv) { base = prova; bv = v; ritocchi++ }
   }
   for (const e of presi) e.usi++
-  const perche = `${struttura}, ${contrasto ? 'per contrasto' : 'per affinità'}: ${presi.map(e => `${e.tool} di ${e.nome}`).join(', ')}${nP ? `; sopra, la pelle di ${pelli.slice(0, nP).map(x => x.kind).join(' e ')}` : ''}; ${ritocchi} ritocchi`
+  const perche = `${struttura}, ${contrasto ? 'per contrasto' : 'per affinità'}: ${presi.map(e => `${e.tool} di ${e.nome}`).join(', ')}${relazioni.length ? `; ${relazioni.join('; ')}` : ''}${nP ? `; sopra, la pelle di ${pelli.slice(0, nP).map(x => x.kind).join(' e ')}` : ''}; ${ritocchi} ritocchi`
   log(`${chi.nome} compone dai messi da parte (${new Set(presi.map(e => e.nome)).size} mani): ${perche}.`)
   return { base, usati: presi, struttura, perche }
 }

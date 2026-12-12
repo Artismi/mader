@@ -224,18 +224,41 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true })!
   const st = document.createElement('canvas'); st.width = W; st.height = H; const sg = st.getContext('2d', { willReadFrequently: true })!
   const lato = Math.min(W, H) * 0.86, lx = (W - lato) / 2, ly = (H - lato) / 2 - H * 0.04
+  // dove la musica si posa: la sabbia, il campo e il ritmo non vanno sopra la tavola a caso. Si guarda la tavola (dove c'è
+  // inchiostro e dove è vuota), si prende il vuoto più grande che c'è, e lì la lastra vibra; e dove la tavola ha le sue
+  // figure la sabbia non entra (vive dietro, negli spazi che la tavola lascia). Se la tavola è piena, la lastra va dove
+  // l'inchiostro è più leggero, più piccola
+  const posti = D.ordine.map(i => { const f = o.fogli[i], bh = f.H * W / f.W, by = (H - bh) / 2, n = 48, c = document.createElement('canvas'); c.width = n; c.height = Math.round(n * f.H / f.W)
+    const cg = c.getContext('2d', { willReadFrequently: true })!; cg.drawImage(flatten(f, n / f.W), 0, 0); const d = cg.getImageData(0, 0, c.width, c.height).data, m = c.width, q = c.height
+    const cc = document.createElement('canvas').getContext('2d')!; cc.fillStyle = f.bg; cc.fillRect(0, 0, 1, 1); const b0 = cc.getImageData(0, 0, 1, 1).data
+    const I = new Float32Array((m + 1) * (q + 1)) // l'inchiostro sommato (immagine integrale)
+    for (let y = 0; y < q; y++) for (let x = 0; x < m; x++) { const j = (y * m + x) * 4, v = Math.abs(d[j] - b0[0]) + Math.abs(d[j + 1] - b0[1]) + Math.abs(d[j + 2] - b0[2]) > 60 ? 1 : 0; I[(y + 1) * (m + 1) + x + 1] = v + I[y * (m + 1) + x + 1] + I[(y + 1) * (m + 1) + x] - I[y * (m + 1) + x] }
+    const somma = (x: number, y: number, l: number) => I[(y + l) * (m + 1) + x + l] - I[y * (m + 1) + x + l] - I[(y + l) * (m + 1) + x] + I[y * (m + 1) + x]
+    let best = { x: 0, y: 0, l: m, v: 1e9 }
+    for (const fr of [0.85, 0.7, 0.55, 0.42, 0.32]) { const l = Math.round(m * fr); let bb = { x: 0, y: 0, l, v: 1e9 }
+      for (let y = 0; y + l <= q; y += 2) for (let x = 0; x + l <= m; x += 2) { const v = somma(x, y, l) / (l * l); if (v < bb.v) bb = { x, y, l, v } }
+      if (bb.v < 0.06) { best = bb; break } if (bb.v < best.v * 0.7 || best.v === 1e9) best = bb }
+    const k = W / m, lato = best.l * k, x = best.x * k, y = by + best.y * k
+    // la maschera delle figure della tavola, per tenere la sabbia fuori dalle cose
+    const mk = document.createElement('canvas'); mk.width = W; mk.height = H; const mg = mk.getContext('2d')!; const im = cg.createImageData(m, q)
+    for (let p = 0; p < m * q; p++) { const j = p * 4, v = Math.abs(d[j] - b0[0]) + Math.abs(d[j + 1] - b0[1]) + Math.abs(d[j + 2] - b0[2]); im.data[j + 3] = Math.max(0, Math.min(255, (v - 30) * 3)) }
+    cg.putImageData(im, 0, 0); mg.filter = 'blur(6px)'; mg.drawImage(c, 0, by, W, bh); mg.filter = 'none'
+    const dove = `${best.y * k + lato / 2 < bh * 0.4 ? 'in alto' : best.y * k + lato / 2 > bh * 0.6 ? 'in basso' : 'a metà'}${x + lato / 2 < W * 0.4 ? ' a sinistra' : x + lato / 2 > W * 0.6 ? ' a destra' : ''}`
+    return { lx: x, ly: y, lato, maschera: mk, vuoto: best.v < 0.06, dove } })
+  for (const [k, s] of D.sezioni.entries()) for (const x of s.strati.slice(1)) if (x.mano === 'figura' || x.mano === 'campo' || x.mano === 'ritmo') { const P = posti[k]
+    D.verbale.push(`Tavola ${k + 1}: ${x.mano === 'figura' ? 'la sabbia' : x.mano === 'campo' ? 'il campo' : 'il ritmo'} ${P.vuoto ? `nel vuoto ${P.dove}` : `dove l'inchiostro è più leggero, ${P.dove}`}, largo ${Math.round(P.lato / W * 100)}%, dietro le figure; vibra con la musica.`) }
   const campoC = document.createElement('canvas'), N = 96; campoC.width = campoC.height = N; const campoG = campoC.getContext('2d')!
-  const disegna = async (x: CanvasRenderingContext2D, mano: Mano, k: number, t: number, u: number, f: number) => {
-    const i = D.ordine[k]
+  const disegna = async (x: CanvasRenderingContext2D, mano: Mano, k: number, t: number, u: number, f: number, sopra = false) => {
+    const i = D.ordine[k], P = sopra ? posti[k] : { lx, ly, lato }
     if (mano === 'tavola') await disegnaTavola(x, W, H, o.fogli[i], anim[k], piani[k], t - inizi[k], fini[k] - inizi[k], rig)
     else if (mano === 'inchiostro') { const { L, S } = luci[k], c = document.createElement('canvas'); c.width = c.height = S; const cg = c.getContext('2d')!; cg.drawImage(piatte[k], 0, 0, S, S); const d = cg.getImageData(0, 0, S, S), soglia = Math.min(1.05, u * 1.7)
       for (let p = 0; p < S * S; p++) if (L[p] > soglia) d.data[p * 4 + 3] = 0; cg.putImageData(d, 0, 0); x.imageSmoothingEnabled = true; const pw = piatte[k].width, ph = piatte[k].height, kk = Math.min(W / pw, H / ph); x.drawImage(c, (W - pw * kk) / 2, (H - ph * kk) / 2, pw * kk, ph * kk) }
-    else if (mano === 'figura' && F) { F.avanza(t); disegnaFigura(x, F, lx, ly, lato, { carta, inchiostro: ink, alone: true }) }
+    else if (mano === 'figura' && F) { F.avanza(t); disegnaFigura(x, F, P.lx, P.ly, P.lato, { carta, inchiostro: ink, alone: true }) }
     else if (mano === 'campo') { const w = campoPotenza(spettro, D.lastra, N, t); let m = 1e-9; for (const v of w) m = Math.max(m, Math.abs(v)); const im = campoG.createImageData(N, N)
       for (let p = 0; p < N * N; p++) { const a = Math.abs(w[p]) / m, linea = Math.exp(-a * 18); const c = linea > 0.35 ? 0 : 1; const v = Math.round(255 * (c ? 0.94 : 0.1)); im.data[p * 4] = v; im.data[p * 4 + 1] = v; im.data[p * 4 + 2] = Math.round(v * 0.96); im.data[p * 4 + 3] = c ? 0 : 255 }
-      campoG.putImageData(im, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(campoC, lx, ly, lato, lato) }
+      campoG.putImageData(im, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(campoC, P.lx, P.ly, P.lato, P.lato) }
     else if (mano === 'parola') { const e = energia[f] / emax, w = (o.temi[i] ?? D.titolo).toUpperCase(); x.fillStyle = ink; x.textAlign = 'center'; x.font = `${Math.round(W * (0.11 + e * 0.06))}px ${o.carattere ?? 'Georgia, serif'}`; x.fillText(w, W / 2, H * 0.5 + W * 0.04); x.textAlign = 'left' }
-    else if (mano === 'ritmo') { const a = attacco[f] ?? 0; for (let j = 0; j < 4; j++) { const rr = ((t * 0.9 + j / 4) % 1) * lato * 0.7; x.strokeStyle = ink; x.globalAlpha = (1 - rr / (lato * 0.7)) * (0.25 + a * 2); x.lineWidth = 2 + a * 30; x.beginPath(); x.arc(W / 2, ly + lato / 2, rr, 0, Math.PI * 2); x.stroke() } x.globalAlpha = 1 }
+    else if (mano === 'ritmo') { const a = attacco[f] ?? 0; for (let j = 0; j < 4; j++) { const rr = ((t * 0.9 + j / 4) % 1) * P.lato * 0.7; x.strokeStyle = ink; x.globalAlpha = (1 - rr / (P.lato * 0.7)) * (0.25 + a * 2); x.lineWidth = 2 + a * 30; x.beginPath(); x.arc(P.lx + P.lato / 2, P.ly + P.lato / 2, rr, 0, Math.PI * 2); x.stroke() } x.globalAlpha = 1 }
   }
   const provini = o.provini ? new Set(o.provini.map(t => Math.round(t * FPS))) : null, raccolti: HTMLCanvasElement[] = []
   const muxer = provini ? null : new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' })
@@ -255,14 +278,18 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
       const S = { ...S0, strati: S0.strati.filter((x, j) => !(j > 0 && (x.mano === 'tavola' || x.mano === 'inchiostro') && S0.strati.slice(0, j).some(y => y.mano === 'tavola' || y.mano === 'inchiostro'))) }
       for (const [j, s] of S.strati.entries()) {
         if (j === 0) { await disegna(g, s.mano, k, t, u, f); continue }
-        sg.clearRect(0, 0, W, H); await disegna(sg, s.mano, k, t, u, f)
-        g.save(); g.globalCompositeOperation = s.fondi; g.globalAlpha = s.alfa * Math.min(1, u * 4, (1 - u) * 6 + 0.2); g.drawImage(st, 0, 0); g.restore()
+        // la musica sopra una tavola: nel suo posto, fuori dalle figure, più forte quando la musica è più forte
+        const sopra = (s.mano === 'figura' || s.mano === 'campo' || s.mano === 'ritmo') && (S.strati[0].mano === 'tavola' || S.strati[0].mano === 'inchiostro')
+        sg.clearRect(0, 0, W, H); await disegna(sg, s.mano, k, t, u, f, sopra)
+        if (sopra) { sg.save(); sg.globalCompositeOperation = 'destination-out'; sg.drawImage(posti[k].maschera, 0, 0); sg.restore() }
+        const e = sopra ? 0.45 + 0.55 * Math.min(1, (energia[f] ?? 0) / emax * 1.6) : 1
+        g.save(); g.globalCompositeOperation = s.fondi; g.globalAlpha = s.alfa * e * Math.min(1, u * 4, (1 - u) * 6 + 0.2); g.drawImage(st, 0, 0); g.restore()
       }
       // il passaggio: l'ultimo terzo di secondo sfuma nella carta
       const r0 = fini[k] - t; if (r0 < 0.3) { g.fillStyle = carta; g.globalAlpha = 1 - r0 / 0.3; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
       if (D.testo && o.D.frasi[k] && !o.fogli[D.ordine[k]]?.layers.some(l => l.meta?.text)) { const fr = o.D.frasi[k], m = Math.floor(fr.length * Math.min(1, u * 2.2)); g.fillStyle = ink; g.font = `${Math.round(W * 0.036)}px ${o.carattere ?? 'Georgia, serif'}`; const righe: string[] = []; let riga = ''
         for (const p of fr.slice(0, m).split(' ')) { if (g.measureText(riga + ' ' + p).width > W * 0.84) { righe.push(riga); riga = p } else riga = riga ? riga + ' ' + p : p } righe.push(riga)
-        righe.forEach((x, j) => g.fillText(x, W * 0.08, H * 0.88 + j * W * 0.048)) }
+        righe.forEach((x, j) => g.fillText(x, W * 0.08, Math.min(H * 0.88, H * 0.64 - (righe.length - 1) * W * 0.048) + j * W * 0.048)) } // mai nel 35% in basso, che Instagram copre
     }
     if (provini) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d')!.drawImage(cv, 0, 0); raccolti.push(c); continue }
     const fr = new VideoFrame(cv, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) })

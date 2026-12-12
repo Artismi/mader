@@ -26,6 +26,8 @@ import { buone, tavoleAdHoc } from './mind/adhoc'
 import { TONES } from '@/components/studio/genera/recipes'
 import { emptySheet, flatten, newCanvas, type Sheet } from './hands/sheet'
 import { ePagina, scontorna } from './hands/sagoma'
+import { conMoti, dettoMoti } from './hands/moto'
+import { posaRispetto } from './hands/posa'
 import { occhio } from './hands/occhio'
 import { fiducia, ipotesi, stima, type Giudice, type Tratti } from './mind/giudice'
 import { disegnaMuffa } from './hands/muffa'
@@ -494,7 +496,7 @@ async function salvaFoglio(st: AgentState, r: () => number, sheet: Sheet, title:
     visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R), occhio: occhioDiRaster(R) }, debate: { args: [], accepted: [], verdict: kept ? 'tiene' : 'scarta', verbale: [] },
     interest: interestOf(st, nov, progress), progress, novelty: nov, kept, image: '', tavola: 1, ragione: 'prima' } as unknown as Work
   const saved = await T.saveWork(work, final.toDataURL('image/png'))
-  try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(sheet))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
+  try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(conMoti(sheet, (alLavoro()?.mano.gusto ?? {}) as Record<string, number>)))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
   return saved
 }
 async function studioDiRicerca(st: AgentState, r: () => number, chi: AlLavoro, intention: Intention, fast: boolean, log: (m: string) => void): Promise<Work | null> {
@@ -517,7 +519,7 @@ async function studioDiRicerca(st: AgentState, r: () => number, chi: AlLavoro, i
     debate: { args: [], accepted: [], verdict: pr.tiene ? 'tiene' : 'scarta', verbale: [] }, interest: interestOf(st, nov, progress), progress, novelty: nov, kept: pr.tiene, image: '', tavola: 1, ragione: 'prima',
   } as Work
   const saved = await T.saveWork(work, final.toDataURL('image/png'))
-  try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(pr.sheet))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
+  try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(conMoti(pr.sheet, (alLavoro()?.mano.gusto ?? {}) as Record<string, number>)))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
   learnTools(st, [])
   if (pr.tiene) metti(st, { workId: saved.id, autore: chi.id, nome: chi.nome, tool: pr.tool, p: pr.p, poetica: pr.poetica, immagine: pr.immagine, voto: pr.voto, f: pr.f, giorno: st.day, genitori: pr.genitori, forma: pr.forma, usi: 0, v: pr.v })
   if (pr.tiene && vuole(chi.id, 0.5, r)) ama(st, chi.id, { ...pr.v, id: saved.id })
@@ -745,7 +747,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     // stratificare: dentro la tavola i pezzi degli altri, sotto i testi, con la trasparenza e il modo di fondersi del suo gusto
     if (att === 'stratifica' && saL) {
       const TXT0 = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
-      const presi: string[] = []
+      const presi: string[] = [], dove: string[] = []
       for (const p of pezziDaStratificare(Bn, saL.chi, r, 1 + Math.floor(r() * 3), usatiSeq)) {
         const j = await T.prendiFoglio(p.workId).catch(() => null); if (!j) continue
         try {
@@ -757,7 +759,10 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
           const inchiostro = (tone.dark ? 'screen' : 'multiply') as Sheet['layers'][number]['blend']
           const nuovi: Sheet['layers'] = []
           for (const l of cand) { const cv = scontorna(l.canvas, s2.bg, 0) ?? l.canvas
-            nuovi.push({ ...l, canvas: cv, genera: undefined, id: uid(), alpha: Math.min(1, l.alpha) * (0.55 + 0.45 * (g.densita ?? 0.5)), blend: (g.contrasto ?? 0.5) > 0.7 && r() < 0.4 ? 'source-over' : inchiostro, x: l.x + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)), y: l.y + (r() - 0.5) * 0.3 * (1 - (g.simmetria ?? 0.5)) }) }
+            const nl = { ...l, canvas: cv, genera: undefined, id: uid(), alpha: Math.min(1, l.alpha) * (0.55 + 0.45 * (g.densita ?? 0.5)), blend: (g.contrasto ?? 0.5) > 0.7 && r() < 0.4 ? 'source-over' as const : inchiostro }
+            // dove: guardando quello che c'è (accanto, in parte sopra, allineato, nel vuoto), non spostato a caso
+            const P2 = posaRispetto({ ...sheet, layers: [...sheet.layers, ...nuovi] }, nl, g as Record<string, number>, r); nl.x = P2.x; nl.y = P2.y; dove.push(`${l.kind} ${P2.detto}`)
+            nuovi.push(nl) }
           // la sua grana, la sua luce: su tutta la tavola, allineata, morbida (lega quello che c'è invece di coprirlo)
           if (pelle.length && r() < 0.3 + 0.5 * Math.max(g.rumore ?? 0.4, g.superfici ?? 0.4)) for (const l of pelle) nuovi.push({ ...l, id: uid(), x: 0.5, y: 0.5, rot: 0, alpha: Math.min(0.7, l.alpha) * 0.6, blend: /grana|materia/.test(l.kind) ? 'overlay' : /retino|dither/.test(l.kind) ? 'multiply' : 'soft-light' })
           if (!nuovi.length) continue
@@ -765,7 +770,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
           genitori.push(p.workId); usatiSeq.add(p.workId); usatiSeq.add(`a:${p.autore}`); presi.push(`${p.tipo} di ${p.nome}`)
         } catch { /* pezzo illeggibile */ }
       }
-      if (presi.length) { gestiCur.push({ tool: 'stratifica', params: { pezzi: presi.join('; ') }, kept: true, delta: 0 }); log(`${saL.chi.nome} stratifica: ${presi.join(', ')}.`) }
+      if (presi.length) { gestiCur.push({ tool: 'stratifica', params: { pezzi: presi.join('; ') }, kept: true, delta: 0 }); log(`${saL.chi.nome} stratifica: ${presi.join(', ')}${dove.length ? ` (${dove.join('; ')})` : ''}.`) }
     }
     // il disegno dell'atelier: se chi fa la tavola ha lavorato con le mani a un soggetto (la sua ricerca, rifatta giorno
     // dopo giorno), la tavola si costruisce attorno a quel disegno: grande, quasi al centro, sopra il resto e sotto i testi;
@@ -848,7 +853,11 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     { const sa = schedaAperta as Turno | null; if (sa) { restituisci(st, sa, saved); sa.togli(); schedaAperta = null } else if (tReg) restituisci(st, tReg, saved) }
     ;(esciScheda as ((e?: number) => void) | null)?.((work.kept ? 1 : 0) + work.interest); esciScheda = null
     // nel cassetto, con i suoi livelli: potrà tornare in un discorso tra più giornate
-    try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(sheet))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
+    // la tavola nasce animata: ogni pezzo col suo moto (fermo solo per scelta), e un anello che si ripete per il post
+    const mossa = conMoti(sheet, (saL?.chi.mano.gusto ?? alLavoro()?.mano.gusto ?? {}) as Record<string, number>)
+    log(`Come si muove: ${dettoMoti(mossa)}.`)
+    try { await T.riponiFoglio(saved.id, JSON.stringify(serializza(mossa))) } catch (e) { log(`Cassetto: ${e instanceof Error ? e.message : e}`) }
+    try { if (typeof VideoEncoder !== 'undefined') { const { anelloTavola } = await import('./hands/animata'); const v = await anelloTavola(mossa); if (v) await T.salvaReel(`tavola:${saved.id}`, v) } } catch (e) { log(`Anello: ${e instanceof Error ? e.message : e}`) }
     // la tavola diventa una tavola viva del suo autore: nei giorni dopo ci può tornare sopra, animarla, collegarla
     if (saL && /^c\d+-/.test(saL.chi.id)) try {
       const VA = Vs as unknown as { arte?: import('./mind/arte').Arte } | null
