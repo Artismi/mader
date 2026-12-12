@@ -263,8 +263,10 @@ export function componiOpera(o: SpecOpera & { sr?: number; soloProgetto?: boolea
   const restano = libere.slice() // se non c'è assolo né ponte: le suona chi fa gli accordi, all'ultima ripresa con tutti
   const conGtr = orch.some(z => z.arm === 'chitarra') || leads.includes('chitarra') || [...prende.values()].includes('chitarra')
   // la voce di ciascuno
+  const legati = new Map<string, { fine: number; f: number }>() // il sax lega le note della stessa frase: niente attacco, l'altezza scivola
   const suonaVoce = (m: Musicista, t: number, midi: number, dur: number, vel: number, pan: number, altro?: Lead) => { const s = strumento.get(m.chi)!, tj = t + jV() * 0.01, ld = altro ?? s.lead
-    if (ld === 'fiato') fiato(lead, tj, hz(midi), dur, vel, pan, rv)
+    if (ld === 'fiato') { const k = m.chi + '|fiato', pr = legati.get(k), leg = pr && tj - pr.fine < 0.07 && tj > pr.fine - 0.05 ? pr.f : undefined
+      fiato(lead, tj, hz(midi), dur, vel, pan, rv, { da: leg }); legati.set(k, { fine: tj + dur, f: hz(midi) }) }
     else if (ld === 'chitarra') corda(lead, tj, hz(midi), dur, vel * 0.8, pan, { punto: 0.12, brillante: 0.85, tenuta: 4 }, rv)
     else if (ld === 'pianoforte') piano(lead, tj, midi, dur, vel * 0.9, pan)
     else if (ld === 'elettrico') elettrico(lead, tj, midi, dur, vel, pan)

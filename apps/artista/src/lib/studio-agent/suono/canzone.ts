@@ -160,24 +160,50 @@ export function elettrico(B: Bus, t: number, midi: number, dur: number, vel: num
     const y = x + 0.25 * vel * x * x, e = Math.min(1, s / 0.002) * (s > dur ? Math.exp(-(s - dur) / 0.12) : 1), tr = 0.25 * Math.sin(2 * Math.PI * 4.5 * (t + s))
     mix(B, i0 + i, vel * 0.32 * y * e, Math.max(-1, Math.min(1, pan + tr))) } }
 
-/** il cuore del sassofono: `rit(s)` è la lunghezza del tubo in campioni all'istante s, `soffio(s)` la pressione */
-export function tubo(sr: number, n: number, rit: (s: number) => number, soffio: (s: number) => number, r: () => number, out: (i: number, v: number) => void) {
-  const pos = 0.4, M = Math.ceil(sr / 30) + 8, d0 = new Float32Array(M), d1 = new Float32Array(M); let w = 0, lz = 0, dc = 0, dcx = 0, lp = 0 // pos: dove sta l'ancia sul cono; 0,4 tiene la nota sul registro fondamentale (scansione: 1 salto d'ottava su 76 note fra 110 e 880 Hz; a 0,2 erano 24)
-  const leggi = (d: Float32Array, x0: number) => { const x = w - x0, a = Math.floor(x), fr = x - a, i1 = ((a % M) + M) % M; return d[i1] * (1 - fr) + d[(i1 + 1) % M] * fr }
-  for (let i = 0; i < n; i++) { const s = i / sr, R = rit(s), pr = soffio(s) * (1 + 0.12 * nz(r))
-    const o0 = leggi(d0, (1 - pos) * R), o1 = leggi(d1, pos * R), tmp = -0.95 * 0.5 * (o0 + lz); lz = o0
-    const uscita = tmp - o1, diff = pr - uscita, rifl = Math.max(-1, Math.min(1, 0.7 + 0.3 * diff))
-    d1[w % M] = tmp; d0[w % M] = pr - diff * rifl - tmp; w++
-    dcx = uscita - dc + 0.995 * dcx; dc = uscita; lp += 0.35 * (dcx - lp); out(i, lp) }
-}
-/** sassofono a guida d'onda: l'ancia su un tubo conico reso con due linee di ritardo (Smith 1986; Cook, STK «Saxofony»,
- *  1995) [a memoria]. La nota scivola su dal basso all'attacco, il vibrato arriva tardi, le note lunghe crescono un poco.
- *  Soffio fra 0,62 e 0,87 (sotto circa 0,6 l'ancia non parla); il guadagno d'uscita (0,5) è un livello di mix, libero. */
-export function fiato(B: Bus, t: number, f: number, dur: number, vel: number, pan: number, r: () => number) {
-  const sr = B.sr, n = Math.round((dur + 0.12) * sr), i0 = Math.round(t * sr)
-  tubo(sr, n, s => sr / (f * Math.pow(2, -0.6 / 12 * Math.exp(-s / 0.045))) - 0.5, // −0,5: i ritardi propri di questo anello, misurati (con −3 dello STK era crescente del 1–2,5 %)
-    s => (0.62 + 0.25 * vel) * Math.min(1, s / 0.03) * (1 + 0.06 * Math.min(1, s / Math.max(0.3, dur))) * (s > dur ? Math.exp(-(s - dur) / 0.02) : 1) * (1 + 0.035 * Math.sin(2 * Math.PI * 5.2 * s) * Math.min(1, Math.max(0, (s - 0.25) / 0.3))),
-    r, (i, v) => mix(B, i0 + i, vel * 0.5 * v, pan))
+/** il sassofono. Prima era una guida d'onda con l'ancia (Saxofony dello STK): ogni nota ripartiva da zero con lo stesso
+ *  attacco e lo stesso colore, e suonava come una pianola a fiato. Adesso è un modello spettrale (le armoniche e il
+ *  residuo d'aria: Serra e Smith 1990, «Spectral Modeling Synthesis») [a memoria], comandato dal FIATO:
+ *  - il timbro si apre col fiato: forte = più armoniche alte (la pendenza dello spettro cala), piano = scuro e soffiato;
+ *  - un inviluppo di corpo fisso del tubo e della campana (tre zone di risonanza, ~650, ~1600 e ~2900 Hz), uguale per
+ *    tutte le note: è questo che fa sentire uno strumento solo e non un oscillatore che cambia altezza;
+ *  - l'aria: rumore filtrato attorno a 2–4 kHz, più forte nell'attacco e quando si suona piano, e una parte che pulsa col
+ *    periodo della nota (l'ancia che sbatte);
+ *  - l'attacco di lingua con un piccolo accento, la nota che arriva dal basso, il vibrato che arriva tardi (nell'altezza,
+ *    5 Hz circa, ±18 centesimi) e le note lunghe che crescono e poi calano; un lieve tremolio di ogni armonica;
+ *  - il LEGATO: se `opz.da` dice l'altezza della nota di prima, non c'è attacco: il fiato continua e l'altezza scivola.
+ *  Livello d'uscita tarato sul modello di prima (stesso volume nel mix). */
+export function fiato(B: Bus, t: number, f: number, dur: number, vel: number, pan: number, r: () => number, opz: { da?: number } = {}) {
+  const sr = B.sr, rel = 0.05, n = Math.round((dur + rel * 5) * sr), i0 = Math.round(t * sr), legato = !!opz.da && opz.da > 0
+  const H = Math.max(3, Math.min(28, Math.floor(9000 / f))), A = new Float32Array(H + 1), tr = new Float32Array(H + 1), trv = new Float32Array(H + 1)
+  const vR = 4.7 + 0.8 * r(), vF = r() * 6.28, lento = dur > 0.45, da = legato ? Math.log2(opz.da! / f) * 12 : -0.35 - 0.3 * r()
+  const corpo = (x: number) => { const l = Math.log2(x); return 0.18 + Math.exp(-(((l - Math.log2(650)) / 0.55) ** 2)) + 0.55 * Math.exp(-(((l - Math.log2(1600)) / 0.45) ** 2)) + 0.3 * Math.exp(-(((l - Math.log2(2900)) / 0.4) ** 2)) }
+  const aria1 = svf(2600, 1.1, sr), aria2 = svf(3800, 1.6, sr)
+  let ph = 0, deriva = 0, norma = 1, dc = 0, dcx = 0
+  for (let i = 0; i < n; i++) { const s = i / sr
+    // il fiato: lingua (sale in 25 ms con un accento) o legato (continua), la messa di voce delle note lunghe, il rilascio
+    const sale = legato ? 0.82 + 0.18 * Math.min(1, s / 0.03) : Math.min(1, s / 0.025) * (1 + 0.12 * Math.exp(-s / 0.07))
+    const voce = lento ? 1 + 0.1 * Math.sin(Math.PI * Math.min(1, s / dur)) - 0.08 * Math.max(0, (s - dur * 0.7) / (dur * 0.3)) : 1
+    const p = sale * voce * (s > dur ? Math.exp(-(s - dur) / rel) : 1)
+    if (s > dur && p < 1e-4) break
+    // l'altezza: arriva dal basso (o dalla nota di prima), il vibrato tardo, un poco di deriva
+    if (i % 64 === 0) deriva = 0.98 * deriva + 0.02 * nz(r) * 4
+    const vib = lento ? 0.18 * Math.min(1, Math.max(0, (s - 0.3) / 0.4)) * Math.sin(2 * Math.PI * vR * s + vF) : 0
+    const st = da * Math.exp(-s / (legato ? 0.022 : 0.035)) + vib + deriva * 0.01, fi = f * Math.pow(2, st / 12)
+    ph += 2 * Math.PI * fi / sr; if (ph > 2 * Math.PI) ph -= 2 * Math.PI
+    // lo spettro, ogni 64 campioni: il corpo per la pendenza che il fiato apre, e il tremolio delle armoniche
+    if (i % 64 === 0) { const b = Math.max(0, Math.min(1, vel * 1.15 * p)), pend = 1.75 - 1.05 * b; let somma = 0
+      for (let h = 1; h <= H; h++) { trv[h] = 0.9 * trv[h] + 0.1 * nz(r); tr[h] = 1 + 0.06 * trv[h] * Math.sqrt(h)
+        const fh = fi * h; A[h] = corpo(fh) * Math.pow(h, -pend) * (fh > 7000 ? Math.exp(-(fh - 7000) / 1500) : 1); somma += A[h] * A[h] }
+      norma = Math.SQRT2 / Math.sqrt(somma) * (0.75 + 0.25 * b) } // il volume lo dà il fiato; la pendenza cambia il colore, non quanto è forte
+    // le armoniche per ricorrenza (sin(hx) = 2cos(x)·sin((h−1)x) − sin((h−2)x)): costa poco
+    const c2 = 2 * Math.cos(ph); let s1 = Math.sin(ph), s0 = 0, v = A[1] * tr[1] * s1
+    for (let h = 2; h <= H; h++) { const sh = c2 * s1 - s0; s0 = s1; s1 = sh; v += A[h] * tr[h] * sh }
+    // l'aria: un fiato continuo (più forte piano e nell'attacco) e un soffio che pulsa col periodo della nota
+    const w = nz(r), soffio = (0.2 + 0.3 * (1 - vel)) * (1 + (legato ? 0 : 3 * Math.exp(-s / 0.03))), batte = 0.5 + 0.5 * Math.cos(ph)
+    const a = soffio * aria1(w)[1] + 0.3 * aria2(w * batte)[1]
+    const y = (v * norma + a) * p * (1 + 0.03 * vib / 0.18)
+    dcx = y - dc + 0.995 * dcx; dc = y
+    mix(B, i0 + i, vel * 0.333 * dcx, pan) }
 }
 export function sub(B: Bus, t: number, f: number, dur: number, vel: number) { const n = Math.round((dur + 0.05) * B.sr), i0 = Math.round(t * B.sr)
   for (let i = 0; i < n; i++) { const s = i / B.sr, e = Math.min(1, s / 0.005) * (s > dur ? Math.exp(-(s - dur) / 0.03) : 1), x = Math.sin(2 * Math.PI * f * s); mix(B, i0 + i, vel * 0.55 * e * Math.tanh(1.6 * x), 0) } }
@@ -261,8 +287,9 @@ export function suonaCanzone(indirizzo: string, secondi: number, sr = 44100): Br
           else if (ep) elettrico(arm, t0 + j * 0.002, m, dc, forza * 0.8, 0.2)
           else piano(arm, t0 + j * 0.003, m, dc, forza * 0.85, 0.2 + (j - 1) * 0.08) }) }
       // la voce: il tema dal motivo dell'indirizzo, frasi di domanda e risposta con il respiro; note dell'accordo sui tempi forti
+      let fineV = -1, fV = 0 // il fiato tiene il legato fra una nota e l'altra della stessa frase
       const suonaV = (tt: number, m: number, d: number, vv: number) => { const tj = tt + jV() * 0.012
-        if (chitarra) corda(voce, tj, hz(m), d, vv * 0.8, 0.05, { punto: 0.12, brillante: 0.85, tenuta: 4 }, rs); else fiato(voce, tj, hz(m), d, vv, 0.05, rs) }
+        if (chitarra) corda(voce, tj, hz(m), d, vv * 0.8, 0.05, { punto: 0.12, brillante: 0.85, tenuta: 4 }, rs); else { const leg = tj - fineV < 0.06 && tj > fineV - 0.05 ? fV : undefined; fiato(voce, tj, hz(m), d, vv, 0.05, rs, { da: leg }); fineV = tj + d; fV = hz(m) } }
       const cantaQui = (S.ruolo === 'A' || S.ruolo === 'B') && !(g.loop > 0.6 && S.ruolo === 'A')
       if (cantaQui && b % 4 < 3) { let tt = b % 2 ? beat * 0.5 : 0, k = 0, m = ultimaV // nella quarta battuta di ogni quattro: si respira
         while (tt < bar - beat * 0.5) { m = passoScala(m, Math.sign(motivo[(k + (b % 4) * 2) % 8]) || 1); if (Math.abs(motivo[(k + b) % 8]) === 2) m = passoScala(m, Math.sign(motivo[(k + b) % 8]))
