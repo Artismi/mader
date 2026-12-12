@@ -17,7 +17,7 @@ export type Mossa = 'diretto' | 'causa' | 'categoria' | 'analogia' | 'esempio' |
 // altri: che cosa credo che credano gli altri (chi → proposizione → [segno, giorno]). È la teoria della mente di primo
 // livello: si aggiorna solo con quello che ho sentito dire a qualcuno o che qualcuno ha sentito davanti a me, quindi può
 // restare indietro rispetto a quello che so io (la falsa credenza di Sally-Anne: Wimmer e Perner 1983)
-export type Mente = { cr: Record<string, Credenza>; stile: Record<Mossa, number>; esp: number; convinti: number; convinto: number; altri?: Record<string, Record<string, [number, number]>> }
+export type Mente = { cr: Record<string, Credenza>; stile: Record<Mossa, number>; esp: number; convinti: number; convinto: number; altri?: Record<string, Record<string, [number, number]>>; les?: Record<string, Record<string, number>> }
 export type Ragione = { tipo: Mossa; via: Prop[]; forza: number; da?: string }
 
 export const chiave = (p: Prop) => `${p.s}|${p.r}|${p.o}`
@@ -120,6 +120,41 @@ export function detto(mente: (id: string) => Mente, chi: string, presenti: strin
     for (const z of presenti) if (z !== chi && z !== y) { const v = credeChe(M, z, p); if (v === undefined || v * w < 0) sente(M, z, p, w * 0.5, g) } }
 }
 /** che cosa credo che `chi` creda di p (undefined: non ne so niente) */
+// ── i nomi delle cose: nessuno li ha decisi; ognuno ne prova uno e, parlando, la città si mette d'accordo ─────────────
+// Gioco dei nomi (Steels 1995; Baronchelli et al. 2006): chi parla usa il nome che gli è andato meglio; chi ascolta,
+// se lo conosce, lo rafforza e lascia perdere gli altri (inibizione laterale); se no se lo segna, debole. Senza un
+// arbitro, i nomi convergono: ogni gruppo che parla molto si fa i suoi
+export const NOMI: Record<string, string[]> = { forbici: ['tavolo dei ritagli', 'ritagliatoio', 'tavolo della colla'], vetri: ['banco dei vetri', 'vetreria', 'tavolo delle lenti'],
+  palco: ['palco', 'pedana', 'tribuna'], torchio: ['torchio', 'pressa', 'stamperia'], panchina: ['panchina', 'sedile', 'muretto'], bancone: ['bancone', 'mescita', 'banco della mensa'],
+  caffe: ['caffè', 'bar', 'macchinetta'], fontana: ['fontana', 'vasca', 'pozzo'], scavo: ['scavo', 'buca', 'cava'], sentiero: ['sentiero', 'viottolo', 'pista'],
+  cavalletto: ['cavalletto', 'tela', 'treppiede'], telescopio: ['telescopio', 'cannocchiale', 'specola'], orto: ['orto', 'campo', 'aiuola'], mercato: ['mercato', 'fiera', 'bancarella'],
+  muro: ['muro', 'muraglione', 'murale'], scaffali: ['scaffale', 'deposito', 'magazzino'], simulatore: ['simulatore', 'macchina', 'calcolatore'], telaio: ['telaio', 'tessitoio'] }
+export const npNome = (n: string) => art(n.split(' ')[0]) + n
+const LES_MAX = 4
+/** il nome che uso per `cosa`: il più forte; se non ne ho, ne scelgo uno (e da lì comincia la sua storia) */
+export function nomeDi(M: Mente, cosa: string, r: () => number): string {
+  const L = (M.les ??= {}), X = L[cosa]
+  if (X && Object.keys(X).length) return Object.entries(X).sort((a, b) => b[1] - a[1])[0][0]
+  const c = NOMI[cosa] ?? [cosa], n = c[Math.floor(r() * c.length)]; L[cosa] = { [n]: 0.5 }; return n
+}
+/** sento chiamare `cosa` con `nome`: true se lo conoscevo (il gioco è riuscito) */
+export function udito(M: Mente, cosa: string, nome: string): boolean {
+  const X = ((M.les ??= {})[cosa] ??= {})
+  if (X[nome] !== undefined) { X[nome] = Math.min(1, X[nome] + 0.1); for (const k of Object.keys(X)) if (k !== nome && (X[k] -= 0.2) <= 0) delete X[k]; return true }
+  X[nome] = 0.3; const ks = Object.entries(X).sort((a, b) => a[1] - b[1]); if (ks.length > LES_MAX) delete X[ks[0][0]]; return false
+}
+/** chi parla, se qualcuno l'ha capito, si convince un po' di più del suo nome */
+export function capito(M: Mente, cosa: string, nome: string) { const X = M.les?.[cosa]; if (X?.[nome] !== undefined) { X[nome] = Math.min(1, X[nome] + 0.1); for (const k of Object.keys(X)) if (k !== nome && (X[k] -= 0.2) <= 0) delete X[k] } }
+const PREP: [string, string][] = [['il ', 'il '], ['lo ', 'lo '], ['la ', 'la '], ["l'", "l'"]]
+/** il testo nomina `cosa` col nome di tutti: lo dico col mio (con gli articoli e le preposizioni giuste) */
+export function colMioNome(t: string, cosa: string, nome: string): string {
+  const da = npNome(NOMI[cosa]?.[0] ?? cosa), a = npNome(nome); if (da === a) return t
+  const ad = PREP.find(([x]) => da.startsWith(x))![0], aa = PREP.find(([x]) => a.startsWith(x))![0], nd = da.slice(ad.length), na = a.slice(aa.length)
+  for (const T of [{ [ad]: aa }, { [A_[ad]]: A_[aa] }, { [IN_[ad]]: IN_[aa] }, { [DI_[ad]]: DI_[aa] }]) for (const [x, y] of Object.entries(T)) {
+    const re = (u: string) => new RegExp('(^|[^a-zàèéìòù\'])' + (u + nd).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-zàèéìòù])', 'g')
+    t = t.replace(re(x), (_m, b) => b + y + na); const X = x[0].toUpperCase() + x.slice(1); t = t.replace(re(X), (_m, b) => b + y[0].toUpperCase() + y.slice(1) + na) }
+  return t
+}
 export const credeChe = (M: Mente, chi: string, p: Prop): number | undefined => M.altri?.[chi]?.[chiave(p)]?.[0]
 
 export function impara(M: Mente, p: Prop, w: number, c: number, da: string, g: number) {
@@ -203,6 +238,7 @@ export const aNp = (x: string) => prep(A_, '', x).trim()
 export function np(x: string) {
   if (x.startsWith('tavola:')) return `l'opera «${breve(x.slice(7))}»`
   if (/^[a-z]+:/i.test(x)) return np(x.replace(/^[a-z]+:/i, '')) // un'etichetta interna («motivo:voronoi») non si dice
+  if (NOMI[x]) return npNome(NOMI[x][0])
   if (ART[x] !== undefined) return ART[x] + x
   return /^[a-zàèéìòù]+$/.test(x) ? art(x) + x : `«${x}»`
 }

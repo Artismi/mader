@@ -9,7 +9,7 @@
 //  T3 due stadi: due porte, dietro ciascuna una cosa diversa; quale porta, quando cambia il bisogno?
 //  C1 (guardia) televisore rumoroso: una cosa a caso non deve incantare la curiosità
 //  E1 (guardia) una volta sola: due strade uguali; in una, una volta, uno spavento. Il giorno dopo, a paura passata, quale si prende?
-import { detto, credeChe, type Mente } from '../src/lib/studio-agent/mind/mente'
+import { detto, credeChe, nomeDi, udito, capito, type Mente } from '../src/lib/studio-agent/mind/mente'
 import { genesi, registraAzioni, modoCervello, inizioOra, percepisci, tratti, decidi, fineOra, PULSIONI, type Corpo, type Modo } from '../src/lib/studio-agent/mind/cervello'
 
 const N = +(process.argv[2] ?? 20)
@@ -113,6 +113,18 @@ let ok = true
   const falsa = prova(false), vera = prova(true), bene = falsa.bruno > 0 && falsa.carla < 0 && vera.bruno < 0
   if (!bene) ok = false
   console.log(`T18 Sally-Anne: per Anna, Bruno (uscito) crede ${falsa.bruno > 0 ? 'ancora che è buono' : 'che non lo è'}; Carla ${falsa.carla < 0 ? 'che non lo è' : 'che lo è'}; con Bruno rimasto, Bruno ${vera.bruno < 0 ? 'sa che non lo è' : 'crede che lo sia'} → ${bene ? 'tenuto (guardia)' : 'NON passa'}`)
+}
+// L1 gioco dei nomi (Steels 1995; Baronchelli et al. 2006): 20 menti, nessun nome all'inizio, coppie a caso che parlano
+// della fontana. Dopo 600 incontri quasi tutti devono chiamarla allo stesso modo (consenso ≥ 0.9), e prima no
+{
+  let z = 7; const rr = () => ((z = (z * 16807) % 2147483647) / 2147483647)
+  const MM = Array.from({ length: 20 }, () => ({ cr: {}, stile: {} as Mente['stile'], esp: 0, convinti: 0, convinto: 0 }) as Mente)
+  const consenso = () => { const c: Record<string, number> = {}; for (const M of MM) { const X = M.les?.fontana; if (!X) continue; const n = Object.entries(X).sort((a, b) => b[1] - a[1])[0][0]; c[n] = (c[n] ?? 0) + 1 } return Math.max(0, ...Object.values(c)) / MM.length }
+  let prima = 0
+  for (let i = 0; i < 600; i++) { const a = Math.floor(rr() * 20); let b = Math.floor(rr() * 19); if (b >= a) b++
+    const n = nomeDi(MM[a], 'fontana', rr); if (udito(MM[b], 'fontana', n)) capito(MM[a], 'fontana', n); if (i === 40) prima = consenso() }
+  const dopo = consenso(), bene = dopo >= 0.9 && prima < 0.9; if (!bene) ok = false
+  console.log(`L1 gioco dei nomi: stesso nome per la fontana ${prima.toFixed(2)} dopo 40 incontri, ${dopo.toFixed(2)} dopo 600 → ${bene ? 'passa' : 'NON passa'}`)
 }
 for (const [nome, f, verso, passa, tipo] of prove) {
   const ris: Record<string, number[]> = {}

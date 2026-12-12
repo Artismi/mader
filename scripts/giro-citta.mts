@@ -44,6 +44,12 @@ for (const c of conv) { console.log(`\nconversazione (${c.tema}):`); for (const 
 const pens = (V.cronaca ?? []).slice(-4); if (pens.length) { console.log('\ncronaca:'); for (const x of pens) console.log('  ' + x.testo) }
 const conF = Object.values(V.ab).filter((v: any) => v.fungo).length, ep = Object.values(V.ab).reduce((s: number, v: any) => s + (v.episodi?.length ?? 0), 0)
 console.log(`\ncorpi a fungo: ${conF}; episodi in memoria: ${ep}; stato della vita: ${(JSON.stringify(V).length / 1e6).toFixed(1)} MB`)
+{ // i nomi delle cose: per ogni cosa di cui si è parlato, quanti la chiamano col nome più diffuso
+  const per: Record<string, Record<string, number>> = {}
+  for (const v of Object.values(V.ab) as any[]) for (const [k, X] of Object.entries(v.mente?.les ?? {}) as any) { const n = Object.entries(X as Record<string, number>).sort((a, b) => b[1] - a[1])[0]?.[0]; if (n) (per[k] ??= {})[n] = (per[k][n] ?? 0) + 1 }
+  const righe = Object.entries(per).map(([k, c]) => { const t = Object.values(c).reduce((a, b) => a + b, 0), [n, m] = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return { k, t, s: `${k} → «${n}» ${m}/${t}` } }).sort((a, b) => b.t - a.t)
+  if (righe.length) console.log(`nomi delle cose (chi la chiama col nome più diffuso / chi ne ha uno): ${righe.slice(0, 8).map(x => x.s).join('; ')}`)
+}
 if (process.env.PESI) { const pesi: Record<string, number> = {}; for (const v of Object.values(V.ab) as any[]) for (const [k, x] of Object.entries(v)) pesi[k] = (pesi[k] ?? 0) + JSON.stringify(x ?? null).length
   for (const [k, x] of Object.entries(V)) if (k !== 'ab') pesi['V.' + k] = JSON.stringify(x ?? null).length
   console.log(Object.entries(pesi).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, x]) => `${k} ${(x / 1e6).toFixed(2)} MB`).join(' · ')) }

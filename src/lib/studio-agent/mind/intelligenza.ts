@@ -18,6 +18,9 @@ import { manoGeni, type Corpo } from './cervello'
 import { np } from './mente'
 import { type Fatto } from './fatti'
 
+/** «entra nei Ragazzi», «nel Comitato», «nell'Ordine», «in Gruppo X» */
+const dentro = (n: string) => { const m = /^(il|lo|la|i|gli|le) (.*)$|^(l')(.*)$/i.exec(n); if (!m) return 'in ' + n
+  const a = (m[1] ?? m[3]).toLowerCase(); return ({ il: 'nel ', lo: 'nello ', la: 'nella ', "l'": "nell'", i: 'nei ', gli: 'negli ', le: 'nelle ' } as Record<string, string>)[a] + (m[2] ?? m[4]) }
 export type Tema = 'rancore' | 'paura' | 'affetto' | 'orgoglio' | 'sogno' | 'credenza' | 'noia' | 'ironia'
 export type Idea = { s: string; t: Tema; v: number; i: number; g: number }
 export type Tratti = { credulo: number; testardo: number; contrario: number; carisma: number; zelo: number; follia: number }
@@ -184,7 +187,7 @@ export function giornoIntelligenza(I: Intelligenza, o: { culti?: { nome: string;
     if (ids.length < 3 || nati >= 1) continue
     const [qs, s] = k.split('|')
     // chi la pensa come un gruppo che c'è già ci entra, invece di fondarne un altro
-    const gia = I.gruppi.find(G => G.s === s); if (gia) { for (const id of ids) if (!gia.membri.includes(id) && gia.membri.length < 9 && vuole(id, 0.3, r, parole(s))) { gia.membri.push(id); cronaca.push(`${nome(id)} entra in ${gia.nome}.`) } continue }
+    const gia = I.gruppi.find(G => G.s === s); if (gia) { for (const id of ids) if (!gia.membri.includes(id) && gia.membri.length < 9 && vuole(id, 0.3, r, parole(s))) { gia.membri.push(id); cronaca.push(`${nome(id)} entra ${dentro(gia.nome)}.`) } continue }
     const capo = ids.map(id => ({ id, t: trattiDi(I, id, o.corpo(id)) })).sort((a, b) => (b.t.zelo + b.t.carisma) - (a.t.zelo + a.t.carisma))[0]
     if (capo.t.zelo + capo.t.carisma < 0.5 || !vuole(capo.id, 0.5, r, parole(s))) continue
     const x = I.idee[capo.id].find(y => y.s === s)!

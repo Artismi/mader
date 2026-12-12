@@ -7,7 +7,7 @@
 
 import type { Abitante } from './citta'
 import type { Cervello } from './individuo'
-import { type Mente, type Prop, type Ragione, chiave, pesa, impara, frase, spiega, np, aNp, ragioni, profondita, guarda, interpreta, breve, detto as sentitoDire, credeChe } from './mente'
+import { type Mente, type Prop, type Ragione, chiave, pesa, impara, frase, spiega, np, aNp, ragioni, profondita, guarda, interpreta, breve, detto as sentitoDire, credeChe, NOMI, nomeDi, udito, capito, colMioNome } from './mente'
 
 export type Turno = { chi: string; a?: string; atto: string; testo: string; pensa?: string; cambia?: string }
 export type Conversazione = { g: number; h: number; luogo: string; chi: string[]; tema: string; parole: string[]; turni: Turno[]; esito: string }
@@ -84,10 +84,13 @@ export function conversa(o: {
   const maxT = 3 + Math.floor(r() * 3) + gente.length + Math.floor(Math.abs(iniziali[A.id] - iniziali[B.id]) * 3)
   const citate = new Set<string>()
   const ripulisci = (t: string) => { t = t.replace(/l'opera «([^»]+)»|«([^»]+)»/g, (m, a, b) => { const k = a ?? b; if (!citate.has(k)) { citate.add(k); return m } return a ? "quell'opera" : m }); return t.replace(/([?.!]) ([a-zàèéìòù])/g, (_m, p, c) => p + ' ' + c.toUpperCase()) }
-  const di = (X: Ab, a: Ab | null, atto: string, testo: string, R: Ragione | null) => { turni.push({ chi: X.id, a: a?.id, atto, testo: ripulisci(cap(testo.replace(/\s+/g, ' ').replace(/ ([,.:?])/g, '$1').replace(/([,:])([,.])/g, '$2').trim())), pensa: traccia(R, M(X)) || undefined }); nTurni++ }
+  const nomina = (X: Ab, t: string) => { for (const [k, c] of Object.entries(NOMI)) if (t.toLowerCase().includes(c[0])) t = colMioNome(t, k, nomeDi(M(X), k, r)); return t }
+  const di = (X: Ab, a: Ab | null, atto: string, testo: string, R: Ragione | null) => { turni.push({ chi: X.id, a: a?.id, atto, testo: ripulisci(nomina(X, cap(testo.replace(/\s+/g, ' ').replace(/ ([,.:?])/g, '$1').replace(/([,:])([,.])/g, '$2').trim()))), pensa: traccia(R, M(X)) || undefined }); nTurni++ }
   // ascoltare: tutti tranne chi parla pesano quello che sentono e un po' cambiano
   const ascoltano = (X: Ab, p: Prop, w: number, R: Ragione | null) => {
     // chi c'è sa che X lo pensa, e sa che gli altri presenti l'hanno sentito (ma non se ci credono: metà peso)
+    // e il nome della cosa: chi ascolta lo prende da chi parla (o se lo segna), chi parla si rafforza se l'hanno capito
+    for (const k of [p.s, p.o]) if (NOMI[k]) { const n = nomeDi(M(X), k, r); let ok = false; for (const Y of gente) if (Y !== X && udito(M(Y), k, n)) ok = true; if (ok) capito(M(X), k, n) }
     sentitoDire(o.mente, X.id, gente.map(g => g.id), p, w, o.giorno)
     for (const Y of gente) { if (Y === X) continue
       // prima di farsi convincere ci pensa con la sua testa: legge la cosa con il suo mestiere
