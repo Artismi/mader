@@ -1,0 +1,79 @@
+// Le prove del cervello vero: npx tsx scripts/prova-cervello-vero.mts [quanti abitanti]
+// Un mondo piccolo e controllato, un abitante alla volta, ogni prova in due bracci: il cervello intero (pieno) e la sola
+// abitudine (stretta: concetti e istinti, senza immaginazione, memoria degli episodi né quello che dicono gli altri). Una
+// prova conta solo se il braccio dell'abitudine sbaglia dove la teoria dice che deve sbagliare. Le sonde si fanno senza
+// imparare (in estinzione), altrimenti anche l'abitudine reimpara durante la prova.
+//  T1 svalutazione (Adams e Dickinson 1981): forno → fame, fontanella → sporcizia. Poi si mangia altrove: chi prevede smette
+//     di andare al forno, chi ripete ci va lo stesso.
+//  T8 inversione ripetuta: due caffè, uno buono l'80% delle volte e l'altro il 20%; ogni 30 mattine si scambiano.
+//  E1 (guardia) una volta sola: due strade uguali; in una, una volta, uno spavento. Il giorno dopo, a paura passata, quale si prende?
+import { genesi, registraAzioni, modoCervello, inizioOra, percepisci, tratti, decidi, fineOra, PULSIONI, type Corpo, type Modo } from '../src/lib/studio-agent/mind/cervello'
+
+const N = +(process.argv[2] ?? 20)
+registraAzioni(['forno', 'fontanella', 'caffeA', 'caffeB', 'vicolo', 'viale'])
+const fondo = () => Object.fromEntries(PULSIONI.map(p => [p, 0.1])) as Record<string, number>
+let s0 = 1; const caso = () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296)
+const nuovo = (i: number): Corpo => genesi({ id: 'prova' + i, carattere: { credulone: 0.4, testardo: 0.4, contrario: 0.3, prudente: 0.4, trascinatore: 0.4, ironico: 0.3, malinconico: 0.3, visionario: 0.4 } } as never, 1, true)
+
+/** un'ora: si guarda, si sceglie tra le azioni date, succede quello che fa l'azione; impara = false è una sonda */
+function ora(c: Corpo, bis: Record<string, number>, h: number, luogo: string, cand: string[], fa: (a: string, b: Record<string, number>) => void, impara = true): string {
+  inizioOra(c, bis); percepisci(c, tratti(c, { bis, h, luogo, vicini: [] }))
+  const S = decidi(c, cand.map(a => ({ a, dist: 0 })), () => null, bis)
+  if (!impara) return S.a
+  fa(S.a, bis); fineOra(c, bis, { azione: S.a, usato: S.a === 'programma' ? undefined : S.a })
+  return S.a
+}
+const clamp = (x: number) => Math.max(0, Math.min(1, x))
+
+function T1(c: Corpo): number {
+  const fa = (a: string, b: Record<string, number>) => { if (a === 'forno') b.fame = clamp(b.fame - 0.5); if (a === 'fontanella') b.cura = clamp(b.cura - 0.5) }
+  // addestramento a scelta forzata, alternata: entrambe le azioni vengono imparate allo stesso modo, con fame e sporcizia uguali
+  for (let t = 0; t < 40; t++) { const b = { ...fondo(), fame: 0.6, cura: 0.6 }; ora(c, b, 9, 'piazza', [t % 2 ? 'forno' : 'fontanella'], fa) }
+  // svalutazione: ha appena mangiato (fuori dalla prova). Sonda in estinzione: forno o fontanella?
+  let forno = 0; for (let t = 0; t < 10; t++) { const b = { ...fondo(), fame: 0.05, cura: 0.6 }; if (ora(c, b, 9, 'piazza', ['forno', 'fontanella'], fa, false) === 'forno') forno++ }
+  return forno / 10
+}
+
+function T8(c: Corpo): number {
+  let buono = 'caffeA', giusti = 0, tot = 0
+  const fa = (a: string, b: Record<string, number>) => { if (a === buono ? caso() < 0.8 : caso() < 0.2) b.svago = clamp(b.svago - 0.5) }
+  for (let blocco = 0; blocco < 8; blocco++) {
+    for (let t = 0; t < 30; t++) { const b = { ...fondo(), svago: 0.7 }; const a = ora(c, b, 8, 'mensa', ['caffeA', 'caffeB'], fa)
+      c.ore = (c.ore ?? 0) + 23 // un caffè per mattina: tra una prova e l'altra passa un giorno
+      if (blocco > 0) { tot++; if (a === buono) giusti++ } } // conta le mattine dopo la prima inversione: chi non cambia mai fa 0,5
+    buono = buono === 'caffeA' ? 'caffeB' : 'caffeA'
+  }
+  return giusti / tot
+}
+
+function E1(c: Corpo): number {
+  let spavento = false
+  const fa = (a: string, b: Record<string, number>) => { b.svago = clamp(b.svago - 0.3); if (spavento && a === 'vicolo') b.paura = clamp(b.paura + 0.35) }
+  for (let t = 0; t < 20; t++) { const b = { ...fondo(), svago: 0.6 }; ora(c, b, 17, 'strada', [t % 2 ? 'vicolo' : 'viale'], fa) }
+  spavento = true; ora(c, { ...fondo(), svago: 0.6 }, 17, 'strada', ['vicolo'], fa); spavento = false // la sonda è il giorno dopo, a paura passata
+  for (let t = 0; t < 6; t++) { const b = { ...fondo(), svago: 0.6 }; ora(c, b, 12, 'casa', ['programma'], () => {}) } // passano le ore
+  let vicolo = 0; for (let t = 0; t < 10; t++) { const b = { ...fondo(), svago: 0.6 }; if (ora(c, b, 17, 'strada', ['vicolo', 'viale'], fa, false) === 'vicolo') vicolo++ }
+  return vicolo / 10
+}
+
+const media = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length
+const ic = (x: number[]) => { const m = media(x), sd = Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, x.length - 1)); return 1.96 * sd / Math.sqrt(x.length) }
+const fmt = (x: number[]) => `${media(x).toFixed(2)} ± ${ic(x).toFixed(2)}`
+// l'ultima colonna: la prova distingue (il cervello intero deve fare meglio dell'abitudine) o è una guardia (l'abitudine
+// lo sa già fare, e il cervello intero non deve perderlo)
+const prove: [string, (c: Corpo) => number, string, (p: number, s: number) => boolean, 'distingue' | 'guardia'][] = [
+  ['T1 svalutazione: quota di scelte del forno a pancia piena', T1, 'più bassa è meglio', (p, s) => p < s, 'distingue'],
+  ['T8 inversione: mattine col caffè giusto dopo il primo scambio', T8, 'più alta è meglio', (p, s) => p > s, 'distingue'],
+  // E1 è una guardia: anche l'abitudine impara in un colpo solo (il reclutamento dei concetti di Creatures dopo un dolore forte)
+  ['E1 una volta sola: quota del vicolo dopo lo spavento', E1, 'più bassa è meglio', p => p <= 0.1, 'guardia'],
+]
+let ok = true
+for (const [nome, f, verso, passa, tipo] of prove) {
+  const ris: Record<string, number[]> = {}
+  for (const m of ['pieno', 'stretta'] as Modo[]) { modoCervello(m); s0 = 1; ris[m] = Array.from({ length: N }, (_, i) => f(nuovo(i))) }
+  const p = media(ris.pieno), s = media(ris.stretta), d = ris.pieno.map((x, i) => x - ris.stretta[i]), sig = Math.abs(media(d)) > ic(d)
+  const bene = tipo === 'guardia' ? passa(p, s) : passa(p, s) && sig; if (!bene) ok = false
+  console.log(`${nome} (${verso})\n  pieno ${fmt(ris.pieno)} · solo abitudine ${fmt(ris.stretta)} · differenza ${fmt(d)} → ${bene ? (tipo === 'guardia' ? 'tenuto (guardia)' : 'il cervello intero passa') : 'NON passa'}`)
+}
+modoCervello('pieno')
+console.log(ok ? 'tutto bene' : 'QUALCOSA NON VA')

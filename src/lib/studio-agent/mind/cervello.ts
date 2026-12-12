@@ -63,6 +63,7 @@ const fattore = (h: number) => (h >= 255 ? 1 : 0.5 ** (1 / mezzaVita(h)))
 // un bisogno pesa poco finché è basso, poi di colpo: è la soglia morbida che prima stava scritta in URGE
 export const intensita = (x: number) => clamp((x - 0.35) / 0.55) ** 2
 function rnd(c: { z: number }) { let t = (c.z = (c.z + 0x6d2b79f5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+const gaussC = (c: { z: number }) => { const u = Math.max(1e-9, rnd(c)), v = rnd(c); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) }
 const hash = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0 }
 
 // ── il genoma ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -173,10 +174,15 @@ function fenotipo(G: Gene[], st: number): Fen {
 
 // ── il corpo (quello che si salva) e lo stato di un giorno (quello che no) ──────────────────────────────────────────
 export type Conc = { f: string[]; s: number; o: 0 | 1; w: Record<string, [number, number]> } // o = 1: nato da un istinto
-export type Stat = { n: number; r: number; d: number[] } // per oggetto: volte, premio medio, calo medio di ogni bisogno
-export type Corpo = { gen: string; s: number[]; z: number; st: number; c: Conc[]; ogg: Record<string, Stat>; ult?: string; nato: number; gn: number; genitori?: string[]; fond?: boolean; figli?: number; uf?: number; mr?: number } // mr: il premio di un'ora qualunque, per lui
+// per oggetto: volte, premio medio, calo medio di ogni bisogno; p: quanto il corpo è incerto della sua stima (Kalman);
+// e: quanto sbaglia di solito a prevederlo (l'affidabilità del modello, Lee, Shimojo e O'Doherty 2014); fb/fn: il calo
+// per fascia del giorno (notte, mattina, pomeriggio, sera), perché la stessa cosa non fa lo stesso effetto a ogni ora
+export type Stat = { n: number; r: number; d: number[]; p?: number; e?: number; fb?: (number[] | null)[]; fn?: number[]; u?: number; su?: number[] } // su: quanto fa salire ogni bisogno (il costo: la paura, la fatica); u: l'ora della vita in cui l'ho fatto l'ultima volta
+// un episodio: i tratti che c'erano (per numero), che cosa si è fatto, com'è andata, a che ora della vita
+export type Ricordo = { t: number[]; a: string; R: number; o: number; s?: number } // s: quanto ha colpito (premio o sorpresa)
+export type Corpo = { gen: string; s: number[]; z: number; st: number; c: Conc[]; ogg: Record<string, Stat>; ult?: string; nato: number; gn: number; genitori?: string[]; fond?: boolean; figli?: number; uf?: number; mr?: number; epi?: Ricordo[]; ore?: number; mu?: number[] } // mu: quanto di solito fa salire i bisogni fare qualcosa (il costo atteso); mr: il premio di un'ora qualunque, per lui; epi: la memoria degli episodi; ore: le ore vissute
 type Episodio = { f: Record<string, number>; a: string; R: number }
-type Oggi = { fen: Fen; st: number; pre: number[]; att: number[]; feats: Record<string, number>; tr: Map<string, number>; trc: number[]; ep: Episodio[]; prev?: number }
+type Oggi = { fen: Fen; st: number; pre: number[]; att: number[]; feats: Record<string, number>; tr: Map<string, number>; trc: number[]; ep: Episodio[]; prev?: number; delu?: number }
 const OGGI = new WeakMap<Corpo, Oggi>()
 function oggi(c: Corpo): Oggi {
   let T = OGGI.get(c)
@@ -280,15 +286,19 @@ export function percepisci(c: Corpo, f: Record<string, number>) { const T = oggi
 // ── la decisione ───────────────────────────────────────────────────────────────────────────────────────────────────
 export type Candidato = { a: string; dist: number }
 export type Voce = { v: number; chi?: string; p?: Pulsione }
-export type Scelta = { a: string; tipo: 'programma' | 'corpo' | 'istinto' | 'detto' | 'curiosita' | 'abitudine' | 'previsto'; p?: Pulsione; chi?: string }
+export type Scelta = { a: string; tipo: 'programma' | 'corpo' | 'istinto' | 'detto' | 'curiosita' | 'abitudine' | 'previsto' | 'ricordo'; p?: Pulsione; chi?: string }
 
 // ── la misura: come si vive, per confrontare i modi di decidere (scripts/misura-cervello.mts) ──────────────────────
 // pieno: tutto il cervello, con l'immaginazione; abitudine: senza immaginazione (solo i valori imparati e gli istinti,
 // com'era prima); giornata: si segue sempre il programma (la città prima del cervello); caso: una cosa qualunque tra quelle possibili
-export type Modo = 'pieno' | 'abitudine' | 'giornata' | 'caso'
+// stretta: solo abitudine e istinti, senza nemmeno quello che dicono gli altri; nosogno: pieno, ma la notte non si rivive niente
+export type Modo = 'pieno' | 'abitudine' | 'stretta' | 'nosogno' | 'giornata' | 'caso'
 let MODO: Modo = 'pieno'
 export const modoCervello = (m: Modo) => { MODO = m }
 export const MISURA = { ore: 0, bisogno: 0, soffre: 0, premio: 0, previste: 0, errore: 0, immaginate: 0, per: PULSIONI.map(() => 0), alto: PULSIONI.map(() => 0) }
+/** una spia sulle decisioni (per le prove): riceve, per ogni candidato, quanto ha pesato ogni parte del cervello */
+let SPIA: ((a: string, parti: Record<string, number>) => void) | null = null
+export const spiaDecisioni = (f: typeof SPIA) => { SPIA = f }
 export const azzeraMisura = () => { for (const k of Object.keys(MISURA) as (keyof typeof MISURA)[]) { const x = MISURA[k]; if (Array.isArray(x)) x.fill(0); else (MISURA as Record<string, unknown>)[k] = 0 } }
 
 // ── l'immaginazione: prima di fare, prevedere che cosa farà ────────────────────────────────────────────────────────
@@ -299,18 +309,59 @@ export const azzeraMisura = () => { for (const k of Object.keys(MISURA) as (keyo
 // prevede da uno che ripete: Dickinson 1985; Daw, Niv e Dayan 2005). Quanto conta la previsione dipende da quanto è
 // affidabile: un oggetto provato poche volte si immagina male.
 export const ANTICIPO = 2 // quante ore avanti si guarda: un bisogno che sta per diventare urgente conta già un po'
-export function immagina(c: Corpo, a: string, bis: Record<string, number>): { v: number; p?: Pulsione; fid: number } {
-  const S = c.ogg[a]; if (!S?.n) return { v: 0, fid: 0 }
-  const F = oggi(c).fen; let v = 0, m = 0, p: Pulsione | undefined
-  PULSIONI.forEach((q, i) => {
-    const ora = bis[q] ?? 0, poi = clamp(ora + ANTICIPO * Math.max(0, F.cresce[i]))
-    // lo stesso premio che il corpo darà a fine ora (fineOra): il calo vale quanto il bisogno era forte
-    const x = Math.min(S.d[i], poi) * Math.max(ora, 0.6 * poi) * F.gp[i] * 2
-    v += x; if (x > m) { m = x; p = q }
-  })
-  const fid = S.n / (S.n + 2)
-  return { v: v * fid, p, fid }
+export const fasciaDi = (f: Record<string, number>) => (f['h:notte'] ? 0 : f['h:mattina'] ? 1 : f['h:pomeriggio'] ? 2 : f['h:sera'] ? 3 : -1)
+/** il calo previsto di ogni bisogno: quello della fascia del giorno se lo si conosce abbastanza, altrimenti quello di sempre */
+export function previsto(S: Stat, fascia: number): number[] { const b = fascia >= 0 ? S.fb?.[fascia] : null, n = fascia >= 0 ? S.fn?.[fascia] ?? 0 : 0; if (!b || n < 2) return S.d; const k = n / (n + 3); return S.d.map((x, i) => x * (1 - k) + (b[i] ?? x) * k) }
+/** quello che di solito fanno le cose che conosco: il valore a priori di una cosa mai provata (Bayes empirico). Senza, una
+ * cosa mai fatta vale zero e non la si prova mai, nemmeno quando quella solita delude */
+export function priore(c: Corpo): Stat | undefined {
+  // ogni cosa conta una volta (non ogni ora: un terzo delle ore si passa a letto, e allora sembrerebbe che tutto tolga il
+  // sonno); il costo atteso è la media lenta di quello che è salito facendo cose
+  const L = Object.values(c.ogg).filter(S => S.n > 0); if (!L.length) return undefined
+  return { n: 1, r: 0, d: PULSIONI.map((_, i) => L.reduce((t, S) => t + S.d[i], 0) / L.length), su: c.mu, e: 0.3 }
 }
+export function immagina(c: Corpo, a: string, bis: Record<string, number>, fascia = -1, P0?: Stat): { v: number; p?: Pulsione; fid: number } {
+  const S = c.ogg[a]?.n ? c.ogg[a] : undefined; if (!S && !P0) return { v: 0, fid: 0 }
+  const F = oggi(c).fen
+  const valore = (D: number[], U?: number[]) => { let v = 0, m = 0, p: Pulsione | undefined
+    PULSIONI.forEach((q, i) => {
+      const ora = bis[q] ?? 0, poi = clamp(ora + ANTICIPO * Math.max(0, F.cresce[i]))
+      // lo stesso premio che il corpo darà a fine ora (fineOra): il calo vale quanto il bisogno era forte; quello che fa
+      // salire un bisogno è una punizione, come per il corpo
+      const x = Math.min(D[i], poi) * Math.max(ora, 0.6 * poi) * F.gp[i] * 2
+      v += x - (U?.[i] ?? 0) * F.gn[i]; if (x > m) { m = x; p = q } })
+    return { v, p } }
+  // ci si fida della previsione quanto la si è provata, e meno quanto di solito sbaglia; dove non ci si fida, si pensa che
+  // farà quello che fanno di solito le cose (la media a posteriori: tra quello visto e quello che ci si aspetta)
+  // e quello che non si vede da tempo potrebbe essere cambiato: la fiducia si dimezza in dieci giorni senza provarlo
+  const fid = S ? S.n / (S.n + 2) / (1 + 8 * (S.e ?? 0)) / (1 + Math.max(0, (c.ore ?? 0) - (S.u ?? c.ore ?? 0)) / 240) : 0
+  const o = S ? valore(previsto(S, fascia), S.su) : { v: 0, p: undefined }, q = P0 ? valore(P0.d, P0.su) : { v: 0, p: undefined }
+  return { v: fid * o.v + (1 - fid) * 0.8 * q.v, p: fid >= 0.5 || !q.p ? o.p ?? q.p : q.p, fid }
+}
+// ── la memoria degli episodi: un ippocampo piccolo ─────────────────────────────────────────────────────────────────
+// I concetti imparano piano e mescolano tutto (la corteccia); gli episodi si scrivono in un colpo solo, quando qualcosa
+// sorprende o pesa, e restano oltre la notte (McClelland, McNaughton e O'Reilly 1995). Per decidere si cercano i ricordi
+// della stessa azione in situazioni simili (somiglianza dei tratti, più forte se recente) e si fa la media di com'è andata:
+// il controllo episodico (Lengyel e Dayan 2007; Blundell et al. 2016). Basta una volta per non tornarci più, o per tornarci.
+export const EPI_MAX = 64
+const OBLIO = 0.995 // per ora vissuta: dopo una settimana un ricordo pesa meno della metà
+const insieme = (f: Record<string, number>) => { const t: number[] = []; for (const [k, v] of Object.entries(f)) if (v > 0.3) { const i = TRATTI.indexOf(k); if (i >= 0) t.push(i) } return t }
+export function ricorda(c: Corpo, a: string, f: Record<string, number>): { v: number; conf: number; media: number } {
+  const E = c.epi; if (!E?.length) return { v: 0, conf: 0, media: 0 }
+  const t = new Set(insieme(f)), ora = c.ore ?? 0; let sw = 0, sv = 0
+  for (const e of E) { if (e.a !== a) continue; let com = 0; for (const i of e.t) if (t.has(i)) com++
+    const sim = com / Math.max(1, t.size + e.t.length - com); if (sim < 0.2) continue
+    const w = sim * sim * OBLIO ** (ora - e.o) * (0.2 + (e.s ?? Math.abs(e.R))); sw += w; sv += w * e.R } // quello che ha pesato si ricorda di più
+  if (!sw) return { v: 0, conf: 0, media: 0 }
+  const conf = sw / (sw + 0.5); return { v: (sv / sw) * conf, conf, media: sv / sw }
+}
+function scriviRicordo(c: Corpo, f: Record<string, number>, a: string, R: number, sorpresa: number) {
+  const E = (c.epi ??= []), ora = c.ore ?? 0, sal = Math.max(Math.abs(R), Math.abs(sorpresa)), e: Ricordo = { t: insieme(f), a, R: r3(R), o: ora, s: r3(sal) }
+  if (E.length < EPI_MAX) { E.push(e); return }
+  // si dimentica il ricordo che pesa meno adesso (poco forte e vecchio). Una delusione colpisce quanto un premio
+  let j = 0, m = 1e9; E.forEach((x, i) => { const p = (x.s ?? Math.abs(x.R)) * OBLIO ** (ora - x.o); if (p < m) { m = p; j = i } }); if (sal > m) E[j] = e
+}
+
 /** quello che la mente crede di un'azione, pesato da quanto adesso servirebbe: la cultura che spinge */
 export function cultura(M: Mente | undefined, k: string, bis: Record<string, number>): Voce | null {
   if (!M) return null; let v = 0, best = 0, chi: string | undefined, p: Pulsione | undefined
@@ -322,26 +373,46 @@ export function decidi(c: Corpo, cand: Candidato[], voce: (a: string) => Voce | 
   const T = oggi(c), F = T.fen, cred = 0.5 + F.car[0] / 255
   if (MODO === 'giornata' || !cand.length) { c.ult = 'programma'; T.prev = undefined; return { a: 'programma', tipo: 'programma' } }
   if (MODO === 'caso') { const k = cand[Math.floor(rnd(c) * cand.length)]; c.ult = k.a; T.prev = undefined; return { a: k.a, tipo: k.a === 'programma' ? 'programma' : 'istinto' } }
-  let best = cand[0]?.a ?? 'programma', bv = -1e9, info = { sb: 0, si: 0, sc: 0, nov: 0, per: 0, cu: null as Voce | null, im: 0, ip: undefined as Pulsione | undefined }
+  let best = cand[0]?.a ?? 'programma', bv = -1e9, info = { sb: 0, si: 0, sc: 0, nov: 0, per: 0, cu: null as Voce | null, im: 0, ip: undefined as Pulsione | undefined, ep: 0 }
+  const prevede = MODO === 'pieno' || MODO === 'nosogno', fascia = fasciaDi(T.feats), P0 = prevede ? priore(c) : undefined
   for (const k of cand) {
     let sb = 0, si = 0
     for (let ci = 0; ci < T.att.length; ci++) { const x = T.att[ci]; if (!x) continue; const C = c.c[ci], w = C.w[k.a]?.[0]; if (!w) continue; if (C.o) si += x * w; else sb += x * w }
-    const cu = k.a === 'programma' ? null : voce(k.a), sc = (cu?.v ?? 0) * F.cer.ascolto * cred
+    const cu = k.a === 'programma' || MODO === 'stretta' ? null : voce(k.a), sc = (cu?.v ?? 0) * F.cer.ascolto * cred
     const nov = k.a !== 'programma' && !c.ogg[k.a]?.n ? 0.12 * F.cer.curio : 0
-    const per = k.a === c.ult ? F.cer.persist * 0.25 : 0
+    // la perseveranza tiene fermo quello che si sta facendo, non quello che delude: dopo un'ora andata peggio del previsto
+    // la voglia di rifarlo cala (la soglia di selezione di Psi, Dörner; vince-resta, perde-cambia)
+    const per = k.a === c.ult ? F.cer.persist * 0.25 * (prevede ? Math.exp(Math.min(0, T.delu ?? 0) * 6) : 1) : 0
     // l'immaginazione prende il posto dell'abitudine in proporzione a quanto si fida della sua previsione: dove il modello
     // sa, decide lui; dove non sa, restano l'abitudine e gli istinti
-    const I = MODO === 'pieno' && k.a !== 'programma' ? immagina(c, k.a, bis) : { v: 0, fid: 0, p: undefined }
-    const im = I.v, sbm = sb * (1 - 0.6 * I.fid)
-    const s = sbm + si + sc + nov + per + im + (rnd(c) - 0.5) * 0.15 * F.cer.curio - k.dist * 0.15
-    if (s > bv) { bv = s; best = k.a; info = { sb: sbm, si, sc, nov, per, cu, im, ip: I.p } }
+    const I = prevede && k.a !== 'programma' ? immagina(c, k.a, bis, fascia, P0) : { v: 0, fid: 0, p: undefined }
+    // la memoria: com'è andata le altre volte che l'ho fatto in una situazione come questa
+    const E = prevede ? ricorda(c, k.a, T.feats) : { v: 0, conf: 0, media: 0 }
+    // la curiosità per quello che non si sa ancora bene: si va a vedere dove la stima è incerta
+    const inc = prevede && c.ogg[k.a]?.n ? 0.06 * F.cer.curio * Math.sqrt(c.ogg[k.a].p ?? 1) : 0
+    // previsione e ricordo stimano la stessa cosa (quanto mi farà bene quest'ora): non si sommano, si fondono, ciascuno
+    // pesato da quanto ci si fida (Daw, Niv e Dayan 2005). Sommati, il familiare varrebbe due volte
+    // Anche l'abitudine è una stima della stessa cosa, imparata a forza di ripetere: entra nella fusione solo per le azioni che
+    // ha visto abbastanza (per quelle mai fatte non sa niente, e il suo zero non vuol dire «non serve»)
+    const nA = c.ogg[k.a]?.n ?? 0, wh = prevede ? 0.5 * Math.min(1, nA / 5) / (1 + 8 * (c.ogg[k.a]?.e ?? 0)) : 0
+    const wm = prevede ? 0.3 + I.fid : 0, we = E.conf * 1.5, W = wm + we + wh
+    // il valore non si legge, si campiona: tanto più largo quanto meno si sa (Thompson 1933; come esplorano persone e animali,
+    // Gershman 2018). Così una cosa poco conosciuta ogni tanto sembra la migliore e si va a vedere
+    // Ma chi si è scottato non esplora lì: l'incertezza su un costo (paura, dolore) frena invece di attirare, tanto più nei prudenti
+    const costo = (c.ogg[k.a]?.su ?? []).reduce((t, x, i) => t + x * F.gn[i], 0)
+    const sigma = prevede ? 0.25 * F.cer.curio / 0.3 * (1 - Math.min(1, I.fid)) / (1 + 10 * costo) * (1 - 0.5 * F.car[3] / 255) : 0
+    const val = W ? (wm * I.v + we * E.media + wh * sb) / W + sigma * gaussC(c) : 0
+    const im = W ? val * wm / W : 0, ep = W ? val * we / W : 0, sbm = prevede ? (W ? val * wh / W : 0) : sb
+    const s = sbm + si + sc + nov + inc + per + im + ep + (rnd(c) - 0.5) * 0.15 * F.cer.curio - k.dist * 0.15
+    SPIA?.(k.a, { abitudine: sbm, istinto: si, detto: sc, novita: nov + inc, persevera: per, immagina: im, ricordo: ep, distanza: -k.dist * 0.15, totale: s })
+    if (s > bv) { bv = s; best = k.a; info = { sb: sbm, si, sc, nov: nov + inc, per, cu, im, ip: I.p, ep } }
   }
   c.ult = best
   T.prev = best === 'programma' ? undefined : info.im
   if (best === 'programma') return { a: best, tipo: 'programma' }
-  const voci: [Scelta['tipo'], number][] = [['corpo', info.sb], ['istinto', info.si], ['detto', info.sc], ['curiosita', info.nov], ['abitudine', info.per], ['previsto', info.im]]
+  const voci: [Scelta['tipo'], number][] = [['corpo', info.sb], ['istinto', info.si], ['detto', info.sc], ['curiosita', info.nov], ['abitudine', info.per], ['previsto', info.im], ['ricordo', Math.max(0, info.ep)]]
   const tipo = voci.sort((x, y) => y[1] - x[1])[0][0]
-  if (tipo === 'previsto') return { a: best, tipo, p: info.ip }
+  if (tipo === 'previsto') return c.ogg[best]?.n ? { a: best, tipo, p: info.ip } : { a: best, tipo: 'curiosita' } // su una cosa mai fatta non si prevede: si è curiosi
   if (tipo === 'detto') return { a: best, tipo, chi: info.cu?.chi, p: info.cu?.p }
   if (tipo === 'corpo') { const S = c.ogg[best]; let p: Pulsione | undefined, m = 0; if (S) PULSIONI.forEach((q, i) => { const x = S.d[i] * (0.2 + intensita(bis[q] ?? 0)); if (x > m) { m = x; p = q } }); return { a: best, tipo: p ? 'corpo' : 'istinto', p } }
   return { a: best, tipo }
@@ -384,10 +455,12 @@ export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): numb
   const iPr = iS('premio'), iPu = iS('punizione')
   c.s[iPr] = clamp(c.s[iPr] + pr); c.s[iPu] = clamp(c.s[iPu] + pu)
   const R = c.s[iPr] - c.s[iPu], ora = pr - pu
+  c.ore = (c.ore ?? 0) + 1
   // la misura dell'ora (e di quanto l'immaginazione ci aveva preso: il premio dei bisogni previsto contro quello avuto)
   MISURA.ore++; MISURA.premio += ora
   { let m = 0, sof = 0; PULSIONI.forEach((p, i) => { const x = bis[p] ?? 0; m += x; MISURA.per[i] += x; if (x > 0.8) { sof = 1; MISURA.alto[i]++ } }); MISURA.bisogno += m / PULSIONI.length; MISURA.soffre += sof }
-  if (T.prev !== undefined) { let rel = 0; PULSIONI.forEach((p, i) => { const d = (T.pre[i] ?? 0) - (bis[p] ?? 0); if (d > 0) rel += d * (T.pre[i] ?? 0) * F.gp[i] * 2 }); MISURA.previste++; MISURA.errore += Math.abs(rel - T.prev); if (T.prev > 0) MISURA.immaginate++; T.prev = undefined }
+  let deluM: number | undefined
+  if (T.prev !== undefined) { let rel = 0; PULSIONI.forEach((p, i) => { const d = (T.pre[i] ?? 0) - (bis[p] ?? 0); if (d > 0) rel += d * (T.pre[i] ?? 0) * F.gp[i] * 2 }); MISURA.previste++; MISURA.errore += Math.abs(rel - T.prev); if (T.prev > 0) MISURA.immaginate++; deluM = rel - T.prev; T.prev = undefined }
   // il merito va a quello che si è fatto davvero (l'oggetto usato), non alla decisione di seguire la giornata: la fedeltà
   // alla giornata resta un istinto ereditato, e gli oggetti imparano anche quando si usano perché era in programma
   const az = o.usato ?? o.azione
@@ -398,6 +471,7 @@ export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): numb
     if (Math.abs(ora) < 0.02) continue; const j = k.indexOf('|'), C = c.c[+k.slice(0, j)]; if (!C?.f.length) continue; const w = (C.w[k.slice(j + 1)] ??= [0, 0]); w[0] = clamp(w[0] + lr * 0.3 * ora * e2, -1, 1) }
   // l'azione di quest'ora: il cervello impara a prevedere il premio che dà, in questa situazione (regola delta)
   let pred = 0; for (let ci = 0; ci < c.c.length; ci++) { const x = T.att[ci]; if (x) pred += x * (c.c[ci].w[az]?.[0] ?? 0) }
+  T.delu = deluM ?? ora - pred // la delusione (o la sorpresa bella) di quest'ora
   for (let ci = 0; ci < c.c.length; ci++) { const x = T.att[ci] ?? 0; T.trc[ci] = Math.max((T.trc[ci] ?? 0) * F.cer.fTr, x); if (!x) continue
     const w = (c.c[ci].w[az] ??= [0, 0]); w[0] = clamp(w[0] + lr * (ora - pred) * x, -1, 1); const k = ci + '|' + az; T.tr.set(k, Math.max(T.tr.get(k) ?? 0, x)) }
   for (const C of c.c) for (const a in C.w) { const w = C.w[a]; w[0] = w[1] + (w[0] - w[1]) * F.cer.fRil }
@@ -409,10 +483,25 @@ export function fineOra(c: Corpo, bis: Record<string, number>, o: FineOra): numb
     if (C.s <= 0) { c.c[ci] = vuoto(); T.trc[ci] = 0; for (const k of [...T.tr.keys()]) if (k.startsWith(ci + '|')) T.tr.delete(k) } })
   // la migrazione: un premio (o un dolore) forte fa nascere un concetto dalla situazione che l'ha preceduto
   T.ep.push({ f: T.feats, a: az, R: ora })
+  // un episodio si scrive quando sorprende (il premio era diverso da quello atteso) o quando pesa
+  if (az !== 'programma' && (Math.abs(ora - pred) > 0.2 || Math.abs(ora) > 0.35)) scriviRicordo(c, T.feats, az, ora, ora - pred)
   if (Math.abs(ora) > 0.25) recluta(c, T, ora, lr)
   // quello che l'oggetto ha fatto davvero: la memoria del corpo, da cui la mente prende le sue credenze
-  if (o.usato) { const S = (c.ogg[o.usato] ??= { n: 0, r: 0, d: PULSIONI.map(() => 0) }); S.n++; const al = 1 / Math.min(S.n, 10)
-    S.r += al * (ora - S.r); PULSIONI.forEach((p, i) => { S.d[i] += al * (Math.max(0, (T.pre[i] ?? 0) - (bis[p] ?? 0)) - S.d[i]) }) }
+  // Il passo è un guadagno di Kalman: grande quando il corpo è incerto, piccolo quando sa; una sorpresa (un errore molto
+  // più grande del solito) riapre l'incertezza, così quando il mondo cambia si reimpara in fretta (Gershman 2015; Behrens
+  // et al. 2007). Prima il passo era 1/n fino a un decimo, uguale per tutto.
+  if (o.usato) { const S = (c.ogg[o.usato] ??= { n: 0, r: 0, d: PULSIONI.map(() => 0) }); S.n++
+    const oss = PULSIONI.map((p, i) => Math.max(0, (T.pre[i] ?? 0) - (bis[p] ?? 0))), fa = fasciaDi(T.feats), D = previsto(S, fa)
+    const sal = PULSIONI.map((p, i) => Math.max(0, (bis[p] ?? 0) - (T.pre[i] ?? 0) - Math.max(0, F.cresce[i]))) // salito oltre la crescita naturale
+    let ro = 0, rp = 0; PULSIONI.forEach((_, i) => { const w = (T.pre[i] ?? 0) * F.gp[i] * 2; ro += oss[i] * w - sal[i] * F.gn[i]; rp += Math.min(D[i], T.pre[i] ?? 0) * w - (S.su?.[i] ?? 0) * F.gn[i] })
+    const err = S.n > 1 ? Math.abs(ro - rp) : 0, e0 = S.e ?? err
+    let P = (S.p ?? 1) + 0.002; if (S.n > 3 && err > 0.1 && err > 3 * e0) P += 0.3
+    const k = P / (P + 0.05); S.p = r3((1 - k) * P); if (S.n > 1) S.e = r3(e0 + 0.2 * (err - e0))
+    S.r += k * (ora - S.r); PULSIONI.forEach((_, i) => { S.d[i] += k * (oss[i] - S.d[i]) })
+    if (S.su || sal.some(x => x > 0.01)) { const su = (S.su ??= PULSIONI.map(() => 0)); PULSIONI.forEach((_, i) => { su[i] = r3(su[i] + k * (sal[i] - su[i])) }) }
+    const mu = (c.mu ??= PULSIONI.map(() => 0)); PULSIONI.forEach((_, i) => { mu[i] = r3(mu[i] + 0.03 * (sal[i] - mu[i])) })
+    S.u = c.ore
+    if (fa >= 0) { const fn = (S.fn ??= [0, 0, 0, 0]), fb = (S.fb ??= [null, null, null, null]); fn[fa]++; const b = (fb[fa] ??= [...oss]); const kb = Math.max(k, 1 / fn[fa]); PULSIONI.forEach((_, i) => { b[i] += kb * (oss[i] - b[i]) }) } }
   const scarto = ora - (c.mr ?? 0); c.mr = r3((c.mr ?? 0) + 0.02 * scarto)
   return scarto
 }
@@ -443,10 +532,18 @@ export type Sogno = { stadio?: number; muore?: boolean; credenze: string[]; smen
 export function sogno(c: Corpo, o: { g: number; mente?: Mente; stima?: (id: string, d: number) => void; persona?: (id: string) => boolean }): Sogno {
   const T = oggi(c), F = T.fen, out: Sogno = { credenze: [], smentiti: [] }
   // 1. la giornata rivista: ogni ora riceve quello che è venuto dopo, meno quello che sarebbe arrivato comunque
-  const ep = T.ep, G = ep.map((_, t) => { let s = 0, g = 1; for (let k = t; k < Math.min(ep.length, t + 6); k++) { s += g * ep[k].R; g *= 0.7 } return s })
+  const ep = MODO === 'nosogno' ? [] : T.ep, G = ep.map((_, t) => { let s = 0, g = 1; for (let k = t; k < Math.min(ep.length, t + 6); k++) { s += g * ep[k].R; g *= 0.7 } return s })
   const media = G.reduce((a, b) => a + b, 0) / (G.length || 1), lr = F.cer.lr * F.cer.sogno
   ep.forEach((e, t) => { const A = G[t] - media; if (Math.abs(A) < 0.05) return
     for (const C of c.c) { const x = attiva(C, e.f); if (!x) continue; const w = (C.w[e.a] ??= [0, 0]); w[0] = clamp(w[0] + lr * A * x * 0.5, -1, 1) } })
+  // 1b. il ripasso con priorità: dai ricordi di tutta la vita, prima quelli che i concetti prevedono peggio (Mattar e Daw
+  // 2018: si ripassa dove ripassare cambierebbe di più quello che si fa). Così gli episodi entrano piano nella corteccia
+  // senza cancellare il resto (l'apprendimento intercalato dei sistemi complementari)
+  if (MODO !== 'nosogno' && c.epi?.length) {
+    const Fs = c.epi.map(e => { const f: Record<string, number> = {}; for (const i of e.t) f[TRATTI[i]] = 1; let p = 0; for (const C of c.c) { const x = attiva(C, f); if (x) p += x * (C.w[e.a]?.[0] ?? 0) } return { e, f, d: e.R - p } })
+    for (const { e, f, d } of Fs.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 8)) { if (Math.abs(d) < 0.05) break
+      for (const C of c.c) { const x = attiva(C, f); if (!x) continue; const w = (C.w[e.a] ??= [0, 0]); w[0] = clamp(w[0] + lr * d * x * 0.5, -1, 1) } }
+  }
   // 2. il consolidamento: il breve termine passa nel lungo; i pesi quasi nulli si buttano
   for (const C of c.c) for (const a of Object.keys(C.w)) { const w = C.w[a]; w[1] += F.cer.consol * (w[0] - w[1]); if (Math.abs(w[0]) < 0.01 && Math.abs(w[1]) < 0.01) delete C.w[a] }
   // 3. l'età: si cambia stadio, e gli istinti del nuovo stadio si sognano
@@ -469,7 +566,7 @@ export function sogno(c: Corpo, o: { g: number; mente?: Mente; stima?: (id: stri
   // 5. si riparte: le tracce e gli episodi non si salvano; i numeri si arrotondano per la memoria
   T.ep = []; T.tr.clear(); T.trc = []
   c.s = c.s.map(r3); for (const C of c.c) { C.s = r3(C.s); for (const w of Object.values(C.w)) { w[0] = r3(w[0]); w[1] = r3(w[1]) } }
-  for (const S of Object.values(c.ogg)) { S.r = r3(S.r); S.d = S.d.map(r3) }
+  for (const S of Object.values(c.ogg)) { S.r = r3(S.r); S.d = S.d.map(r3); if (S.fb) S.fb = S.fb.map(b => b && b.map(r3)) }
   return out
 }
 
