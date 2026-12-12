@@ -6,11 +6,12 @@
 //  T1 svalutazione (Adams e Dickinson 1981): forno → fame, fontanella → sporcizia. Poi si mangia altrove: chi prevede smette
 //     di andare al forno, chi ripete ci va lo stesso.
 //  T8 inversione ripetuta: due caffè, uno buono l'80% delle volte e l'altro il 20%; ogni 30 mattine si scambiano.
+//  T3 due stadi: due porte, dietro ciascuna una cosa diversa; quale porta, quando cambia il bisogno?
 //  E1 (guardia) una volta sola: due strade uguali; in una, una volta, uno spavento. Il giorno dopo, a paura passata, quale si prende?
 import { genesi, registraAzioni, modoCervello, inizioOra, percepisci, tratti, decidi, fineOra, PULSIONI, type Corpo, type Modo } from '../src/lib/studio-agent/mind/cervello'
 
 const N = +(process.argv[2] ?? 20)
-registraAzioni(['forno', 'fontanella', 'caffeA', 'caffeB', 'vicolo', 'viale'])
+registraAzioni(['forno', 'fontanella', 'caffeA', 'caffeB', 'vicolo', 'viale', 'portaA', 'portaB', 'pane', 'acqua'])
 const fondo = () => Object.fromEntries(PULSIONI.map(p => [p, 0.1])) as Record<string, number>
 let s0 = 1; const caso = () => ((s0 = (s0 * 1664525 + 1013904223) >>> 0) / 4294967296)
 const nuovo = (i: number): Corpo => genesi({ id: 'prova' + i, carattere: { credulone: 0.4, testardo: 0.4, contrario: 0.3, prudente: 0.4, trascinatore: 0.4, ironico: 0.3, malinconico: 0.3, visionario: 0.4 } } as never, 1, true)
@@ -46,6 +47,24 @@ function T8(c: Corpo): number {
   return giusti / tot
 }
 
+// T3 due stadi (Daw et al. 2011, con la sonda di una prova di Akam, Costa e Dayan 2015): dalla piazza la porta A porta
+// all'archivio, dove c'è il pane; la porta B all'officina, dove c'è l'acqua. Si impara con fame e sporcizia uguali, poi
+// si sonda senza imparare: con fame e senza sporcizia, quale porta? E al contrario? Chi ha una mappa sceglie subito la porta
+// giusta per il bisogno di adesso; chi va ad abitudine ha imparato che le due porte valgono uguale.
+function T3(c: Corpo): number {
+  const fa = (a: string, b: Record<string, number>) => { if (a === 'pane') b.fame = clamp(b.fame - 0.5); if (a === 'acqua') b.cura = clamp(b.cura - 0.5) }
+  for (let t = 0; t < 30; t++) {
+    const b = { ...fondo(), fame: 0.6, cura: 0.6 }, porta = t % 2 ? 'portaA' : 'portaB'
+    ora(c, b, 9, 'piazza', [porta], fa)
+    ora(c, b, 10, porta === 'portaA' ? 'archivio' : 'officina', [porta === 'portaA' ? 'pane' : 'acqua'], fa)
+    c.ore = (c.ore ?? 0) + 22
+  }
+  let giusti = 0
+  for (let t = 0; t < 10; t++) { if (ora(c, { ...fondo(), fame: 0.7, cura: 0.05 }, 9, 'piazza', ['portaA', 'portaB'], fa, false) === 'portaA') giusti++
+    if (ora(c, { ...fondo(), fame: 0.05, cura: 0.7 }, 9, 'piazza', ['portaA', 'portaB'], fa, false) === 'portaB') giusti++ }
+  return giusti / 20
+}
+
 function E1(c: Corpo): number {
   let spavento = false
   const fa = (a: string, b: Record<string, number>) => { b.svago = clamp(b.svago - 0.3); if (spavento && a === 'vicolo') b.paura = clamp(b.paura + 0.35) }
@@ -64,6 +83,7 @@ const fmt = (x: number[]) => `${media(x).toFixed(2)} ± ${ic(x).toFixed(2)}`
 const prove: [string, (c: Corpo) => number, string, (p: number, s: number) => boolean, 'distingue' | 'guardia'][] = [
   ['T1 svalutazione: quota di scelte del forno a pancia piena', T1, 'più bassa è meglio', (p, s) => p < s, 'distingue'],
   ['T8 inversione: mattine col caffè giusto dopo il primo scambio', T8, 'più alta è meglio', (p, s) => p > s, 'distingue'],
+  ['T3 due stadi: porta giusta per il bisogno di adesso', T3, 'più alta è meglio', (p, s) => p > s, 'distingue'],
   // E1 è una guardia: anche l'abitudine impara in un colpo solo (il reclutamento dei concetti di Creatures dopo un dolore forte)
   ['E1 una volta sola: quota del vicolo dopo lo spavento', E1, 'più bassa è meglio', p => p <= 0.1, 'guardia'],
 ]

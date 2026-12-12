@@ -487,6 +487,7 @@ const NON_PERSONE = /^(corpo|mestiere:|a cuore|letto|pensato|tavola|dubbio)/
 // il perché di una scelta, detto da chi la fa: è il motivo vero (quello che ha pesato di più nel cervello), non una battuta
 function perche(S: Scelta, nome: (id: string) => string): string {
   const fa = S.a.startsWith('motivo:') ? `stende il motivo «${S.a.slice(7)}»` : OGG[S.a]?.fa ?? S.a, tolto = S.p ? TOLTO[S.p] : ''
+  if (S.tipo === 'piano') return `${fa}: così dopo ${S.poi && OGG[S.poi] ? OGG[S.poi].fa : 'potrò fare di meglio'}`
   if (S.tipo === 'ricordo') return `${fa}: me lo ricordo, le altre volte qui è andata bene`
   if (S.tipo === 'previsto') return tolto ? `${fa}: mi toglierà ${tolto}` : `${fa}: mi farà bene`
   if (S.tipo === 'corpo') return tolto ? `${fa}: l'ultima volta mi ha tolto ${tolto}` : `${fa}: mi ha fatto bene`
