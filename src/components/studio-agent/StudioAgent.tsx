@@ -19,6 +19,7 @@ import { getEpisodi, getVisione } from '@/lib/studio-agent/mind/episodio'
 import { getProfilo, cura, battezza } from '@/lib/studio-agent/mind/profilo'
 import JSZip from 'jszip'
 import { suona, wav } from '@/lib/studio-agent/suono/musica'
+import { branoEpisodio, tratto } from '@/lib/studio-agent/suono/brano-episodio'
 import { puoVideo, videoFermo } from '@/lib/studio-agent/suono/video'
 import { getRepertorio } from '@/lib/studio-agent/voice/conclusioni'
 import { getLinguaggi, LINGUAGGI } from '@/lib/studio-agent/mind/linguaggi'
@@ -382,6 +383,15 @@ function VetrinaView({ st, works }: { st: AgentState; works: Work[] }) {
   )
 }
 
+/** l'audio della tavola k di un episodio: il suo tratto del brano intero composto dagli abitanti; gli episodi di prima,
+ *  che non hanno il brano intero, tengono il loro pezzo */
+async function audioTavola(ep: ReturnType<typeof getEpisodi>[number], k: number): Promise<AudioBuffer | null> {
+  if (!ep.musica || k < 0) return null
+  if (ep.musica.opera) { const { buf, tavole } = await branoEpisodio(ep.id, ep.musica.opera), x = tavole[k]; if (!x) return null
+    return tratto(buf, x.da, k === tavole.length - 1 ? buf.duration : x.a) }
+  return ep.musica.partitura.sezioni[k] ? suona(ep.musica.partitura, k) : null
+}
+
 type Ep = ReturnType<typeof getEpisodi>[number] & { instagram?: { id?: string; permalink?: string; quando: string; errore?: string } }
 /** prepara i file (JPEG 1080×1350 o MP4 con il suo pezzo di brano), li passa al server e pubblica il carosello */
 async function pubblicaSuInstagram(ep: Ep, ws: Work[], formato: 'video' | 'immagini', log: (m: string) => void, n = 10): Promise<{ id?: string; permalink?: string; error?: string }> {
@@ -396,8 +406,9 @@ async function pubblicaSuInstagram(ep: Ep, ws: Work[], formato: 'video' | 'immag
     const bmp = await createImageBitmap(blob)
     const k = ep.schede.indexOf(w.id)
     let file: Blob, nome: string
-    if (v.ok && k >= 0 && ep.musica?.partitura.sezioni[k]) {
-      file = await videoFermo(bmp, await suona(ep.musica.partitura, k)); nome = `${ep.id}-${i + 1}.mp4`
+    const audio = v.ok ? await audioTavola(ep, k) : null
+    if (audio) {
+      file = await videoFermo(bmp, audio); nome = `${ep.id}-${i + 1}.mp4`
     } else {
       const cv = new OffscreenCanvas(1080, 1350); cv.getContext('2d')!.drawImage(bmp, 0, 0, 1080, 1350)
       file = await cv.convertToBlob({ type: 'image/jpeg', quality: 0.92 }); nome = `${ep.id}-${i + 1}.jpg`
@@ -460,6 +471,10 @@ function EpisodiView({ st, works, ig, formato, n, onSalva }: { st: AgentState; w
     let t = ac.currentTime + 0.1
     setStato('compongo…')
     try {
+    if (ep.musica.opera) { // il brano intero, tutto di fila
+      const { buf } = await branoEpisodio(ep.id, ep.musica.opera); if (audioRef.current !== ac) return
+      const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start(); setStato('suona')
+      src.onended = () => { if (audioRef.current === ac) setStato('') }; return }
     for (let i = 0; i < ep.musica.partitura.sezioni.length; i++) {
       const b = await suona(ep.musica.partitura, i)
       if (audioRef.current !== ac) return
@@ -477,11 +492,12 @@ function EpisodiView({ st, works, ig, formato, n, onSalva }: { st: AgentState; w
     audioRef.current?.close(); audioRef.current = null
     if (suonaId === id || !ep.musica) { setSuonaId(null); return }
     const k = ep.schede.indexOf(id)
-    if (!ep.musica.partitura.sezioni[k]) return
+    if (k < 0) return
     const ac = new AudioContext(); audioRef.current = ac; setSuonaId(id)
     ac.resume().catch(() => {})
-    let buf: AudioBuffer
-    try { buf = await suona(ep.musica.partitura, k) } catch (e) { setStato(`la musica non parte: ${e instanceof Error ? e.message : String(e)}`); setSuonaId(null); return }
+    let buf: AudioBuffer | null
+    try { buf = await audioTavola(ep, k) } catch (e) { setStato(`la musica non parte: ${e instanceof Error ? e.message : String(e)}`); setSuonaId(null); return }
+    if (!buf || audioRef.current !== ac) { setSuonaId(null); return }
     const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start()
     src.onended = () => setSuonaId(x => (x === id ? null : x))
   }
@@ -494,12 +510,13 @@ function EpisodiView({ st, works, ig, formato, n, onSalva }: { st: AgentState; w
       const b = await fetch(w.image).then(r => r.blob())
       const nome = String(i + 1).padStart(2, '0')
       zip.file(`${nome}.png`, b)
-      if (ep.musica && ep.musica.partitura.sezioni[i]) {
-        const audio = await suona(ep.musica.partitura, i)
+      const audio = await audioTavola(ep, ep.schede.indexOf(w.id))
+      if (audio) {
         if (v.ok) { const bmp = await createImageBitmap(b); zip.file(`${nome}.mp4`, await videoFermo(bmp, audio)) }
         else zip.file(`${nome}.wav`, wav(audio))
       }
     }
+    if (ep.musica?.opera) { setStato('il brano intero…'); zip.file('brano.wav', wav((await branoEpisodio(ep.id, ep.musica.opera)).buf)) }
     if (ep.musica && !v.ok) zip.file('VIDEO.txt', `Non ho potuto fare i video qui (${v.perche}): ci sono immagini e audio separati.`)
     setStato('')
     zip.file('didascalia.txt', ep.caption)

@@ -26,8 +26,13 @@ export type Assi = { acustico: number; improvvisazione: number; loop: number; en
 
 /** leggere l'indirizzo: gli assi e i geni che ne vengono (con un poco di scarto ciascuno, dalla sua serie) */
 export function leggiCanzone(indirizzo: string): { assi: Assi; genoma: Genoma } {
-  const ra = serie(indirizzo, 'assi'), rs = serie(indirizzo, 'scarti'), z = () => (rs() - 0.5) * 0.2, c = (x: number) => Math.max(0, Math.min(1, x))
-  const A: Assi = { acustico: ra(), improvvisazione: ra(), loop: ra(), energia: ra() }, { acustico: ac, improvvisazione: im, loop: lo, energia: en } = A
+  const ra = serie(indirizzo, 'assi'), rs = serie(indirizzo, 'scarti')
+  const A: Assi = { acustico: ra(), improvvisazione: ra(), loop: ra(), energia: ra() }
+  return { assi: A, genoma: genomaDa(A, rs) }
+}
+/** i geni che vengono dagli assi (con un poco di scarto ciascuno, dalla serie `rs`) */
+export function genomaDa(A: Assi, rs: () => number): Genoma {
+  const z = () => (rs() - 0.5) * 0.2, c = (x: number) => Math.max(0, Math.min(1, x)), { acustico: ac, improvvisazione: im, loop: lo, energia: en } = A
   const bpm = Math.round(70 + 130 * c(en + z()) - 25 * lo)
   // lo swing cresce con acustico e improvvisazione e cala col tempo (Friberg e Sundström 2002); nel loop è il tempo trascinato
   const swing = 1 + Math.max(0, 1.3 * c(ac * im + z()) * (1 - Math.max(0, bpm - 140) / 120) + 0.5 * lo * (1 - ac) * c(1 - en))
@@ -38,7 +43,7 @@ export function leggiCanzone(indirizzo: string): { assi: Assi; genoma: Genoma } 
     loop: c(lo + z()), contrasto: c((1 - lo) * (0.2 + 0.9 * en) * (1 - 0.5 * im) + z()), assoli: c(im * (1 - lo) + z()),
     frase: [8, 16, 32][Math.min(2, Math.floor(c(0.3 + 0.6 * im - 0.4 * en + z()) * 3))], ritmoArmonico: 0.25 + 1.75 * c(im * (1 - lo) * 0.9 + z()), sincope: c(0.2 + 0.5 * im + 0.5 * lo - 0.3 * en * (1 - ac) + z()),
   }
-  return { assi: A, genoma: g }
+  return g
 }
 
 // ── struttura e armonia ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -51,14 +56,14 @@ export const modo = (m: number) => IONIO.map(x => (IONIO[(IONIO.indexOf(IONIO[m]
 export type Accordo = { grado: number; pc: number[]; battute: number }   // grado: semitoni dalla tonica; pc: note come semitoni dalla tonica
 export type Sezione = { nome: string; ruolo: 'I' | 'A' | 'B' | 'C' | 'S' | 'O'; battute: number; accordi: Accordo[]; energia: number }
 /** l'accordo sul grado d del modo: terze impilate dentro la scala; quante, lo dicono le estensioni */
-function accordoDi(g: Genoma, sc: number[], d: number, battute: number): Accordo {
+export function accordoDi(g: Genoma, sc: number[], d: number, battute: number): Accordo {
   const e = g.estensioni, quante = e < 0.17 ? 0 : e < 0.4 ? 3 : e < 0.7 ? 4 : 5
   const pc = quante === 0 ? [sc[d], sc[(d + 4) % 7]] : Array.from({ length: quante }, (_, k) => sc[(d + 2 * k) % 7])
   return { grado: sc[d], pc, battute }
 }
 // passaggi fra gradi (in gradi della scala): per quinte discendenti (+3), per terze (+5), di passo (±1), plagali (+4)
 const FUNZIONALE: [number, number][] = [[3, 5], [5, 1.5], [1, 1], [6, 0.5]], ROCK: [number, number][] = [[3, 2.5], [4, 3], [6, 2], [1, 1]]
-function progressione(g: Genoma, sc: number[], battute: number, r: () => number, parte = 0): Accordo[] {
+export function progressione(g: Genoma, sc: number[], battute: number, r: () => number, parte = 0): Accordo[] {
   const n = Math.max(1, Math.round(battute * g.ritmoArmonico)), out: Accordo[] = []; let d = parte
   for (let i = 0; i < n; i++) { out.push(accordoDi(g, sc, d, battute / n)); const m = new Map<number, number>()
     for (const [x, w] of FUNZIONALE) m.set(x, (m.get(x) ?? 0) + w * g.estensioni); for (const [x, w] of ROCK) m.set(x, (m.get(x) ?? 0) + w * (1 - g.estensioni))
@@ -85,33 +90,33 @@ export function struttura(g: Genoma, secondi: number, seme: number, sc = IONIO):
 
 // ── gli strumenti ───────────────────────────────────────────────────────────────────────────────────────────────────
 export type Bus = { L: Float32Array; R: Float32Array; sr: number }
-const bus = (n: number, sr: number): Bus => ({ L: new Float32Array(n), R: new Float32Array(n), sr })
-const mix = (B: Bus, i: number, v: number, pan: number) => { if (i < 0 || i >= B.L.length) return; B.L[i] += v * (1 - pan) * 0.5; B.R[i] += v * (1 + pan) * 0.5 }
+export const bus = (n: number, sr: number): Bus => ({ L: new Float32Array(n), R: new Float32Array(n), sr })
+export const mix = (B: Bus, i: number, v: number, pan: number) => { if (i < 0 || i >= B.L.length) return; B.L[i] += v * (1 - pan) * 0.5; B.R[i] += v * (1 + pan) * 0.5 }
 const nz = (r: () => number) => r() * 2 - 1
-const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12)
+export const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12)
 /** filtro a variabili di stato (Chamberlin 1985): restituisce [passa-basso, passa-banda, passa-alto] */
-const svf = (fc: number, q: number, sr: number) => { const f = 2 * Math.sin(Math.PI * Math.min(fc, sr / 6) / sr); let lo = 0, bp = 0; return (x: number) => { const hi = x - lo - q * bp; bp += f * hi; lo += f * bp; return [lo, bp, hi] as const } }
+export const svf = (fc: number, q: number, sr: number) => { const f = 2 * Math.sin(Math.PI * Math.min(fc, sr / 6) / sr); let lo = 0, bp = 0; return (x: number) => { const hi = x - lo - q * bp; bp += f * hi; lo += f * bp; return [lo, bp, hi] as const } }
 
 /** cassa: il battente (un clic breve) e la pelle (un modo che cala di tono mentre si spegne) */
-function cassa(B: Bus, t: number, vel: number, morbida: number, r: () => number) { const n = Math.round(0.45 * B.sr), i0 = Math.round(t * B.sr), hp = svf(3000, 1, B.sr); let ph = 0
+export function cassa(B: Bus, t: number, vel: number, morbida: number, r: () => number) { const n = Math.round(0.45 * B.sr), i0 = Math.round(t * B.sr), hp = svf(3000, 1, B.sr); let ph = 0
   const f0 = 52 + 10 * morbida, caduta = 60 * (1 - 0.6 * morbida), dec = 0.18 + 0.15 * morbida
   for (let i = 0; i < n; i++) { const s = i / B.sr, f = f0 + caduta * Math.exp(-s / 0.03); ph += 2 * Math.PI * f / B.sr
     const corpo = Math.sin(ph) * Math.exp(-s / dec), clic = hp(nz(r))[2] * Math.exp(-s / 0.003) * 0.5 * (1 - morbida)
     mix(B, i0 + i, vel * 0.9 * (corpo + clic), 0) } }
 /** rullante: due modi della pelle (Rossing 2000: ~180 e ~330 Hz) e la cordiera (rumore 2–7 kHz); con le spazzole niente pelle
  *  netta, solo il fruscio, con un attacco più lento */
-function rullante(B: Bus, t: number, vel: number, spazzola: number, r: () => number) { const n = Math.round(0.35 * B.sr), i0 = Math.round(t * B.sr), bpf = svf(4200, 0.7, B.sr); let p1 = 0, p2 = 0
+export function rullante(B: Bus, t: number, vel: number, spazzola: number, r: () => number) { const n = Math.round(0.35 * B.sr), i0 = Math.round(t * B.sr), bpf = svf(4200, 0.7, B.sr); let p1 = 0, p2 = 0
   for (let i = 0; i < n; i++) { const s = i / B.sr; p1 += 2 * Math.PI * 182 / B.sr; p2 += 2 * Math.PI * 331 / B.sr
     const pelle = (Math.sin(p1) * Math.exp(-s / 0.06) + 0.6 * Math.sin(p2) * Math.exp(-s / 0.035)) * (1 - spazzola)
     const cordiera = bpf(nz(r))[1] * (spazzola ? Math.min(1, s / 0.006) * Math.exp(-s / 0.11) * 0.55 : Math.exp(-s / 0.13))
     mix(B, i0 + i, vel * 0.55 * (0.8 * pelle + 1.1 * cordiera), 0.1) } }
 /** la spazzola che striscia sulla pelle per tutto un battito (il fruscio continuo del jazz con le spazzole) */
-function strisciata(B: Bus, t: number, dur: number, vel: number, r: () => number) { const n = Math.round(dur * B.sr), i0 = Math.round(t * B.sr), bpf = svf(3200, 1.4, B.sr)
+export function strisciata(B: Bus, t: number, dur: number, vel: number, r: () => number) { const n = Math.round(dur * B.sr), i0 = Math.round(t * B.sr), bpf = svf(3200, 1.4, B.sr)
   for (let i = 0; i < n; i++) { const u = i / n; mix(B, i0 + i, vel * 0.12 * bpf(nz(r))[1] * Math.sin(Math.PI * u), 0.15) } }
-function charleston(B: Bus, t: number, vel: number, aperto: boolean, r: () => number) { const n = Math.round((aperto ? 0.35 : 0.08) * B.sr), i0 = Math.round(t * B.sr), b1 = svf(8500, 0.9, B.sr), b2 = svf(11000, 1.1, B.sr)
+export function charleston(B: Bus, t: number, vel: number, aperto: boolean, r: () => number) { const n = Math.round((aperto ? 0.35 : 0.08) * B.sr), i0 = Math.round(t * B.sr), b1 = svf(8500, 0.9, B.sr), b2 = svf(11000, 1.1, B.sr)
   for (let i = 0; i < n; i++) { const x = nz(r), s = i / B.sr; mix(B, i0 + i, vel * 0.1 * (b1(x)[1] + 0.6 * b2(x)[1]) * Math.exp(-s / (aperto ? 0.14 : 0.025)), 0.4) } }
 /** ride: il fruscio del bronzo in bande larghe e, debole, il «ping» della bacchetta (parziali inarmoniche brevi) */
-function ride(B: Bus, t: number, vel: number, r: () => number) { const n = Math.round(1.2 * B.sr), i0 = Math.round(t * B.sr), b1 = svf(3400, 1.2, B.sr), b2 = svf(5600, 1.0, B.sr), b3 = svf(8200, 1.0, B.sr)
+export function ride(B: Bus, t: number, vel: number, r: () => number) { const n = Math.round(1.2 * B.sr), i0 = Math.round(t * B.sr), b1 = svf(3400, 1.2, B.sr), b2 = svf(5600, 1.0, B.sr), b3 = svf(8200, 1.0, B.sr)
   for (let i = 0; i < n; i++) { const s = i / B.sr, x = nz(r), v = (0.5 * b1(x)[1] + 0.7 * b2(x)[1] + 0.5 * b3(x)[1]) * (0.25 * Math.exp(-s / 0.55) + Math.exp(-s / 0.012))
     const ping = (Math.sin(2 * Math.PI * 2950 * s) + 0.7 * Math.sin(2 * Math.PI * 4310 * s)) * Math.exp(-s / 0.09) * 0.06
     mix(B, i0 + i, vel * 0.07 * (v + ping), -0.35) } }
@@ -174,7 +179,7 @@ export function fiato(B: Bus, t: number, f: number, dur: number, vel: number, pa
     s => (0.62 + 0.25 * vel) * Math.min(1, s / 0.03) * (1 + 0.06 * Math.min(1, s / Math.max(0.3, dur))) * (s > dur ? Math.exp(-(s - dur) / 0.02) : 1) * (1 + 0.035 * Math.sin(2 * Math.PI * 5.2 * s) * Math.min(1, Math.max(0, (s - 0.25) / 0.3))),
     r, (i, v) => mix(B, i0 + i, vel * 0.5 * v, pan))
 }
-function sub(B: Bus, t: number, f: number, dur: number, vel: number) { const n = Math.round((dur + 0.05) * B.sr), i0 = Math.round(t * B.sr)
+export function sub(B: Bus, t: number, f: number, dur: number, vel: number) { const n = Math.round((dur + 0.05) * B.sr), i0 = Math.round(t * B.sr)
   for (let i = 0; i < n; i++) { const s = i / B.sr, e = Math.min(1, s / 0.005) * (s > dur ? Math.exp(-(s - dur) / 0.03) : 1), x = Math.sin(2 * Math.PI * f * s); mix(B, i0 + i, vel * 0.55 * e * Math.tanh(1.6 * x), 0) } }
 /** amplificatore da chitarra: guadagno, una curva asimmetrica (le valvole tagliano di più un lato: armoniche pari), poi il
  *  cono (un passa-alto a 90 Hz, una gobba a 1,8 kHz, un passa-basso a 4,5 kHz che toglie la sabbia) */
@@ -190,7 +195,7 @@ export function riverbero(B: Bus, quanto: number) { const k = B.sr / 44100
       for (let i = 0; i < ch.length; i++) { const b = buf[p], x = wet[i]; buf[p] = x + b * 0.5; wet[i] = b - x; p = (p + 1) % d } }
     for (let i = 0; i < ch.length; i++) ch[i] = o[i] + wet[i] * quanto } }
 /** compressore leggero sul mix (rapporto 2:1, attacco 10 ms, rilascio 150 ms): tiene insieme senza schiacciare */
-function compressore(L: Float32Array, R: Float32Array, sr: number) { let e = 0; const aA = Math.exp(-1 / (0.01 * sr)), aR = Math.exp(-1 / (0.15 * sr)); let mx = 1e-9
+export function compressore(L: Float32Array, R: Float32Array, sr: number) { let e = 0; const aA = Math.exp(-1 / (0.01 * sr)), aR = Math.exp(-1 / (0.15 * sr)); let mx = 1e-9
   for (let i = 0; i < L.length; i++) mx = Math.max(mx, Math.abs(L[i]), Math.abs(R[i])); const soglia = 0.3 * mx
   for (let i = 0; i < L.length; i++) { const x = Math.max(Math.abs(L[i]), Math.abs(R[i])); e = x > e ? aA * e + (1 - aA) * x : aR * e + (1 - aR) * x
     const gdb = e > soglia ? (soglia + (e - soglia) / 2) / e : 1; L[i] *= gdb; R[i] *= gdb } }
@@ -198,7 +203,7 @@ function compressore(L: Float32Array, R: Float32Array, sr: number) { let e = 0; 
 // ── suonare ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type Brano = { L: Float32Array; R: Float32Array; sr: number; descrizione: string[]; sezioni: { nome: string; da: number; a: number }[]; colpi: { t: number; chi: string }[] }
 /** le voci dell'accordo più vicine a quelle di prima (condotta delle parti), fra `basso` e `alto` (MIDI) */
-function voci(pc: number[], tonica: number, prima: number[], basso: number, alto: number): number[] {
+export function voci(pc: number[], tonica: number, prima: number[], basso: number, alto: number): number[] {
   const centro = prima.length ? prima.reduce((a, b) => a + b, 0) / prima.length : (basso + alto) / 2
   return pc.map(p => { let best = 0, bd = 1e9; for (let m = basso; m <= alto; m++) if (((m - tonica - p) % 12 + 12) % 12 === 0) { const d = prima.length ? Math.min(...prima.map(q => Math.abs(q - m))) + 0.3 * Math.abs(m - centro) : Math.abs(m - centro); if (d < bd) { bd = d; best = m } } return best }).sort((a, b) => a - b)
 }

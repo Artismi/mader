@@ -195,7 +195,7 @@ const pulisci = (t: string) => t.replace(/\s+/g, ' ').replace(/[.:;,\s]+$/, '').
 const minuscola = (t: string) => (/^[A-ZÀ-Ý]{2,}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1))
 const maiuscola = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-export function didascaliaIT(st: AgentState, o: { racconto?: string; proposito?: { nome: string; gesto: string; chiamata: string; domanda: string }; prima?: { conclusione?: string; domanda?: string }; n: number; titolo: string; schede: { titolo: string; corpo?: string; ruolo?: string; a?: string }[]; d: Deduzione | null; domanda: string; lettura?: string; forma: FormaSeq; L: Pick<Linguaggio, 'id' | 'nome'>; partitura: Partitura }): string {
+export function didascaliaIT(st: AgentState, o: { racconto?: string; proposito?: { nome: string; gesto: string; chiamata: string; domanda: string }; prima?: { conclusione?: string; domanda?: string }; n: number; titolo: string; schede: { titolo: string; corpo?: string; ruolo?: string; a?: string }[]; d: Deduzione | null; domanda: string; lettura?: string; forma: FormaSeq; L: Pick<Linguaggio, 'id' | 'nome'>; partitura: Partitura; /** che musica c'è sotto, già detta (il brano degli abitanti) */ musica?: string }): string {
   const dom = pulisci(o.domanda ?? '').replace(/\?+$/, '').toLowerCase()
   const versi = [...new Set(o.schede.map(s => pulisci(s.titolo).replace(/\?+$/, '')).filter(t => t && t.length < 90 && t.toLowerCase() !== o.titolo.toLowerCase() && t.toLowerCase() !== dom))]
   // il titolo di una lettura può essere un nome di file: lo rendo leggibile
@@ -241,7 +241,8 @@ export function didascaliaIT(st: AgentState, o: { racconto?: string; proposito?:
   // come l'ha fatto: immagini e suono, in poche parole
   const gesti = [...new Set(o.L.id.split('×'))].map(x => GESTO[x]).filter(Boolean).map(g => scegli(g!)).filter((g, i, l) => l.indexOf(g) === i).slice(0, 3)
   const suono = `${GENERE_NOME[o.partitura.genere] ?? o.partitura.genere} che ${o.partitura.risolve ? 'alla fine trova pace' : 'resta sospesa'}`
-  righe.push('', gesti.length ? `Le ho disegnate ${gesti.join(' e ')}; sotto c'è musica ${suono}.` : `Sotto le tavole c'è musica ${suono}.`)
+  const sotto = o.musica ?? `musica ${suono}`
+  righe.push('', gesti.length ? `Le ho disegnate ${gesti.join(' e ')}; sotto c'è ${sotto}.` : `Sotto le tavole c'è ${sotto}.`)
   if (o.proposito) righe.push('', maiuscola(pulisci(o.proposito.domanda).replace(/\?+$/, '')) + '?', ...(Math.random() < 0.35 ? ['', o.proposito.chiamata] : []))
   else if (o.domanda && Math.random() < 0.6) righe.push('', maiuscola(pulisci(o.domanda).replace(/\?+$/, '')) + '?')
   if (o.n === 1 || o.n % 8 === 0) righe.push('', `(Sono ${st.name}: un programma che legge, ragiona con delle regole e disegna. Nessuna intelligenza artificiale.)`)
