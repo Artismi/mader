@@ -5,9 +5,10 @@
 //  - Prima si decide COME: o uno dei modi interi che ci sono già (tavole animate, coreografo, montaggio a inquadrature,
 //    regia di carte), o il reel A STRATI, dove ogni tavola la anima chi l'ha fatta con la mano che preferisce, e gli altri
 //    ci mettono sopra la loro, a quattro o sei mani;
-//  - poi la MUSICA: il brano già composto, oppure la musica d'insieme (ognuno suona la sua sezione: suono/insieme), la
-//    canzone letta dal titolo (suono/canzone), o la musica in potenza (suono/potenza, dove figura e ritmo sono gli stessi
-//    numeri). Si decide per consenso, a giri di parola (chi propone, chi obietta, chi si lascia convincere), e il verbale lo racconta;
+//  - poi la MUSICA, che compongono loro, sempre: un brano intero (suono/opera), con un tema che torna, le voci che si
+//    rispondono e una fine vera. Non si prende un brano già fatto né una canzone letta da un indirizzo: si decide che
+//    carattere avrà (cantato, da ballare, quieto, a dialogo) per consenso, a giri di parola (chi propone, chi obietta, chi
+//    si lascia convincere), e il verbale lo racconta; poi lo scrivono e lo suonano insieme;
 //  - le mani a strati: la TAVOLA che si costruisce (hands/animata), l'INCHIOSTRO che rivela prima i neri, la FIGURA di
 //    sabbia che la musica disegna su una lastra che vibra (suono/figura: Chladni, Kirchhoff), il CAMPO dei modi della
 //    musica in potenza (le linee nodali dei suoi numeri), la PAROLA che respira col volume, il RITMO che pulsa sugli
@@ -19,17 +20,18 @@ import type { Sheet } from './sheet'
 import { flatten } from './sheet'
 import { animazioneACaso, pianoTavola, disegnaTavola, rigeneratore } from './animata'
 import { riunisci, type OperaIn, type Persona } from '../mind/riunione'
-import { componi as componiInsieme, wavDi, type Musicista, type Sezione } from '../suono/insieme'
+import { wavDi, type Musicista } from '../suono/insieme'
+import { componiOpera, CARATTERI, type Carattere } from '../suono/opera'
 import { cervelloRegistrato } from '../mind/individuo'
-import { suonaCanzone } from '../suono/canzone'
-import { leggi, suona as suonaPotenza, figura as campoPotenza, type Spettro } from '../suono/potenza'
+import { leggi, figura as campoPotenza, type Spettro } from '../suono/potenza'
 import { figuraDi, disegnaFigura, MATERIALI, picchi, vibrazione, modi, type Lastra } from '../suono/figura'
 
 export type Partecipante = { id: string; nome: string; geni: Record<string, number>; interessi: Record<string, number> }
 export const MANI = ['tavola', 'inchiostro', 'figura', 'campo', 'parola', 'ritmo'] as const
 export type Mano = typeof MANI[number]
-export const MUSICHE = ['brano', 'insieme', 'canzone', 'potenza'] as const
-export type Musica = typeof MUSICHE[number]
+/** la musica la compongono sempre loro: si decide il carattere del brano */
+export const MUSICHE = CARATTERI
+export type Musica = Carattere
 export const MODI = ['strati', 'tavole', 'coreografo', 'montaggio', 'regia'] as const
 export type Modo = typeof MODI[number]
 export type Strato = { mano: Mano; chi: string; fondi: GlobalCompositeOperation; alfa: number }
@@ -45,10 +47,10 @@ const VUOLE_MODO: Record<Modo, (p: Partecipante, n: number) => number> = {
   regia: p => 0.15 + G(p, 'ordine') * 0.4 + G(p, 'testi') * 0.25,
 }
 const VUOLE_MUSICA: Record<Musica, (p: Partecipante, n: number) => number> = {
-  brano: p => 0.25 + G(p, 'ostinazione') * 0.35 + (1 - G(p, 'novita')) * 0.25,
-  insieme: (p, n) => 0.2 + G(p, 'imitazione') * 0.25 + Math.min(0.4, n * 0.08),
-  canzone: p => 0.15 + G(p, 'forza') * 0.35 + G(p, 'temperamento') * 0.3,
-  potenza: p => 0.15 + G(p, 'complessita') * 0.3 + G(p, 'curiosita') * 0.25 + G(p, 'codice') * 0.25,
+  canto: p => 0.25 + G(p, 'ordine') * 0.25 + G(p, 'testi') * 0.2 + (1 - G(p, 'novita')) * 0.15,
+  danza: p => 0.15 + G(p, 'temperamento') * 0.35 + G(p, 'forza') * 0.3,
+  quiete: p => 0.15 + G(p, 'vuoto') * 0.4 + (1 - G(p, 'temperamento')) * 0.3,
+  dialogo: (p, n) => 0.15 + G(p, 'curiosita') * 0.3 + G(p, 'imitazione') * 0.2 + Math.min(0.3, n * 0.06),
 }
 const VUOLE_MANO: Record<Mano, (p: Partecipante) => number> = {
   tavola: p => 0.35 + G(p, 'vuoto') * 0.3 + (1 - G(p, 'novita')) * 0.25,
@@ -59,7 +61,7 @@ const VUOLE_MANO: Record<Mano, (p: Partecipante) => number> = {
   ritmo: p => 0.1 + G(p, 'temperamento') * 0.45 + G(p, 'forza') * 0.3,
 }
 const NOMI_MANO: Record<Mano, string> = { tavola: 'la tavola che si costruisce', inchiostro: 'l\'inchiostro che rivela', figura: 'la sabbia che la musica disegna', campo: 'il campo dei numeri della musica', parola: 'la parola che respira', ritmo: 'il ritmo che pulsa' }
-const NOMI_MUSICA: Record<Musica, string> = { brano: 'il brano già scritto', insieme: 'una musica suonata insieme, una sezione a testa', canzone: 'la canzone letta dal titolo', potenza: 'la musica in potenza, dove figura e ritmo sono gli stessi numeri' }
+const NOMI_MUSICA: Record<Musica, string> = { canto: 'un brano cantato, con un tema che torna', danza: 'un brano da ballare', quiete: 'un brano quieto', dialogo: 'un brano a dialogo, con gli assoli a turno' }
 const NOMI_MODO: Record<Modo, string> = { strati: 'il reel a strati, ognuno con la sua mano', tavole: 'le tavole animate intere', coreografo: 'il coreografo', montaggio: 'il montaggio a inquadrature', regia: 'la regia di carte' }
 
 /** il voto: ognuno dà le sue preferenze (più netto chi ha più temperamento), si sommano; vince la più votata */
@@ -178,34 +180,34 @@ export function accorda(P: Lastra, s: { L: Float32Array; R: Float32Array; sr: nu
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1)
 
 // ── la musica ────────────────────────────────────────────────────────────────────────────────────────────────────
-export type Suono = { L: Float32Array; R: Float32Array; sr: number; durata: number; descrizione: string[]; spettro?: Spettro; wav: Blob }
+export type Suono = { L: Float32Array; R: Float32Array; sr: number; durata: number; descrizione: string[]; spettro?: Spettro; wav: Blob; tavole?: { da: number; a: number }[]; opera?: ReturnType<typeof componiOpera> }
 const wavBlob = (L: Float32Array, R: Float32Array, sr: number) => new Blob([wavDi({ L, R, sr, descrizione: [] }) as BlobPart], { type: 'audio/wav' })
-export function musicaDi(D: Decisione, P: Partecipante[], temi: string[], o: { secondi: number[]; seme: number; brano?: AudioBuffer }): Suono {
-  const sr = 44100, tot = o.secondi.reduce((a, b) => a + b, 0) + 2
-  if (D.musica === 'brano' && o.brano) { const L = o.brano.getChannelData(0), R = o.brano.numberOfChannels > 1 ? o.brano.getChannelData(1) : L
-    return { L, R, sr: o.brano.sampleRate, durata: o.brano.duration, descrizione: ['il brano già scritto'], wav: wavBlob(L, R, o.brano.sampleRate) } }
-  if (D.musica === 'insieme' || (D.musica === 'brano' && !o.brano)) {
-    // ognuno suona col suo cervello: quanto è acceso fa la musica più fitta, quello che il tema vale per lui la fa più
-    // piena o più storta (la valenza va nel modo: Hevner; Juslin e Laukka), la calma lascia più vuoto
-    const conCervello = (id: string, g: Record<string, number>, tema: string) => { const c = cervelloRegistrato(id); if (!c) return g
-      const e = c.eccitazione(), v = tema ? tema.toLowerCase().split(/\s+/).filter(w => /^[a-zàèéìòù]{4,}$/.test(w)).slice(0, 3).reduce((s, w) => s + c.valuta(w), 0) : 0
-      const m = (k: string, x: number) => Math.max(0, Math.min(1, (g[k] ?? 0.5) * 0.6 + x * 0.4))
-      return { ...g, densita: m('densita', 0.3 + 0.6 * e), vuoto: m('vuoto', 0.6 - 0.5 * e), squilibrio: m('squilibrio', v < 0 ? 0.8 : 0.2), contrasto: m('contrasto', Math.min(1, Math.abs(v) * 2)) } }
-    const mus: Musicista[] = [...new Set(D.sezioni.map(s => s.chi))].map(id => { const p = P.find(q => q.id === id)!, tema = temi[D.ordine[D.sezioni.findIndex(s => s.chi === id)]] ?? ''; return { chi: id, gusto: conCervello(id, p.geni, tema), tema } })
-    const sez: Sezione[] = D.sezioni.map((s, k) => ({ chi: s.chi, tema: temi[D.ordine[k]] ?? '', energia: 0.3 + 0.5 * Math.sin(Math.PI * (k + 0.5) / D.sezioni.length), secondi: o.secondi[k] + (k === 0 ? 1 : 0) + (k === D.sezioni.length - 1 ? 1 : 0) }))
-    const B = componiInsieme(mus, sez, o.seme, sr); return { ...B, durata: B.L.length / sr, wav: wavBlob(B.L, B.R, sr) }
-  }
-  if (D.musica === 'canzone') { const B = suonaCanzone(D.titolo, tot, sr); return { L: B.L, R: B.R, sr, durata: B.L.length / sr, descrizione: B.descrizione, wav: wavBlob(B.L, B.R, sr) } }
-  const S = leggi(D.titolo), B = suonaPotenza(S, tot, sr); return { L: B.L, R: B.R, sr, durata: B.L.length / sr, descrizione: B.descrizione, spettro: S, wav: wavBlob(B.L, B.R, sr) }
+/** i musicisti: chi siede al tavolo, ognuno col suo cervello acceso (quanto è acceso fa la musica più fitta, quello che il
+ *  tema vale per lui la fa più piena o più storta: la valenza va nel modo, Hevner; Juslin e Laukka; la calma lascia più
+ *  vuoto). L'ordine è quello delle tavole: apre chi ha fatto la prima. */
+export function musicistiDi(D: Pick<Decisione, 'sezioni' | 'ordine'>, P: Partecipante[], temi: string[]): Musicista[] {
+  const conCervello = (id: string, g: Record<string, number>, tema: string) => { const c = cervelloRegistrato(id); if (!c) return g
+    const e = c.eccitazione(), v = tema ? tema.toLowerCase().split(/\s+/).filter(w => /^[a-zàèéìòù]{4,}$/.test(w)).slice(0, 3).reduce((s, w) => s + c.valuta(w), 0) : 0
+    const m = (k: string, x: number) => Math.max(0, Math.min(1, (g[k] ?? 0.5) * 0.6 + x * 0.4))
+    return { ...g, densita: m('densita', 0.3 + 0.6 * e), vuoto: m('vuoto', 0.6 - 0.5 * e), squilibrio: m('squilibrio', v < 0 ? 0.8 : 0.2), contrasto: m('contrasto', Math.min(1, Math.abs(v) * 2)) } }
+  const ids = [...new Set([...D.sezioni.map(s => s.chi), ...P.map(p => p.id)])].filter(id => P.some(p => p.id === id)).slice(0, 6)
+  return ids.map(id => { const p = P.find(q => q.id === id)!, k = D.sezioni.findIndex(s => s.chi === id), tema = (k >= 0 ? temi[D.ordine[k]] : undefined) ?? temi[0] ?? ''; return { chi: p.nome || id, gusto: conCervello(id, p.geni, tema), tema } })
+}
+/** la musica del reel: la compongono loro, un brano intero; le tavole cadono sui confini delle sue sezioni */
+export function musicaDi(D: Decisione, P: Partecipante[], temi: string[], o: { seme: number; secondi?: number }): Suono {
+  const op = componiOpera({ musicisti: musicistiDi(D, P, temi), titolo: D.titolo, tavole: D.sezioni.length, seme: o.seme, carattere: D.musica, secondi: o.secondi })
+  return { L: op.L, R: op.R, sr: op.sr, durata: op.durata, descrizione: op.descrizione, spettro: leggi(D.titolo), wav: wavBlob(op.L, op.R, op.sr), tavole: op.tavole, opera: op }
 }
 
 // ── girare a strati ──────────────────────────────────────────────────────────────────────────────────────────────
 export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Suono; temi: string[]; secondi: number[]; carta?: string; inchiostro?: string; carattere?: string; W?: number; H?: number; FPS?: number; provini?: number[] }): Promise<Blob | HTMLCanvasElement[]> {
   const W = o.W ?? 720, H = o.H ?? 1280, FPS = o.FPS ?? 30, { D, suono } = o, carta = o.carta ?? '#efe9dd', ink = o.inchiostro ?? '#1b1a17'
   const n = D.ordine.length, inizi: number[] = [], fini: number[] = []; let t0 = 1.2
-  const scala = (suono.durata - 2.2) / o.secondi.reduce((a, b) => a + b, 0)
-  for (const s of o.secondi) { inizi.push(t0); t0 += s * scala; fini.push(t0) }
-  const durata = Math.min(suono.durata, t0 + 1)
+  if (suono.tavole?.length === n) { // le tavole sui confini delle sezioni del brano; il titolo sta sull'attacco
+    for (const x of suono.tavole) { inizi.push(Math.max(1.2, x.da)); fini.push(x.a) } t0 = fini[n - 1] }
+  else { const scala = (suono.durata - 2.2) / o.secondi.reduce((a, b) => a + b, 0)
+    for (const s of o.secondi) { inizi.push(t0); t0 += s * scala; fini.push(t0) } }
+  const durata = suono.tavole ? suono.durata : Math.min(suono.durata, t0 + 1)
   // le tavole, ferme (per l'inchiostro) e da animare (per la tavola che si costruisce)
   const piatte = D.ordine.map(i => flatten(o.fogli[i], W / o.fogli[i].W))
   const luci = piatte.map(c => { const S = 200, k = document.createElement('canvas'); k.width = k.height = S; const g = k.getContext('2d', { willReadFrequently: true })!; g.drawImage(c, 0, 0, S, S); const d = g.getImageData(0, 0, S, S).data, L = new Float32Array(S * S); for (let i = 0; i < S * S; i++) L[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255; return { L, S } })

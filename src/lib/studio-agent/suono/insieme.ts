@@ -10,7 +10,7 @@
 export type Gusto = Record<string, number>
 export type Musicista = { chi: string; gusto: Gusto; tema: string }
 export type Sezione = { chi: string; tema: string; energia: number; secondi: number; legame?: string }
-type Nota = { t: number; dur: number; f: number; vel: number; pan: number }
+export type Nota = { t: number; dur: number; f: number; vel: number; pan: number }
 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
 const rngDa = (seed: number) => { let s = seed || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917); s ^= s >>> 16; return (s >>> 0) / 4294967296 } }
@@ -30,7 +30,7 @@ export function strumentoDi(M: Musicista): Strumento {
 }
 
 /** suonare una nota con lo strumento, sommandola nei due canali */
-function suona(S: Strumento, n: Nota, L: Float32Array, R: Float32Array, sr: number, r: () => number) {
+export function suona(S: Strumento, n: Nota, L: Float32Array, R: Float32Array, sr: number, r: () => number) {
   const i0 = Math.floor(n.t * sr), len = Math.floor((n.dur + S.rilascio) * sr), f = n.f * Math.pow(2, S.ottava), tot = S.pesi.fm + S.pesi.parziali + S.pesi.corda + S.pesi.rumore + S.pesi.grani || 1
   const pl = Math.cos((S.pan + n.pan + 1) * Math.PI / 4), pr = Math.sin((S.pan + n.pan + 1) * Math.PI / 4)
   // la corda: Karplus-Strong (un ritardo pieno di rumore che si smorza)

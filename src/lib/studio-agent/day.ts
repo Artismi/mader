@@ -83,6 +83,7 @@ import { lavora, type Lavoro } from './mind/cantiere'
 import { formatoDi, rendiPagina } from './mind/pagina'
 import { scegliLinguaggio, esitoLinguaggio } from './mind/linguaggi'
 import { componi, durata, GENERE_NOME, wav } from './suono/musica'
+import { descriviOpera, type SpecOpera } from './suono/opera'
 import { FACES, loadLabFonts, type FaceId } from '@/components/studio/genera/fonts'
 import { tavolozza, diversifica, aggiornaAtlante, enunciato, ensureAtlante, mettiInScena, registraTesi, scriviEnunciato, type Enunciato, type ModoTesto } from './mind/atlante'
 import { costruisci, impagina, progetta, scenaFeatures, toneFor, type Forma } from './mind/scena'
@@ -923,14 +924,25 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       } else if (bo.length < 3) { log(`Reel: delle tavole di oggi solo ${bo.length} reggono; il reel non è un obbligo, non ne faccio di nuove apposta.`); fogliR = [] }
       const rr = fogliR.length < 3 ? null : await faiReel(st, r, fogliR, infoR, { autori: fogliR === fogli ? works.map(w => (w as Work & { autore?: { id: string } }).autore?.id) : undefined, domanda: plan.domanda, conclusione: plan.d?.testo, face: F.face as FaceId, parola: plan.d?.a ?? intention.word, esclusi: [...works.map(w => w.id), ...esclusiAH], effort: effortLab }, log); if (rr) { video = rr.video; audioReel = rr.audio } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) }
   }
-  const descrMusica = `${GENERE_NOME[partitura.genere]}, ${partitura.bpm} bpm, ${partitura.risolve ? 'chiude risolta' : 'resta sospesa'}`
-  log(`Musica: ${descrMusica}. Le tavole durano da ${Math.min(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} a ${Math.max(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} secondi, quanto serve per leggerle.${partitura.grooveCodice ? ` Il groove me lo scrivo: ${partitura.grooveCodice}.` : ''}`)
+  // la musica dell'episodio la compongono loro: chi ha fatto le tavole che escono (se non c'è nessuno con un corpo, chi
+  // era al banco) scrive e suona insieme un brano intero; ogni tavola ne porta un tratto, e il brano si ascolta tutto di fila
+  const autoriEp = [...new Map(escono.map(w => [(w as Work & { autore?: { id: string } }).autore?.id, w] as const).filter(([id]) => !!id && !!Vs?.ab?.[id!]?.corpo)).entries()]
+  const temaEp = (w: Work) => (w.title ?? '').toLowerCase().split(/[^a-zàèéìòù]+/).filter(x => x.length > 3).sort((a, b) => b.length - a.length)[0] ?? intention.word
+  const musicistiEp = (autoriEp.length ? autoriEp.map(([id, w]) => ({ id: id!, w })) : votanti.slice(0, 4).map(v => ({ id: v.id, w: escono[0] })))
+    .slice(0, 6).map(({ id, w }) => ({ chi: nomeDi(st, id), gusto: (Vs?.ab?.[id]?.corpo ? manoGeni(Vs.ab[id].corpo!) : {}) as unknown as Record<string, number>, tema: temaEp(w) }))
+  const operaEp: SpecOpera | undefined = musicistiEp.length ? { musicisti: musicistiEp, titolo: plan.titolo, tavole: escono.length, seme: Math.floor(r() * 1e9) } : undefined
+  const descrOpera = operaEp ? descriviOpera(operaEp) : []
+  const descrMusica = operaEp ? `brano intero di ${musicistiEp.map(m => m.chi).join(', ')}: ${descrOpera.find(x => /battiti al minuto/.test(x)) ?? ''}` : `${GENERE_NOME[partitura.genere]}, ${partitura.bpm} bpm, ${partitura.risolve ? 'chiude risolta' : 'resta sospesa'}`
+  if (operaEp) for (const x of descrOpera) log(`Il brano dell'episodio: ${x}.`)
+  else log(`Musica: ${descrMusica}. Le tavole durano da ${Math.min(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} a ${Math.max(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} secondi, quanto serve per leggerle.${partitura.grooveCodice ? ` Il groove me lo scrivo: ${partitura.grooveCodice}.` : ''}`)
+  const nomiMusica = musicistiEp.map(m => m.chi), elenco = nomiMusica.length > 1 ? `${nomiMusica.slice(0, -1).join(', ')} e ${nomiMusica[nomiMusica.length - 1]}` : nomiMusica[0]
+  const musicaCap = operaEp ? `un brano intero che ${nomiMusica.length > 1 ? `hanno scritto e suonato insieme ${elenco}` : `ha scritto e suonato ${elenco}`}` : undefined
   const prec = getEpisodi(st).slice(-1)[0] as ({ conclusione?: string; domanda?: string } | undefined)
   // la didascalia: ne scrive alcune (con e senza una storia del maestro che tocca le stesse parole) e tiene quella la cui
   // voce è più vicina a quella del manuale — frasi corte, cose concrete, domande vere, «noi», poche parole astratte
   const Mm = (st as AgentState & { maestro?: Maestro }).maestro, usateM = ((st as AgentState & { storieUsate?: string[] }).storieUsate ??= [])
   const storia = storiaPer(st, parole, r, usateM)
-  const varianti = Array.from({ length: Mm ? 6 : 1 }, (_, k) => didascaliaIT(st, { proposito: prop, racconto: k % 2 === 0 ? storia?.t : undefined, prima: prec ? { conclusione: prec.conclusione, domanda: prec.domanda } : undefined, n: getEpisodi(st).length + 1, titolo: plan.titolo, schede: plan.schede.slice(0, works.length), d: plan.d, domanda: plan.domanda, lettura: plan.lettura, forma: plan.forma, L, partitura }))
+  const varianti = Array.from({ length: Mm ? 6 : 1 }, (_, k) => didascaliaIT(st, { proposito: prop, racconto: k % 2 === 0 ? storia?.t : undefined, prima: prec ? { conclusione: prec.conclusione, domanda: prec.domanda } : undefined, n: getEpisodi(st).length + 1, titolo: plan.titolo, schede: plan.schede.slice(0, works.length), d: plan.d, domanda: plan.domanda, lettura: plan.lettura, forma: plan.forma, L, partitura, musica: musicaCap }))
   // la didascalia la sceglie il regista tra le varianti: chi ama il vuoto la più asciutta, chi ama la densità la più piena
   const caption0 = tReg && varianti.length > 1 ? varianti.slice().sort((a, b) => a.length - b.length)[Math.min(varianti.length - 1, Math.floor((1 - (tReg.chi.mano.gusto.vuoto ?? 0.5)) * varianti.length))]
     : Mm ? varianti.map(c => ({ c, v: vicinanza(Mm.profilo, c) })).sort((a, b) => b.v - a.v)[0].c : varianti[0]
@@ -940,7 +952,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   if (mani.length) log(`Le mani di questa sequenza: ${mani.join(', ')}${tReg ? `; la cura ${tReg.chi.nome}` : ''}.`)
   if (storia && caption.includes(storia.t.slice(0, 40))) { usateM.push(storia.t); if (usateM.length > 60) usateM.splice(0, usateM.length - 60); log(`In didascalia una storia dal manuale (${storia.cap}).`) }
   esitoLinguaggio(st, L.id, works.reduce((a, w) => a + w.interest, 0) / Math.max(1, works.length))
-  const ep = chiudiEpisodio(st, r, { musica: { partitura, descr: descrMusica }, lettura: plan.lettura, coppia: plan.d ? `${plan.d.a}|${plan.d.b}` : undefined, titolo: plan.titolo, day: st.day, schede: escono.map(w => w.id), conclusione: plan.d?.testo ?? plan.titolo, domanda: plan.domanda, caption }, plan.d)
+  const ep = chiudiEpisodio(st, r, { musica: { partitura, descr: descrMusica, opera: operaEp }, lettura: plan.lettura, coppia: plan.d ? `${plan.d.a}|${plan.d.b}` : undefined, titolo: plan.titolo, day: st.day, schede: escono.map(w => w.id), conclusione: plan.d?.testo ?? plan.titolo, domanda: plan.domanda, caption }, plan.d)
   segnaProposito(st, prop, ep.id, st.day)
   if (video) await T.salvaReel(ep.id, video).catch(() => {})
   if (audioReel) await T.salvaReel(`${ep.id}:audio`, audioReel).catch(() => {})
@@ -1338,7 +1350,8 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     premiaStile(gusto, stile.id, Math.max(0, Math.min(1, (o.voto + 1) / 3)))
     if (!migliore || o.voto > migliore.voto) migliore = { ...b, voto: o.voto, stile, orecchio: o }
   }
-  const { audio, brano, stile, orecchio } = migliore!
+  let { audio, brano } = migliore!
+  const { stile, orecchio } = migliore!
   ;(st as ConMovimento & { ultimoReelStile?: string }).ultimoReelStile = stile.id
   gusto.pattern = [...gusto.pattern, brano.pattern].slice(-24)
   // la regia del reel (mind/regista): chi cura guarda di che cosa sono fatte le tavole e decide il modo — tavole animate
@@ -1429,14 +1442,24 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
         // si ascolta prima di usarla: se quasi non si sente (tutta sotto le frequenze che l'orecchio coglie, o troppo debole),
         // si rifà con la proposta che veniva dopo nel consenso
         const { ascolta, MUSICHE: TUTTE } = await import('./hands/assemblea')
-        let suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio })
+        // la musica la compongono loro: un brano intero, e le tavole cadono sui confini delle sue sezioni
+        let suono = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9) })
         for (const alt of TUTTE.filter(m => m !== D.musica)) { const a = ascolta(suono); if (a.centro > 140 && a.forza > 0.02) break
-          log(`Assemblea del reel: ascoltano ${D.musica}: quasi non si sente (baricentro ${Math.round(a.centro)} Hz, forza ${a.forza.toFixed(3)}); rifanno con ${alt}.`); D.musica = alt; suono = musicaDi(D, partecipanti, temi, { secondi, seme: Math.floor(r() * 1e9), brano: audio }) }
-        log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; musica: ${suono.descrizione.slice(0, 2).join('; ')}.`)
+          log(`Assemblea del reel: ascoltano il brano (${D.musica}): quasi non si sente (baricentro ${Math.round(a.centro)} Hz, forza ${a.forza.toFixed(3)}); lo riscrivono, ${alt}.`); D.musica = alt; suono = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9) }) }
+        for (const x of suono.descrizione) log(`Il brano dell'assemblea: ${x}.`)
+        log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; ${Math.round(suono.durata)} secondi di musica loro.`)
         const video = await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
         if (video instanceof Blob) { try { const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null; if (VA?.arte) for (const x of daTavole) { const tv = x?.id ? VA.arte.tavole?.l.find(z => z.id === x.id) : undefined; if (tv) { tv.stato = 'uscita'; tv.uscita = st0.day } } } catch { /* */ }
           return { video, audio: suono.wav } }
-      } else modoAssemblea = D.modo as ModoReel
+      } else {
+        modoAssemblea = D.modo as ModoReel
+        // anche negli altri modi la musica la compongono loro: il brano intero prende il posto del beat
+        const op = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9) }).opera!
+        const ab = new AudioBuffer({ numberOfChannels: 2, length: op.L.length, sampleRate: op.sr }); ab.getChannelData(0).set(op.L); ab.getChannelData(1).set(op.R)
+        const cambio = op.sezioni.map(x => x.da).sort((a, b) => Math.abs(a - op.durata / 2) - Math.abs(b - op.durata / 2))[0] ?? op.durata / 2
+        audio = ab; brano = { ...brano, descr: `brano composto da ${partecipanti.map(p => p.nome).join(', ')}`, bpm: op.bpm, beat: op.beat, battute: op.battute, durata: op.durata, cassa: op.cassa, rullante: op.rullante, hat: op.hat, battere: op.battere, cambio, energia: op.energia }
+        for (const x of op.descrizione) log(`Il brano dell'assemblea: ${x}.`)
+      }
     }
   } catch (e) { log(`Assemblea del reel: ${e instanceof Error ? e.message : e}`) }
   const pianoR = progettaReel(st0, r, fogli, { rels: info.map(x => x.rel), geni: geniR, chi: chiR?.nome, nuvola: nuvolaR, forza: W_.__tavole ? 'tavole' : W_.__reelModo ?? modoAssemblea })
@@ -1564,7 +1587,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   void stile
   const descr = descriviCoreografia(ev.coreografia)
   M.diario = [...M.diario, descr].slice(-30)
-  log(`Reel: beat ${brano.descr} (orecchio: punch cassa ${orecchio.punchCassa.toFixed(1)} dB, rullante ${orecchio.punchRullante.toFixed(1)} dB, baricentro ${Math.round(orecchio.baricentro)} Hz); ${descr}. Copertina a ${(copertinaMs / 1000).toFixed(1)} s. ${(video.size / 1e6).toFixed(1)} MB.`)
+  log(`Reel: musica: ${brano.descr} (orecchio: punch cassa ${orecchio.punchCassa.toFixed(1)} dB, rullante ${orecchio.punchRullante.toFixed(1)} dB, baricentro ${Math.round(orecchio.baricentro)} Hz); ${descr}. Copertina a ${(copertinaMs / 1000).toFixed(1)} s. ${(video.size / 1e6).toFixed(1)} MB.`)
   ;(st as ConMovimento & { copertine?: Record<string, number> }).copertine = { ...((st as ConMovimento & { copertine?: Record<string, number> }).copertine ?? {}), ultima: copertinaMs }
   return { video, audio: wav(audio) }
 }
