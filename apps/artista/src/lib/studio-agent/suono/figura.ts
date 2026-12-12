@@ -131,7 +131,7 @@ export function densita(Sb: Sabbia, D: number): Float32Array {
 
 // ── il brano diventa figura ─────────────────────────────────────────────────────────────────────────────────────────
 export type Brano = { L: Float32Array; R: Float32Array; sr: number }
-export type OpzFigura = { lastra: Lastra; granelli?: number; S?: number; spinta?: number; seme?: number; fps?: number }
+export type OpzFigura = { lastra: Lastra; granelli?: number; S?: number; spinta?: number; seme?: number; fps?: number; passi?: number }
 /** la figura che il brano disegna: `avanza(t)` porta la sabbia fino all'istante t (all'indietro riparte da capo, così
  *  ogni istante è sempre lo stesso) e dà i picchi sentiti; `sabbia` è lo stato. */
 export function figuraDi(B: Brano, o: OpzFigura) {
@@ -148,7 +148,9 @@ export function figuraDi(B: Brano, o: OpzFigura) {
     ultimi = picchi(B.L, B.R, B.sr, t)
     const acc = vibrazione(o.lastra, ultimi, S, elenco); for (let i = 0; i < acc.length; i++) acc[i] *= spinta
     const fm = ultimi.length ? ultimi.reduce((s, p) => s + p.f * p.a, 0) / ultimi.reduce((s, p) => s + p.a, 0) : 0
-    scuoti(Sb, acc, S, fm, o.lastra.lato, 1 / fps); ultimaAcc = acc }
+    // `passi`: quante volte la sabbia salta per fotogramma (la sabbia vera ci mette un minuto a fare la figura; in un reel
+    // di pochi secondi per sezione si accelera il tempo della sabbia, non quello della musica)
+    for (let j = 0; j < (o.passi ?? 1); j++) scuoti(Sb, acc, S, fm, o.lastra.lato, 1 / fps); ultimaAcc = acc }
   return {
     spinta, S,
     avanza(t: number) { if (t < tAttuale - 1e-9) { Sb = spargi(n, seme); tAttuale = 0 } while (tAttuale + 1 / fps <= t + 1e-9) { tAttuale += 1 / fps; passo(tAttuale) } return ultimi },
