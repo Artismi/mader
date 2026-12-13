@@ -9,7 +9,7 @@
  * Da qui: il reel di tavole animate (intere, a tempo di musica) e la tavola animata da sola (post).
  */
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
-import { drawLayer, flatten, ANELLO, type Layer, type Sheet } from './sheet'
+import { drawLayer, flatten, scontorna, ANELLO, type Layer, type Sheet } from './sheet'
 import { toolById, ANIMABILI, type ToolCtx } from './tools'
 import type { Brano } from '../suono/beat'
 import { nuvolaDi, disegnaNuvola, type Nuvola, type OpzioniRaccolta } from './raccolta'
@@ -27,11 +27,24 @@ export function rigeneratore() {
   const cache = new Map<string, HTMLCanvasElement>(), muffe = new Map<string, (f: number) => HTMLCanvasElement>()
   let rr = 7
   const ctx = (): ToolCtx => ({ r: () => ((rr = (rr * 1664525 + 1013904223) >>> 0) / 4294967296), tone: { id: 'x', label: '', bg: '#ffffff', ink: '#111111', acc: '#e3361b', dark: false }, intention: {}, mood: 'calmo', say: () => '', shaders: [], quality: 1 } as unknown as ToolCtx)
-  return async (s: Sheet, l: Layer, cr: number): Promise<HTMLCanvasElement | null> => {
+  let pixel = 0 // la memoria si conta in pixel, non in tele: una tela a tutta pagina pesa 6 MB
+  const vivi = new Map<string, (t: number) => HTMLCanvasElement | null>(), grandi = new Map<string, HTMLCanvasElement>()
+  /** cr: quanto è cresciuto (0–1); fase: la sua vita ciclica (0–1), oppure, per uno shader, i secondi passati */
+  return async (s: Sheet, l: Layer, cr: number, fase?: number): Promise<HTMLCanvasElement | null> => {
     const ge = l.genera; if (!ge) return null
-    if (cr >= 0.999) return l.canvas
-    const q = Math.round(cr * 20), k = `${l.id}|${q}`
-    if (cache.has(k)) return cache.get(k)!
+    if (ge.tool === 'shader') { // lo shader gira: ogni fotogramma il suo istante (sulla GPU, costa poco)
+      let f = vivi.get(l.id)
+      if (!f) { const p = ge.p, w = Math.round(s.W / 2), h = Math.round(s.H / 2)
+        if (p.copibolo) { const { rendi } = await import('./codiceVivo'); f = (t: number) => rendi(String(p.code), w, h, t, Number(p.seed) * 10) }
+        else { const { shaderVivo } = await import('./shader'); f = shaderVivo(String(p.code), w, h, Number(p.seed)) ?? (() => null) }
+        vivi.set(l.id, f) }
+      const c = f(Number(ge.p.time ?? 0) + (fase ?? 0)); if (!c) return null
+      let big = grandi.get(l.id); if (!big) { big = document.createElement('canvas'); big.width = l.canvas.width; big.height = l.canvas.height; grandi.set(l.id, big) }
+      const g = big.getContext('2d')!; g.clearRect(0, 0, big.width, big.height); g.drawImage(c, 0, 0, big.width, big.height); return big }
+    if (cr >= 0.999 && fase === undefined) return l.canvas
+    if (fase !== undefined && !ANIMABILI.has(ge.tool)) return null
+    const q = Math.round(cr * 20), fq = fase === undefined ? -1 : Math.round(fase * 1000), k = `${l.id}|${q}|${fq}`
+    if (cache.has(k)) { const c = cache.get(k)!; cache.delete(k); cache.set(k, c); return c }
     let out: HTMLCanvasElement | null = null
     try {
       if (ge.tool === 'muffa') {
@@ -41,13 +54,14 @@ export function rigeneratore() {
       } else if (ANIMABILI.has(ge.tool)) {
         const tool = toolById(ge.tool); if (!tool) return null
         const s0: Sheet = { W: s.W, H: s.H, bg: '#ffffff', layers: [] }
-        const res = await tool.apply(s0, { ...ge.p, sostituisci: false }, { ...ctx(), tempo: { crescita: q / 20, fase: 0 } } as ToolCtx)
+        const res = await tool.apply(s0, { ...ge.p, sostituisci: false }, { ...ctx(), tempo: { crescita: q / 20, fase: fase ?? 0 } } as ToolCtx)
         out = res.layers[res.layers.length - 1]?.canvas ?? null
         // se la forma ricostruita non ha le misure del livello vero, meglio non rischiare un salto
         if (out && (Math.abs(out.width / out.height - l.canvas.width / l.canvas.height) > 0.02)) out = null
       }
     } catch { out = null }
-    if (out) { cache.set(k, out); if (cache.size > 400) cache.delete(cache.keys().next().value as string) }
+    if (out) { cache.set(k, out); pixel += out.width * out.height
+      while (pixel > 120e6 && cache.size > 1) { const [k0, c0] = cache.entries().next().value as [string, HTMLCanvasElement]; cache.delete(k0); pixel -= c0.width * c0.height } }
     return out
   }
 }
@@ -69,6 +83,23 @@ export function pianoTavola(s: Sheet, a: Animazione, durata: number) {
   const pr = parole.sort((p, q) => (q.l.meta?.size ?? 0) - (p.l.meta?.size ?? 0))
   pr.forEach((x, k) => arrivi.set(x.i, { t0: (a.parole === 'insieme' ? 0.2 : tCostr + 0.2) + k * 0.35, d: a.parole === 'scrive' ? 0.9 : 0.45 }))
   return arrivi
+}
+
+/** la vita di uno strato che ha la sua ricetta, finita la crescita: uno shader continua a girare col suo tempo; un
+ *  generatore (motivo, traccia, flusso, cristallo…) si rifà nella sua fase, un giro ogni 8 secondi in 16 passi, e fra un
+ *  passo e l'altro si passa in dissolvenza (senza scatti). Prima, finito di crescere, restava un'immagine ferma. */
+const misti = new Map<string, HTMLCanvasElement>()
+export async function vive(rig: ReturnType<typeof rigeneratore>, s: Sheet, l: Layer, t: number): Promise<HTMLCanvasElement | null> {
+  if (!l.genera) return null
+  if (l.genera.tool === 'shader') return rig(s, l, 1, t)
+  if (!ANIMABILI.has(l.genera.tool)) return null
+  const N = 16, P = 8, ph = (((t / P) % 1) + 1) % 1 * N, k0 = Math.floor(ph), fr = ph - k0
+  const c0 = await rig(s, l, 1, k0 / N); if (!c0) return null
+  const c1 = fr > 0.02 ? await rig(s, l, 1, ((k0 + 1) % N) / N) : null
+  const a0 = l.scale >= 0.99 ? c0 : scontorna(c0); if (!c1) return a0
+  let m = misti.get(l.id); if (!m || m.width !== c0.width || m.height !== c0.height) { m = document.createElement('canvas'); m.width = c0.width; m.height = c0.height; misti.set(l.id, m) }
+  const g = m.getContext('2d')!; g.clearRect(0, 0, m.width, m.height); g.globalAlpha = 1; g.drawImage(a0, 0, 0); g.globalAlpha = fr; g.drawImage(l.scale >= 0.99 ? c1 : scontorna(c1), 0, 0); g.globalAlpha = 1
+  return m
 }
 
 /** disegna la tavola al tempo t (dall'inizio della sua ripresa) dentro un fotogramma W×H */
@@ -103,6 +134,7 @@ export async function disegnaTavola(g0: CanvasRenderingContext2D, W: number, H: 
     let lay = l
     const v = ease(u)
     if (l.genera && u < 1) { const c = await rig(s, l, v); lay = c ? { ...l, canvas: c } : { ...l, alpha: l.alpha * v } }
+    else if (l.genera && (a.vita ?? 0) > 0) { const c = await vive(rig, s, l, t - p.t0); if (c) lay = { ...l, canvas: c, nudo: l.genera.tool !== 'shader' } }
     else if (TXT(l)) lay = { ...l, alpha: l.alpha * v, y: l.y + (1 - v) * 0.012 }
     else if (u < 1) lay = { ...l, alpha: l.alpha * v }
     // la vita: gli strati non di testo respirano a profondità diverse (parallasse 2.5D), il fondo resta fermo

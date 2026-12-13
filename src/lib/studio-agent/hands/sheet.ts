@@ -23,6 +23,8 @@ export interface Layer {
   genera?: { tool: string; p: Record<string, unknown>; fonte?: HTMLCanvasElement }
   /** come si muove: le cose nascono animate; stare ferme è una scelta (tipo 'fermo'), non il caso di partenza */
   moto?: Moto
+  /** già scontornato (una tela viva, rifatta a ogni fotogramma): non si riscontorna */
+  nudo?: boolean
 }
 
 /** il movimento di un livello, in un anello che si chiude (periodo in secondi, divisore dell'anello): ampiezza in
@@ -76,8 +78,16 @@ export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l0: Layer, t?
   ctx.rotate(l.rot)
   if (l.flipX) ctx.scale(-1, 1)
   ctx.scale(k, k)
-  const cv = l.meta?.text || l.scale >= 0.99 ? l.canvas : scontorna(l.canvas)
-  ctx.drawImage(cv, -cv.width / 2, -cv.height / 2)
+  const testo = !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
+  const cv = testo || l.nudo || l.scale >= 0.99 ? l.canvas : scontorna(l.canvas)
+  const m = l.moto
+  if (t !== undefined && m && m.tipo !== 'fermo' && !testo && l.scale < 0.99) {
+    // la cosa non scivola rigida come un foglio incollato: si piega piano, come un ramo al vento; la base resta ferma
+    // e la cima si muove di più (il corpo segue; le parti alte arrivano dopo, un'onda che sale)
+    const N = 32, hh = cv.height / N, w = 2 * Math.PI * t / Math.max(2, m.periodo) + m.fase, A = cv.width * 0.014 * (m.tipo === 'ondeggia' ? 1.4 : 1)
+    for (let j = 0; j < N; j++) { const yc = (j + 0.5) / N, peso = Math.pow(1 - yc, 1.4), dx = A * peso * Math.sin(w - yc * 2.2) + A * 0.25 * peso * Math.sin(2.3 * w + yc * 5)
+      ctx.drawImage(cv, 0, j * hh, cv.width, hh + 0.5, -cv.width / 2 + dx, -cv.height / 2 + j * hh, cv.width, hh + 0.5) }
+  } else ctx.drawImage(cv, -cv.width / 2, -cv.height / 2)
   ctx.restore()
 }
 
