@@ -332,8 +332,29 @@ export async function textLayer(s: Sheet, o: { text: string; face: FaceId; sizeP
   g.font = fontCss(face, size); g.fillStyle = o.color; g.textBaseline = 'top'; g.textAlign = align
   const ax = align === 'left' ? size / 2 : align === 'right' ? cv.width - size / 2 : cv.width / 2
   lines.forEach((l, i) => g.fillText(l, ax, size / 2 + i * size * 1.15))
-  const scale = Math.max(cv.width, cv.height) / Math.min(s.W, s.H)
-  return withLayer(s, { id: lid(), kind: o.kind ?? 'testo', canvas: cv, x: o.x, y: o.y, scale, rot: o.rot ?? 0, alpha: 1, blend: o.blend ?? 'source-over', meta: { text: txt, color: o.color, size } })
+  const sv = await stileTesto(cv, txt, size, s)
+  const scale = Math.max(sv.cv.width, sv.cv.height) / Math.min(s.W, s.H)
+  return withLayer(s, { id: lid(), kind: o.kind ?? 'testo', canvas: sv.cv, ...(sv.genera ? { genera: sv.genera } : {}), x: o.x, y: o.y, scale, rot: o.rot ?? 0, alpha: 1, blend: o.blend ?? 'source-over', meta: { text: txt, color: o.color, size } })
+}
+
+/** i titoli brevi e grandi, a volte, prendono uno stile della bottega (cromo, neon, glitch, colata…): il colore resta quello della tavola */
+async function stileTesto(cv: HTMLCanvasElement, txt: string, size: number, s: Sheet): Promise<{ cv: HTMLCanvasElement; genera?: Layer['genera'] }> {
+  if (txt.length > 40 || size < Math.min(s.W, s.H) * 0.05) return { cv }
+  let h = 2166136261; for (const ch of txt + s.layers.length) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
+  const u = (h >>> 0) / 4294967296
+  if (u > 0.45) return { cv }
+  try {
+    const [{ TEXT_STYLES }, { newFx, fxDef }, { renderFx, fxPadding }] = await Promise.all([import('@/components/studio/fx/text-styles'), import('@/components/studio/fx/catalog'), import('@/components/studio/fx/render')])
+    const stili = TEXT_STYLES.filter(x => !x.fx.some(([id]) => id === 'glitter')) // il glitter su inchiostro scuro diventa una macchia
+    const st = stili[Math.floor((u / 0.45) * stili.length) % stili.length]
+    const fx = st.fx.map(([id, va, extra]) => { const e0 = newFx(id as never, va); return { ...e0, p: { ...e0.p, ...(extra ?? {}) } } })
+    const pad = Math.round(fxPadding({ fx }) + size * 0.3)
+    const src = newCanvas(cv.width + pad * 2, cv.height + pad * 2); src.getContext('2d')!.drawImage(cv, pad, pad)
+    const out = newCanvas(src.width, src.height)
+    if (!renderFx(src, out, { fx }, 1, 0)) return { cv }
+    const vivo = fx.some(e => fxDef(e.id as never)?.animated)
+    return { cv: out, genera: vivo ? { tool: 'materia', p: { entries: fx, stile: st.id }, fonte: src } : undefined }
+  } catch { return { cv } }
 }
 
 function wrap(g: CanvasRenderingContext2D, text: string, max: number): string[] {

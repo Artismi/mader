@@ -146,7 +146,7 @@ export function scontorna(src: HTMLCanvasElement): HTMLCanvasElement {
             cg.putImageData(o, 0, 0); out = c; fatto = true }
           else if (quota >= 0.995) fatto = true // una forma piena voluta: resta
         }
-        if (!fatto) out = sfuma(base, 0.16) // una trama che riempie: sfuma nella tavola
+        if (!fatto && opachi.length > bordo.length * 0.12) out = sfuma(base, 0.16) // una trama che riempie: sfuma nella tavola (una forma già scontornata resta com'è)
       }
     }
   }
