@@ -221,7 +221,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   if (D.sezioni.some(s => s.strati.some(x => x.mano === 'figura'))) { let k = 7; const rr = () => ((k = (k * 16807) % 2147483647) / 2147483647); const A = accorda(D.lastra, suono, rr)
     if (A.figure > 0.35) D.lastra = A.lastra; else for (const s of D.sezioni) s.strati = s.strati.filter((x, i) => x.mano !== 'figura' || (i === 0 && (x.mano = 'campo', true))) }
   const serveFigura = D.sezioni.some(s => s.strati.some(x => x.mano === 'figura'))
-  const F = serveFigura ? figuraDi({ L: suono.L, R: suono.R, sr: suono.sr }, { lastra: D.lastra, granelli: 50000, S: 80, fps: FPS, seme: 7, passi: 10 }) : null
+  const F = serveFigura ? figuraDi({ L: suono.L, R: suono.R, sr: suono.sr }, { lastra: D.lastra, granelli: 50000, S: 80, fps: FPS, seme: 7, passi: 6 }) : null
   // il campo: ogni sezione ha i numeri suoi (titolo, tema, chi la anima): prima era la stessa griglia di croci in ogni sezione
   const spettri = D.ordine.map((i, k) => suono.spettro && k === 0 ? suono.spettro : leggi(`${D.titolo}|${o.temi[i] ?? ''}|${D.sezioni[k]?.chi ?? ''}`))
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true })!
@@ -258,7 +258,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
     if (mano === 'tavola') await disegnaTavola(x, W, H, o.fogli[i], anim[k], piani[k], t - inizi[k], fini[k] - inizi[k], rig)
     else if (mano === 'inchiostro') { const { L, S } = luci[k], c = document.createElement('canvas'); c.width = c.height = S; const cg = c.getContext('2d')!; cg.drawImage(piatte[k], 0, 0, S, S); const d = cg.getImageData(0, 0, S, S), soglia = Math.min(1.05, u * 1.7)
       for (let p = 0; p < S * S; p++) if (L[p] > soglia) d.data[p * 4 + 3] = 0; cg.putImageData(d, 0, 0); x.imageSmoothingEnabled = true; const pw = piatte[k].width, ph = piatte[k].height, kk = Math.min(W / pw, H / ph); x.drawImage(c, (W - pw * kk) / 2, (H - ph * kk) / 2, pw * kk, ph * kk) }
-    else if (mano === 'figura' && F) { F.avanza(t); const fg = figC.getContext('2d')!; fg.clearRect(0, 0, 256, 256); disegnaFigura(fg, F, 0, 0, 256, { carta, inchiostro: ink, alone: true }); x.imageSmoothingEnabled = true; x.drawImage(figC, P.lx, P.ly, P.lato, P.lato) }
+    else if (mano === 'figura' && F) { F.avanza(t); sabbiaVista = true; const fg = figC.getContext('2d')!; fg.clearRect(0, 0, 256, 256); disegnaFigura(fg, F, 0, 0, 256, { carta, inchiostro: ink, alone: true }); x.imageSmoothingEnabled = true; x.drawImage(figC, P.lx, P.ly, P.lato, P.lato) }
     else if (mano === 'campo') { // le linee nodali dei numeri di questa sezione: sottili, d'inchiostro, il resto trasparente
       const w = campoPotenza(spettri[k] ?? spettri[0], D.lastra, N, t); let m = 1e-9; for (const v of w) m = Math.max(m, Math.abs(v)); const im = campoG.createImageData(N, N), I = hexI(ink)
       for (let p = 0; p < N * N; p++) { const a = Math.abs(w[p]) / m; im.data[p * 4] = I[0]; im.data[p * 4 + 1] = I[1]; im.data[p * 4 + 2] = I[2]; im.data[p * 4 + 3] = Math.round(255 * Math.min(1, Math.exp(-a * 45) * 1.4)) }
@@ -271,8 +271,12 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   let errore: unknown = null
   const ve = provini ? null : new VideoEncoder({ output: (ch, m) => muxer!.addVideoChunk(ch, m), error: e => { errore = e } })
   ve?.configure({ codec: 'avc1.640028', width: W, height: H, bitrate: 6_000_000, framerate: FPS })
+  // la sabbia si calcola solo dove si vede: con 50000 granelli e un brano intero (2–3 minuti, ~4000 fotogrammi) calcolarla
+  // sempre portava il reel oltre i 45 minuti del giro
+  let sabbiaVista = false
   for (let f = 0; f < Math.round(durata * FPS); f++) {
     const t = f / FPS
+    if (F && !sabbiaVista && f > 0) F.salta(t); sabbiaVista = false
     if (provini && !provini.has(f)) continue
     g.fillStyle = carta; g.fillRect(0, 0, W, H)
     const k = inizi.findIndex((a, j) => t >= a && t < fini[j])

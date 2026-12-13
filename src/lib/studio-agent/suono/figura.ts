@@ -153,6 +153,8 @@ export function figuraDi(B: Brano, o: OpzFigura) {
     for (let j = 0; j < (o.passi ?? 1); j++) scuoti(Sb, acc, S, fm, o.lastra.lato, 1 / fps); ultimaAcc = acc }
   return {
     spinta, S,
+    /** il tempo passa ma la sabbia non si muove (quando nel reel non si vede: si riprende da dov'era, senza calcolare i fotogrammi nascosti) */
+    salta(t: number) { if (t > tAttuale) tAttuale = t },
     avanza(t: number) { if (t < tAttuale - 1e-9) { Sb = spargi(n, seme); tAttuale = 0 } while (tAttuale + 1 / fps <= t + 1e-9) { tAttuale += 1 / fps; passo(tAttuale) } return ultimi },
     get sabbia() { return Sb }, get vibrazione() { return ultimaAcc },
   }
