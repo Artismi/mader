@@ -141,6 +141,13 @@ export function scontorna(src: HTMLCanvasElement, carta?: string): HTMLCanvasEle
       const passo = Math.max(1, Math.floor((W + H) / 400))
       for (let x = 0; x < W; x += passo) bordo.push(x, (H - 1) * W + x)
       for (let y = 0; y < H; y += passo) bordo.push(y * W, y * W + W - 1)
+      // un blocco pieno coi bordi mossi (deformato, strappato, ondulato): il suo fondo non tocca i bordi della tela ma il
+      // suo profilo; lì si cerca (un albero su trasparente invece è poco pieno e resta com'è)
+      if (bordo.filter(p => d[p * 4 + 3] > 200).length <= bordo.length * 0.5) {
+        let pieni = 0; for (let p = 0; p < W * H; p += 7) if (d[p * 4 + 3] > 200) pieni++
+        if (pieni / (W * H / 7) > 0.45) { bordo.length = 0
+          for (let y = 1; y < H - 1; y += passo) for (let x = 1; x < W - 1; x += passo) { const p = y * W + x
+            if (d[p * 4 + 3] > 200 && (d[(p - 1) * 4 + 3] < 40 || d[(p + 1) * 4 + 3] < 40 || d[(p - W) * 4 + 3] < 40 || d[(p + W) * 4 + 3] < 40 || d[(p - passo) * 4 + 3] < 40 || d[(p + passo) * 4 + 3] < 40)) bordo.push(p) } } }
       const opachi = bordo.filter(p => d[p * 4 + 3] > 200)
       if (opachi.length > bordo.length * 0.5) {
         const med = [0, 1, 2].map(c => { const xs = opachi.map(p => d[p * 4 + c]).sort((a, b) => a - b); return xs[xs.length >> 1] })
@@ -150,7 +157,7 @@ export function scontorna(src: HTMLCanvasElement, carta?: string): HTMLCanvasEle
         // un fondo si toglie solo se è carta (il colore della tavola, o un bianco, grigio, nero): un anello colorato che tocca
         // i bordi (i cerchi concentrici di uno shader) è il motivo stesso, non il suo fondo
         const cr = carta && /^#[0-9a-f]{6}$/i.test(carta) ? [1, 3, 5].map(i => parseInt(carta.slice(i, i + 2), 16)) : null
-        const cartaceo = Math.max(...med) - Math.min(...med) < 36 || (!!cr && Math.abs(cr[0] - med[0]) + Math.abs(cr[1] - med[1]) + Math.abs(cr[2] - med[2]) < 60)
+        const cartaceo = Math.max(...med) - Math.min(...med) < 36 || Math.max(...med) < 72 || (!!cr && Math.abs(cr[0] - med[0]) + Math.abs(cr[1] - med[1]) + Math.abs(cr[2] - med[2]) < 60)
         if (uguali > 0.6 && cartaceo) { // un fondo: allagarlo dai bordi
           const T = 92, vis = new Uint8Array(W * H), pila: number[] = []
           for (const p of bordo) if (d[p * 4 + 3] > 0 && dist(p) < T) { vis[p] = 1; pila.push(p) }
