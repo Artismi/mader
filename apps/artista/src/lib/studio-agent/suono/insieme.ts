@@ -5,12 +5,14 @@
 // diventa un motivo, e il motivo si sviluppa (trasportato, rovesciato, al contrario, allungato, spezzato, ornato).
 // La scala, l'armonia e il passo li decidono insieme (dalla media dei gusti, con un po' di caso). La forma segue il
 // discorso: ogni opera ha la sua sezione, dove guida la voce di chi l'ha fatta e gli altri accompagnano.
-// Tutto è calcolato qui, campione per campione: niente campioni registrati, niente modelli.
+// Tutto è calcolato qui, campione per campione: niente campioni registrati; ogni materiale col suo modello fisico.
 
 export type Gusto = Record<string, number>
 export type Musicista = { chi: string; gusto: Gusto; tema: string }
 export type Sezione = { chi: string; tema: string; energia: number; secondi: number; legame?: string }
 export type Nota = { t: number; dur: number; f: number; vel: number; pan: number }
+
+import { modale, soffiato, archi, corda, type Bus } from './canzone'
 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
 const rngDa = (seed: number) => { let s = seed || 1; return () => { s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917); s ^= s >>> 16; return (s >>> 0) / 4294967296 } }
@@ -29,24 +31,32 @@ export function strumentoDi(M: Musicista): Strumento {
     parziali, attacco: 0.003 + Math.pow(r(), 2) * 0.4 * g0(g, 'vuoto'), rilascio: 0.08 + r() * 1.6 * (1 - g0(g, 'densita') * 0.6), luce: 0.2 + g0(g, 'saturazione') * 0.8, stonatura: r() * 0.012, ottava: Math.floor(r() * 3) - 1, pan: (r() - 0.5) * 1.4 }
 }
 
-/** suonare una nota con lo strumento, sommandola nei due canali */
+/** suonare una nota con lo strumento, sommandola nei due canali. Prima lo strumento era una somma di sintesi (modulazione
+ *  di frequenza, parziali, una corda di rumore, grani) passata in una tangente iperbolica: suonava da videogioco. Adesso il
+ *  nome dice di che cosa è fatto, e la nota la suona un oggetto vero di quel materiale, col suo modello fisico:
+ *  legno → barre di palissandro (marimba: modi 1 : 3,99 : 10,65, il tubo sotto rinforza la fondamentale); ferro → barre
+ *  d'alluminio (vibrafono, 1 : 4 : 10, lunghe, col tremolo del motore); vetro → coppe e lamine di vetro (1 : 2,76 : 5,40 : 8,93);
+ *  campana → campana (la serie di una campana accordata: 0,5, 1, 1,2, 1,5, 2, 2,5, 3, lunghissima); pelle → tamburo accordato
+ *  (zeri di Bessel), breve; sabbia → lamelle di una kalimba (1 : 5,6 : 14,8, il ronzio di un granello); filo → corda pizzicata
+ *  con la cassa; soffio → flauto; canna → clarinetto; nebbia → archi. Dal gusto di chi l'ha fatto: il battente più duro o
+ *  più morbido (luce), quanto dura, dove sta nello spazio, l'ottava. [rapporti dei modi a memoria] */
 export function suona(S: Strumento, n: Nota, L: Float32Array, R: Float32Array, sr: number, r: () => number) {
-  const i0 = Math.floor(n.t * sr), len = Math.floor((n.dur + S.rilascio) * sr), f = n.f * Math.pow(2, S.ottava), tot = S.pesi.fm + S.pesi.parziali + S.pesi.corda + S.pesi.rumore + S.pesi.grani || 1
-  const pl = Math.cos((S.pan + n.pan + 1) * Math.PI / 4), pr = Math.sin((S.pan + n.pan + 1) * Math.PI / 4)
-  // la corda: Karplus-Strong (un ritardo pieno di rumore che si smorza)
-  const P = Math.max(2, Math.round(sr / f)), corda = new Float32Array(P).map(() => r() * 2 - 1); for (let q = 1; q < P; q++) corda[q] = corda[q] * 0.5 + corda[q - 1] * 0.5; let ci = 0
-  let rum = 0, bp = 0, lp = 0
-  for (let j = 0; j < len && i0 + j < L.length; j++) { const t = j / sr
-    const env = t < S.attacco ? t / S.attacco : t < n.dur ? 1 - (t - S.attacco) / Math.max(0.001, n.dur) * 0.3 : Math.max(0, 0.7 * (1 - (t - n.dur) / S.rilascio))
-    if (env <= 0 && t > n.dur) break
-    let v = 0
-    if (S.pesi.fm) v += S.pesi.fm * Math.sin(2 * Math.PI * f * t + S.indice * Math.exp(-t * 3 * S.luce) * Math.sin(2 * Math.PI * f * S.rapporto * t))
-    if (S.pesi.parziali) { let a = 0; for (let k = 0; k < S.parziali.length; k++) a += S.parziali[k] * Math.sin(2 * Math.PI * f * (k + 1) * (1 + S.stonatura * k) * t); v += S.pesi.parziali * a * 0.4 }
-    if (S.pesi.corda) { const x = corda[ci], y = corda[(ci + 1) % P]; corda[ci] = (x + y) * 0.5 * (0.994 + S.luce * 0.005); ci = (ci + 1) % P; v += S.pesi.corda * x }
-    if (S.pesi.rumore) { rum = r() * 2 - 1; const q = 0.02 + S.luce * 0.1; bp += q * (rum - bp); lp += q * 0.5 * (bp - lp); v += S.pesi.rumore * (bp - lp) * 1.6 * Math.exp(-t * 6) }
-    if (S.pesi.grani) { const fase = (t * 24) % 1, fin = 0.5 - 0.5 * Math.cos(2 * Math.PI * fase), g = Math.sin(2 * Math.PI * f * t * (1 + (Math.floor(t * 24) % 3) * 0.5)); v += S.pesi.grani * g * fin }
-    const s = Math.tanh(v / tot) * env * n.vel * 0.22
-    L[i0 + j] += s * pl; R[i0 + j] += s * pr }
+  const B: Bus = { L, R, sr }, f = n.f * Math.pow(2, S.ottava), v = Math.min(1, n.vel / 2.2), pan = Math.max(-1, Math.min(1, S.pan + n.pan)), dur = n.dur
+  const tc = 0.0015 + 0.004 * (1 - S.luce), lungo = 0.6 + S.rilascio
+  const tau = (base: number, m: number[], pend = 1) => m.map(x => base / Math.pow(x, pend))
+  const materia = S.nome.split(' ')[0]
+  switch (materia) {
+    case 'legno': { const tt = tau(0.5 * Math.pow(262 / f, 0.5) * lungo, [1, 3.99, 10.65], 1.2); modale(B, n.t, f, dur, v, pan, [{ r: 1, a: 1, tau: tt[0] }, { r: 3.99, a: 0.45, tau: tt[1] }, { r: 10.65, a: 0.15, tau: tt[2] }], { tc, clic: 0.15, tubo: 1, g: 1.45 }, r); break }
+    case 'ferro': { const tt = tau(2.4 * lungo, [1, 4, 10], 0.7); modale(B, n.t, f, dur, v, pan, [{ r: 1, a: 1, tau: tt[0] }, { r: 4, a: 0.35, tau: tt[1] }, { r: 10, a: 0.1, tau: tt[2] }], { tc: tc * 0.8, smorza: 0.25 + S.rilascio, tremolo: 0.25 * S.luce, g: 0.72 }, r); break }
+    case 'vetro': modale(B, n.t, f, dur, v, pan, [1, 2.76, 5.40, 8.93].map((x, k) => ({ r: x, a: [1, 0.5, 0.25, 0.12][k], tau: 1.6 * lungo / Math.pow(x, 0.8) })), { tc: tc * 0.6, clic: 0.1, g: 0.58 }, r); break
+    case 'campana': modale(B, n.t, f, dur, v, pan, [[0.5, 0.6], [1, 1], [1.2, 0.55], [1.5, 0.35], [2, 0.45], [2.5, 0.2], [3, 0.15], [4.2, 0.08]].map(([x, a]) => ({ r: x, a, tau: 4 * lungo / Math.pow(x, 0.6) })), { tc: tc * 0.7, g: 0.28 }, r); break
+    case 'pelle': modale(B, n.t, f, dur, v, pan, [1, 1.5, 1.98, 2.44, 2.94].map((x, k) => ({ r: x, a: [1, 0.6, 0.4, 0.25, 0.15][k], tau: 0.45 / Math.pow(x, 0.7) })), { tc: tc * 1.5, clic: 0.06, g: 3.5 }, r); break
+    case 'sabbia': modale(B, n.t, f, dur, v, pan, [{ r: 1, a: 1, tau: 1.3 * lungo }, { r: 5.6, a: 0.25, tau: 0.12 }, { r: 14.8, a: 0.08, tau: 0.04 }, { r: 1.003, a: 0.08, tau: 0.6 }], { tc: tc * 0.7, clic: 0.25, g: 0.66 }, r); break
+    case 'filo': corda(B, n.t, f, dur, v * 0.75, pan, { punto: 0.08 + 0.2 * (1 - S.luce), brillante: 0.4 + 0.5 * S.luce, tenuta: 1.5 + 2 * S.rilascio, corpo: 220 }, r); break
+    case 'soffio': soffiato(B, n.t, f, dur, v, pan, r, { pari: 0.7, aria: 0.25, buio: 2.2, g: 0.5 }); break
+    case 'canna': soffiato(B, n.t, f, dur, v, pan, r, { pari: 0.12, aria: 0.1, buio: 1.1, g: 0.5 }); break
+    default: archi(B, n.t, f, dur, v, pan, r, 0.63) // nebbia
+  }
 }
 
 // ── il ritmo: cicli euclidei (k colpi distribuiti su n passi), ruotati; ognuno il suo n ─────────────────────────────

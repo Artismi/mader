@@ -103,23 +103,62 @@ export function cassa(B: Bus, t: number, vel: number, morbida: number, r: () => 
   for (let i = 0; i < n; i++) { const s = i / B.sr, f = f0 + caduta * Math.exp(-s / 0.03); ph += 2 * Math.PI * f / B.sr
     const corpo = Math.sin(ph) * Math.exp(-s / dec), clic = hp(nz(r))[2] * Math.exp(-s / 0.003) * 0.5 * (1 - morbida)
     mix(B, i0 + i, vel * 0.9 * (corpo + clic), 0) } }
-/** rullante: due modi della pelle (Rossing 2000: ~180 e ~330 Hz) e la cordiera (rumore 2–7 kHz); con le spazzole niente pelle
- *  netta, solo il fruscio, con un attacco più lento */
-export function rullante(B: Bus, t: number, vel: number, spazzola: number, r: () => number) { const n = Math.round(0.35 * B.sr), i0 = Math.round(t * B.sr), bpf = svf(4200, 0.7, B.sr); let p1 = 0, p2 = 0
-  for (let i = 0; i < n; i++) { const s = i / B.sr; p1 += 2 * Math.PI * 182 / B.sr; p2 += 2 * Math.PI * 331 / B.sr
-    const pelle = (Math.sin(p1) * Math.exp(-s / 0.06) + 0.6 * Math.sin(p2) * Math.exp(-s / 0.035)) * (1 - spazzola)
-    const cordiera = bpf(nz(r))[1] * (spazzola ? Math.min(1, s / 0.006) * Math.exp(-s / 0.11) * 0.55 : Math.exp(-s / 0.13))
-    mix(B, i0 + i, vel * 0.55 * (0.8 * pelle + 1.1 * cordiera), 0.1) } }
-/** la spazzola che striscia sulla pelle per tutto un battito (il fruscio continuo del jazz con le spazzole) */
-export function strisciata(B: Bus, t: number, dur: number, vel: number, r: () => number) { const n = Math.round(dur * B.sr), i0 = Math.round(t * B.sr), bpf = svf(3200, 1.4, B.sr)
-  for (let i = 0; i < n; i++) { const u = i / n; mix(B, i0 + i, vel * 0.12 * bpf(nz(r))[1] * Math.sin(Math.PI * u), 0.15) } }
-export function charleston(B: Bus, t: number, vel: number, aperto: boolean, r: () => number) { const n = Math.round((aperto ? 0.35 : 0.08) * B.sr), i0 = Math.round(t * B.sr), b1 = svf(8500, 0.9, B.sr), b2 = svf(11000, 1.1, B.sr)
-  for (let i = 0; i < n; i++) { const x = nz(r), s = i / B.sr; mix(B, i0 + i, vel * 0.1 * (b1(x)[1] + 0.6 * b2(x)[1]) * Math.exp(-s / (aperto ? 0.14 : 0.025)), 0.4) } }
-/** ride: il fruscio del bronzo in bande larghe e, debole, il «ping» della bacchetta (parziali inarmoniche brevi) */
-export function ride(B: Bus, t: number, vel: number, r: () => number) { const n = Math.round(1.2 * B.sr), i0 = Math.round(t * B.sr), b1 = svf(3400, 1.2, B.sr), b2 = svf(5600, 1.0, B.sr), b3 = svf(8200, 1.0, B.sr)
-  for (let i = 0; i < n; i++) { const s = i / B.sr, x = nz(r), v = (0.5 * b1(x)[1] + 0.7 * b2(x)[1] + 0.5 * b3(x)[1]) * (0.25 * Math.exp(-s / 0.55) + Math.exp(-s / 0.012))
-    const ping = (Math.sin(2 * Math.PI * 2950 * s) + 0.7 * Math.sin(2 * Math.PI * 4310 * s)) * Math.exp(-s / 0.09) * 0.06
-    mix(B, i0 + i, vel * 0.07 * (v + ping), -0.35) } }
+/** rullante: la pelle battente con i suoi modi (membrana circolare: i rapporti degli zeri di Bessel 1, 1,59, 2,14, 2,30,
+ *  2,65, 2,92; Rossing 2000 [a memoria]), che all'attacco è un po' più tesa e cala subito di tono; la cordiera che sfrigola
+ *  finché la pelle di sotto si muove (rumore in banda 2–9 kHz che segue l'energia della pelle, non un inviluppo suo); il
+ *  colpo della bacchetta. Più forte = bacchetta più breve sulla pelle = più modi alti e più cordiera. Con le spazzole: niente
+ *  colpo netto, i fili che arrivano sparsi (un attacco lento e granuloso) e poca pelle. */
+const PELLE = [[1, 1, 0.16], [1.59, 0.7, 0.09], [2.14, 0.5, 0.07], [2.30, 0.45, 0.06], [2.65, 0.35, 0.05], [2.92, 0.3, 0.045], [3.16, 0.22, 0.04], [3.50, 0.18, 0.035]]
+export function rullante(B: Bus, t: number, vel: number, spazzola: number, r: () => number) {
+  const sr = B.sr, n = Math.round(0.42 * sr), i0 = Math.round(t * sr), f0 = 186 * (1 + 0.015 * (r() - 0.5)), tc = 0.0012 - 0.0006 * vel
+  const b1 = svf(2300, 0.9, sr), b2 = svf(4800, 1.1, sr), hp = svf(1200, 1, sr), lpF = svf(7000, 0.7, sr), ph = new Float64Array(PELLE.length), amp = PELLE.map(([k, a]) => { const x = f0 * k * tc; return a * Math.abs(Math.cos(Math.PI * x) / (1 - 4 * x * x + 1e-9)) })
+  let ener = 0
+  for (let i = 0; i < n; i++) { const s = i / sr, tir = 1 + 0.12 * Math.exp(-s / 0.012); let pelle = 0
+    for (let k = 0; k < PELLE.length; k++) { ph[k] += 2 * Math.PI * f0 * PELLE[k][0] * tir / sr; pelle += amp[k] * Math.sin(ph[k]) * Math.exp(-s / PELLE[k][2]) }
+    ener = Math.max(Math.abs(pelle), ener * 0.9985)
+    const x = nz(r), grana = spazzola ? (r() < 0.25 + 0.5 * Math.min(1, s / 0.02) ? 1 : 0.2) : 1
+    const fili = lpF(0.9 * b1(x)[1] + 0.7 * b2(x)[1])[0] * grana * (spazzola ? Math.min(1, s / 0.012) * Math.exp(-s / 0.12) * 0.9 : ener * (0.6 + 0.6 * vel))
+    const colpo = spazzola ? 0 : hp(x)[2] * Math.exp(-s / 0.0015) * vel * 0.4
+    mix(B, i0 + i, vel * 0.17 * ((1 - 0.85 * spazzola) * 1.6 * pelle * Math.min(1, s / 0.0008) + 1.1 * fili + colpo), 0.1) } }
+/** la spazzola che striscia sulla pelle per tutto un battito: il fruscio sale e scende e cambia colore mentre la spazzola
+ *  gira (il centro del filtro si sposta), ed è fatto di tanti fili che toccano a caso (granuloso, non un soffio liscio) */
+export function strisciata(B: Bus, t: number, dur: number, vel: number, r: () => number) { const sr = B.sr, n = Math.round(dur * sr), i0 = Math.round(t * sr); let lo = 0
+  const fA = svf(2400, 1.2, sr), fB = svf(4600, 1.3, sr), lpS = svf(5500, 0.7, sr), lpS2 = svf(5500, 0.7, sr)
+  for (let i = 0; i < n; i++) { const u = i / n, x = nz(r) * (r() < 0.35 ? 1 : 0.25); lo += 0.3 * (x - lo); const m = 0.5 + 0.5 * Math.sin(Math.PI * 2 * u)
+    mix(B, i0 + i, vel * 0.14 * lpS2(lpS((1 - m) * fA(x)[1] + m * fB(x)[1] + 0.15 * lo)[0])[0] * Math.sin(Math.PI * u) ** 0.7, 0.15) } }
+
+/** i piatti: un piatto è un disco di bronzo con centinaia di modi inarmonici, fitti sopra qualche kHz, che si scambiano
+ *  energia (per questo suonano come un fruscio intonato e non come un accordo). Qui: un banco di modi fissi PER PIATTO (lo
+ *  stesso piatto ogni colpo, come in una batteria vera), con smorzamento che cresce con la frequenza, più un rumore che ha
+ *  lo stesso inviluppo (lo scambio fra i modi); la bacchetta: un tic breve. I campioni di ogni piatto si calcolano una
+ *  volta sola e poi si suonano con la forza del colpo (più forte = più acuti). */
+type Piatto = { rumore: [number, number]; durata: number; campo: [number, number] }
+const PIATTI: Record<string, Piatto> = {
+  chiuso: { rumore: [6000, 0.03], durata: 0.09, campo: [2600, 12500] },
+  aperto: { rumore: [6000, 0.35], durata: 0.6, campo: [2600, 12500] },
+  ride: { rumore: [3600, 1.6], durata: 2.6, campo: [380, 11000] } }
+const campioni = new Map<string, Float32Array[]>()
+function piatto(nome: string, sr: number): Float32Array[] {
+  const k = nome + sr; const c = campioni.get(k); if (c) return c
+  const P = PIATTI[nome], r = rngDa(hash(nome)), out: Float32Array[] = []
+  const M = nome === 'ride' ? 90 : 60
+  const modi = Array.from({ length: M }, () => { const f = P.campo[0] * Math.pow(P.campo[1] / P.campo[0], Math.pow(r(), 1.15)); return [f, 0.4 + r(), P.rumore[1] * Math.pow(3000 / f, 0.5) * (0.6 + 0.8 * r())] as [number, number, number] })
+  if (nome === 'ride') for (const f of [2210, 3170, 4420]) modi.push([f, 2.2, 1.1]) // la campana del ride: il «ping»
+  for (const forte of [0, 1]) { const n = Math.round(P.durata * sr), x = new Float32Array(n), b1 = svf(P.rumore[0], 0.8, sr), b2 = svf(P.rumore[0] * 1.6, 0.9, sr), hp = svf(4000, 1, sr), lp = svf(nome === 'ride' ? 8000 : 13000, 0.7, sr)
+    const osc = modi.map(([f, a, tau]) => { const w = 2 * Math.PI * f / sr, ph = r() * 2 * Math.PI; return { c: Math.cos(w), s: Math.sin(w), x: Math.cos(ph), y: Math.sin(ph), d: Math.pow(10, -3 / (tau * sr)), a: a * (forte ? 1 : 1 / (1 + (f / 5000) ** 2)) } })
+    let pk = 1e-9
+    for (let i = 0; i < n; i++) { const s = i / sr; let v = 0
+      for (const o of osc) { const xx = o.x * o.c - o.y * o.s; o.y = (o.x * o.s + o.y * o.c) * o.d; o.x = xx * o.d; v += o.a * o.y }
+      const z = nz(r), wash = (b1(z)[1] + 0.7 * b2(z)[1]) * Math.exp(-s / P.rumore[1]) * (forte ? 1.3 : 0.8)
+      const tic = hp(z)[2] * Math.exp(-s / 0.0015) * (forte ? 1 : 0.4)
+      x[i] = lp((0.05 * v + wash) * Math.min(1, s / 0.0004) + tic)[0]; pk = Math.max(pk, Math.abs(x[i])) }
+    for (let i = 0; i < n; i++) x[i] /= pk
+    out.push(x) }
+  campioni.set(k, out); return out }
+const suonaPiatto = (B: Bus, nome: string, t: number, vel: number, pan: number, g: number, taglio = Infinity) => { const [p, f] = piatto(nome, B.sr), i0 = Math.round(t * B.sr), v = Math.min(1, vel)
+  for (let i = 0; i < p.length; i++) { const s = i / B.sr; mix(B, i0 + i, g * vel * (p[i] * (1 - v) + f[i] * v) * (s > taglio ? Math.exp(-(s - taglio) / 0.01) : 1), pan) } }
+export function charleston(B: Bus, t: number, vel: number, aperto: boolean, r: () => number) { suonaPiatto(B, aperto ? 'aperto' : 'chiuso', t + 0.0005 * r(), vel, 0.4, 0.32) }
+export function ride(B: Bus, t: number, vel: number, r: () => number) { suonaPiatto(B, 'ride', t + 0.0005 * r(), vel, -0.35, 0.047) }
 
 /** corda pizzicata: Karplus–Strong con le estensioni di Jaffe e Smith (1983): la corda parte con la FORMA del pizzico
  *  (un triangolo con il vertice nel punto pizzicato, non rumore), ritardo frazionario per l'accordatura, smorzamento che
@@ -153,12 +192,62 @@ export function piano(B: Bus, t: number, midi: number, dur: number, vel: number,
     if (s < 0.012) tonfo = Math.sin(Math.PI * s / 0.012) * 0.05 * vel
     mix(B, i0 + i, vel * 0.5 * (v * Math.min(1, s / 0.0015) + tonfo * (i % 7 - 3) / 3) * smorzo, pan) } }
 
-/** piano elettrico: la lamella (fondamentale e un parziale alto che si spegne subito: il «tink» dell'attacco), il
- *  pickup che non è lineare (la seconda armonica, il ringhio quando si suona forte) e un tremolo stereo lento */
-export function elettrico(B: Bus, t: number, midi: number, dur: number, vel: number, pan: number) { const sr = B.sr, f = hz(midi), n = Math.round((dur + 0.4) * sr), i0 = Math.round(t * sr)
-  for (let i = 0; i < n; i++) { const s = i / sr, x = Math.sin(2 * Math.PI * f * s) * Math.exp(-s / 2.2) + 0.25 * vel * Math.sin(2 * Math.PI * f * 7.1 * s) * Math.exp(-s / 0.025) + 0.1 * Math.sin(2 * Math.PI * f * 2 * s) * Math.exp(-s / 0.6)
-    const y = x + 0.25 * vel * x * x, e = Math.min(1, s / 0.002) * (s > dur ? Math.exp(-(s - dur) / 0.12) : 1), tr = 0.25 * Math.sin(2 * Math.PI * 4.5 * (t + s))
-    mix(B, i0 + i, vel * 0.32 * y * e, Math.max(-1, Math.min(1, pan + tr))) } }
+/** piano elettrico a lamelle. La lamella (il «tine») vibra quasi sinusoidale e lunga, con un modo alto che si spegne in
+ *  pochi centesimi (il «tink» del martelletto); la barra di tono accoppiata, appena scordata, fa battere il suono piano piano.
+ *  Il pickup non è lineare: il flusso cambia col quadrato della distanza dalla lamella, e la lamella non è centrata, quindi
+ *  nascono armoniche pari e, quando si suona forte, il ringhio (Pfeifle e Bader 2016, sul Fender Rhodes [a memoria]).
+ *  Il suono dura meno sugli acuti; il mobile taglia sopra i 5 kHz; il tremolo stereo è lento. */
+export function elettrico(B: Bus, t: number, midi: number, dur: number, vel: number, pan: number) { const sr = B.sr, f = hz(midi), tau = 3.2 * Math.pow(220 / f, 0.55), n = Math.round((Math.min(dur, tau * 2) + 0.35) * sr), i0 = Math.round(t * sr)
+  const off = 0.35 + 0.15 * (midi % 3) / 3, g = 0.5 + 1.3 * vel, lp = svf(4500, 0.8, sr), tink = 6.27 + 0.02 * (midi % 5), hp = svf(70, 0.7, sr), n0 = Math.tanh(g * off)
+  for (let i = 0; i < n; i++) { const s = i / sr
+    const x = Math.sin(2 * Math.PI * f * s) * Math.exp(-s / tau) * (0.85 + 0.15 * Math.cos(2 * Math.PI * 0.6 * s)) + 0.2 * vel * Math.sin(2 * Math.PI * f * tink * s) * Math.exp(-s / 0.015) + 0.06 * Math.sin(2 * Math.PI * f * 3.01 * s) * Math.exp(-s / (tau * 0.3))
+    const y = (Math.tanh(g * (x * 0.5 + off)) - n0) / g, e = Math.min(1, s / 0.0015) * (s > dur ? Math.exp(-(s - dur) / 0.09) : 1), tr = 0.3 * Math.sin(2 * Math.PI * 4.2 * (t + s))
+    mix(B, i0 + i, vel * 0.9 * hp(lp(y)[0])[2] * e, Math.max(-1, Math.min(1, pan + tr))) } }
+
+/** un oggetto che risuona, battuto: barra (marimba, vibrafono), lamina (kalimba), vetro, campana, pelle accordata. Ogni
+ *  modo `r` (rapporto con la fondamentale), `a` (peso), `tau` (secondi a −60 dB, già divisi per come cala negli acuti) è un
+ *  oscillatore smorzato; il battente resta a contatto per un tempo tc (più duro o più forte = più breve) e quindi eccita
+ *  poco i modi la cui frequenza ha un periodo più corto del contatto (lo spettro di un colpo a coseno rialzato). */
+export type Modo = { r: number; a: number; tau: number }
+export function modale(B: Bus, t: number, f: number, dur: number, vel: number, pan: number, M: Modo[], o: { tc: number; smorza?: number; tremolo?: number; clic?: number; tubo?: number; g?: number }, r: () => number) {
+  const sr = B.sr, i0 = Math.round(t * sr), tc = o.tc * (1.35 - 0.7 * Math.min(1, vel)), taumax = Math.max(...M.map(m => m.tau))
+  const n = Math.round(Math.min(6, o.smorza ? dur + o.smorza * 6 : taumax) * sr)
+  const osc = M.filter(m => f * m.r < sr * 0.42).map(m => { const fk = f * m.r * (1 + 0.0008 * (r() - 0.5)), x = fk * tc, w = 2 * Math.PI * fk / sr
+    return { c: Math.cos(w), s: Math.sin(w), x: 1, y: 0, d: Math.pow(10, -3 / (m.tau * sr)), a: m.a * Math.abs(Math.cos(Math.PI * x) / (1 - 4 * x * x + 1e-9)) } })
+  const hp = svf(2500, 1, sr), tubo = o.tubo ? svf(f, 6, sr) : null
+  for (let i = 0; i < n; i++) { const s = i / sr; let v = 0
+    for (const q of osc) { const xx = q.x * q.c - q.y * q.s; q.y = (q.x * q.s + q.y * q.c) * q.d; q.x = xx * q.d; v += q.a * q.y }
+    if (tubo) v += o.tubo! * 0.08 * tubo(v)[1]
+    if (o.clic && s < 0.006) v += o.clic * vel * hp(nz(r))[2] * Math.exp(-s / 0.0012)
+    const e = (o.smorza && s > dur ? Math.exp(-(s - dur) / o.smorza) : 1) * (o.tremolo ? 1 - o.tremolo * (0.5 + 0.5 * Math.sin(2 * Math.PI * 5.2 * (t + s))) : 1)
+    mix(B, i0 + i, vel * (o.g ?? 1) * v * e, pan) } }
+
+/** un fiato che non è il sassofono: flauto (tutte le armoniche, che cadono presto, e molta aria) o canna (clarinetto: le
+ *  armoniche dispari prima, le pari deboli, perché il tubo è chiuso da un lato). Come il sassofono, un modello spettrale
+ *  comandato dal fiato: forte = più armoniche; l'attacco gonfia in qualche centesimo; il vibrato arriva tardi. */
+export function soffiato(B: Bus, t: number, f: number, dur: number, vel: number, pan: number, r: () => number, o: { pari: number; aria: number; buio: number; g?: number }) {
+  const sr = B.sr, i0 = Math.round(t * sr), n = Math.round((dur + 0.12) * sr), H = Math.max(1, Math.min(24, Math.floor(9000 / f))), A = 0.03 + 0.05 * (1 - vel)
+  const amp = Array.from({ length: H }, (_, k) => ((k + 1) % 2 ? 1 : o.pari) * Math.pow(k + 1, -(o.buio + 1.6 * (1 - vel))))
+  const norma = Math.SQRT2 / Math.sqrt(amp.reduce((a, x) => a + x * x, 0)), bp = svf(Math.min(5000, 2200 + f), 0.8, sr), vr = 4.8 + r(), vf = r() * 6
+  let ph = 0
+  for (let i = 0; i < n; i++) { const s = i / sr, vib = 0.005 * Math.min(1, Math.max(0, (s - 0.22) / 0.35)) * Math.sin(2 * Math.PI * vr * s + vf)
+    ph += 2 * Math.PI * f * (1 + vib) / sr; let v = 0; for (let k = 0; k < H; k++) v += amp[k] * Math.sin((k + 1) * ph)
+    const e = (s < A ? Math.pow(s / A, 1.5) : 1) * (1 + 0.12 * Math.sin(Math.PI * Math.min(1, s / Math.max(0.05, dur)))) * (s > dur ? Math.exp(-(s - dur) / 0.05) : 1)
+    const aria = o.aria * bp(nz(r))[1] * (0.3 + 0.7 * Math.exp(-s / 0.06)) * (0.7 + 0.3 * Math.sin(ph)) * (1.25 - vel)
+    mix(B, i0 + i, vel * 0.3 * (o.g ?? 1) * e * (v * norma + aria), pan) } }
+
+/** archi: tre arcate insieme (una piccola sezione), ognuna con la sua stonatura e il suo vibrato; la corda strofinata dà
+ *  un dente di sega (le armoniche come 1/n), e la cassa le colora: la risonanza dell'aria (~280 Hz), quella del legno
+ *  (~450 Hz) e la «collina del ponticello» (2–3 kHz). L'arco attacca lento e lascia un po' di fruscio. */
+export function archi(B: Bus, t: number, f: number, dur: number, vel: number, pan: number, r: () => number, g = 1) {
+  const sr = B.sr, i0 = Math.round(t * sr), n = Math.round((dur + 0.3) * sr), H = Math.max(1, Math.min(20, Math.floor(7000 / f))), A = 0.09 + 0.12 * (1 - vel)
+  const gauss = (x: number, c: number, w: number) => Math.exp(-(((x - c) / w) ** 2)), corpo = (x: number) => (0.4 + 1.2 * gauss(x, 280, 90) + 1.3 * gauss(x, 460, 160) + 1.1 * gauss(x, 2600, 900)) / (1 + (x / (3000 + 3000 * vel)) ** 2)
+  const voci = [0, 1, 2].map(k => ({ st: (k - 1) * 0.0035 + 0.001 * (r() - 0.5), vr: 4.6 + 1.2 * r(), vf: r() * 6, ph: r() * 6, amp: Array.from({ length: H }, (_, h) => corpo(f * (h + 1)) / (h + 1)) }))
+  const norma = 1 / Math.sqrt(voci[0].amp.reduce((a, x) => a + x * x, 0) * 3), bp = svf(3000, 1, sr)
+  for (let i = 0; i < n; i++) { const s = i / sr; let v = 0
+    for (const q of voci) { q.ph += 2 * Math.PI * f * (1 + q.st + 0.004 * Math.min(1, s / 0.4) * Math.sin(2 * Math.PI * q.vr * s + q.vf)) / sr; for (let h = 0; h < H; h++) v += q.amp[h] * Math.sin((h + 1) * q.ph) }
+    const e = (s < A ? Math.sin(Math.PI / 2 * s / A) : 1) * (s > dur ? Math.exp(-(s - dur) / 0.18) : 1)
+    mix(B, i0 + i, vel * 0.32 * g * e * (v * norma + 0.05 * bp(nz(r))[1]), pan) } }
 
 /** il sassofono. Prima era una guida d'onda con l'ancia (Saxofony dello STK): ogni nota ripartiva da zero con lo stesso
  *  attacco e lo stesso colore, e suonava come una pianola a fiato. Adesso è un modello spettrale (le armoniche e il
@@ -177,7 +266,7 @@ export function fiato(B: Bus, t: number, f: number, dur: number, vel: number, pa
   const H = Math.max(3, Math.min(28, Math.floor(9000 / f))), A = new Float32Array(H + 1), tr = new Float32Array(H + 1), trv = new Float32Array(H + 1)
   const vR = 4.7 + 0.8 * r(), vF = r() * 6.28, lento = dur > 0.45, da = legato ? Math.log2(opz.da! / f) * 12 : -0.35 - 0.3 * r()
   const corpo = (x: number) => { const l = Math.log2(x); return 0.18 + Math.exp(-(((l - Math.log2(650)) / 0.55) ** 2)) + 0.55 * Math.exp(-(((l - Math.log2(1600)) / 0.45) ** 2)) + 0.3 * Math.exp(-(((l - Math.log2(2900)) / 0.4) ** 2)) }
-  const aria1 = svf(2600, 1.1, sr), aria2 = svf(3800, 1.6, sr)
+  const aria1 = svf(2600, 1.1, sr), aria2 = svf(3800, 1.6, sr), ariaLP = svf(4800, 0.75, sr) // il fiato non va oltre i 5 kHz: la campana li irradia appena
   let ph = 0, deriva = 0, norma = 1, dc = 0, dcx = 0
   for (let i = 0; i < n; i++) { const s = i / sr
     // il fiato: lingua (sale in 25 ms con un accento) o legato (continua), la messa di voce delle note lunghe, il rilascio
@@ -200,7 +289,7 @@ export function fiato(B: Bus, t: number, f: number, dur: number, vel: number, pa
     for (let h = 2; h <= H; h++) { const sh = c2 * s1 - s0; s0 = s1; s1 = sh; v += A[h] * tr[h] * sh }
     // l'aria: un fiato continuo (più forte piano e nell'attacco) e un soffio che pulsa col periodo della nota
     const w = nz(r), soffio = (0.2 + 0.3 * (1 - vel)) * (1 + (legato ? 0 : 3 * Math.exp(-s / 0.03))), batte = 0.5 + 0.5 * Math.cos(ph)
-    const a = soffio * aria1(w)[1] + 0.3 * aria2(w * batte)[1]
+    const a = ariaLP(soffio * aria1(w)[1] + 0.3 * aria2(w * batte)[1])[0]
     const y = (v * norma + a) * p * (1 + 0.03 * vib / 0.18)
     dcx = y - dc + 0.995 * dcx; dc = y
     mix(B, i0 + i, vel * 0.333 * dcx, pan) }
