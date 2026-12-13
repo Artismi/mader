@@ -7,6 +7,7 @@
  * sopra i segni, parole impilate a tutta larghezza, titoli verticali lungo il bordo, colonne strette,
  * titolo in alto e testo in basso, titolo centrato sull'immagine.
  */
+import { carattereDi } from './stile'
 import { pick, range, type Rnd } from '../core/rng'
 import { FACES, loadLabFonts, perCarattere, type FaceId } from '@/components/studio/genera/fonts'
 import { fontCss, type Face } from '@/components/studio/genera/raster'
@@ -76,7 +77,8 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
   // le parole già messe dagli strumenti diventano trama: sbiadite, mai in competizione con il testo da leggere
   let s: Sheet = { ...s0, layers: s0.layers.map(l => (l.kind === 'tipografia' || l.kind === 'testo') ? { ...l, alpha: Math.min(l.alpha, 0.16) } : l) }
   const M = Math.min(s.W, s.H)
-  const FT: Face = FACES[st.face] ?? FACES.grotesk, FL: Face = FACES[st.lettura] ?? FACES.corsivo
+  // i due caratteri della serie (titoli e lettura), se c'è uno stile: non uno diverso per tavola
+  const FT: Face = FACES[carattereDi(st.face, true)] ?? FACES.grotesk, FL: Face = FACES[carattereDi(st.lettura, false)] ?? FACES.corsivo
   const titolo = st.maiuscolo ? t.titolo.toUpperCase() : t.titolo
   const corto = titolo.length <= 34
   const modi: Impagina[] = (['blocco', 'gigante', 'impilato', 'verticale', 'colonna', 'divaricato', 'centrato'] as Impagina[])

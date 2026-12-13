@@ -6,6 +6,7 @@ import type { Features, Register } from '../core/types'
 import { flatten, type Sheet } from '../hands/sheet'
 import { applica, toolById, type ToolCtx } from '../hands/tools'
 import { measure, rasterize } from '../eyes/measure'
+import { stileAttivo } from '../hands/stile'
 
 const USI: Record<string, number> = {}
 
@@ -68,7 +69,10 @@ async function prova(id: string, s: Sheet, ctx: ToolCtx, extra: Record<string, u
 /** il campo: una materia di fondo presa tra tutti i generatori, quella che serve alla tavola */
 export const CAMPI: [string, number][] = [['shader', 1.2], ['pattern', 1], ['grana', 0.7], ['semina', 1], ['texture', 1.2], ['muffa', 0.8], ['tratteggio', 0.8], ['ondine', 0.4], ['mosaico', 0.4], ['particelle', 0.5], ['flusso', 0.5], ['caleido', 0.4]]
 export async function campoVario(r: Rnd, s: Sheet, ctx: ToolCtx, extra: Record<string, unknown> = {}): Promise<{ sheet: Sheet; tool: string | null; perche: string }> {
-  const sc = scegli(r, CAMPI, s, ctx)
+  const S = stileAttivo()
+  if (S && s.layers.filter(l => !l.meta?.text).length >= S.livelliMax) return { sheet: s, tool: null, perche: '' }
+  // una serie che vuole vuoto non riempie il fondo di materia: il campo lo mettono le figure
+  const sc = S && S.vuoto >= 0.45 ? scegli(r, CAMPI.filter(([id]) => ['grana', 'particelle', 'tratteggio', 'ondine'].includes(id)), s, ctx) : scegli(r, CAMPI, s, ctx)
   if (!sc) return { sheet: s, tool: null, perche: '' }
   const piena = ['shader', 'pattern', 'semina', 'texture', 'grana'].includes(sc.id)
   return { sheet: await prova(sc.id, s, ctx, piena ? extra : {}), tool: sc.id, perche: sc.perche }
@@ -78,7 +82,12 @@ export async function campoVario(r: Rnd, s: Sheet, ctx: ToolCtx, extra: Record<s
 export const TRATTA: [string, number][] = [['materia', 1.4], ['filtro', 1.3], ['luce', 0.8], ['texture', 1], ['tratteggio', 0.7], ['retino', 0.7], ['duotono', 0.5], ['dither', 0.35], ['grana', 0.5], ['taglia', 0.5], ['vetro', 0.6], ['stiro', 0.5], ['tasselli', 0.4], ['sfasa', 0.5], ['albero', 0.5], ['muffa', 0.5]]
 export async function trattaVario(r: Rnd, s: Sheet, ctx: ToolCtx, n: number, log?: (id: string, perche: string) => void): Promise<Sheet> {
   const fatti: string[] = []
+  // lo stile della serie decide quanti trattamenti (anche nessuno) e quante cose al più stanno in una tavola
+  const S = stileAttivo()
+  if (S) n = Math.min(n, S.trattamenti)
+  const pieni = () => s.layers.filter(l => !l.meta?.text).length
   for (let i = 0; i < n; i++) {
+    if (S && pieni() >= S.livelliMax) break
     const sc = scegli(r, TRATTA, s, ctx, fatti); if (!sc) break
     fatti.push(sc.id)
     const prima = s; s = await prova(sc.id, s, ctx, {})

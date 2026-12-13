@@ -77,6 +77,8 @@ import { chiudiEpisodio, getEpisodi, getVisione, pianifica, rendiScheda, ultimaI
 import { raccoltaACaso } from './hands/raccolta'
 import { impaginaMotore, sceltePer } from './hands/motore'
 import { scegliRegistro, esitoRegistro, direzioneDi, strumentiDi } from './mind/direzione'
+import { faiBrief } from './mind/brief'
+import { attivaStile, type StileSerie } from './hands/stile'
 import { aggiornaRicette } from './mind/ricette'
 import { aggiornaCosmici, aggiornaSospese, spinta, prossimaCommissione, commissioneFatta } from './mind/sospese'
 import { smonta, evolviCoreografia, partitura, gira as giraCoreografia, descriviCoreografia, type Coreografia, type Accoppiamento } from './hands/coreografo'
@@ -536,7 +538,11 @@ async function episodio(st: AgentState, r: () => number, hooks: DayHooks, intent
   try { return await (agireOggi ?? sorgente(r)).agisce(tReg?.chi.id, 'regia', thread ?? intention.word, () => episodioCurato(st, r, hooks, intention, thread, readings, tReg), ws => ws.length ? ws.reduce((t, w) => t + (w.kept ? 1 : 0) + w.interest, 0) / ws.length : null) }
   finally { schedaAperta?.togli(); schedaAperta = null; esciScheda?.(); esciScheda = null; tReg?.togli() }
 }
+// lo stile della serie vale solo dentro la sequenza: si spegne comunque finisca
 async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, intention: Intention, thread: string | null, readings: Reading[], tReg: Turno | null): Promise<Work[]> {
+  try { return await episodioCuratoDentro(st, r, hooks, intention, thread, readings, tReg) } finally { attivaStile(null) }
+}
+async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayHooks, intention: Intention, thread: string | null, readings: Reading[], tReg: Turno | null): Promise<Work[]> {
   const log = hooks.log
   const N = Math.max(4, Math.min(20, hooks.episodio ?? 12))
   const F = getScuola(st)!.firma
@@ -594,6 +600,12 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   const dirS = direzioneDi(L)
   log(`Direzione della sequenza, dal linguaggio: ${dirS.nome} (${dirS.passi[0]}-${dirS.passi[1]} gesti per tavola dopo la scena, ${dirS.figure} figure, vuoto almeno ${Math.round(dirS.vuoto * 100)}%${dirS.trattamento ? ', un trattamento al massimo' : ', nessun trattamento'}).`)
   ;(st as AgentState & { ultimaDirezione?: string }).ultimaDirezione = dirS.id
+  // il brief: messaggio, idea, due caratteri, tre colori con un ruolo, le fusioni ammesse, quanti livelli; da qui in poi
+  // ogni tavola della serie lo rispetta (hands/stile.ts)
+  { const fr = (tReg?.chi.mano.firma.face ?? F.face) as FaceId
+    const B = faiBrief({ L, tone, colori, display: (Object.keys(FACES).includes(fr) ? fr : F.face) as FaceId, titolo: plan.titolo, domanda: plan.domanda, parole, forma: plan.forma, vuoto: dirS.vuoto, trattamento: dirS.trattamento }, r)
+    attivaStile(B); (st as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief = B
+    log(`Brief: «${B.messaggio}». Idea: ${B.idea}. ${B.perche.join('; ')}.`) }
   // il motore di impaginazione: quanto spesso lo usa è un suo tratto (parte da metà delle sequenze)
   const MO = st as AgentState & { motore?: { p: number } }
   const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < (MO.motore ??= { p: 0 }).p) ? (() => { const sp = sceltePer(L); return { stile: sp.stili[Math.floor(r() * sp.stili.length)], lay: sp.lay.slice().sort(() => r() - 0.5), k: 0 } })() : null

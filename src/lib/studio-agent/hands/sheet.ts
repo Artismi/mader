@@ -1,3 +1,4 @@
+import { fusioneDi } from './stile'
 /**
  * Il foglio di lavoro: uno sfondo e una pila di livelli, come fogli sulla
  * scrivania. Ogni gesto produce un nuovo foglio (i canvas già fatti non si
@@ -61,7 +62,8 @@ export function newCanvas(w: number, h: number) {
 
 export const emptySheet = (W: number, H: number, bg: string): Sheet => ({ W, H, bg, layers: [] })
 
-export function withLayer(s: Sheet, l: Layer): Sheet { return { ...s, layers: [...s.layers, l] } }
+/** un livello entra nella tavola: dentro lo stile della serie, se ce n'è uno (fusioni ammesse) */
+export function withLayer(s: Sheet, l: Layer): Sheet { const b = fusioneDi(l.blend) as Blend; return { ...s, layers: [...s.layers, b === l.blend ? l : { ...l, blend: b }] } }
 export function replaceLayer(s: Sheet, id: string, patch: Partial<Layer>): Sheet {
   // se cambia l'immagine, la ricetta non la descrive più
   return { ...s, layers: s.layers.map(l => (l.id === id ? { ...l, ...patch, ...(patch.canvas ? { genera: undefined } : {}) } : l)) }

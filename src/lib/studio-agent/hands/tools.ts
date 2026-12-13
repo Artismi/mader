@@ -4,6 +4,7 @@
  * applicarlo al foglio. Lo stesso strumento, usato da intenzioni diverse,
  * fa gesti diversi: il "senso" di uno strumento lo impara usandolo.
  */
+import { carattereDi } from './stile'
 import { ricetteTenute } from '../mind/ricette'
 import { RIPOSO } from '@/components/studio/genera/recipes'
 import { acqua } from './acqua'
@@ -322,7 +323,7 @@ const scrivi: Tool = {
 /** un livello di testo (usato dallo strumento, dalla redazione e dalla firma) */
 export async function textLayer(s: Sheet, o: { text: string; face: FaceId; sizePx: number; color: string; x: number; y: number; rot?: number; align?: CanvasTextAlign; blend?: Blend; kind?: string; maxW?: number }): Promise<Sheet> {
   await loadLabFonts()
-  const face: Face = FACES[o.face] ?? FACES.grotesk
+  const face: Face = FACES[carattereDi(o.face, o.sizePx >= Math.min(s.W, s.H) * 0.045)] ?? FACES.grotesk
   // un paragrafo lungo non si urla: corpo da lettura, non da titolo
   const size = Math.max(8, Math.round(o.text.length > 120 ? Math.min(o.sizePx, s.W * 0.03) : o.text.length > 60 ? Math.min(o.sizePx, s.W * 0.045) : o.sizePx))
   const txt = perCarattere(face.upper && o.text.length <= 40 ? o.text.toUpperCase() : o.text, face.family)
