@@ -18,7 +18,7 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
 import type { Sheet } from './sheet'
 import { flatten } from './sheet'
-import { animazioneACaso, pianoTavola, disegnaTavola, rigeneratore, fondoSfocato } from './animata'
+import { animazioneACaso, pianoTavola, disegnaTavola, rigeneratore } from './animata'
 import { renderFx, fxPadding } from '@/components/studio/fx/render'
 import { newFx, type FxEntry, type FxId } from '@/components/studio/fx/catalog'
 import { TEXT_STYLES } from '@/components/studio/fx/text-styles'
@@ -210,7 +210,20 @@ export function musicaDi(D: Decisione, P: Partecipante[], temi: string[], o: { s
 
 // ── girare a strati ──────────────────────────────────────────────────────────────────────────────────────────────
 export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Suono; temi: string[]; secondi: number[]; carta?: string; inchiostro?: string; carattere?: string; W?: number; H?: number; FPS?: number; provini?: number[] }): Promise<Blob | HTMLCanvasElement[]> {
-  const W = o.W ?? 720, H = o.H ?? 1280, FPS = o.FPS ?? 30, { D, suono } = o, carta = o.carta ?? '#efe9dd', ink = o.inchiostro ?? '#1b1a17'
+  const W = o.W ?? 1080, H = o.H ?? 1920, FPS = o.FPS ?? 24, { D, suono } = o, carta = o.carta ?? '#efe9dd', ink = o.inchiostro ?? '#1b1a17'
+  // la redazione del montaggio: un reel ha uno stile, non la somma delle voglie di tutti. Una base per sezione (la tavola);
+  // sopra al più una mano, e sempre la stessa in tutto il reel (la musica che si vede ha una sola forma); la parola grande
+  // una volta, in apertura; niente anelli del ritmo sopra le figure
+  {
+    const voti: Record<string, number> = {}
+    for (const sz of D.sezioni) for (const x of sz.strati.slice(1)) if (x.mano === 'figura' || x.mano === 'campo') voti[x.mano] = (voti[x.mano] ?? 0) + 1
+    const musica = Object.entries(voti).sort((a, b) => b[1] - a[1])[0]?.[0]
+    D.sezioni.forEach((sz, k) => {
+      const base = sz.strati[0], sopra = sz.strati.slice(1).filter(x => x.mano === musica).slice(0, 1).map(x => ({ ...x, fondi: 'source-over' as const, alfa: Math.min(0.75, x.alfa) }))
+      const parola = k === 0 ? sz.strati.slice(1).filter(x => x.mano === 'parola').slice(0, 1) : []
+      sz.strati = [base, ...(parola.length ? parola : sopra)]
+    })
+  }
   const n = D.ordine.length, inizi: number[] = [], fini: number[] = []; let t0 = 1.2
   if (suono.tavole?.length === n) { // le tavole sui confini delle sezioni del brano; il titolo sta sull'attacco
     for (const x of suono.tavole) { inizi.push(Math.max(1.2, x.da)); fini.push(x.a) } t0 = fini[n - 1] }
@@ -296,7 +309,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
     const i = D.ordine[k], P = sopra ? posti[k] : { lx, ly, lato }
     if (mano === 'tavola') await disegnaTavola(x, W, H, o.fogli[i], anim[k], piani[k], t - inizi[k], fini[k] - inizi[k], rig)
     else if (mano === 'inchiostro') { const { L, S } = luci[k], c = document.createElement('canvas'); c.width = c.height = S; const cg = c.getContext('2d')!; cg.drawImage(piatte[k], 0, 0, S, S); const d = cg.getImageData(0, 0, S, S), soglia = Math.min(1.05, 0.2 + u * 1.6)
-      for (let p = 0; p < S * S; p++) if (L[p] > soglia) d.data[p * 4 + 3] = 0; cg.putImageData(d, 0, 0); x.save(); x.globalAlpha = Math.min(1, 0.5 + u * 2); x.drawImage(fondoSfocato(o.fogli[i], W, H), 0, 0); x.restore(); x.imageSmoothingEnabled = true; const pw = piatte[k].width, ph = piatte[k].height, kk = Math.min(W / pw, H / ph); x.drawImage(c, (W - pw * kk) / 2, (H - ph * kk) / 2, pw * kk, ph * kk) }
+      for (let p = 0; p < S * S; p++) if (L[p] > soglia) d.data[p * 4 + 3] = 0; cg.putImageData(d, 0, 0); x.save(); x.fillStyle = o.fogli[i].bg; x.fillRect(0, 0, W, H); x.restore(); x.imageSmoothingEnabled = true; const pw = piatte[k].width, ph = piatte[k].height, kk = Math.min(W / pw, H / ph); x.drawImage(c, (W - pw * kk) / 2, (H - ph * kk) / 2, pw * kk, ph * kk) }
     else if (mano === 'figura' && F) { F.avanza(t); sabbiaVista = true; const fg = figC.getContext('2d')!; fg.clearRect(0, 0, 384, 384); disegnaFigura(fg, F, 0, 0, 384, sopra ? { carta, inchiostro: ink, trasparente: true } : { carta, inchiostro: ink, alone: true }); x.imageSmoothingEnabled = true; x.drawImage(figC, P.lx, P.ly, P.lato, P.lato) }
     else if (mano === 'campo') { // le linee nodali dei numeri di questa sezione: sottili, d'inchiostro, il resto trasparente
       const w = campoPotenza(spettri[k] ?? spettri[0], D.lastra, N, t); let m = 1e-9; for (const v of w) m = Math.max(m, Math.abs(v)); const im = campoG.createImageData(N, N), I = hexI(ink)
@@ -312,7 +325,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   const muxer = provini ? null : new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' })
   let errore: unknown = null
   const ve = provini ? null : new VideoEncoder({ output: (ch, m) => muxer!.addVideoChunk(ch, m), error: e => { errore = e } })
-  ve?.configure({ codec: 'avc1.640028', width: W, height: H, bitrate: 6_000_000, framerate: FPS })
+  ve?.configure({ codec: 'avc1.640028', width: W, height: H, bitrate: 12_000_000, framerate: FPS })
   // la sabbia si calcola solo dove si vede: con 50000 granelli e un brano intero (2–3 minuti, ~4000 fotogrammi) calcolarla
   // sempre portava il reel oltre i 45 minuti del giro
   let sabbiaVista = false
@@ -360,7 +373,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
       g.restore()
       // il passaggio: l'ultimo terzo di secondo sfuma nella carta
       const r0 = fini[k] - t; if (r0 < 0.3) { g.fillStyle = carta; g.globalAlpha = 1 - r0 / 0.3; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
-      if (D.testo && o.D.frasi[k] && !vuota(o.D.frasi[k]) && !o.fogli[D.ordine[k]]?.layers.some(l => l.meta?.text)) { const fr = o.D.frasi[k], m = Math.floor(fr.length * Math.min(1, u * 2.2))
+      if (D.testo && o.D.frasi[k] && !vuota(o.D.frasi[k]) && !o.fogli[D.ordine[k]]?.layers.some(l => l.meta?.text) && !S0.strati.some(x => x.mano === 'parola')) { const fr = o.D.frasi[k], m = Math.floor(fr.length * Math.min(1, u * 2.2))
         scrivi(fr.slice(0, Math.max(1, m)), W * 0.062, H * 0.34, Math.min(1, u * 6, (fini[k] - t) * 3)) }
     }
     if (provini) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d')!.drawImage(cv, 0, 0); raccolti.push(c); continue }

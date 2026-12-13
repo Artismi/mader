@@ -125,7 +125,7 @@ export async function disegnaTavola(g0: CanvasRenderingContext2D, W: number, H: 
   // la tavola a tutta larghezza, centrata; la camera quasi ferma: un respiro e una deriva lenta. Se la tavola è più bassa
   // del fotogramma, sopra e sotto non resta carta vuota: c'è la tavola stessa sfocata, e i bordi della tavola sfumano dentro
   const k = W / s.W, bh = s.H * k, fasce = bh < H - 2, z = 1 + a.camera * 0.05 * (t / Math.max(1, durata)), dy = (H - bh) / 2, deriva = a.camera * 6 * (t / Math.max(1, durata))
-  g0.save(); g0.fillStyle = s.bg; g0.fillRect(0, 0, W, H); if (fasce) g0.drawImage(fondoSfocato(s, W, H), 0, 0); g0.restore()
+  g0.save(); g0.fillStyle = s.bg; g0.fillRect(0, 0, W, H); g0.restore() // fuori dalla tavola il suo colore di fondo, non una sua copia sfocata (era un doppione sotto)
   const g = fasce ? tela(W, H) : g0
   g.save()
   g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2)

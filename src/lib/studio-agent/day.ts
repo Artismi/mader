@@ -1336,14 +1336,22 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
     const dette: string[] = [], giaDette = rec.frasi.slice(-80)
     let tolte = 0
+    // il riquadro di un livello sulla tavola (in frazioni): serve a togliere con la scritta anche la sua piastra
+    const scatola = (f: Sheet, l: Sheet['layers'][number]) => { const lato = Math.min(f.W, f.H) * l.scale, k = lato / Math.max(l.canvas.width, l.canvas.height), w = l.canvas.width * k / f.W, h = l.canvas.height * k / f.H
+      return { x0: l.x - w / 2, x1: l.x + w / 2, y0: l.y - h / 2, y1: l.y + h / 2 } }
     fogli = fogli.map(f => {
-      const layers = f.layers.filter(l => {
+      const via: ReturnType<typeof scatola>[] = []
+      let layers = f.layers.filter(l => {
         if (!TXT(l)) return true
         const n = norm(l.meta!.text)
         if (n.length < 3) return true
-        if (dette.some(d => d.includes(n) || n.includes(d)) || giaDette.some(d => d === n || (n.length > 12 && (d.includes(n) || n.includes(d))))) { tolte++; return false }
+        if (dette.some(d => d.includes(n) || n.includes(d)) || giaDette.some(d => d === n || (n.length > 12 && (d.includes(n) || n.includes(d))))) { tolte++; via.push(scatola(f, l)); return false }
         dette.push(n); return true
       })
+      // la piastra senza più la sua scritta è un rettangolo vuoto: via anche lei
+      if (via.length) layers = layers.filter(l => { if (l.kind !== 'piastra') return true
+        const b = scatola(f, l), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2
+        return !via.some(v => cx > v.x0 - 0.03 && cx < v.x1 + 0.03 && cy > v.y0 - 0.03 && cy < v.y1 + 0.03) })
       return layers.length === f.layers.length ? f : { ...f, layers }
     })
     if (tolte) log(`Reel: ${tolte} scritte già dette in un'altra tavola o in un reel recente, le tolgo.`)
@@ -1393,6 +1401,14 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   // la co-progettazione: quando tocca uscire, il reel si fa con le tavole vive della città (pronte, o le migliori),
   // scelte perché raccontano una storia insieme; tra due tavole che hanno qualcosa in comune si passa con quell'elemento,
   // animato da solo; ogni tavola porta le animazioni che chi l'ha fatta ci ha messo dentro
+  // la redazione: un reel ha uno stile; quello che non c'entra resta fuori, e senza tre tavole che stanno insieme non esce
+  {
+    const { redigiReel } = await import('./mind/redazioneReel')
+    const red = redigiReel(fogli, info.map(x => x.interesse))
+    if (!red) { log('Redazione del reel: le tavole di oggi non stanno insieme (troppi mondi diversi): il reel non esce, meglio niente che un mescolone.'); return null }
+    if (red.tieni.length < fogli.length) { fogli = red.tieni.map(i => fogli[i]); info = red.tieni.map(i => info[i]); if (t.autori) t = { ...t, autori: red.tieni.map(i => t.autori![i]) } }
+    log(`Redazione del reel: ${red.perche}.`)
+  }
   const daTavole: ({ anima: import('./mind/tavoleVive').AnimaStrato[]; chi: string; id?: string } | null)[] = []
   try {
     const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null
