@@ -122,16 +122,17 @@ function scrivi(st0: AgentState, it: Intenzione, chi: AlLavoro, r: () => number,
 }
 
 /** fare la procedura: ogni soggetto sul suo foglio (ritagliato se è una figura), messo al suo posto; poi i trattamenti */
-async function fai(pr: Procedura, it: Intenzione, c0: ToolCtx): Promise<Sheet | null> {
+async function fai(pr: Procedura, it: Intenzione, c0: ToolCtx, dim = 1): Promise<Sheet | null> {
+  const Wd = Math.round(800 * dim), Hd = Math.round(1000 * dim) // dim < 1: un bozzetto, piccolo e veloce
   const c: ToolCtx = { ...c0, tone: { ...c0.tone, bg: pr.fondo }, colori: it.colori, noText: true }
   const layers: Layer[] = []
   for (let i = 0; i < pr.genera.length; i++) {
     const g = pr.genera[i], t = TOOL(g.tool); if (!t) continue
-    let s: Sheet; try { s = await t.apply(emptySheet(800, 1000, pr.fondo), g.p, c) } catch { continue }
+    let s: Sheet; try { s = await t.apply(emptySheet(Wd, Hd, pr.fondo), g.p, c) } catch { continue }
     const cv0 = flatten({ ...s, bg: 'rgba(0,0,0,0)' }, 1), ing = ingombro(s)
     if (ing.copre < 0.004) continue
     let cv = cv0
-    if (it.soggetti[i].aspetto !== 'campo' && ing.copre < 0.75) { const x0 = Math.max(0, ing.x0 - 0.02) * 800, y0 = Math.max(0, ing.y0 - 0.02) * 1000, w = Math.min(1, ing.x1 + 0.02) * 800 - x0, h = Math.min(1, ing.y1 + 0.02) * 1000 - y0; if (w > 8 && h > 8) { cv = newCanvas(Math.round(w), Math.round(h)); cv.getContext('2d')!.drawImage(cv0, x0, y0, w, h, 0, 0, w, h) } }
+    if (it.soggetti[i].aspetto !== 'campo' && ing.copre < 0.75) { const x0 = Math.max(0, ing.x0 - 0.02) * Wd, y0 = Math.max(0, ing.y0 - 0.02) * Hd, w = Math.min(1, ing.x1 + 0.02) * Wd - x0, h = Math.min(1, ing.y1 + 0.02) * Hd - y0; if (w > 8 && h > 8) { cv = newCanvas(Math.round(w), Math.round(h)); cv.getContext('2d')!.drawImage(cv0, x0, y0, w, h, 0, 0, w, h) } }
     const P = pr.posti[i]
     if (it.rel?.r === 'si ripete in' && i === 1) { for (let k = 0; k < 7; k++) layers.push({ id: `s${i}-${k}`, kind: `elemento:${g.tool}`, canvas: cv, x: 0.15 + 0.7 * ((k * 0.618) % 1), y: 0.15 + 0.7 * ((k * 0.382 + 0.1) % 1), scale: P.s * (0.7 + 0.6 * ((k * 0.73) % 1)), rot: P.rot, alpha: P.alpha, blend: P.blend }) }
     else layers.push({ id: `s${i}`, kind: `elemento:${g.tool}`, canvas: cv, x: P.x, y: P.y, scale: P.s, rot: P.rot, alpha: P.alpha, blend: P.blend })
@@ -139,12 +140,12 @@ async function fai(pr: Procedura, it: Intenzione, c0: ToolCtx): Promise<Sheet | 
     if (it.rel?.r === 'emerge da' && i === 1 && layers.length >= 2) { const a = layers.find(l => l.id === 's0'); if (a) { layers.splice(layers.indexOf(a), 1); layers.push(a) } }
   }
   if (!layers.length) return null
-  let s: Sheet = { W: 800, H: 1000, bg: pr.fondo, layers }
+  let s: Sheet = { W: Wd, H: Hd, bg: pr.fondo, layers }
   for (const tp of pr.tratta) {
     const t = TOOL(tp.tool); if (!t) continue
     try {
       if (tp.dove === 'tutto') { const p = Object.keys(tp.p).length ? tp.p : t.propose(s, c); tp.p = p; s = await t.apply(s, p, c) }
-      else { const l = s.layers.find(x => x.id === `s${tp.dove}`); if (!l) continue; const sub: Sheet = { W: 800, H: 1000, bg: 'rgba(0,0,0,0)', layers: [{ ...l, x: 0.5, y: 0.5, rot: 0, scale: 1, alpha: 1, blend: 'source-over' }] }; const p = Object.keys(tp.p).length ? tp.p : t.propose(sub, c); tp.p = p; const s2 = await t.apply(sub, p, c); const cv = flatten({ ...s2, bg: 'rgba(0,0,0,0)' }, 1); const g = newCanvas(l.canvas.width, l.canvas.height).getContext('2d')!; g.drawImage(cv, 0, 0, g.canvas.width, g.canvas.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(l.canvas, 0, 0); s = { ...s, layers: s.layers.map(x => x.id === l.id ? { ...x, canvas: g.canvas } : x) } }
+      else { const l = s.layers.find(x => x.id === `s${tp.dove}`); if (!l) continue; const sub: Sheet = { W: Wd, H: Hd, bg: 'rgba(0,0,0,0)', layers: [{ ...l, x: 0.5, y: 0.5, rot: 0, scale: 1, alpha: 1, blend: 'source-over' }] }; const p = Object.keys(tp.p).length ? tp.p : t.propose(sub, c); tp.p = p; const s2 = await t.apply(sub, p, c); const cv = flatten({ ...s2, bg: 'rgba(0,0,0,0)' }, 1); const g = newCanvas(l.canvas.width, l.canvas.height).getContext('2d')!; g.drawImage(cv, 0, 0, g.canvas.width, g.canvas.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(l.canvas, 0, 0); s = { ...s, layers: s.layers.map(x => x.id === l.id ? { ...x, canvas: g.canvas } : x) } }
     } catch { /* il trattamento non prende: resta com'era */ }
   }
   return s
@@ -158,12 +159,20 @@ export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx:
   const guarda = (s: Sheet) => { const l = look(st, s, intent), v: Visto = { words: l.words, palette: paletteDi(rasterize(flatten(s, 0.25))), f: { ...l.f } }; return { voto: 0.35 * l.score + 0.65 * vedi(st, chi, v), v } }
   log(`${chi.nome} ha in mente: ${it.idea}.`)
   // più interpretazioni dell'intenzione (chi è curioso ne prova di più)
-  const N = 2 + Math.round(2 * G(chi, 'curiosita'))
-  let best: { pr: Procedura; s: Sheet; voto: number; v: Visto } | null = null
+  // i bozzetti: prima tante idee piccole (un quarto di lato, veloci), come i thumbnail di un designer; poi le due migliori
+  // si fanno in grande e si sceglie fra quelle. Prima si facevano 2–4 interpretazioni già in grande
+  const N = 6 + Math.round(4 * G(chi, 'curiosita'))
+  const bozzetti: { pr: Procedura; voto: number }[] = []
   for (let k = 0; k < N; k++) {
-    const pr = scrivi(st, it, chi, r, c, vuoto), s = await fai(pr, it, c); if (!s) continue
+    const pr = scrivi(st, it, chi, r, c, vuoto), s = await fai(JSON.parse(JSON.stringify(pr)), it, c, 0.25).catch(() => null); if (!s) continue
+    bozzetti.push({ pr, voto: guarda(s).voto })
+  }
+  bozzetti.sort((a, b) => b.voto - a.voto)
+  let best: { pr: Procedura; s: Sheet; voto: number; v: Visto } | null = null
+  for (const b of bozzetti.slice(0, 2)) {
+    const s = await fai(b.pr, it, c); if (!s) continue
     const g = guarda(s)
-    if (!best || g.voto > best.voto) best = { pr, s, ...g }
+    if (!best || g.voto > best.voto) best = { pr: b.pr, s, ...g }
   }
   if (!best) return null
   const passi: Opera['passi'] = [
@@ -171,7 +180,7 @@ export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx:
     ...(it.rel ? [{ tool: `relazione: ${it.rel.r}`, params: { perche: `${it.soggetti[it.rel.a].parola} ${it.rel.r} ${it.soggetti[it.rel.b].parola}` }, kept: true, delta: 0 }] : []),
     ...best.pr.tratta.map(t => ({ tool: t.tool, params: { ...t.p, perche: t.perche }, kept: true, delta: 0 })),
   ]
-  log(`${chi.nome}: ${N} interpretazioni, tiene quella con ${best.pr.genera.map(g => g.tool).join(' + ')}${best.pr.tratta.length ? `, trattata con ${best.pr.tratta.map(t => t.tool).join(' e ')}` : ''} (voto ${best.voto.toFixed(2)}).`)
+  log(`${chi.nome}: ${N} bozzetti, due in grande, tiene quella con ${best.pr.genera.map(g => g.tool).join(' + ')}${best.pr.tratta.length ? `, trattata con ${best.pr.tratta.map(t => t.tool).join(' e ')}` : ''} (voto ${best.voto.toFixed(2)}).`)
   // la revisione: un passo alla volta (una regolazione di uno strumento, il posto di un soggetto, togliere o cambiare un trattamento)
   const K = 3 + Math.round(4 * G(chi, 'ostinazione') + 2 * G(chi, 'ordine'))
   let migliora = 0
