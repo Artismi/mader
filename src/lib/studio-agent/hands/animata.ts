@@ -9,7 +9,7 @@
  * Da qui: il reel di tavole animate (intere, a tempo di musica) e la tavola animata da sola (post).
  */
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
-import { drawLayer, flatten, scontorna, ANELLO, type Layer, type Sheet } from './sheet'
+import { drawLayer, flatten, scontorna, nellaForma, ANELLO, type Layer, type Sheet } from './sheet'
 import { toolById, ANIMABILI, type ToolCtx } from './tools'
 import type { Brano } from '../suono/beat'
 import { nuvolaDi, disegnaNuvola, type Nuvola, type OpzioniRaccolta } from './raccolta'
@@ -95,7 +95,7 @@ export async function vive(rig: ReturnType<typeof rigeneratore>, s: Sheet, l: La
   if (l.genera.tool === 'materia' && l.genera.fonte) { // gli effetti che vivono: glitch, VHS, CRT, onde, neon… col loro tempo
     const { renderFx } = await import('@/components/studio/fx/render'), fonte = l.scale >= 0.99 ? l.genera.fonte : scontorna(l.genera.fonte, s.bg)
     let m = misti.get(l.id + '|fx'); if (!m || m.width !== fonte.width || m.height !== fonte.height) { m = document.createElement('canvas'); m.width = fonte.width; m.height = fonte.height; misti.set(l.id + '|fx', m) }
-    return renderFx(fonte, m, { fx: l.genera.p.entries as never }, 1, t) ? m : null }
+    return renderFx(fonte, m, { fx: l.genera.p.entries as never }, 1, t) ? (l.scale >= 0.99 ? m : nellaForma(m, fonte)) : null }
   if (!ANIMABILI.has(l.genera.tool)) return null
   const N = 16, P = 8, ph = (((t / P) % 1) + 1) % 1 * N, k0 = Math.floor(ph), fr = ph - k0
   const c0 = await rig(s, l, 1, k0 / N); if (!c0) return null

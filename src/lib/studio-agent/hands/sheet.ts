@@ -105,6 +105,13 @@ export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l0: Layer, t?
  *  - una forma piena di un colore solo (un blocco voluto) resta.
  * Si calcola una volta per tela.
  */
+/** un effetto resta nella forma della cosa: non riempie di nuovo il rettangolo della sua tela (un alone breve resta) */
+export function nellaForma(out: HTMLCanvasElement, forma: HTMLCanvasElement): HTMLCanvasElement {
+  const g = out.getContext('2d'); if (!g || forma.width !== out.width || forma.height !== out.height) return out
+  g.save(); g.globalCompositeOperation = 'destination-in'; g.filter = `blur(${Math.max(1, Math.round(out.width / 300))}px)`
+  g.drawImage(forma, 0, 0); g.drawImage(forma, 0, 0); g.restore(); return out
+}
+
 /** una trama piena (shader, rumore, foto) non ha contorno: si allarga dal centro, uniforme, e si scioglie nel fondo */
 function radiale(src: HTMLCanvasElement): HTMLCanvasElement {
   const W = src.width, H = src.height, c = newCanvas(W, H), g = c.getContext('2d')!
@@ -145,7 +152,7 @@ export function scontorna(src: HTMLCanvasElement, carta?: string): HTMLCanvasEle
         const cr = carta && /^#[0-9a-f]{6}$/i.test(carta) ? [1, 3, 5].map(i => parseInt(carta.slice(i, i + 2), 16)) : null
         const cartaceo = Math.max(...med) - Math.min(...med) < 36 || (!!cr && Math.abs(cr[0] - med[0]) + Math.abs(cr[1] - med[1]) + Math.abs(cr[2] - med[2]) < 60)
         if (uguali > 0.6 && cartaceo) { // un fondo: allagarlo dai bordi
-          const T = 70, vis = new Uint8Array(W * H), pila: number[] = []
+          const T = 92, vis = new Uint8Array(W * H), pila: number[] = []
           for (const p of bordo) if (d[p * 4 + 3] > 0 && dist(p) < T) { vis[p] = 1; pila.push(p) }
           let n = 0
           while (pila.length) { const p = pila.pop()!; n++; const x = p % W, y = (p - x) / W
@@ -160,7 +167,7 @@ export function scontorna(src: HTMLCanvasElement, carta?: string): HTMLCanvasEle
           const quota = n / (W * H)
           if (quota > 0.02 && quota < 0.995) {
             const c = newCanvas(W, H), cg = c.getContext('2d')!, o = cg.createImageData(W, H); o.data.set(d)
-            for (let p = 0; p < W * H; p++) if (vis[p]) { const u = Math.min(1, Math.max(0, (dist(p) - 18) / (T - 18))); o.data[p * 4 + 3] = Math.round(d[p * 4 + 3] * u * u * (3 - 2 * u)) }
+            for (let p = 0; p < W * H; p++) if (vis[p]) { const u = Math.min(1, Math.max(0, (dist(p) - 44) / (T - 44))); o.data[p * 4 + 3] = Math.round(d[p * 4 + 3] * u * u * (3 - 2 * u)) }
             cg.putImageData(o, 0, 0); out = c; fatto = true }
           else if (quota >= 0.995) fatto = true // una forma piena voluta: resta
         }

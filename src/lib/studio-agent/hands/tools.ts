@@ -25,7 +25,7 @@ import { pick, range, chance, type Rnd } from '../core/rng'
 import type { Intention, Mood, ShaderSource } from '../core/types'
 import { tempoDi, finestra } from './tempo'
 export { tempoDi, finestra }
-import { newCanvas, withLayer, replaceLayer, fullLayer, flatten, sfuma, type Sheet, type Layer, type Blend } from './sheet'
+import { newCanvas, withLayer, replaceLayer, fullLayer, flatten, sfuma, scontorna, nellaForma, type Sheet, type Layer, type Blend } from './sheet'
 import { runShader } from './shader'
 import { NUOVI } from './tools2'
 import { codiceVivo, rendi as rendiCodice } from './codiceVivo'
@@ -136,9 +136,12 @@ const materia: Tool = {
     if (!l) return s
     const pila = (p.pila as { fx: string; variant?: string; amount: number }[] | undefined) ?? [{ fx: p.fx as string, variant: p.variant as string | undefined, amount: p.amount as number }]
     const entries = pila.map(x => ({ ...newFx(x.fx as FxId, x.variant), amount: x.amount }))
-    const out = newCanvas(l.canvas.width, l.canvas.height)
-    const ok = renderFx(l.canvas, out, { fx: entries }, 1, 0)
+    // su un pezzo l'effetto lavora sulla cosa scontornata e resta nella sua forma (niente rettangolo di halftone o glitch)
+    const pezzo = l.scale < 0.99 && !/testo|tipografia|etichette|firma|piastra/.test(l.kind), fonte = pezzo ? scontorna(l.canvas, s.bg) : l.canvas
+    const out = newCanvas(fonte.width, fonte.height)
+    const ok = renderFx(fonte, out, { fx: entries }, 1, 0)
     if (!ok) return s
+    if (pezzo) nellaForma(out, fonte)
     const vivo = entries.some(e => fxDef(e.id)?.animated)
     const s2 = replaceLayer(s, l.id, { canvas: out })
     return vivo ? { ...s2, layers: s2.layers.map(x => x.id === l.id ? { ...x, genera: { tool: 'materia', p: { entries }, fonte: l.canvas } } : x) } : s2
@@ -402,7 +405,7 @@ const taglia: Tool = {
   available: s => s.layers.length > 0,
   propose: (s, c) => ({
     layer: chance(c.r, 0.5) ? 'tutti' : someLayer(s, c.r).id,
-    shape: pick(c.r, ['rettangolo', 'cerchio', 'fascia', 'strappo']),
+    shape: pick(c.r, ['cerchio', 'fascia', 'strappo', 'strappo']),
     x: range(c.r, 0.1, 0.9), y: range(c.r, 0.1, 0.9), size: range(c.r, 0.1, 0.5), rot: range(c.r, 0, Math.PI), seed: Math.floor(c.r() * 1e9),
   }),
   apply: async (s, p) => {

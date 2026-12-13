@@ -309,8 +309,8 @@ function alone(cv: HTMLCanvasElement, S: number, colore: string, r: () => number
   for (let i = 0; i < M * M; i++) {
     const x = i % M, y = (i / M) | 0, b = d.data[i * 4 + 3] / 255, n = nz(x, y)
     const soglia = 0.12 + 0.08 * n
-    const velo = b > soglia ? 0.06 + 0.06 * (0.5 + n) : 0
-    const bordo = Math.exp(-(((b - soglia) / 0.03) ** 2)) * Math.max(0, 0.2 + 0.5 * n)
+    // niente anello che fa da contorno: un velo che sale piano verso la colonia e si scioglie nella carta
+    const u = Math.min(1, Math.max(0, (b - soglia + 0.06) / 0.3)), velo = u * u * (3 - 2 * u) * (0.05 + 0.05 * (0.5 + n)), bordo = 0
     const sb = Math.min(x, y, M - 1 - x, M - 1 - y) / 8 // mai fino al bordo del foglio
     o.data[i * 4] = R0; o.data[i * 4 + 1] = G0; o.data[i * 4 + 2] = B0; o.data[i * 4 + 3] = Math.round(Math.min(1, velo + bordo) * Math.min(1, sb) * 255)
   }
