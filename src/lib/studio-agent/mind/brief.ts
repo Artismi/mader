@@ -87,13 +87,16 @@ export function faiBrief(d: DatiBrief, r: () => number, sceglie?: Sceglitore): S
   // 2. l'accento: fra i colori della tavolozza, chi ama la saturazione lo vuole acceso, chi ama il contrasto lontano dal fondo
   const accenti = [...new Set([d.tone.acc, ...d.colori])].filter(c => c && c.toLowerCase() !== d.tone.bg.toLowerCase() && c.toLowerCase() !== d.tone.ink.toLowerCase())
   const accento = accenti.length ? decidi('accento', "il colore d'accento", accenti, (g, _c, k) => 0.2 + sat(k) * 0.5 * g_(g, 'saturazione') + Math.abs(lumH(k) - lumH(d.tone.bg)) * 0.5 * g_(g, 'contrasto')) : d.tone.acc
+  // la coerenza: le domande dopo vedono le risposte di prima (l'impalcatura lo ricorda a tutti, ognuno ci tiene quanto
+  // tiene all'ordine): un'idea «un segno solo» con un'economia ricca non sta in piedi
+  const coerente = (g: Geni, k: string, atteso?: string) => atteso && k === atteso ? 0.15 + 0.25 * g_(g, 'ordine') : 0
   // 3. l'economia: quante cose stanno in una tavola, quanti trattamenti sopra
   const eco = decidi('economia', "l'economia della tavola", ['essenziale', 'misurata', 'ricca'], (g, _c, k) => k === 'essenziale' ? 0.6 * g_(g, 'vuoto') + 0.3 * (1 - g_(g, 'complessita')) : k === 'ricca' ? 0.6 * g_(g, 'complessita') + 0.25 * g_(g, 'novita') : 0.35 + 0.3 * g_(g, 'ordine'))
   const livelliMax = eco === 'essenziale' ? 4 : eco === 'ricca' ? 8 : 6
   const trattamenti = Math.min(d.trattamento ? 2 : 1, eco === 'essenziale' ? 0 : eco === 'ricca' ? 2 : 1)
   const vuoto = Math.max(d.vuoto, eco === 'essenziale' ? 0.45 : eco === 'ricca' ? 0.12 : 0.28)
   // 4. il movimento (nei reel e nelle tavole vive)
-  const movimento = decidi('movimento', 'come si muove', ['fermo', 'lento', 'vivo'], (g, _c, k) => k === 'fermo' ? 0.5 * g_(g, 'vuoto') + 0.4 * (1 - g_(g, 'temperamento')) : k === 'vivo' ? 0.5 * g_(g, 'temperamento') + 0.3 * g_(g, 'forza') : 0.45) as StileSerie['movimento']
+  const movimento = decidi('movimento', 'come si muove', ['fermo', 'lento', 'vivo'], (g, _c, k) => (k === 'fermo' ? 0.5 * g_(g, 'vuoto') + 0.4 * (1 - g_(g, 'temperamento')) : k === 'vivo' ? 0.5 * g_(g, 'temperamento') + 0.3 * g_(g, 'forza') : 0.45) + coerente(g, k, { essenziale: 'fermo', ricca: 'vivo' }[eco])) as StileSerie['movimento']
   // 5. la gabbia: la scala dei corpi e le colonne
   const SC = ['1.25', '1.333', '1.5', '1.618']
   const scala = Number(decidi('scala', 'la scala dei corpi', SC, (g, _c, k) => { const t = SC.indexOf(k) / 3; return 0.3 + t * (0.5 * g_(g, 'contrasto') + 0.3 * g_(g, 'forza')) + (1 - Math.abs(t - 0.66) * 1.5) * 0.3 * g_(g, 'ordine') }))
@@ -109,7 +112,7 @@ export function faiBrief(d: DatiBrief, r: () => number, sceglie?: Sceglitore): S
   const messaggio = (d.domanda && decidi('messaggio', 'il messaggio', ['titolo', 'domanda'], (g, _c, k) => k === 'domanda' ? 0.2 + 0.5 * g_(g, 'curiosita') : 0.3 + 0.4 * g_(g, 'ordine')) === 'domanda' ? d.domanda : d.titolo).trim()
   const chiave = d.parole.find(w => w.length > 3) ?? d.titolo.split(/\s+/).find(w => w.length > 4) ?? 'segno'
   const IDEE: Record<string, string> = { segno: 'un segno solo, molto vuoto attorno', invade: 'una materia che invade la pagina, il testo la attraversa', torna: 'una figura che torna in ogni tavola, cambiando scala' }
-  const idk = decidi('idea', "l'idea visiva", Object.keys(IDEE), (g, _c, k) => k === 'segno' ? 0.6 * g_(g, 'vuoto') + 0.2 : k === 'invade' ? 0.5 * g_(g, 'complessita') + 0.3 * g_(g, 'forza') : 0.3 + 0.3 * g_(g, 'ordine'))
+  const idk = decidi('idea', "l'idea visiva", Object.keys(IDEE), (g, _c, k) => (k === 'segno' ? 0.6 * g_(g, 'vuoto') + 0.2 : k === 'invade' ? 0.5 * g_(g, 'complessita') + 0.3 * g_(g, 'forza') : 0.3 + 0.3 * g_(g, 'ordine')) + coerente(g, k, { essenziale: 'segno', ricca: 'invade', misurata: 'torna' }[eco]))
   const idea = `${chiave}: ${IDEE[idk]}`
   const perche = [
     `il linguaggio è ${d.L.nome}${fitto ? ' (fitto)' : rado ? ' (rado)' : ''}`,
