@@ -4,6 +4,7 @@
  * (per ogni tavola scelta: l'immagine e il suo pezzo di musica; il video lo monta ffmpeg fuori dal browser).
  */
 import { premiaScelte } from './mind/bandito'
+import { imparaAlTavolo } from './mind/tavolo'
 import { occhi, piaceA, ama, vistoDa } from './eyes/occhioDi'
 import { viviGiornata, vitaPerIlSito } from './mind/vita'
 import * as T from './transport'
@@ -263,7 +264,7 @@ export async function reelSequenza(epId: string) {
 // Un reel almeno ogni 5 ore, un carosello almeno ogni 4 (sfalsato dal reel), una storia almeno ogni 8;
 // ogni 2 ore una finestra libera: se ha qualcosa da aggiungere, lo mette nella forma che vuole.
 type Forma3 = 'reel' | 'carosello' | 'storia'
-interface Pub { ig: string; forma: Forma3; quando: string; tratti?: Tratti; durata?: number; esito?: number; ep?: string; works: string[]; tipo?: string; modello?: string; stile?: string; tools: string[]; voto?: number; premiato?: boolean; visti?: string[]; scelte?: Record<string, string> }
+interface Pub { ig: string; forma: Forma3; quando: string; tratti?: Tratti; durata?: number; esito?: number; ep?: string; works: string[]; tipo?: string; modello?: string; stile?: string; tools: string[]; voto?: number; premiato?: boolean; visti?: string[]; scelte?: Record<string, string>; menti?: string[] }
 interface Agenda { ultimo: Partial<Record<Forma3, string>>; qualsiasi?: string; pubblicati: Pub[]; pesiForma?: Partial<Record<Forma3, number>> }
 // reel obbligato ogni 2 ore; e ogni 45 minuti deve uscire qualcosa (la forma che arriva di più tra carosello e storia)
 const ORE: Record<Forma3, number> = { reel: 2, carosello: Infinity, storia: Infinity }
@@ -306,7 +307,7 @@ export async function annotaPubblicazione(forma: Forma3, epId: string | null, wo
   const works = (await T.listWorks()).filter(w => ids.includes(w.id))
   const ora = new Date().toISOString()
   A.ultimo[forma] = ora; A.qualsiasi = ora
-  A.pubblicati = [...A.pubblicati, { ig: r.id, forma, quando: ora, ep: epId ?? undefined, works: ids, scelte: (st as AgentState & { ultimoBrief?: { scelte?: Record<string, string> } }).ultimoBrief?.scelte, tipo: ep?.tipo, modello: ep?.modello, stile: forma === 'reel' ? (st as AgentState & { ultimoReelStile?: string }).ultimoReelStile : undefined, tratti: forma === 'reel' ? (st as AgentState & { ultimoReelTratti?: Tratti }).ultimoReelTratti : undefined, durata: forma === 'reel' ? (st as AgentState & { ultimoReelDurata?: number }).ultimoReelDurata : undefined, astratta: forma === 'reel' ? (st as AgentState & { ultimoReelAstratta?: boolean }).ultimoReelAstratta : undefined, mondi: forma === 'reel' ? (st as AgentState & { ultimoReelMondi?: boolean }).ultimoReelMondi : undefined, tools: [...new Set(works.flatMap(w => w.intention?.tools ?? []))] }].slice(-80)
+  A.pubblicati = [...A.pubblicati, { ig: r.id, forma, quando: ora, ep: epId ?? undefined, works: ids, scelte: (st as AgentState & { ultimoBrief?: { scelte?: Record<string, string> } }).ultimoBrief?.scelte, menti: (st as AgentState & { ultimoBrief?: { menti?: string[] } }).ultimoBrief?.menti, tipo: ep?.tipo, modello: ep?.modello, stile: forma === 'reel' ? (st as AgentState & { ultimoReelStile?: string }).ultimoReelStile : undefined, tratti: forma === 'reel' ? (st as AgentState & { ultimoReelTratti?: Tratti }).ultimoReelTratti : undefined, durata: forma === 'reel' ? (st as AgentState & { ultimoReelDurata?: number }).ultimoReelDurata : undefined, astratta: forma === 'reel' ? (st as AgentState & { ultimoReelAstratta?: boolean }).ultimoReelAstratta : undefined, mondi: forma === 'reel' ? (st as AgentState & { ultimoReelMondi?: boolean }).ultimoReelMondi : undefined, tools: [...new Set(works.flatMap(w => w.intention?.tools ?? []))] }].slice(-80)
   await T.putState(st)
 }
 
@@ -383,7 +384,7 @@ export async function ascolta(dati: { media: { ig: string; like?: number; commen
     if (p.forma === 'reel' && typeof (p as { astratta?: boolean }).astratta === 'boolean') { const SA = ((st as AgentState & { astratta?: { p: number } }).astratta ??= { p: 0.65 }); SA.p = Math.max(0.25, Math.min(0.9, SA.p + 0.04 * z * ((p as { astratta?: boolean }).astratta ? 1 : -1))) }
     if (p.forma === 'reel' && typeof (p as { mondi?: boolean }).mondi === 'boolean') { const SM = ((st as AgentState & { reelMondi?: { p: number } }).reelMondi ??= { p: 0.3 }); SM.p = Math.max(0.1, Math.min(0.8, SM.p + 0.05 * z * ((p as { mondi?: boolean }).mondi ? 1 : -1))) }
     // il bandito impara anche dal pubblico, con più peso del redattore
-    if (p.scelte) premiaScelte(st, p.scelte, (z + 2.5) / 5, 3)
+    if (p.scelte) { premiaScelte(st, p.scelte, (z + 2.5) / 5, 3); imparaAlTavolo(st, p.menti, p.scelte, (z + 2.5) / 5, 3) }
     p.premiato = true
     if (Math.abs(z) > 1) note.push(`${p.forma === 'reel' ? 'il reel' : p.forma === 'storia' ? 'la storia' : 'il carosello'} del ${new Date(p.quando).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })} ${z > 0 ? 'è arrivato più del solito' : 'è passato quasi inosservato'}`)
   }

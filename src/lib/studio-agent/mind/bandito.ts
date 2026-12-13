@@ -49,8 +49,14 @@ export function premiaScelte(st: AgentState, scelte: Record<string, string> | un
 
 /** in parole: per ogni decisione, la scelta che finora va meglio */
 export function riassuntoBandito(st: AgentState): string {
-  return Object.entries(banco(st)).map(([d, D]) => {
+  return Object.entries(banco(st)).filter(([d]) => !d.includes('|')).map(([d, D]) => {
     const m = Object.entries(D).filter(([, B]) => B.n >= 2).map(([o, B]) => [o, B.a / (B.a + B.b)] as const).sort((a, b) => b[1] - a[1])[0]
     return m ? `${d}: ${m[0]} (${Math.round(m[1] * 100)}%)` : ''
   }).filter(Boolean).join('; ')
+}
+
+/** quanto una mente crede, adesso, in un'opzione: un campione dalla sua Beta (0..1; 0.5 vuol dire «non so») */
+export function campionaBraccio(st: AgentState, decisione: string, opzione: string, r: () => number): { v: number; n: number } {
+  const B = banco(st)[decisione]?.[opzione]
+  return B ? { v: campiona(B, r), n: B.n } : { v: 0.5, n: 0 }
 }

@@ -22,7 +22,10 @@ function tonoDi(f: Sheet): string {
   return f.bg
 }
 
-export function redigiReel(fogli: Sheet[], interesse: number[]): { tieni: number[]; perche: string } | null {
+/** tolleranza: quanto due tavole possono essere diverse di colore e restare «uno stile» (ΔE); quante: al più quante
+ *  tavole. Le decide il tavolo della serie (day.ts): l'impalcatura qui misura soltanto */
+export function redigiReel(fogli: Sheet[], interesse: number[], o: { tolleranza?: number; quante?: number } = {}): { tieni: number[]; perche: string } | null {
+  const tol = o.tolleranza ?? 28, quante = o.quante ?? 5
   const n = fogli.length; if (n < 3) return null
   // si sceglie per qualità di redazione, non per "interesse": l'interesse non distingue la tavola bella dalla generica
   const Q = fogli.map((f, i) => { try { return redattore(f).qualita } catch { return interesse[i] ?? 0.5 } }); interesse = Q
@@ -30,13 +33,13 @@ export function redigiReel(fogli: Sheet[], interesse: number[]): { tieni: number
   // ogni tavola propone il suo mondo: chi le sta vicino (stessa luce, colore vicino) ci entra
   let meglio: { i: number; con: number[]; v: number } | null = null
   for (let i = 0; i < n; i++) {
-    const con = fogli.map((_, j) => j).filter(j => dE(L[i], L[j]) < 28 && Math.abs(L[i][0] - L[j][0]) < 22)
+    const con = fogli.map((_, j) => j).filter(j => dE(L[i], L[j]) < tol && Math.abs(L[i][0] - L[j][0]) < tol * 0.8)
     const v = con.length + con.reduce((a, j) => a + (interesse[j] ?? 0.5), 0) * 0.5
     if (!meglio || v > meglio.v) meglio = { i, con, v }
   }
   if (!meglio || meglio.con.length < 3) return null
   // al più cinque: le più interessanti, nell'ordine in cui sono nate
-  const tieni = meglio.con.slice().sort((a, b) => (interesse[b] ?? 0.5) - (interesse[a] ?? 0.5)).slice(0, 5).sort((a, b) => a - b)
+  const tieni = meglio.con.slice().sort((a, b) => (interesse[b] ?? 0.5) - (interesse[a] ?? 0.5)).slice(0, quante).sort((a, b) => a - b)
   const fuori = n - tieni.length, luce = L[meglio.i][0] > 55 ? 'chiaro' : 'scuro'
   return { tieni, perche: `uno stile solo (${luce}, sul tono ${tonoDi(fogli[meglio.i])}): tengo ${tieni.length} tavole${fuori ? `, ne lascio fuori ${fuori} che non c'entrano` : ''}` }
 }

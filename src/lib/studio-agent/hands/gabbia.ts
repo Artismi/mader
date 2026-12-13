@@ -19,10 +19,10 @@ export interface Gabbia {
 }
 
 /** la gabbia di un formato: 9:16 ha bande alte e basse coperte dall'interfaccia (margini più grandi) */
-export function gabbiaDi(W: number, H: number, scala = 1.5, corpoBase = 0.022): Gabbia {
+export function gabbiaDi(W: number, H: number, scala = 1.5, corpoBase = 0.022, colonneChieste?: number): Gabbia {
   const M = Math.min(W, H), alto = H / W > 1.5
   const m = { x: 0.06, top: alto ? 0.1 : 0.06, bottom: alto ? 0.16 : 0.06 }
-  const colonne = alto ? 4 : 6, canale = 0.02
+  const colonne = alto ? 4 : colonneChieste ?? 6, canale = 0.02
   const cw = (1 - 2 * m.x - (colonne - 1) * canale) / colonne
   const bordi: number[] = []
   for (let c = 0; c < colonne; c++) bordi.push(m.x + c * (cw + canale))
@@ -38,7 +38,7 @@ let ATTUALE: Gabbia | null = null
 /** la gabbia della tavola che si sta impaginando (c'è solo se c'è uno stile di serie) */
 export function apriGabbia(W: number, H: number): Gabbia | null {
   const S = stileAttivo()
-  ATTUALE = S ? gabbiaDi(W, H, S.scala ?? 1.5) : null
+  ATTUALE = S ? gabbiaDi(W, H, S.scala ?? 1.5, 0.022, S.colonne) : null
   return ATTUALE
 }
 export const gabbia = () => ATTUALE

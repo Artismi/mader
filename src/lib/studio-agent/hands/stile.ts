@@ -28,6 +28,10 @@ export interface StileSerie {
   passaggio?: 'dissolvenza' | 'taglio' | 'scorrimento'
   /** le scelte fatte dal bandito, da premiare dopo */
   scelte?: Record<string, string>
+  /** chi ha deciso al tavolo: imparano tutti dall'esito */
+  menti?: string[]
+  /** le colonne della gabbia (fuori dal 9:16) */
+  colonne?: number
   /** il messaggio in una frase e l'idea visiva centrale: il resto della serie li serve */
   messaggio: string
   idea: string

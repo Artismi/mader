@@ -79,6 +79,7 @@ import { impaginaMotore, sceltePer } from './hands/motore'
 import { scegliRegistro, esitoRegistro, direzioneDi, strumentiDi } from './mind/direzione'
 import { faiBrief } from './mind/brief'
 import { scegliBraccio, premiaScelte, riassuntoBandito } from './mind/bandito'
+import { decidi, giudicaInsieme, accettaRiparazione, imparaAlTavolo, type Tavolo } from './mind/tavolo'
 import { attivaStile, type StileSerie } from './hands/stile'
 import { aggiornaRicette } from './mind/ricette'
 import { aggiornaCosmici, aggiornaSospese, spinta, prossimaCommissione, commissioneFatta } from './mind/sospese'
@@ -539,6 +540,21 @@ async function episodio(st: AgentState, r: () => number, hooks: DayHooks, intent
   try { return await (agireOggi ?? sorgente(r)).agisce(tReg?.chi.id, 'regia', thread ?? intention.word, () => episodioCurato(st, r, hooks, intention, thread, readings, tReg), ws => ws.length ? ws.reduce((t, w) => t + (w.kept ? 1 : 0) + w.interest, 0) / ws.length : null) }
   finally { schedaAperta?.togli(); schedaAperta = null; esciScheda?.(); esciScheda = null; tReg?.togli() }
 }
+/** il tavolo della serie: il regista, i suoi amici più vicini e chi ha lavorato oggi (abitanti veri, con un corpo) */
+function tavoloDiSerie(st: AgentState, r: () => number, tReg: Turno | null): { T: Tavolo; caratteri: Record<string, FaceId> } | null {
+  const Va = vitaDi(st); if (!Va?.ab) return null
+  const ab = Va.ab as Record<string, { corpo?: Parameters<typeof manoGeni>[0]; argomenti?: Record<string, number>; rel?: Record<string, { aff?: number }>; mano?: { firma?: { face?: string } } }>
+  const vero = (x: string | undefined): x is string => !!x && /^c\d+-/.test(x) && !!ab[x]?.corpo
+  const ids: string[] = []
+  if (vero(tReg?.chi.id)) ids.push(tReg!.chi.id)
+  for (const [id, x] of Object.entries(ab[tReg?.chi.id ?? '']?.rel ?? {}).sort((p, q) => (q[1].aff ?? 0) - (p[1].aff ?? 0)).slice(0, 3)) if (vero(id) && (x.aff ?? 0) > 0.2 && !ids.includes(id)) ids.push(id)
+  for (const id of ((st as AgentState & { sedutiOggi?: string[] }).sedutiOggi ?? []).slice(-12).reverse()) { if (ids.length >= 6) break; if (vero(id) && !ids.includes(id)) ids.push(id) }
+  if (!ids.length) return null
+  const P = ids.map(id => ({ id, nome: nomeDi(st, id), geni: manoGeni(ab[id].corpo!) as unknown as Record<string, number>, interessi: ab[id].argomenti ?? {} }))
+  const caratteri: Record<string, FaceId> = {}
+  for (const id of ids) { const f = ab[id].mano?.firma?.face; if (f && Object.keys(FACES).includes(f)) caratteri[id] = f as FaceId }
+  return { T: { P, regista: tReg?.chi.id, nome: id => nomeDi(st, id), verbale: [], r, st }, caratteri }
+}
 // lo stile della serie vale solo dentro la sequenza: si spegne comunque finisca
 async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, intention: Intention, thread: string | null, readings: Reading[], tReg: Turno | null): Promise<Work[]> {
   try { return await episodioCuratoDentro(st, r, hooks, intention, thread, readings, tReg) } finally { attivaStile(null) }
@@ -601,11 +617,16 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   const dirS = direzioneDi(L)
   log(`Direzione della sequenza, dal linguaggio: ${dirS.nome} (${dirS.passi[0]}-${dirS.passi[1]} gesti per tavola dopo la scena, ${dirS.figure} figure, vuoto almeno ${Math.round(dirS.vuoto * 100)}%${dirS.trattamento ? ', un trattamento al massimo' : ', nessun trattamento'}).`)
   ;(st as AgentState & { ultimaDirezione?: string }).ultimaDirezione = dirS.id
-  // il brief: messaggio, idea, due caratteri, tre colori con un ruolo, le fusioni ammesse, quanti livelli; da qui in poi
-  // ogni tavola della serie lo rispetta (hands/stile.ts)
+  // il brief al tavolo: l'impalcatura pone le domande (caratteri, accento, economia, movimento, gabbia, sagoma, passaggio,
+  // messaggio, idea), le menti sedute rispondono a giri finché nessuno si oppone. Al tavolo siede il regista, i suoi amici
+  // e chi ha lavorato oggi; senza abitanti veri decide il bandito della bottega
+  const TS = tavoloDiSerie(st, r, tReg)
   { const fr = (tReg?.chi.mano.firma.face ?? F.face) as FaceId
-    const B = faiBrief({ L, tone, colori, display: (Object.keys(FACES).includes(fr) ? fr : F.face) as FaceId, titolo: plan.titolo, domanda: plan.domanda, parole, forma: plan.forma, vuoto: dirS.vuoto, trattamento: dirS.trattamento }, r, (dec, opz) => scegliBraccio(st, dec, opz, r))
+    const B = faiBrief({ L, tone, colori, display: (Object.keys(FACES).includes(fr) ? fr : F.face) as FaceId, caratteri: TS?.caratteri, titolo: plan.titolo, domanda: plan.domanda, parole, forma: plan.forma, vuoto: dirS.vuoto, trattamento: dirS.trattamento }, r,
+      TS ? (dom, cosa, opz, aff) => decidi(TS.T, dom, cosa, opz, aff) : (dom, _c, opz) => scegliBraccio(st, dom, opz, r))
+    B.menti = TS?.T.P.map(p => p.id)
     attivaStile(B); (st as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief = B
+    if (TS) { log(`Il brief si decide al tavolo: ${TS.T.P.map(p => p.nome).join(', ')}${tReg ? ` (apre ${tReg.chi.nome})` : ''}.`); for (const v of TS.T.verbale.splice(0)) log(`Brief al tavolo: ${v}`) }
     log(`Brief: «${B.messaggio}». Idea: ${B.idea}. ${B.perche.join('; ')}.`) }
   // il motore di impaginazione: quanto spesso lo usa è un suo tratto (parte da metà delle sequenze)
   const MO = st as AgentState & { motore?: { p: number } }
@@ -763,7 +784,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       }
       // il redattore: se la tavola ha difetti che un designer non lascerebbe passare (non si legge, esce dai margini, i testi
       // si pestano, troppi caratteri o livelli) si rifà, al più due volte, e si tiene la migliore per redazione
-      { const R = (x: Sheet) => redattore(x, measure(rasterize(flatten(x, 0.5))))
+      { const R = (x: Sheet) => { const rd = redattore(x, measure(rasterize(flatten(x, 0.5)))); return TS ? giudicaInsieme(TS.T, rd) : rd }
         let R1 = R(sheet)
         for (let k = 0; k < 2 && (R1.duri.length || R1.qualita < 0.45); k++) {
           log(`Il redattore la ferma (qualità ${R1.qualita.toFixed(2)}): ${[...R1.duri, ...R1.difetti].slice(0, 3).join('; ')}. Si rifà.`)
@@ -860,8 +881,14 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     if (!impaginata) { const oc = occhio(sheet); sheet = oc.sheet; if (oc.note.length) log(`Occhio (${i + 1}): ${[...new Set(oc.note)].join('; ')}.`) }
     // il redattore, su ogni tavola della serie qualunque strada abbia fatto: quello che si sistema si sistema (livelli in
     // più, margini, testi che si pestano, piastra sotto ciò che non si legge); quello che resta duro la tiene fuori
-    let redS = redattore(sheet)
-    if (redS.duri.length) { const rp = ripara(sheet, redS); if (rp.fatto.length) { const r2 = redattore(rp.sheet); if (r2.qualita >= redS.qualita) { sheet = rp.sheet; log(`Il redattore sistema (${i + 1}): ${rp.fatto.slice(0, 3).join('; ')}; qualità ${redS.qualita.toFixed(2)} → ${r2.qualita.toFixed(2)}.`); redS = r2 } } }
+    // al tavolo della serie: l'impalcatura misura e nomina, ognuno pesa col suo gusto; si ripara se la maggioranza
+    // blocca qualcosa, e la riparazione si tiene se la mediana sale e nessuno di ostinato ci perde
+    const giudica = (x: Sheet) => TS ? giudicaInsieme(TS.T, redattore(x)) : { ...redattore(x), individuali: {} as Record<string, number>, verbale: [] as string[] }
+    let redS = giudica(sheet)
+    for (const v of redS.verbale.slice(0, 3)) log(`Il redattore al tavolo (${i + 1}): ${v}.`)
+    if (redS.duri.length) { const rp = ripara(sheet, redS); if (rp.fatto.length) { const r2 = giudica(rp.sheet), ok = TS ? accettaRiparazione(TS.T, redS, r2) : { si: r2.qualita >= redS.qualita, perche: '' }
+      log(`Il redattore propone (${i + 1}): ${rp.fatto.slice(0, 3).join('; ')}; qualità ${redS.qualita.toFixed(2)} → ${r2.qualita.toFixed(2)}${ok.perche ? `, ${ok.perche}` : ''}: ${ok.si ? 'si tiene' : 'si lascia com\'era'}.`)
+      if (ok.si) { sheet = rp.sheet; redS = r2 } } }
     log(`Il redattore (${i + 1}): qualità ${redS.qualita.toFixed(2)}${redS.duri.length ? `; non passa: ${redS.duri.slice(0, 2).join('; ')}` : ''}${redS.difetti.length ? `; ${redS.difetti.slice(0, 2).join('; ')}` : ''}.`)
     const final = flatten(sheet, 1)
     const R = rasterize(final)
@@ -1023,7 +1050,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   log(`Pubblicata la sequenza ${ep.n}: ${post.views} visualizzazioni, ${post.likes} like${post.virale ? ' — virale' : ''}`)
   // il bandito impara subito dal redattore: la qualità media delle tavole uscite premia le scelte del brief
   { const B = (st as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief, qs = escono.map(w => w.qualita ?? w.interest ?? 0.5)
-    if (B?.scelte && qs.length) { premiaScelte(st, B.scelte, qs.reduce((a, b) => a + b, 0) / qs.length); const R = riassuntoBandito(st); if (R) log(`Quello che finora funziona: ${R}.`) } }
+    if (B?.scelte && qs.length) { const q = qs.reduce((a, b) => a + b, 0) / qs.length; premiaScelte(st, B.scelte, q); imparaAlTavolo(st, B.menti, B.scelte, q); const R = riassuntoBandito(st); if (R) log(`Quello che finora funziona: ${R}.`) } }
   return works
 }
 let paginaOggi: Lavoro | null = null
@@ -1171,7 +1198,10 @@ async function tavola(
   // cosa vedrebbe chiunque, e cosa ne penserebbe il pubblico
   const read = readability(res.sheet)
   const fl = flaws(f, read, res.last.parts.intenzione ?? 0.5, res.sheet.layers.map(l => l.kind))
-  const red = redattore(res.sheet, f)
+  // il redattore: l'impalcatura misura, chi ha fatto la tavola (se è un abitante con un corpo) la giudica col suo gusto
+  const red = (() => { const rd = redattore(res.sheet, f), a = alLavoro(), ab = a ? vitaDi(st)?.ab?.[a.id] : undefined
+    if (!a || !ab?.corpo) return rd
+    return giudicaInsieme({ P: [{ id: a.id, nome: a.nome, geni: manoGeni(ab.corpo) as unknown as Record<string, number>, interessi: {} }], nome: () => a.nome, verbale: [], r, st }, rd) })()
   log(`Redazione: qualità ${red.qualita.toFixed(2)}${red.duri.length ? `; non passa: ${red.duri.slice(0, 2).join('; ')}` : ''}${red.difetti.length ? `; ${red.difetti.slice(0, 2).join('; ')}` : ''}.`)
   const tagWords = [intention.word, ...(st.ricerca?.words ?? []).slice(0, 2), ...near.slice(0, 2)]
   const audience = predict(st, f, tagWords, nov, fl)
@@ -1453,7 +1483,16 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   // la redazione: un reel ha uno stile; quello che non c'entra resta fuori, e senza tre tavole che stanno insieme non esce
   {
     const { redigiReel } = await import('./mind/redazioneReel')
-    const red = redigiReel(fogli, info.map(x => x.interesse))
+    // quanto devono somigliarsi le tavole e quante tenerne lo dicono le menti che hanno deciso la serie: chi ama la
+    // novità e la complessità tollera mondi più lontani, chi ama l'ordine li vuole vicini; chi ama il vuoto ne tiene meno
+    const RT = (() => { const Va = vitaDi(st0), menti = ((st0 as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief?.menti ?? []).filter(id => Va?.ab?.[id]?.corpo)
+      if (!menti.length) return {}
+      const g = menti.map(id => manoGeni(Va!.ab![id].corpo!) as unknown as Record<string, number>), med = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)]
+      const tolleranza = med(g.map(x => 20 + 14 * (x.novita ?? 0.5) + 8 * (x.complessita ?? 0.5) - 8 * (x.ordine ?? 0.5) + 4))
+      const quante = Math.max(3, Math.min(6, Math.round(med(g.map(x => 3 + 3 * (1 - (x.vuoto ?? 0.5)))))))
+      log(`Redazione del reel al tavolo (${menti.map(id => nomeDi(st0, id)).join(', ')}): tollerano mondi lontani fino a ΔE ${Math.round(tolleranza)}, al più ${quante} tavole.`)
+      return { tolleranza, quante } })()
+    const red = redigiReel(fogli, info.map(x => x.interesse), RT)
     if (!red) { log('Redazione del reel: le tavole di oggi non stanno insieme (troppi mondi diversi): il reel non esce, meglio niente che un mescolone.'); return null }
     if (red.tieni.length < fogli.length) { fogli = red.tieni.map(i => fogli[i]); info = red.tieni.map(i => info[i]); if (t.autori) t = { ...t, autori: red.tieni.map(i => t.autori![i]) } }
     log(`Redazione del reel: ${red.perche}.`)
