@@ -368,9 +368,13 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
     if (k < 0) { const a = t < 1.2 ? Math.min(1, t * 1.5) : Math.max(0, 1 - (t - fini[n - 1]))
       // in testa il titolo, in coda chi ha suonato: grandi, e sotto la musica che si vede già (il campo, mai la carta vuota)
       if (F) { F.avanza(t); sabbiaVista = true; const fg = figC.getContext('2d')!; fg.clearRect(0, 0, 384, 384); disegnaFigura(fg, F, 0, 0, 384, { carta, inchiostro: ink, alone: true }); g.save(); g.globalAlpha = 0.55; g.drawImage(figC, lx, ly, lato, lato); g.restore() }
-      // l'aggancio: nel primo secondo si vede già la prima tavola, con il titolo sopra (mai la carta vuota)
-      if (t < 1.2 && piatte[0]) { const pw = piatte[0].width, ph = piatte[0].height, sc = Math.max(W / pw, H / ph) * (1.04 - 0.04 * t / 1.2); g.save(); g.globalAlpha = 0.9; g.drawImage(piatte[0], (W - pw * sc) / 2, (H - ph * sc) / 2, pw * sc, ph * sc); g.restore() }
-      scrivi(t < 1.2 ? `«${D.titolo}»` : [...new Set(D.sezioni.map(s => s.chi))].length + ' mani', W * (t < 1.2 ? 0.1 : 0.08), H * 0.36, a, false) }
+      // l'aggancio: nel primo secondo si vede già la prima tavola, con il titolo sopra (mai la carta vuota); la chiusa tiene
+      // l'ultima tavola, che sfuma piano nella carta mentre resta il messaggio della serie (mai secondi di carta vuota)
+      const testa = t < (inizi[0] ?? 1.2), kk = testa ? 0 : n - 1, P0 = piatte[kk]
+      if (P0) { const pw = P0.width, ph = P0.height, sc = Math.min(W / pw, H / ph) * (testa ? 1.04 - 0.04 * Math.min(1, t / 1.2) : 1 + 0.03 * Math.min(1, t - fini[n - 1])); g.save(); g.fillStyle = o.fogli[D.ordine[kk]]?.bg ?? carta; g.fillRect(0, 0, W, H)
+        g.globalAlpha = testa ? 1 : Math.max(0.3, 1 - (t - fini[n - 1]) / Math.max(0.5, durata - fini[n - 1]) * 0.7); g.drawImage(P0, (W - pw * sc) / 2, (H - ph * sc) / 2, pw * sc, ph * sc); g.restore() }
+      const chiusa = SS?.messaggio && SS.messaggio !== D.titolo ? SS.messaggio : [...new Set(D.sezioni.map(s => s.chi))].length + ' mani'
+      scrivi(testa ? `«${D.titolo}»` : chiusa, W * (testa ? 0.1 : 0.07), H * 0.36, testa ? a : Math.min(1, (t - fini[n - 1]) * 2), true) }
     else {
       const u = (t - inizi[k]) / (fini[k] - inizi[k]), S0 = D.sezioni[k]
       g.fillStyle = carta; g.fillRect(0, 0, W, H) // ogni sezione parte dalla carta, mai dal nero
