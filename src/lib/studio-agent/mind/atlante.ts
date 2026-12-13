@@ -47,6 +47,7 @@ import { disegnaMacchia, macchiaDa, segnoBocciato, type Macchia } from '../hands
 import { disegnaCristallo } from '../hands/cristallo'
 import { disegnaCamera } from '../hands/camera'
 import { indirizzoPer } from '../hands/tools3'
+import { campoVario, trattaVario } from './varia'
 
 export type Rel = 'contro' | 'causa' | 'dentro' | 'identita' | 'diventa' | 'accanto'
 export interface Motivo { forma: Sogg | 'ricetta' | 'codice' | 'macchia' | 'cristallo' | 'camera' | 'albero'; macchia?: Macchia; indirizzo?: string; gen?: string; trama: 'pieno' | 'righe' | 'punti' | 'tratteggio' | 'contorno'; colore: 'ink' | 'acc'; recipe?: string; seed: number; forza: number; nato: number }
@@ -475,8 +476,9 @@ export async function mettiInScena(st: AgentState, r: Rnd, e: Enunciato, start: 
   // 1. il campo: strati di materia, liberi (qui sperimenta)
   const nStrati = Math.floor(range(r, 1, 4))
   for (let i = 0; i < nStrati; i++) {
-    const k = pick(r, ['ricetta', 'pattern', 'grana', ...(ctx.shaders.some(x => x.code) ? ['shader', 'shader'] : [])])
     const alpha = range(r, 0.2, 0.7)
+    const k = r() < 0.5 ? 'vario' : pick(r, ['ricetta', 'pattern', 'grana', ...(ctx.shaders.some(x => x.code) ? ['shader', 'shader'] : [])])
+    if (k === 'vario') { const c = await campoVario(r, s, ctx, { alpha }); if (c.tool && c.sheet !== s) { s = c.sheet; passi.push({ tool: `scena:${c.tool}`, params: {}, kept: true, delta: 0 }) } continue }
     if (k === 'ricetta') {
       const rc = pick(r, TEXTLESS()), seed = Math.floor(r() * 1e9)
       await usa('semina', { recipe: rc.id, seed, values: shuffleParams(rc, defaults(rc), seed), piece: false, x: 0.5, y: 0.5, scale: 1, rot: 0, blend: pick(r, ['multiply', 'overlay', 'soft-light', 'screen', 'difference']) })
@@ -569,6 +571,7 @@ export async function mettiInScena(st: AgentState, r: Rnd, e: Enunciato, start: 
   // filtri sui segni e sul campo: materia, look, a volte un taglio
   const motivi = s.layers.filter(l => l.kind === 'motivo')
   for (const l of motivi) if (r() < 0.35) await usa('materia', { ...toolById('materia')!.propose(s, ctx), layer: l.id })
+  s = await trattaVario(r, s, ctx, 1 + Math.floor(r() * 2.6), id => passi.push({ tool: `scena:${id}`, params: {}, kept: true, delta: 0 }))
   if (r() < 0.4 && motivi.length) await usa('luce', { layer: pick(r, motivi).id, look: pick(r, LOOKS).id, amount: Math.round(range(r, 50, 100)) })
   if (r() < 0.25 && motivi.length) await usa('taglia', { ...toolById('taglia')!.propose(s, ctx), layer: pick(r, motivi).id })
   return { sheet: s, passi, libere, posA, posB }

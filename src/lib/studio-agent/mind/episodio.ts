@@ -29,6 +29,7 @@ import type { Follia, Linguaggio } from './linguaggi'
 import { impaginaTesti, type Impagina } from '../hands/tipo'
 import { coloriDi, scegliVisiva } from './retorica'
 import { progettaTavola, eseguiProgetto } from './progetto'
+import { campoVario } from './varia'
 import type { Scena as ScenaT, Forma } from './scena'
 import type { Mano } from './mani'
 
@@ -333,11 +334,9 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
     } catch (e) { opts.log?.(`Progetto (${sc.ruolo}) non riuscito: ${e instanceof Error ? e.message : e}`) }
   }
   // 1. il campo: una materia diversa a ogni tavola
-  const mat = ['shader', 'pattern', 'grana', 'semina', 'pattern', 'shader'][(i + nEp) % 6]
-  const tool = toolById(mat)
-  if (!progettata && !daBase && tool && tool.available(s, ctx) && r() < 0.85) {
-    const p = tool.propose(s, ctx)
-    s = await applica(tool, s, { ...p, piece: false, alpha: range(r, 0.25, 0.75), blend: pick(r, ['source-over', 'multiply', 'overlay', 'screen']) }, ctx)
+  if (!progettata && !daBase && r() < 0.85) {
+    const c = await campoVario(r, s, ctx, { piece: false, alpha: range(r, 0.25, 0.75), blend: pick(r, ['source-over', 'multiply', 'overlay', 'screen']) })
+    s = c.sheet; if (c.tool) opts.log?.(`Il campo: ${c.tool}.`)
   }
   const colori = opts.colori?.length ? opts.colori : [t.ink, t.acc]
   if (!progettata && !daBase && r() < 0.65) s = withLayer(s, campoColore(s, r, [...colori, t.bg]))
@@ -465,8 +464,7 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
 async function catena(st: AgentState, r: Rnd, s0: Sheet, ws: string[], ctx: ToolCtx, enfasi: boolean): Promise<Sheet> {
   let s = s0
   const t = ctx.tone
-  const tool = toolById(pick(r, ['grana', 'pattern', 'shader']))
-  if (tool && tool.available(s, ctx)) s = await applica(tool, s, { ...tool.propose(s, ctx), alpha: range(r, 0.2, 0.5) }, ctx)
+  s = (await campoVario(r, s, ctx, { alpha: range(r, 0.2, 0.5) })).sheet
   const n = Math.min(6, ws.length)
   const pos = (k: number) => [0.14 + (0.72 * k) / Math.max(1, n - 1), 0.36 + (k % 2 ? -0.06 : 0.06) * (n > 3 ? 1 : 0)]
   const cv = newCanvas(s.W, s.H), g = cv.getContext('2d')!
