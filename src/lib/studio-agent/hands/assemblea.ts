@@ -235,7 +235,14 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   }
   const n = D.ordine.length, inizi: number[] = [], fini: number[] = []; let t0 = 1.2
   if (suono.tavole?.length === n) { // le tavole sui confini delle sezioni del brano; il titolo sta sull'attacco
-    for (const x of suono.tavole) { inizi.push(Math.max(1.2, x.da)); fini.push(x.a) } t0 = fini[n - 1] }
+    for (const x of suono.tavole) { inizi.push(Math.max(1.2, x.da)); fini.push(x.a) } t0 = fini[n - 1]
+    // se le sezioni del brano danno a una tavola il triplo di un'altra, si divide il tempo in parti uguali, sulle battute
+    const lun = inizi.map((a, j) => fini[j] - a)
+    if (n > 1 && Math.max(...lun) > 2 * Math.min(...lun)) {
+      const bar = suono.opera?.beat ? suono.opera.beat * 4 : 2, a0 = inizi[0], tot = t0 - a0
+      for (let j = 0; j < n; j++) { inizi[j] = j ? fini[j - 1] : a0; fini[j] = j === n - 1 ? t0 : a0 + Math.max(1, Math.round((tot * (j + 1) / n) / bar)) * bar }
+      D.verbale.push(`Regia: le sezioni del brano erano squilibrate (${lun.map(x => x.toFixed(1)).join('/')} s): ogni tavola ha lo stesso tempo, sulle battute.`)
+    } }
   else { const scala = (suono.durata - 2.2) / o.secondi.reduce((a, b) => a + b, 0)
     for (const s of o.secondi) { inizi.push(t0); t0 += s * scala; fini.push(t0) } }
   const durata = suono.tavole ? suono.durata : Math.min(suono.durata, t0 + 1)
@@ -377,7 +384,8 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
       scrivi(testa ? `«${D.titolo}»` : chiusa, W * (testa ? 0.1 : 0.07), H * 0.36, testa ? a : Math.min(1, (t - fini[n - 1]) * 2), true) }
     else {
       const u = (t - inizi[k]) / (fini[k] - inizi[k]), S0 = D.sezioni[k]
-      g.fillStyle = carta; g.fillRect(0, 0, W, H) // ogni sezione parte dalla carta, mai dal nero
+      // ogni sezione parte dal fondo della sua tavola (con lo scorrimento si vede: la carta di un altro colore faceva una banda)
+      g.fillStyle = o.fogli[D.ordine[k]]?.bg ?? carta; g.fillRect(0, 0, W, H)
       // la camera: una carrellata lenta per tutta la sezione (mai un fotogramma fermo) e un piccolo colpo sulle battute
       const zc = 1 + (0.06 * u + 0.022 * (battito[f] ?? 0)) * moto, px = W * 0.02 * moto * Math.sin(u * Math.PI * 2 + k)
       // lo scorrimento: la tavola esce in alto e la prossima entra dal basso, sul confine della frase
@@ -397,7 +405,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
       }
       g.restore()
       // il passaggio: l'ultimo terzo di secondo sfuma nella carta
-      const r0 = fini[k] - t; if (passaggio === 'dissolvenza' && r0 < 0.3) { g.fillStyle = carta; g.globalAlpha = 1 - r0 / 0.3; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
+      const r0 = fini[k] - t; if (passaggio === 'dissolvenza' && r0 < 0.3) { g.fillStyle = o.fogli[D.ordine[k]]?.bg ?? carta; g.globalAlpha = 1 - r0 / 0.3; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
       if (D.testo && o.D.frasi[k] && !vuota(o.D.frasi[k]) && !o.fogli[D.ordine[k]]?.layers.some(l => l.meta?.text) && !S0.strati.some(x => x.mano === 'parola')) { const fr = o.D.frasi[k], m = Math.floor(fr.length * Math.min(1, u * 2.2))
         scrivi(fr.slice(0, Math.max(1, m)), W * 0.062, H * 0.34, Math.min(1, u * 6, (fini[k] - t) * 3)) }
     }
