@@ -2,6 +2,7 @@
 // stesso mondo di colore e di luce) e si lascia fuori quello che non c'entra, anche se è bello. Se non ci sono almeno tre
 // tavole che stanno insieme, il reel oggi non esce: meglio niente che un mescolone.
 import type { Sheet } from '../hands/sheet'
+import { redattore } from '../eyes/redattore'
 
 type Lab = [number, number, number]
 function lab(hex: string): Lab {
@@ -23,6 +24,8 @@ function tonoDi(f: Sheet): string {
 
 export function redigiReel(fogli: Sheet[], interesse: number[]): { tieni: number[]; perche: string } | null {
   const n = fogli.length; if (n < 3) return null
+  // si sceglie per qualità di redazione, non per "interesse": l'interesse non distingue la tavola bella dalla generica
+  const Q = fogli.map((f, i) => { try { return redattore(f).qualita } catch { return interesse[i] ?? 0.5 } }); interesse = Q
   const L = fogli.map(f => lab(tonoDi(f)))
   // ogni tavola propone il suo mondo: chi le sta vicino (stessa luce, colore vicino) ci entra
   let meglio: { i: number; con: number[]; v: number } | null = null

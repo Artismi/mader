@@ -40,6 +40,8 @@ function righe(text: string, F: Face, sizePx: number, maxPx: number, color: stri
   const T = perCarattere(F.upper && text.length <= 40 ? text.toUpperCase() : text, F.family)
   const probe = newCanvas(4, 4).getContext('2d')!
   probe.font = fontCss(F, sizePx)
+  // la spaziatura che il carattere dichiara (stretta per i bastoni pesanti, larga per il maiuscolo piccolo) si applica davvero
+  const track = `${Math.round((F.track ?? 0) * sizePx * 10) / 10}px`; (probe as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = track
   let lines: string[]
   if (o.impila) lines = T.split(/\s+/).filter(Boolean)
   else {
@@ -51,7 +53,7 @@ function righe(text: string, F: Face, sizePx: number, maxPx: number, color: stri
   const pad = sizePx * 0.35
   const tw = Math.max(...lines.map(l => probe.measureText(l).width), 10)
   const cv = newCanvas(Math.ceil(tw + pad * 2), Math.ceil(lines.length * sizePx * lead + pad * 2)), g = cv.getContext('2d')!
-  g.font = fontCss(F, sizePx); g.textBaseline = 'top'; g.textAlign = o.align ?? 'left'
+  g.font = fontCss(F, sizePx); g.textBaseline = 'top'; g.textAlign = o.align ?? 'left'; (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = track
   const ax = o.align === 'right' ? cv.width - pad : o.align === 'center' ? cv.width / 2 : pad
   lines.forEach((l, i) => {
     const y = pad + i * sizePx * lead

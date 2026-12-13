@@ -56,7 +56,7 @@ export interface Scuola {
   registro: Registro[]
   letti?: string[]
 }
-export interface Registro { day: number; features: Features; kept: boolean; novelty: number; interest: number; flaws: string[]; targets: number; tone: string }
+export interface Registro { day: number; features: Features; kept: boolean; novelty: number; interest: number; flaws: string[]; targets: number; tone: string; face?: FaceId; qualita?: number }
 
 export const MAESTRI: Maestro[] = [
   { id: 'svizzero', nome: 'stile tipografico internazionale', profilo: { vuoto: 0.45, elementi: 0.2, complessita: 0.2, terzi: 0.8, contrasto: 0.7, rumore: 0.05, forma: 0.7 }, lezione: 'griglia, margini, un solo carattere, gerarchia', cerca: 'Stile tipografico internazionale', regola: 'griglia' },
@@ -220,9 +220,11 @@ export function registraStudio(st: AgentState, titolo: string, testo: string) {
 export function evolviFirma(st: AgentState, r: Rnd) {
   const sc = (st as WithS).scuola!
   const F = sc.firma
-  const migliori = sc.registro.filter(x => x.kept).sort((a, b) => b.interest - a.interest).slice(0, 6)
+  // le migliori per qualità di redazione (non per "interesse", che non distingue le tavole belle dalle generiche)
+  const q = (x: Registro) => x.qualita ?? 0.5 - 0.1 * x.flaws.length
+  const migliori = sc.registro.filter(x => x.kept).sort((a, b) => q(b) - q(a)).slice(0, 6)
   const tones = migliori.map(x => x.tone)
-  const faceUsate: FaceId[] = []
+  const faceUsate: FaceId[] = migliori.map(x => x.face).filter((x): x is FaceId => !!x)
   const topTone = tones.sort((a, b) => tones.filter(x => x === b).length - tones.filter(x => x === a).length)[0]
   if (topTone && topTone !== F.tone && tones.filter(x => x === topTone).length >= 2) { F.tone = topTone; F.storia.push({ day: st.day, cambio: `il tono diventa ${topTone}` }) }
   const topFace = faceUsate.sort((a, b) => faceUsate.filter(x => x === b).length - faceUsate.filter(x => x === a).length)[0]

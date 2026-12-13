@@ -138,6 +138,7 @@ function assegnaLead(M: Musicista[], r: () => number): Lead[] {
  *  otto battute nei tempi lenti e di sedici in quelli veloci, così una frase dura fra i 12 e i 30 secondi. */
 function forma(g: Genoma, sc: number[], secondi: number, r: () => number): SezC[] {
   const bar = 240 / g.bpm, voglio = secondi / bar, frase = g.bpm >= 125 ? 16 : 8, sez: SezC[] = []
+  if (secondi < 50) return formaCorta(g, sc, voglio, r)
   const en = (ru: SezC['ruolo']) => ({ I: 0.4, A: 0.6 - 0.2 * g.contrasto, B: 0.6 + 0.4 * g.contrasto, C: 0.5, S: 0.8, O: 0.5 })[ru]
   const metti = (nome: string, ruolo: SezC['ruolo'], battute: number, accordi: Accordo[]) => { sez.push({ nome, ruolo, battute, accordi, energia: en(ruolo) }); return battute }
   const giro = g.loop > 0.6 ? progressione({ ...g, ritmoArmonico: Math.max(0.5, Math.min(1, g.ritmoArmonico)) }, sc, 2 + 2 * Math.floor(r() * 2), r) : null
@@ -160,11 +161,27 @@ function forma(g: Genoma, sc: number[], secondi: number, r: () => number): SezC[
   return sez
 }
 
+/** la forma di un reel (15–35 s): un'idea sola, detta bene. Un attacco breve, il tema, il ritornello che lo apre, e una
+ *  chiusa che torna al tema: le battute si contano sui secondi, non sulle abitudini della canzone */
+function formaCorta(g: Genoma, sc: number[], battute: number, r: () => number): SezC[] {
+  // la chiusa la aggiunge il compositore dopo (circa 10 s): si toglie dal conto
+  const tot = Math.max(5, Math.round(battute - 10 / (240 / g.bpm))), sez: SezC[] = []
+  const en = (ru: SezC['ruolo']) => ({ I: 0.4, A: 0.6 - 0.2 * g.contrasto, B: 0.6 + 0.4 * g.contrasto, C: 0.5, S: 0.8, O: 0.5 })[ru]
+  const intro = tot >= 12 ? 2 : 1, resto = tot - intro, a = Math.max(2, Math.round(resto * 0.4 / 2) * 2), b = Math.max(2, Math.round(resto * 0.4 / 2) * 2), c = Math.max(1, resto - a - b)
+  const A = progressione(g, sc, a, r, 0), B = progressione(g, sc, b, r, 3)
+  sez.push({ nome: 'intro', ruolo: 'I', battute: intro, accordi: progressione(g, sc, intro, r, 0), energia: en('I') })
+  sez.push({ nome: 'tema', ruolo: 'A', battute: a, accordi: A, energia: en('A') })
+  sez.push({ nome: 'ritornello', ruolo: 'B', battute: b, accordi: B, energia: en('B') })
+  sez.push({ nome: 'tema', ruolo: 'A', battute: c, accordi: progressione(g, sc, c, r, 0), energia: en('A') * 0.9 })
+  return sez
+}
+
 /** la forma, libera: a ogni passo uno di loro propone che cosa viene dopo (riprendere la strofa, il ritornello, un assolo,
  *  un ponte) e quanto dura, col suo gusto. Il tema apre (dopo un'introduzione, se chi apre ama il vuoto), torna almeno una
  *  volta, e ogni materiale riporta la sua armonia; la chiusa la scrive il compositore dopo. */
 function formaLibera(g: Genoma, sc: number[], secondi: number, r: () => number, M: Musicista[]): SezC[] {
   const bar = 240 / g.bpm, voglio = secondi / bar, frase = g.bpm >= 125 ? 16 : 8, sez: SezC[] = [], mat = new Map<string, Accordo[]>()
+  if (secondi < 50) return formaCorta(g, sc, voglio, r)
   const en = (ru: SezC['ruolo']) => ({ I: 0.4, A: 0.6 - 0.2 * g.contrasto, B: 0.6 + 0.4 * g.contrasto, C: 0.5, S: 0.8, O: 0.5 })[ru]
   const di = (x: string, b: number) => { const k = x + b; if (!mat.has(k)) mat.set(k, progressione(g, sc, b, r, ({ A: 0, B: 3, C: 5, I: 0 } as Record<string, number>)[x] ?? 0)); return mat.get(k)! }
   const metti = (nome: string, ruolo: SezC['ruolo'], battute: number, x = ruolo === 'S' ? 'A' : ruolo) => { sez.push({ nome, ruolo, battute, accordi: di(x, battute), energia: en(ruolo) + (r() - 0.5) * 0.2 }); return battute }

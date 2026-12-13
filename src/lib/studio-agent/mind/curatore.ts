@@ -25,7 +25,7 @@ const coseno = (a: number[], b: number[]) => { let d = 0, na = 0, nb = 0; for (l
 /** cerca il discorso più forte che passa per le tavole di oggi */
 /** quanto vale una tavola per il racconto: l'interesse (novità, progresso) e il gusto (la materia che ha) */
 let ST_C: AgentState | null = null
-const valore = (w: Work) => w.interest + 0 * (ST_C && w.visual?.features ? gusto(ST_C, w.visual.features) : 0.5)
+const valore = (w: Work) => (w.qualita ?? w.interest) + 0 * (ST_C && w.visual?.features ? gusto(ST_C, w.visual.features) : 0.5)
 export function cerca(st: AgentState, tutte: Work[], nelCassetto: Set<string>, oggi: string[]): Discorso | null {
   ST_C = st
   const C = memoriaCuratore(st)
@@ -119,16 +119,18 @@ const quantile = (xs: number[], q: number, d: number) => (xs.length >= 5 ? xs.sl
 export function decidiForma(st: AgentState, ep: { id: string; schede: string[]; conclusione?: string; coppia?: string }, opere: Work[], reel: boolean): Proposta {
   const C = memoriaCuratore(st) as NonNullable<ConP['curatore']>
   const ws = opere.filter(w => ep.schede.includes(w.id))
-  const media = ws.length ? ws.reduce((a, w) => a + w.interest, 0) / ws.length : 0
+  // la qualità di redazione, non l'"interesse" (che non distingue la tavola bella dalla generica)
+  const Q = (w: Work) => (w as Work & { qualita?: number }).qualita ?? w.interest
+  const media = ws.length ? ws.reduce((a, w) => a + Q(w), 0) / ws.length : 0
   const soglia = quantile(C.medieEp ?? [], 0.4, 0)
   const forte = quantile(C.interessi ?? [], 0.7, 0)
   C.medieEp = [...(C.medieEp ?? []), media].slice(-30)
-  C.interessi = [...(C.interessi ?? []), ...ws.map(w => w.interest)].slice(-200)
-  const migliore = ws.slice().sort((a, b) => b.interest - a.interest)[0]
+  C.interessi = [...(C.interessi ?? []), ...ws.map(Q)].slice(-200)
+  const migliore = ws.slice().sort((a, b) => Q(b) - Q(a))[0]
   let p: Proposta
   if (reel) p = { forma: 'reel', epId: ep.id, ids: [], perche: 'oggi un discorso attraversa più giornate: lo racconto in movimento', day: st.day }
   else if (ws.length >= 3 && (media >= soglia || (!!ep.coppia && media >= soglia * 0.85))) p = { forma: 'carosello', epId: ep.id, ids: ep.schede, perche: `la sequenza regge da sola${ep.coppia ? ' e arriva a una conclusione' : ''} (interesse ${media.toFixed(2)}, il mio solito ${soglia.toFixed(2)})`, day: st.day }
-  else if (migliore && migliore.interest >= forte) p = { forma: 'storia', epId: ep.id, ids: [migliore.id], perche: `della sequenza resta un frammento: «${(migliore.title ?? '').replace(/^\d+\/\d+\s*·\s*/, '')}»`, day: st.day }
+  else if (migliore && Q(migliore) >= forte) p = { forma: 'storia', epId: ep.id, ids: [migliore.id], perche: `della sequenza resta un frammento: «${(migliore.title ?? '').replace(/^\d+\/\d+\s*·\s*/, '')}»`, day: st.day }
   else p = { forma: 'niente', epId: ep.id, ids: [], perche: `la sequenza è più debole del mio solito (${media.toFixed(2)} contro ${soglia.toFixed(2)}): resta nel sito`, day: st.day }
   C.proposta = p
   return p

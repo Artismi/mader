@@ -106,6 +106,9 @@ export interface Work {
   visual: VisualCard
   debate: Debate
   interest: number
+  /** la qualità di redazione (eyes/redattore): leggibilità, margini, gerarchia, economia. È lei che decide cosa tenere */
+  qualita?: number
+  redazione?: { duri: string[]; difetti: string[] }
   progress: number
   novelty: number
   kept: boolean
