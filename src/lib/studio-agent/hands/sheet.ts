@@ -77,9 +77,12 @@ export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l0: Layer, t?
   ctx.translate(l.x * s.W, l.y * s.H)
   ctx.rotate(l.rot)
   if (l.flipX) ctx.scale(-1, 1)
+  // un fondo pieno ruotato non scopre gli angoli della tavola: si allarga quanto basta a coprirla
+  if (l.scale >= 0.99 && Math.abs(Math.sin(l.rot)) > 0.002) { const c = Math.abs(Math.cos(l.rot)), sn = Math.abs(Math.sin(l.rot)), dx = Math.abs(l.x - 0.5) * 2, dy = Math.abs(l.y - 0.5) * 2
+    const cov = Math.max((s.W * c + s.H * sn) / s.W, (s.W * sn + s.H * c) / s.H) * (1 + Math.max(dx, dy)); ctx.scale(cov, cov) }
   ctx.scale(k, k)
   const testo = !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
-  const cv = testo || l.nudo || l.scale >= 0.99 ? l.canvas : scontorna(l.canvas)
+  const cv = testo || l.nudo || l.scale >= 0.99 ? l.canvas : scontorna(l.canvas, s.bg)
   const m = l.moto
   if (t !== undefined && m && m.tipo !== 'fermo' && !testo && l.scale < 0.99) {
     // la cosa non scivola rigida come un foglio incollato: si piega piano, come un ramo al vento; la base resta ferma
@@ -102,11 +105,22 @@ export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l0: Layer, t?
  *  - una forma piena di un colore solo (un blocco voluto) resta.
  * Si calcola una volta per tela.
  */
+/** una trama piena (shader, rumore, foto) non ha contorno: si allarga dal centro, uniforme, e si scioglie nel fondo */
+function radiale(src: HTMLCanvasElement): HTMLCanvasElement {
+  const W = src.width, H = src.height, c = newCanvas(W, H), g = c.getContext('2d')!
+  g.drawImage(src, 0, 0)
+  g.globalCompositeOperation = 'destination-in'
+  g.translate(W / 2, H / 2); g.scale(W / Math.max(W, H), H / Math.max(W, H))
+  const R = Math.max(W, H) / 2, gr = g.createRadialGradient(0, 0, 0, 0, 0, R)
+  for (let i = 0; i <= 10; i++) { const u = i / 10, v = u < 0.42 ? 1 : 1 - Math.pow((u - 0.42) / 0.58, 1.6); gr.addColorStop(u, `rgba(0,0,0,${Math.max(0, v * v * (3 - 2 * v)).toFixed(3)})`) }
+  g.fillStyle = gr; g.fillRect(-R, -R, 2 * R, 2 * R)
+  return c
+}
 const scontornate = new WeakMap<HTMLCanvasElement, { out: HTMLCanvasElement; firma: string }>()
 let piccola: CanvasRenderingContext2D | null = null
 /** un'impronta di 8×8: se la tela è stata ridisegnata (uno shader che si muove sulla stessa tela) si rifà */
 function firma(c: HTMLCanvasElement): string { try { piccola ??= newCanvas(8, 8).getContext('2d', { willReadFrequently: true }); if (!piccola) return ''; piccola.clearRect(0, 0, 8, 8); piccola.drawImage(c, 0, 0, 8, 8); const d = piccola.getImageData(0, 0, 8, 8).data; let h = 0; for (let i = 0; i < d.length; i++) h = (h * 31 + (d[i] >> 3)) | 0; return String(h) } catch { return '' } }
-export function scontorna(src: HTMLCanvasElement): HTMLCanvasElement {
+export function scontorna(src: HTMLCanvasElement, carta?: string): HTMLCanvasElement {
   const f = firma(src), v = scontornate.get(src); if (v && v.firma === f) return v.out
   const W = src.width, H = src.height
   let out = src
@@ -126,7 +140,11 @@ export function scontorna(src: HTMLCanvasElement): HTMLCanvasElement {
         const dist = (p: number) => Math.abs(d[p * 4] - med[0]) + Math.abs(d[p * 4 + 1] - med[1]) + Math.abs(d[p * 4 + 2] - med[2])
         const uguali = opachi.filter(p => dist(p) < 40).length / opachi.length
         let fatto = false
-        if (uguali > 0.6) { // un fondo: allagarlo dai bordi
+        // un fondo si toglie solo se è carta (il colore della tavola, o un bianco, grigio, nero): un anello colorato che tocca
+        // i bordi (i cerchi concentrici di uno shader) è il motivo stesso, non il suo fondo
+        const cr = carta && /^#[0-9a-f]{6}$/i.test(carta) ? [1, 3, 5].map(i => parseInt(carta.slice(i, i + 2), 16)) : null
+        const cartaceo = Math.max(...med) - Math.min(...med) < 36 || (!!cr && Math.abs(cr[0] - med[0]) + Math.abs(cr[1] - med[1]) + Math.abs(cr[2] - med[2]) < 60)
+        if (uguali > 0.6 && cartaceo) { // un fondo: allagarlo dai bordi
           const T = 70, vis = new Uint8Array(W * H), pila: number[] = []
           for (const p of bordo) if (d[p * 4 + 3] > 0 && dist(p) < T) { vis[p] = 1; pila.push(p) }
           let n = 0
@@ -146,7 +164,7 @@ export function scontorna(src: HTMLCanvasElement): HTMLCanvasElement {
             cg.putImageData(o, 0, 0); out = c; fatto = true }
           else if (quota >= 0.995) fatto = true // una forma piena voluta: resta
         }
-        if (!fatto && opachi.length > bordo.length * 0.12) out = sfuma(base, 0.16) // una trama che riempie: sfuma nella tavola (una forma già scontornata resta com'è)
+        if (!fatto && opachi.length > bordo.length * 0.12) out = radiale(base) // una trama che riempie: si espande dal centro e sfuma nella tavola, rotonda (una forma già scontornata resta com'è)
       }
     }
   }

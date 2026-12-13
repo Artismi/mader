@@ -1081,7 +1081,7 @@ async function tavola(
   }
   // la bottega intera: sopra la costruzione, uno o due trattamenti tra filtri, effetti, texture e generatori (i meno usati pesano di più)
   if (!pag && !en && scena) { // (la messa in scena dell'atlante ha già i suoi)
-    try { start = await trattaVario(r, start, tctx, 1 + Math.floor(r() * 2), id => { pre = { ...pre, gestures: [...pre.gestures, { tool: `bottega:${id}`, params: {}, kept: true, delta: 0 }] }; log(`Dalla bottega: ${id}.`) }) } catch { /* pazienza */ }
+    try { start = await trattaVario(r, start, tctx, 1 + Math.floor(r() * 2), (id, perche) => { pre = { ...pre, gestures: [...pre.gestures, { tool: `bottega:${id}`, params: {}, kept: true, delta: 0 }] }; log(`Dalla bottega: ${id} — ${perche}.`) }) } catch { /* pazienza */ }
   }
   // il codice: chi ha scelto di scriverlo fa crescere uno shader suo (dai suoi alberi, mutati e incrociati) come fondo
   if (metodo === 'codice' && !pag) {

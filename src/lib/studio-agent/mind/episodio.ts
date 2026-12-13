@@ -336,7 +336,7 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   // 1. il campo: una materia diversa a ogni tavola
   if (!progettata && !daBase && r() < 0.85) {
     const c = await campoVario(r, s, ctx, { piece: false, alpha: range(r, 0.25, 0.75), blend: pick(r, ['source-over', 'multiply', 'overlay', 'screen']) })
-    s = c.sheet; if (c.tool) opts.log?.(`Il campo: ${c.tool}.`)
+    s = c.sheet; if (c.tool) opts.log?.(`Il campo: ${c.tool} — ${c.perche}.`)
   }
   const colori = opts.colori?.length ? opts.colori : [t.ink, t.acc]
   if (!progettata && !daBase && r() < 0.65) s = withLayer(s, campoColore(s, r, [...colori, t.bg]))
