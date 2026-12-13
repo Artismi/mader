@@ -25,12 +25,16 @@ export function contrastoReale(s: Sheet, l: Sheet['layers'][number]): number {
   if (!l.meta) return 21
   try {
     let c = sotto.get(s)
-    if (!c) { const k = 0.25, base = flatten({ ...s, layers: s.layers.filter(x => !x.meta && !TESTO.test(x.kind)) }, k), g = base.getContext('2d', { willReadFrequently: true })!
+    if (!c) { const k = 0.25, base = flatten({ ...s, layers: s.layers.filter(x => !x.meta && (x.kind === 'piastra' || !TESTO.test(x.kind))) }, k), g = base.getContext('2d', { willReadFrequently: true })!
       c = { d: g.getImageData(0, 0, base.width, base.height).data, w: base.width, h: base.height, k }; sotto.set(s, c) }
     const lato = Math.min(s.W, s.H) * l.scale, kk = lato / Math.max(l.canvas.width, l.canvas.height), N = 48
     const pc = document.createElement('canvas'); pc.width = pc.height = N; const pg = pc.getContext('2d', { willReadFrequently: true })!; pg.drawImage(l.canvas, 0, 0, N, N)
     const pd = pg.getImageData(0, 0, N, N).data, Lt = (() => { const m = l.meta.color.replace('#', ''); return m.length >= 6 ? lumRGB(parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16)) : 0 })()
     const cs = Math.cos(l.rot), sn = Math.sin(l.rot), rs: number[] = []
+    // l'alone, il contorno e l'evidenziatore sono dentro la tela del testo: lì il fondo delle lettere è il trattamento
+    const tratt: number[] = []; let opachi = 0
+    for (let i = 0; i < N * N; i++) { if (pd[i * 4 + 3] < 128) continue; opachi++; const Lp = lumRGB(pd[i * 4], pd[i * 4 + 1], pd[i * 4 + 2]); if (Math.abs(Lp - Lt) > 0.15) tratt.push(Lp) }
+    if (tratt.length > opachi * 0.15) { tratt.sort((a, b) => a - b); const Lb = tratt[Math.floor(tratt.length / 2)]; return (Math.max(Lt, Lb) + 0.05) / (Math.min(Lt, Lb) + 0.05) }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (pd[(y * N + x) * 4 + 3] < 128) continue
       const lx = (x / N - 0.5) * l.canvas.width * kk, ly = (y / N - 0.5) * l.canvas.height * kk, X = l.x * s.W + lx * cs - ly * sn, Y = l.y * s.H + lx * sn + ly * cs
       const px = Math.round(X * c.k), py = Math.round(Y * c.k); if (px < 0 || py < 0 || px >= c.w || py >= c.h) continue
