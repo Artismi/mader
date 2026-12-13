@@ -76,8 +76,71 @@ export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l0: Layer, t?
   ctx.rotate(l.rot)
   if (l.flipX) ctx.scale(-1, 1)
   ctx.scale(k, k)
-  ctx.drawImage(l.canvas, -l.canvas.width / 2, -l.canvas.height / 2)
+  const cv = l.meta?.text || l.scale >= 0.99 ? l.canvas : scontorna(l.canvas)
+  ctx.drawImage(cv, -cv.width / 2, -cv.height / 2)
   ctx.restore()
+}
+
+/**
+ * Niente rettangoli arbitrari: un elemento (l'albero, un'animazione, uno shader, una foto) sta sulla tavola come
+ * elemento, non come la tela su cui è stato disegnato.
+ *  - se ha già i bordi trasparenti, resta com'è;
+ *  - se ha un fondo di un colore solo che tocca i bordi (la carta su cui è nato), quel fondo si toglie: si parte dai bordi
+ *    e si allaga solo il fondo collegato al bordo (il bianco dentro una figura resta), col bordo morbido che segue il
+ *    contenuto (alfa che sale con la distanza dal colore del fondo);
+ *  - se è una trama che riempie tutto (shader, foto, rumore), non c'è un contorno da trovare: sfuma nella tavola;
+ *  - una forma piena di un colore solo (un blocco voluto) resta.
+ * Si calcola una volta per tela.
+ */
+const scontornate = new WeakMap<HTMLCanvasElement, { out: HTMLCanvasElement; firma: string }>()
+let piccola: CanvasRenderingContext2D | null = null
+/** un'impronta di 8×8: se la tela è stata ridisegnata (uno shader che si muove sulla stessa tela) si rifà */
+function firma(c: HTMLCanvasElement): string { try { piccola ??= newCanvas(8, 8).getContext('2d', { willReadFrequently: true }); if (!piccola) return ''; piccola.clearRect(0, 0, 8, 8); piccola.drawImage(c, 0, 0, 8, 8); const d = piccola.getImageData(0, 0, 8, 8).data; let h = 0; for (let i = 0; i < d.length; i++) h = (h * 31 + (d[i] >> 3)) | 0; return String(h) } catch { return '' } }
+export function scontorna(src: HTMLCanvasElement): HTMLCanvasElement {
+  const f = firma(src), v = scontornate.get(src); if (v && v.firma === f) return v.out
+  const W = src.width, H = src.height
+  let out = src
+  if (W >= 8 && H >= 8) {
+    let im: ImageData | null = null, base = src
+    try { // una tela WebGL (gli shader) non si legge in 2D: se ne fa una copia
+      let g = src.getContext('2d', { willReadFrequently: true })
+      if (!g) { base = newCanvas(W, H); g = base.getContext('2d', { willReadFrequently: true })!; g.drawImage(src, 0, 0) }
+      im = g.getImageData(0, 0, W, H) } catch { im = null } // una tela con un'immagine d'altri non si può leggere: resta com'è
+    if (im) { const d = im.data, bordo: number[] = []
+      const passo = Math.max(1, Math.floor((W + H) / 400))
+      for (let x = 0; x < W; x += passo) bordo.push(x, (H - 1) * W + x)
+      for (let y = 0; y < H; y += passo) bordo.push(y * W, y * W + W - 1)
+      const opachi = bordo.filter(p => d[p * 4 + 3] > 200)
+      if (opachi.length > bordo.length * 0.5) {
+        const med = [0, 1, 2].map(c => { const xs = opachi.map(p => d[p * 4 + c]).sort((a, b) => a - b); return xs[xs.length >> 1] })
+        const dist = (p: number) => Math.abs(d[p * 4] - med[0]) + Math.abs(d[p * 4 + 1] - med[1]) + Math.abs(d[p * 4 + 2] - med[2])
+        const uguali = opachi.filter(p => dist(p) < 40).length / opachi.length
+        let fatto = false
+        if (uguali > 0.6) { // un fondo: allagarlo dai bordi
+          const T = 70, vis = new Uint8Array(W * H), pila: number[] = []
+          for (const p of bordo) if (d[p * 4 + 3] > 0 && dist(p) < T) { vis[p] = 1; pila.push(p) }
+          let n = 0
+          while (pila.length) { const p = pila.pop()!; n++; const x = p % W, y = (p - x) / W
+            for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1]) if (q >= 0 && !vis[q] && dist(q) < T) { vis[q] = 1; pila.push(q) } }
+          // i buchi chiusi dello stesso colore del fondo (tra i rami di un albero, dentro le maglie): piccoli, sono fondo
+          // anche loro; grandi (il bianco di un viso, una finestra), sono parte della figura e restano
+          const lab = new Uint8Array(W * H)
+          for (let p0 = 0; p0 < W * H; p0++) if (!vis[p0] && !lab[p0] && dist(p0) < T) { const comp: number[] = [p0]; lab[p0] = 1
+            for (let k = 0; k < comp.length; k++) { const p = comp[k], x = p % W, y = (p - x) / W
+              for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1]) if (q >= 0 && !vis[q] && !lab[q] && dist(q) < T) { lab[q] = 1; comp.push(q) } }
+            if (comp.length < W * H * 0.03) { for (const p of comp) vis[p] = 1; n += comp.length } }
+          const quota = n / (W * H)
+          if (quota > 0.02 && quota < 0.995) {
+            const c = newCanvas(W, H), cg = c.getContext('2d')!, o = cg.createImageData(W, H); o.data.set(d)
+            for (let p = 0; p < W * H; p++) if (vis[p]) { const u = Math.min(1, Math.max(0, (dist(p) - 18) / (T - 18))); o.data[p * 4 + 3] = Math.round(d[p * 4 + 3] * u * u * (3 - 2 * u)) }
+            cg.putImageData(o, 0, 0); out = c; fatto = true }
+          else if (quota >= 0.995) fatto = true // una forma piena voluta: resta
+        }
+        if (!fatto) out = sfuma(base, 0.16) // una trama che riempie: sfuma nella tavola
+      }
+    }
+  }
+  scontornate.set(src, { out, firma: f }); return out
 }
 
 export function flatten(s: Sheet, scale = 1, t?: number): HTMLCanvasElement {
