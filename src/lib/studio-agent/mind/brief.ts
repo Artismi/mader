@@ -49,12 +49,18 @@ export interface DatiBrief {
 }
 
 /** il brief: una decisione, le sue ragioni dette */
-export function faiBrief(d: DatiBrief, r: () => number): StileSerie {
+/** chi sceglie fra opzioni equivalenti: il bandito (mind/bandito.ts) se c'è, altrimenti il caso */
+export type Sceglitore = (decisione: string, opzioni: string[]) => string
+export function faiBrief(d: DatiBrief, r: () => number, sceglie?: Sceglitore): StileSerie {
+  const scelte: Record<string, string> = {}
+  const decidi = (dec: string, opz: string[]) => { const x = sceglie ? sceglie(dec, opz) : opz[Math.floor(r() * opz.length)]; scelte[dec] = x; return x }
   const radici = [d.L.id, ...(d.L.radici ?? [])]
   const fitto = radici.some(x => FITTI.has(x)), rado = radici.some(x => RADI.has(x)) && !fitto
   const monoOk = radici.some(x => ['brutalista', 'datapoesia', 'glitch', 'svizzero'].includes(x))
   const display = d.display
-  const testo = testoPer(display, r, monoOk)
+  // il carattere del testo: la famiglia la decide il contrasto con il titolo, quale dentro la famiglia lo decide il bandito
+  const cand = [...new Set(Array.from({ length: 8 }, () => testoPer(display, r, monoOk)))]
+  const testo = decidi('testo', cand) as FaceId
   // fusioni: quelle del linguaggio (o delle sue radici), mai più di tre
   const fus = [...new Set(radici.flatMap(x => FUSIONI[x] ?? []))]
   const fusioni = (fus.length ? fus : ['source-over', 'multiply'] as Fusione[]).slice(0, 3)
@@ -65,10 +71,12 @@ export function faiBrief(d: DatiBrief, r: () => number): StileSerie {
   const vuoto = Math.max(d.vuoto, rado ? 0.45 : fitto ? 0.15 : 0.3)
   const trattamenti = !d.trattamento ? 0 : fitto ? 2 : rado ? 0 : 1
   const movimento: StileSerie['movimento'] = rado ? 'fermo' : fitto ? 'vivo' : 'lento'
-  const scala = rado ? 1.618 : fitto ? 1.333 : 1.5
+  const scala = Number(decidi(`scala:${rado ? 'rado' : fitto ? 'fitto' : 'medio'}`, rado ? ['1.5', '1.618'] : fitto ? ['1.25', '1.333', '1.5'] : ['1.333', '1.5', '1.618']))
   // la sagoma: due impaginazioni per gli interni, che si alternano (un carosello ha un modello, non sette idee)
   const SAG: string[][] = rado ? [['colonna', 'blocco'], ['divaricato', 'blocco']] : fitto ? [['gigante', 'impilato'], ['divaricato', 'gigante'], ['impilato', 'colonna']] : [['blocco', 'divaricato'], ['colonna', 'divaricato'], ['blocco', 'colonna']]
-  const modi = SAG[Math.floor(r() * SAG.length)]
+  const modi = decidi(`sagoma:${rado ? 'rado' : fitto ? 'fitto' : 'medio'}`, SAG.map(x => x.join('/'))).split('/')
+  // il passaggio fra le tavole del reel: uno per serie
+  const passaggio = decidi(`passaggio:${movimento}`, movimento === 'fermo' ? ['dissolvenza', 'taglio'] : movimento === 'vivo' ? ['taglio', 'scorrimento'] : ['dissolvenza', 'taglio', 'scorrimento']) as StileSerie['passaggio']
   const messaggio = (d.domanda && r() < 0.5 ? d.domanda : d.titolo).trim()
   // l'idea visiva: una cosa sola che torna in tutte le tavole, presa dalle parole della serie
   const chiave = d.parole.find(w => w.length > 3) ?? d.titolo.split(/\s+/).find(w => w.length > 4) ?? 'segno'
@@ -83,6 +91,6 @@ export function faiBrief(d: DatiBrief, r: () => number): StileSerie {
   return {
     nome: `${d.L.nome} · ${d.tone.label}`, display, testo,
     palette: { fondo: d.tone.bg, inchiostro: d.tone.ink, accento, servizio: d.colori.find(c => ![d.tone.bg, d.tone.ink, accento].includes(c)) },
-    fusioni, livelliMax, vuoto, trattamenti, movimento, messaggio, idea, perche, scala, modi,
+    fusioni, livelliMax, vuoto, trattamenti, movimento, messaggio, idea, perche, scala, modi, passaggio, scelte,
   }
 }

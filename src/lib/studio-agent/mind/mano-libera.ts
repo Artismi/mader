@@ -19,7 +19,7 @@ import { glomeruli } from './fungo'
 import { sensoDi } from './guardare'
 import { PULSIONI } from './cervello'
 
-export const K = 24 // quanti parametri propri per gesto: oltre il 24° numero si riusano a giro (k mod K), il caso non torna mai
+export const K = 24 // quanti parametri propri per gesto: oltre il 24° numero decide il caso (non si riusano a giro)
 const G = 32 // il senso della parola, ridotto a 32
 const D = G + PULSIONI.length + 1 // contesto: senso, bisogni, costante
 export interface Mano { b: Record<string, Float32Array>; W: Float32Array; sigma: number; base: Record<string, number>; scala: Record<string, number>; prove: number; meglio: number }
@@ -51,7 +51,10 @@ export function flusso(M: Mano, strumento: string, x: Float32Array, caso: () => 
   // la lettura del contesto per ogni parametro si fa una volta sola
   const zs = new Float32Array(K); for (let i = 0; i < K; i++) { let z = b[i]; for (let j = 0; j < D; j++) z += M.W[i * D + j] * x[j]; zs[i] = z }
   const r = () => {
-    const s = k % K
+    // oltre il 24° numero non si riusano i primi a giro: due parametri diversi legati allo stesso valore imparato
+    // (una posizione e un colore, poniamo) imparavano l'uno per l'altro. Quelli in più li decide il caso
+    if (k >= K) { k++; return caso() }
+    const s = k
     const e = gauss(caso) * M.sigma; eps[s] += e; quanti[s]++; k++
     return Math.min(0.999999, Math.max(0, Phi(zs[s] + e)))
   }

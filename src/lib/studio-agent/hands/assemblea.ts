@@ -218,7 +218,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   const moto = SS?.movimento === 'fermo' ? 0.35 : SS?.movimento === 'vivo' ? 1.4 : 1
   // un passaggio solo per tutto il reel, scelto dal movimento: la grammatica del montaggio non cambia a ogni taglio
   const hT = [...D.titolo].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
-  const passaggio: 'dissolvenza' | 'taglio' | 'scorrimento' = SS?.movimento === 'fermo' ? 'dissolvenza' : SS?.movimento === 'vivo' ? (hT % 2 ? 'taglio' : 'scorrimento') : (hT % 2 ? 'dissolvenza' : 'taglio')
+  const passaggio: 'dissolvenza' | 'taglio' | 'scorrimento' = SS?.passaggio ?? (SS?.movimento === 'fermo' ? 'dissolvenza' : SS?.movimento === 'vivo' ? (hT % 2 ? 'taglio' : 'scorrimento') : (hT % 2 ? 'dissolvenza' : 'taglio'))
   D.verbale.push(`Regia: ${SS ? `stile «${SS.nome}», ` : ''}camera ${moto < 0.5 ? 'quasi ferma' : moto > 1.2 ? 'viva' : 'lenta'}, passaggi a ${passaggio}, i tagli sui confini delle frasi del brano e i colpi dalla partitura.`)
   // la redazione del montaggio: un reel ha uno stile, non la somma delle voglie di tutti. Una base per sezione (la tavola);
   // sopra al più una mano, e sempre la stessa in tutto il reel (la musica che si vede ha una sola forma); la parola grande

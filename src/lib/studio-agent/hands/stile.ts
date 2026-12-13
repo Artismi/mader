@@ -24,6 +24,10 @@ export interface StileSerie {
   scala?: number
   /** la sagoma della serie: le impaginazioni dei testi che si alternano nelle tavole interne (un carosello ha un modello) */
   modi?: string[]
+  /** il passaggio fra le tavole nel reel */
+  passaggio?: 'dissolvenza' | 'taglio' | 'scorrimento'
+  /** le scelte fatte dal bandito, da premiare dopo */
+  scelte?: Record<string, string>
   /** il messaggio in una frase e l'idea visiva centrale: il resto della serie li serve */
   messaggio: string
   idea: string

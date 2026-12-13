@@ -10,7 +10,7 @@
  *  6. dibattito interno → tiene o butta
  *  7. ricorsione: codebook, criteri, voci, strumenti, registri, poetica
  */
-import { redattore } from './eyes/redattore'
+import { redattore, ripara } from './eyes/redattore'
 import { trattaVario, TRATTA } from './mind/varia'
 import type { AgentState, Genome, Gesture, Intention, NotebookEntry, Reading, Ricerca, Visit, Work } from './core/types'
 import { rng, pick, weighted, uid } from './core/rng'
@@ -78,6 +78,7 @@ import { raccoltaACaso } from './hands/raccolta'
 import { impaginaMotore, sceltePer } from './hands/motore'
 import { scegliRegistro, esitoRegistro, direzioneDi, strumentiDi } from './mind/direzione'
 import { faiBrief } from './mind/brief'
+import { scegliBraccio, premiaScelte, riassuntoBandito } from './mind/bandito'
 import { attivaStile, type StileSerie } from './hands/stile'
 import { aggiornaRicette } from './mind/ricette'
 import { aggiornaCosmici, aggiornaSospese, spinta, prossimaCommissione, commissioneFatta } from './mind/sospese'
@@ -603,7 +604,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   // il brief: messaggio, idea, due caratteri, tre colori con un ruolo, le fusioni ammesse, quanti livelli; da qui in poi
   // ogni tavola della serie lo rispetta (hands/stile.ts)
   { const fr = (tReg?.chi.mano.firma.face ?? F.face) as FaceId
-    const B = faiBrief({ L, tone, colori, display: (Object.keys(FACES).includes(fr) ? fr : F.face) as FaceId, titolo: plan.titolo, domanda: plan.domanda, parole, forma: plan.forma, vuoto: dirS.vuoto, trattamento: dirS.trattamento }, r)
+    const B = faiBrief({ L, tone, colori, display: (Object.keys(FACES).includes(fr) ? fr : F.face) as FaceId, titolo: plan.titolo, domanda: plan.domanda, parole, forma: plan.forma, vuoto: dirS.vuoto, trattamento: dirS.trattamento }, r, (dec, opz) => scegliBraccio(st, dec, opz, r))
     attivaStile(B); (st as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief = B
     log(`Brief: «${B.messaggio}». Idea: ${B.idea}. ${B.perche.join('; ')}.`) }
   // il motore di impaginazione: quanto spesso lo usa è un suo tratto (parte da metà delle sequenze)
@@ -857,6 +858,11 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       } catch (e) { log(`Motore: ${e instanceof Error ? e.message : e}`) }
     }
     if (!impaginata) { const oc = occhio(sheet); sheet = oc.sheet; if (oc.note.length) log(`Occhio (${i + 1}): ${[...new Set(oc.note)].join('; ')}.`) }
+    // il redattore, su ogni tavola della serie qualunque strada abbia fatto: quello che si sistema si sistema (livelli in
+    // più, margini, testi che si pestano, piastra sotto ciò che non si legge); quello che resta duro la tiene fuori
+    let redS = redattore(sheet)
+    if (redS.duri.length) { const rp = ripara(sheet, redS); if (rp.fatto.length) { const r2 = redattore(rp.sheet); if (r2.qualita >= redS.qualita) { sheet = rp.sheet; log(`Il redattore sistema (${i + 1}): ${rp.fatto.slice(0, 3).join('; ')}; qualità ${redS.qualita.toFixed(2)} → ${r2.qualita.toFixed(2)}.`); redS = r2 } } }
+    log(`Il redattore (${i + 1}): qualità ${redS.qualita.toFixed(2)}${redS.duri.length ? `; non passa: ${redS.duri.slice(0, 2).join('; ')}` : ''}${redS.difetti.length ? `; ${redS.difetti.slice(0, 2).join('; ')}` : ''}.`)
     const final = flatten(sheet, 1)
     const R = rasterize(final)
     const f = measure(R)
@@ -870,12 +876,13 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       id, day: st.day, createdAt: new Date().toISOString(), title: `${i + 1}/${plan.schede.length} · ${scL.titolo || sc.titolo}`, text: scL.corpo, intention: { ...intention, word: sc.a ?? intention.word }, mood: st.mood,
       readings: sc.fonte ? [{ title: sc.fonte, url: '', source: sc.fonte }] : [], gestures: [{ tool: `episodio:${sc.ruolo}`, params: {}, kept: true, delta: 0 }, ...(att ? [{ tool: `laboratorio:${att}`, params: { perche: perAtt, ...(genitori.length ? { genitori: genitori.join(',') } : {}) }, kept: true, delta: 0 }] : []), ...gestiCur],
       visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R), occhio: occhioDiRaster(R) },
-      debate: { args: [], accepted: [], verdict: 'tiene', verbale: [] }, interest: interestOf(st, nov, progress), progress, novelty: nov, kept: true, image: '',
+      debate: { args: [], accepted: [], verdict: 'tiene', verbale: [] }, interest: interestOf(st, nov, progress), qualita: redS.qualita, redazione: { duri: redS.duri, difetti: redS.difetti }, progress, novelty: nov, kept: true, image: '',
       tavola: i + 1, ragione: i ? 'serie' : 'prima', episodio: { id: epId, n: nEp, i: i + 1, N: plan.schede.length, ruolo: sc.ruolo, titolo: plan.titolo },
       ...((sheet as Sheet & { progetto?: object }).progetto ? { progetto: (sheet as Sheet & { progetto?: object }).progetto } : {}),
     }
     st.recentVisual = [...st.recentVisual, { id, features: f, words: work.visual.words }].slice(-40)
     const saved = await T.saveWork(work, final.toDataURL('image/png'))
+    if (redS.duri.length) fuori.add(saved.id) // non esce: se ne restano meno di tre, rientra la migliore
     { const sa = schedaAperta as Turno | null; if (sa) { restituisci(st, sa, saved); sa.togli(); schedaAperta = null } else if (tReg) restituisci(st, tReg, saved) }
     ;(esciScheda as ((e?: number) => void) | null)?.((work.kept ? 1 : 0) + work.interest); esciScheda = null
     // nel cassetto, con i suoi livelli: potrà tornare in un discorso tra più giornate
@@ -918,7 +925,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   if (!works.length) return works
   // esce quello che ha credito da almeno due cerchie e non è banale; se è troppo poco, la collettività sceglie le più interessanti
   const escono = works.filter(w => !fuori.has(w.id))
-  if (escono.length < 3) for (const w of works.filter(w => fuori.has(w.id)).sort((a, b) => b.interest - a.interest)) { if (escono.length >= 3) break; escono.push(w); fuori.delete(w.id) }
+  if (escono.length < 3) for (const w of works.filter(w => fuori.has(w.id)).sort((a, b) => (b.qualita ?? b.interest) - (a.qualita ?? a.interest))) { if (escono.length >= 3) break; escono.push(w); fuori.delete(w.id) }
   escono.sort((a, b) => works.indexOf(a) - works.indexOf(b))
   log(`Laboratorio: ${Object.entries(lab).map(([k, n]) => `${n} ${k}`).join(', ')}. Escono ${escono.length} pezzi su ${works.length}${fuori.size ? `; ${fuori.size} restano sul banco` : ''}.`)
   if (fuori.size) for (let k = idFogli.length - 1; k >= 0; k--) if (fuori.has(idFogli[k])) { fogli.splice(k, 1); infoReel.splice(k, 1); idFogli.splice(k, 1) }
@@ -1014,6 +1021,9 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   post.title = plan.titolo
   post.caption = caption
   log(`Pubblicata la sequenza ${ep.n}: ${post.views} visualizzazioni, ${post.likes} like${post.virale ? ' — virale' : ''}`)
+  // il bandito impara subito dal redattore: la qualità media delle tavole uscite premia le scelte del brief
+  { const B = (st as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief, qs = escono.map(w => w.qualita ?? w.interest ?? 0.5)
+    if (B?.scelte && qs.length) { premiaScelte(st, B.scelte, qs.reduce((a, b) => a + b, 0) / qs.length); const R = riassuntoBandito(st); if (R) log(`Quello che finora funziona: ${R}.`) } }
   return works
 }
 let paginaOggi: Lavoro | null = null

@@ -67,3 +67,54 @@ export function redattore(s: Sheet, f?: Features, o: { margine?: number; safe?: 
   const qualita = Math.max(0, Math.min(1, 1 - pena - 0.25 * duri.length))
   return { qualita, duri, difetti, misure: m }
 }
+
+/** la riparazione: quello che un art director sistema da sé prima di rimandare indietro una tavola. Toglie i livelli in
+ *  più (i più piccoli e trasparenti), riporta dentro i margini i testi che escono, toglie la fonte o il numero se pestano
+ *  un altro testo, e sotto un testo che non si legge mette una piastra del colore che lo stacca. Restituisce il foglio
+ *  nuovo e cosa ha fatto. */
+export function ripara(s: Sheet, red: Redazione, mg = 0.035): { sheet: Sheet; fatto: string[] } {
+  const fatto: string[] = []
+  let layers = s.layers.slice()
+  // 1. i livelli in più
+  const cose = () => layers.filter((l, i) => i > 0 && !l.meta && !TESTO.test(l.kind))
+  if (cose().length > 8) {
+    const peso = (l: Layer) => { const b = scatolaDi(s, l); return b.w * b.h * l.alpha }
+    const via = cose().sort((a, b) => peso(a) - peso(b)).slice(0, cose().length - 8)
+    layers = layers.filter(l => !via.includes(l)); fatto.push(`tolgo ${via.length} livelli piccoli (${via.map(l => l.kind).join(', ')})`)
+  }
+  // 2. i testi dentro i margini
+  layers = layers.map(l => {
+    if (!l.meta?.text) return l
+    const b = scatolaDi(s, l); let dx = 0, dy = 0
+    if (b.w < 1 - 2 * mg) { if (b.x0 < mg) dx = mg - b.x0; else if (b.x1 > 1 - mg) dx = 1 - mg - b.x1 }
+    if (b.h < 1 - 2 * mg) { if (b.y0 < mg) dy = mg - b.y0; else if (b.y1 > 1 - mg) dy = 1 - mg - b.y1 }
+    if (!dx && !dy) return l
+    fatto.push(`riporto «${l.meta.text.slice(0, 16)}» dentro i margini`); return { ...l, x: l.x + dx, y: l.y + dy }
+  })
+  // 3. la fonte e il numero non pestano gli altri testi
+  const testi = layers.filter(l => l.meta?.text && l.alpha > 0.2)
+  const piccoli = new Set<Layer>()
+  for (const a of testi) for (const b of testi) {
+    if (a === b || !['fonte', 'numero'].includes(a.meta?.ruolo ?? '') || ['fonte', 'numero'].includes(b.meta?.ruolo ?? '')) continue
+    const A = scatolaDi(s, a), B = scatolaDi(s, b)
+    if (inter(A, B) > 0.15 * Math.min(A.w * A.h, B.w * B.h)) piccoli.add(a)
+  }
+  if (piccoli.size) { layers = layers.filter(l => !piccoli.has(l)); fatto.push(`tolgo ${[...piccoli].map(l => `«${l.meta!.text.slice(0, 12)}»`).join(', ')} che pestava un testo`) }
+  // 4. sotto il testo che non si legge, una piastra
+  const nonLegge = red.duri.filter(d => d.includes('non si legge')).map(d => d.match(/«(.*?)»/)?.[1] ?? '')
+  if (nonLegge.length && typeof document !== 'undefined') {
+    const out: Layer[] = []
+    for (const l of layers) {
+      if (l.meta?.text && !l.rot && nonLegge.some(t => t && l.meta!.text.startsWith(t))) {
+        const b = scatolaDi(s, l), c = document.createElement('canvas'); c.width = Math.max(4, Math.round(b.w * s.W)); c.height = Math.max(4, Math.round(b.h * s.H))
+        const lum = (h: string) => { const v = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255 || 0); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] }
+        const g = c.getContext('2d')!; g.fillStyle = lum(l.meta.color ?? '#000000') > 0.45 ? '#111111' : (lum(s.bg) > 0.45 ? s.bg : '#f4f2ec'); g.fillRect(0, 0, c.width, c.height)
+        out.push({ ...l, id: `${l.id}p`, kind: 'piastra', canvas: c, alpha: 0.92, blend: 'source-over', meta: undefined, rot: l.rot, scale: Math.max(c.width, c.height) / Math.min(s.W, s.H) })
+        fatto.push(`una piastra sotto «${l.meta.text.slice(0, 16)}»`)
+      }
+      out.push(l)
+    }
+    layers = out
+  }
+  return { sheet: { ...s, layers }, fatto }
+}
