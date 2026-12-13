@@ -8,6 +8,7 @@
  * titolo in alto e testo in basso, titolo centrato sull'immagine.
  */
 import { carattereDi } from './stile'
+import { apriGabbia, aColonna, aBase, corpoInScala, misura } from './gabbia'
 import { pick, range, type Rnd } from '../core/rng'
 import { FACES, loadLabFonts, perCarattere, type FaceId } from '@/components/studio/genera/fonts'
 import { fontCss, type Face } from '@/components/studio/genera/raster'
@@ -38,6 +39,7 @@ function mediaSotto(s: Sheet, r: Rett): string {
 interface Righe { cv: HTMLCanvasElement; w: number; h: number }
 /** compone un testo in un canvas: righe, interlinea, contorno, alone, evidenziatore */
 function righe(text: string, F: Face, sizePx: number, maxPx: number, color: string, o: { lead?: number; stroke?: string; alone?: string; evid?: string; align?: CanvasTextAlign; impila?: boolean } = {}): Righe {
+  sizePx = corpoInScala(sizePx) // i corpi stanno sulla scala della serie
   const T = perCarattere(F.upper && text.length <= 40 ? text.toUpperCase() : text, F.family)
   const probe = newCanvas(4, 4).getContext('2d')!
   probe.font = fontCss(F, sizePx)
@@ -77,6 +79,7 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
   // le parole già messe dagli strumenti diventano trama: sbiadite, mai in competizione con il testo da leggere
   let s: Sheet = { ...s0, layers: s0.layers.map(l => (l.kind === 'tipografia' || l.kind === 'testo') ? { ...l, alpha: Math.min(l.alpha, 0.16) } : l) }
   const M = Math.min(s.W, s.H)
+  const G = apriGabbia(s.W, s.H)
   // i due caratteri della serie (titoli e lettura), se c'è uno stile: non uno diverso per tavola
   const FT: Face = FACES[carattereDi(st.face, true)] ?? FACES.grotesk, FL: Face = FACES[carattereDi(st.lettura, false)] ?? FACES.corsivo
   const titolo = st.maiuscolo ? t.titolo.toUpperCase() : t.titolo
@@ -92,6 +95,15 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
   let prossimo: Layer['meta'] | undefined
   const metti = (cv: HTMLCanvasElement, x0: number, y0: number, rot = 0, kind = 'testo') => {
     const w = cv.width / s.W, h = cv.height / s.H
+    // dentro la gabbia: le lettere partono da un bordo di colonna e la prima riga sta sulla linea di base
+    if (G && !rot && prossimo) {
+      const px = corpoInScala(prossimo.size); prossimo = { ...prossimo, size: px }
+      const padX = 0.35 * px / s.W, padY = 0.35 * px / s.H
+      const nx = modo === 'centrato' && prossimo.ruolo === 'titolo' ? x0 : aColonna(x0, padX, w), ny = aBase(y0, padY, h)
+      // se aggiustato tocca un testo già messo, resta dov'era: la gabbia non deve creare sovrapposizioni
+      const q = { x0: nx, y0: ny, x1: nx + w, y1: ny + h }
+      if (!occupati.some(o => tocca(o, q, 0.004))) { x0 = nx; y0 = ny }
+    }
     const rw = rot ? h * (s.H / s.W) : w, rh = rot ? w * (s.W / s.H) : h
     const rect = { x0, y0, x1: x0 + rw, y1: y0 + rh }
     s = withLayer(s, { id: lid(), kind, canvas: cv, x: x0 + rw / 2, y: y0 + rh / 2, scale: Math.max(cv.width, cv.height) / M, rot, alpha: 1, blend: 'source-over', meta: prossimo })
@@ -193,11 +205,14 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
   }
 
   // ── il corpo e la fonte: in uno spazio libero, mai sopra il titolo ──
-  const piccoli: { text: string; size: number; maxW: number; F: Face }[] = []
+  const piccoli: { text: string; size: number; maxW: number; F: Face; fonte?: boolean }[] = []
   // il corpo: anche un paragrafo lungo (fino a ~800 caratteri), più piccolo e più largo quando è lungo
   if (t.corpo) piccoli.push({ text: t.corpo.length > 820 ? t.corpo.slice(0, 820).replace(/\s\S*$/, '') + '…' : t.corpo, size: t.corpo.length > 520 ? 0.0185 : t.corpo.length > 260 ? 0.022 : 0.026, maxW: modo === 'colonna' ? 0.36 : t.corpo.length > 520 ? 0.72 : 0.6, F: FL })
-  if (t.fonte) piccoli.push({ text: t.fonte, size: 0.015, maxW: 0.7, F: FACES.mono })
+  // con uno stile di serie la fonte e il numero usano il carattere del testo: due famiglie, non quattro
+  const FM: Face = G ? FL : FACES.mono
+  if (t.fonte) piccoli.push({ text: t.fonte, size: 0.015, maxW: 0.7, F: FM, fonte: true })
   for (const p of piccoli) {
+    if (G && !p.fonte) p.maxW = misura(p.size * M, W, p.maxW)
     let size = p.size, prov = righe(p.text, p.F, size * M, p.maxW * W, '#000')
     const posti = (w: number, h: number): Rett[] => {
       const below = { x0: rTit.x0 < 0.5 ? Math.max(0.06, rTit.x0) : 0.06, y0: rTit.y1 + 0.02 }, above = { x0: below.x0, y0: rTit.y0 - 0.02 - h }
@@ -215,13 +230,13 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
     }
     if (!posto) continue
     const tr = leggibile(posto, false)
-    prossimo = { text: p.text, color: tr.color, size: size * M, font: p.F, ruolo: p.F === FACES.mono ? 'fonte' : 'corpo' }
+    prossimo = { text: p.text, color: tr.color, size: size * M, font: p.F, ruolo: p.fonte ? 'fonte' : 'corpo' }
     metti(righe(p.text, p.F, size * M, p.maxW * W, tr.color, { alone: tr.alone }).cv, posto.x0, posto.y0)
   }
   if (t.numero) {
-    const n = righe(t.numero, FACES.mono, 0.016 * M, 0.2 * W, '#000')
+    const n = righe(t.numero, FM, 0.016 * M, 0.2 * W, '#000')
     const q = [{ x0: 0.05, y0: 0.03 }, { x0: 0.95 - n.w / W, y0: 0.03 }, { x0: 0.95 - n.w / W, y0: 0.96 - n.h / H }].map(a => ({ ...a, x1: a.x0 + n.w / W, y1: a.y0 + n.h / H })).find(a => !occupati.some(o => tocca(o, a, 0)))
-    if (q) { const tr = leggibile(q, false); prossimo = { text: t.numero, color: tr.color, size: 0.016 * M, ruolo: 'numero' }; metti(righe(t.numero, FACES.mono, 0.016 * M, 0.2 * W, tr.color).cv, q.x0, q.y0) }
+    if (q) { const tr = leggibile(q, false); prossimo = { text: t.numero, color: tr.color, size: 0.016 * M, font: FM, ruolo: 'numero' }; metti(righe(t.numero, FM, 0.016 * M, 0.2 * W, tr.color).cv, q.x0, q.y0) }
   }
   return { sheet: s, modo }
 }

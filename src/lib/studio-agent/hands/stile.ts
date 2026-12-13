@@ -20,6 +20,10 @@ export interface StileSerie {
   trattamenti: number
   /** come si muove nei reel */
   movimento: 'fermo' | 'lento' | 'vivo'
+  /** il rapporto della scala modulare dei corpi (1.333 quarta, 1.5 quinta, 1.618 aurea) */
+  scala?: number
+  /** la sagoma della serie: le impaginazioni dei testi che si alternano nelle tavole interne (un carosello ha un modello) */
+  modi?: string[]
   /** il messaggio in una frase e l'idea visiva centrale: il resto della serie li serve */
   messaggio: string
   idea: string

@@ -39,6 +39,8 @@ export const FACES = {
   frammento: { family: 'Fragment Mono', weight: 400, track: 0.02 },
   marziano: { family: 'Martian Mono', weight: 400, upper: true, track: 0.06 },
   punti: { family: 'Handjet', weight: 600, upper: true, track: 0.02 },
+  // da lettura: un grotesk di peso medio per il testo corrente (i display sono tutti pesanti)
+  lettura: { family: 'Inter Tight', weight: 500, track: -0.005 },
 } satisfies Record<string, Face>
 
 export type FaceId = keyof typeof FACES

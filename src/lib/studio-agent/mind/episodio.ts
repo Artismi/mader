@@ -11,6 +11,7 @@
  * segno, così nella sequenza si vede la logica (A, poi A con B, poi A che arriva a C).
  * Ogni tavola ha un numero, un ruolo e un titolo.
  */
+import { stileAttivo } from '../hands/stile'
 import type { AgentState, Reading, Work } from '../core/types'
 import { sentences } from '../reader/tokenize'
 import { pick, range, uid, weighted, type Rnd } from '../core/rng'
@@ -449,7 +450,12 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   if (sc.follia === 'assenza' && sc.a) sc = { ...sc, corpo: `${sc.corpo} ${realizza('(Qui doveva esserci {det:a}. Non c\'è.)', { a: sc.a })}`.trim() }
   if (L?.tipo.maiuscolo && sc.titolo.length <= 40) sc = { ...sc, titolo: sc.titolo.toUpperCase() }
   // il testo: un'idea tipografica per tavola (mai la stessa di quella prima), con le due regole ferme
-  const vietate: Impagina[] = ultimoTipo ? [ultimoTipo] : []
+  // con uno stile di serie gli interni seguono la sagoma (due impaginazioni che si alternano): un carosello ha un modello
+  const SG = stileAttivo()
+  const TUTTE: Impagina[] = ['blocco', 'gigante', 'impilato', 'verticale', 'colonna', 'divaricato', 'centrato']
+  const vietate: Impagina[] = SG?.modi?.length && sc.ruolo !== 'copertina' && sc.ruolo !== 'parola' && !sc.follia
+    ? TUTTE.filter(m => SG.modi!.length > 1 && m === ultimoTipo ? true : !SG.modi!.includes(m))
+    : ultimoTipo ? [ultimoTipo] : []
   if (sc.ruolo === 'parola') vietate.push('colonna', 'verticale')
   const imp = await impaginaTesti(s, r, { titolo: sc.titolo, corpo: sc.corpo, fonte: sc.fonte ? `fonte: ${pulisciFonte(sc.fonte)}` : undefined, numero: r() < 0.6 ? `${i}/${N}` : undefined }, {
     face: big ? face : lettura, lettura, colori: [...colori, t.ink, t.acc], bg: t.bg, maiuscolo: !!L?.tipo.maiuscolo, barra: !!L?.tipo.barra,
