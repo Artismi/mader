@@ -29,6 +29,8 @@ import { componiOpera, CARATTERI, type Carattere } from '../suono/opera'
 import { cervelloRegistrato } from '../mind/individuo'
 import { leggi, figura as campoPotenza, type Spettro } from '../suono/potenza'
 import { figuraDi, disegnaFigura, MATERIALI, picchi, vibrazione, modi, type Lastra } from '../suono/figura'
+import { stileAttivo } from './stile'
+import { FACES } from '@/components/studio/genera/fonts'
 
 export type Partecipante = { id: string; nome: string; geni: Record<string, number>; interessi: Record<string, number> }
 export const MANI = ['tavola', 'inchiostro', 'figura', 'campo', 'parola', 'ritmo'] as const
@@ -210,7 +212,14 @@ export function musicaDi(D: Decisione, P: Partecipante[], temi: string[], o: { s
 
 // ── girare a strati ──────────────────────────────────────────────────────────────────────────────────────────────
 export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Suono; temi: string[]; secondi: number[]; carta?: string; inchiostro?: string; carattere?: string; W?: number; H?: number; FPS?: number; provini?: number[] }): Promise<Blob | HTMLCanvasElement[]> {
-  const W = o.W ?? 1080, H = o.H ?? 1920, FPS = o.FPS ?? 24, { D, suono } = o, carta = o.carta ?? '#efe9dd', ink = o.inchiostro ?? '#1b1a17'
+  // la regia: lo stile della serie (se c'è) dà la carta, l'inchiostro, il carattere e quanto si muove la camera
+  const SS = stileAttivo()
+  const W = o.W ?? 1080, H = o.H ?? 1920, FPS = o.FPS ?? 24, { D, suono } = o, carta = o.carta ?? SS?.palette.fondo ?? '#efe9dd', ink = o.inchiostro ?? SS?.palette.inchiostro ?? '#1b1a17'
+  const moto = SS?.movimento === 'fermo' ? 0.35 : SS?.movimento === 'vivo' ? 1.4 : 1
+  // un passaggio solo per tutto il reel, scelto dal movimento: la grammatica del montaggio non cambia a ogni taglio
+  const hT = [...D.titolo].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
+  const passaggio: 'dissolvenza' | 'taglio' | 'scorrimento' = SS?.movimento === 'fermo' ? 'dissolvenza' : SS?.movimento === 'vivo' ? (hT % 2 ? 'taglio' : 'scorrimento') : (hT % 2 ? 'dissolvenza' : 'taglio')
+  D.verbale.push(`Regia: ${SS ? `stile «${SS.nome}», ` : ''}camera ${moto < 0.5 ? 'quasi ferma' : moto > 1.2 ? 'viva' : 'lenta'}, passaggi a ${passaggio}, i tagli sui confini delle frasi del brano e i colpi dalla partitura.`)
   // la redazione del montaggio: un reel ha uno stile, non la somma delle voglie di tutti. Una base per sezione (la tavola);
   // sopra al più una mano, e sempre la stessa in tutto il reel (la musica che si vede ha una sola forma); la parola grande
   // una volta, in apertura; niente anelli del ritmo sopra le figure
@@ -243,6 +252,13 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   const grezzi = energia.map((e, k) => { let m = 0; for (let j = 1; j <= 8; j++) m += energia[k - j] ?? e; return Math.max(0, e - (m / 8) * 1.1) / emax })
   const cmax = Math.max(1e-6, ...grezzi.slice().sort((a, b) => b - a).slice(0, Math.max(1, Math.round(grezzi.length * 0.02))))
   const colpi = grezzi.map(v => Math.min(1, v / cmax)), battito: number[] = []
+  // i colpi veri: quelli scritti in partitura (cassa e rullante), non quelli indovinati dall'inviluppo del suono
+  const op = suono.opera
+  if (op && (op.cassa?.length || op.rullante?.length)) {
+    colpi.fill(0)
+    for (const t of op.cassa ?? []) { const f = Math.round(t * FPS); if (f >= 0 && f < colpi.length) colpi[f] = 1 }
+    for (const t of op.rullante ?? []) { const f = Math.round(t * FPS); if (f >= 0 && f < colpi.length) colpi[f] = Math.max(colpi[f], 0.7) }
+  }
   for (let k = 0; k < colpi.length; k++) battito.push(Math.max(colpi[k], (battito[k - 1] ?? 0) * 0.82))
   // chi mette la sabbia accorda prima la lastra al brano; se nessuna lastra vibra a figure, la sabbia non si mette
   if (D.sezioni.some(s => s.strati.some(x => x.mano === 'figura'))) { let k = 7; const rr = () => ((k = (k * 16807) % 2147483647) / 2147483647); const A = accorda(D.lastra, suono, rr)
@@ -331,7 +347,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   let sabbiaVista = false
   // le parole: grandi, a capo, dentro la zona che Instagram non copre (sotto i 270 px in alto, sopra i 680 in basso, lontano
   // dai pulsanti a destra), su una fascia di carta che le stacca da quello che c'è sotto; mai più piccole di 38 px
-  const carattere = o.carattere ?? 'Georgia, serif'
+  const carattere = SS ? `"${FACES[SS.display]?.family ?? 'Georgia'}", Georgia, serif` : o.carattere ?? 'Georgia, serif'
   const scrivi = (testo: string, px: number, yc: number, alfa = 1, fascia = true) => {
     const x0 = W * 0.07, largo = W * 0.72; let corpo = px, righe: string[] = []
     for (;;) { g.font = `${Math.round(corpo)}px ${carattere}`; righe = []; let riga = ''
@@ -352,13 +368,18 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
     if (k < 0) { const a = t < 1.2 ? Math.min(1, t * 1.5) : Math.max(0, 1 - (t - fini[n - 1]))
       // in testa il titolo, in coda chi ha suonato: grandi, e sotto la musica che si vede già (il campo, mai la carta vuota)
       if (F) { F.avanza(t); sabbiaVista = true; const fg = figC.getContext('2d')!; fg.clearRect(0, 0, 384, 384); disegnaFigura(fg, F, 0, 0, 384, { carta, inchiostro: ink, alone: true }); g.save(); g.globalAlpha = 0.55; g.drawImage(figC, lx, ly, lato, lato); g.restore() }
+      // l'aggancio: nel primo secondo si vede già la prima tavola, con il titolo sopra (mai la carta vuota)
+      if (t < 1.2 && piatte[0]) { const pw = piatte[0].width, ph = piatte[0].height, sc = Math.max(W / pw, H / ph) * (1.04 - 0.04 * t / 1.2); g.save(); g.globalAlpha = 0.9; g.drawImage(piatte[0], (W - pw * sc) / 2, (H - ph * sc) / 2, pw * sc, ph * sc); g.restore() }
       scrivi(t < 1.2 ? `«${D.titolo}»` : [...new Set(D.sezioni.map(s => s.chi))].length + ' mani', W * (t < 1.2 ? 0.1 : 0.08), H * 0.36, a, false) }
     else {
       const u = (t - inizi[k]) / (fini[k] - inizi[k]), S0 = D.sezioni[k]
       g.fillStyle = carta; g.fillRect(0, 0, W, H) // ogni sezione parte dalla carta, mai dal nero
       // la camera: una carrellata lenta per tutta la sezione (mai un fotogramma fermo) e un piccolo colpo sulle battute
-      const zc = 1 + 0.06 * u + 0.022 * (battito[f] ?? 0), px = W * 0.02 * Math.sin(u * Math.PI * 2 + k)
-      g.save(); g.translate(W / 2 + px, H / 2); g.scale(zc, zc); g.translate(-W / 2, -H / 2)
+      const zc = 1 + (0.06 * u + 0.022 * (battito[f] ?? 0)) * moto, px = W * 0.02 * moto * Math.sin(u * Math.PI * 2 + k)
+      // lo scorrimento: la tavola esce in alto e la prossima entra dal basso, sul confine della frase
+      const ease = (x: number) => x * x * (3 - 2 * x), dur = 0.35
+      const oy = passaggio !== 'scorrimento' ? 0 : fini[k] - t < dur ? -H * ease(1 - (fini[k] - t) / dur) : k > 0 && t - inizi[k] < dur ? H * (1 - ease((t - inizi[k]) / dur)) : 0
+      g.save(); g.translate(W / 2 + px, H / 2 + oy); g.scale(zc, zc); g.translate(-W / 2, -H / 2)
       // la tavola la mostra una mano sola (la tavola che si costruisce o l'inchiostro): due insieme fanno un doppio
       const S = { ...S0, strati: S0.strati.filter((x, j) => !(j > 0 && (x.mano === 'tavola' || x.mano === 'inchiostro') && S0.strati.slice(0, j).some(y => y.mano === 'tavola' || y.mano === 'inchiostro'))) }
       for (const [j, s] of S.strati.entries()) {
@@ -372,7 +393,7 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
       }
       g.restore()
       // il passaggio: l'ultimo terzo di secondo sfuma nella carta
-      const r0 = fini[k] - t; if (r0 < 0.3) { g.fillStyle = carta; g.globalAlpha = 1 - r0 / 0.3; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
+      const r0 = fini[k] - t; if (passaggio === 'dissolvenza' && r0 < 0.3) { g.fillStyle = carta; g.globalAlpha = 1 - r0 / 0.3; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
       if (D.testo && o.D.frasi[k] && !vuota(o.D.frasi[k]) && !o.fogli[D.ordine[k]]?.layers.some(l => l.meta?.text) && !S0.strati.some(x => x.mano === 'parola')) { const fr = o.D.frasi[k], m = Math.floor(fr.length * Math.min(1, u * 2.2))
         scrivi(fr.slice(0, Math.max(1, m)), W * 0.062, H * 0.34, Math.min(1, u * 6, (fini[k] - t) * 3)) }
     }

@@ -1531,6 +1531,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
         for (const x of suono.descrizione) log(`Il brano dell'assemblea: ${x}.`)
         log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; ${Math.round(suono.durata)} secondi di musica loro.`)
         const video = await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
+        { const rg = D.verbale.find(x => x.startsWith('Regia:')); if (rg) log(rg) }
         if (video instanceof Blob) { try { const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null; if (VA?.arte) for (const x of daTavole) { const tv = x?.id ? VA.arte.tavole?.l.find(z => z.id === x.id) : undefined; if (tv) { tv.stato = 'uscita'; tv.uscita = st0.day } } } catch { /* */ }
           return { video, audio: suono.wav } }
       } else {
