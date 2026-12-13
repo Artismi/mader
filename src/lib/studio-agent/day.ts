@@ -1335,7 +1335,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     fogli = tenute.map(i => fogli[i]); info = tenute.map(i => info[i])
     const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
     const dette: string[] = [], giaDette = rec.frasi.slice(-80)
-    let tolte = 0
+    let tolte = 0, vuote = 0
     // il riquadro di un livello sulla tavola (in frazioni): serve a togliere con la scritta anche la sua piastra
     const scatola = (f: Sheet, l: Sheet['layers'][number]) => { const lato = Math.min(f.W, f.H) * l.scale, k = lato / Math.max(l.canvas.width, l.canvas.height), w = l.canvas.width * k / f.W, h = l.canvas.height * k / f.H
       return { x0: l.x - w / 2, x1: l.x + w / 2, y0: l.y - h / 2, y1: l.y + h / 2 } }
@@ -1348,12 +1348,23 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
         if (dette.some(d => d.includes(n) || n.includes(d)) || giaDette.some(d => d === n || (n.length > 12 && (d.includes(n) || n.includes(d))))) { tolte++; via.push(scatola(f, l)); return false }
         dette.push(n); return true
       })
+      // un blocco pieno di un colore solo, senza una scritta sopra, è una piastra vuota: nel reel non entra
+      const testiQui = layers.filter(TXT).map(l => scatola(f, l))
+      const pieno = (l: Sheet['layers'][number]) => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(l.canvas, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data
+        let mn = [255, 255, 255], mx = [0, 0, 0]; for (let p = 0; p < 64; p++) { if (d[p * 4 + 3] < 230) return false; for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], d[p * 4 + k]); mx[k] = Math.max(mx[k], d[p * 4 + k]) } }
+        return mx.every((v, k) => v - mn[k] < 14) } catch { return false } }
+      const prima = layers.length
+      layers = layers.filter(l => { if (TXT(l) || l.scale >= 0.99 || l.genera) return true
+        if (!pieno(l)) return true
+        const b = scatola(f, l); return testiQui.some(v => { const cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2; return cx > b.x0 && cx < b.x1 && cy > b.y0 && cy < b.y1 }) })
+      if (layers.length < prima) vuote += prima - layers.length
       // la piastra senza più la sua scritta è un rettangolo vuoto: via anche lei
       if (via.length) layers = layers.filter(l => { if (l.kind !== 'piastra') return true
         const b = scatola(f, l), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2
         return !via.some(v => cx > v.x0 - 0.03 && cx < v.x1 + 0.03 && cy > v.y0 - 0.03 && cy < v.y1 + 0.03) })
       return layers.length === f.layers.length ? f : { ...f, layers }
     })
+    if (vuote) log(`Reel: tolgo ${vuote} piastre vuote (blocchi pieni senza scritta).`)
     if (tolte) log(`Reel: ${tolte} scritte già dette in un'altra tavola o in un reel recente, le tolgo.`)
     rec.frasi = [...rec.frasi, ...dette].slice(-120)
     rec.motivi = [...rec.motivi, [...new Set(fogli.flatMap(motiviDi))]].slice(-6)
