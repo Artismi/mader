@@ -1,5 +1,4 @@
 // Il progetto di una tavola: prima di toccare il foglio, chi lavora decide che cosa mostrare e come, nei dettagli.
-import { trattaVario } from './varia'
 //
 //  1. il METODO: rappresentare la cosa (la parola nomina un soggetto), farne una METAFORA (un soggetto sta per il concetto),
 //     RACCONTARLA (la stessa cosa a tre scale, come in un viaggio dal cosmo all'atomo), ILLUSTRARLA (la tavola scientifica,
@@ -232,7 +231,6 @@ export async function eseguiProgetto(st: AgentState, r: Rnd, pr: Progetto, start
     }
   }
   for (const t of pr.trattamenti) s = await usa(s, t.tool, t.p, 'trattamento')
-  s = await trattaVario(r, s, ctx, 1 + Math.floor(r() * 1.8), id => { passi.push({ tool: `progetto:${id}`, params: {}, kept: true, delta: 0 }); log(`Progetto: aggiunge ${id}.`) })
   log(`Progetto: ${pr.perche.join('. ')}.${pr.dichiara.length ? ` Dichiara: ${pr.dichiara.join('; ')}.` : ''}`)
   return { sheet: s, passi, soggettoY: pr.modo === 'narrativo' ? 0.4 : o.cy, zona: pr.zona, dichiara: pr.dichiara }
 }

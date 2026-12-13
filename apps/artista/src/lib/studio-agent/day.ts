@@ -10,6 +10,7 @@
  *  6. dibattito interno → tiene o butta
  *  7. ricorsione: codebook, criteri, voci, strumenti, registri, poetica
  */
+import { trattaVario, TRATTA } from './mind/varia'
 import type { AgentState, Genome, Gesture, Intention, NotebookEntry, Reading, Ricerca, Visit, Work } from './core/types'
 import { rng, pick, weighted, uid } from './core/rng'
 import * as T from './transport'
@@ -1061,6 +1062,8 @@ async function tavola(
         const sa = alLavoro()?.mano.tools ?? st.tools
         // (col metodo del linguaggio, anche gli strumenti del linguaggio che conosce: il soggetto è suo, la maniera del linguaggio)
         const finitura = [...new Set(['grana', 'luce', 'retino', 'duotono', 'dither', 'sfasa', 'ombra', 'togli', ...(metodo === 'linguaggio' && Lt ? strumentiDi(Lt) : [])])].filter(t => (sa[t]?.uses ?? 0) > 0)
+        // e qualcosa che non ha mai provato: la bottega è grande (filtri, texture, materie, generatori)
+        for (const [t] of TRATTA) if ((sa[t]?.uses ?? 0) === 0 && r() < 0.25) finitura.push(t)
         // la via maestra: dopo il progetto, solo la finitura; chi è libero ci rimette le mani con tutto quello che vuole
         if (vuole(al?.id, L, r)) { tctx.preferiti = [...new Set([...(tctx.preferiti ?? []), ...finitura])]; tctx.solo = undefined; if (al) log(`${al.nome} non si ferma alla finitura: ci lavora sopra con quello che gli pare.`) }
         else tctx.solo = finitura.length ? finitura : ['togli']
@@ -1075,6 +1078,10 @@ async function tavola(
     const rp = await replay(st, r, start, parent.gestures, tctx, amount)
     start = rp.sheet; pre = rp
     log(`Rifatti ${rp.gestures.length} gesti dal genoma (variazione ${Math.round(amount * 100)}%).`)
+  }
+  // la bottega intera: sopra la costruzione, uno o due trattamenti tra filtri, effetti, texture e generatori (i meno usati pesano di più)
+  if (!pag && !en && scena) { // (la messa in scena dell'atlante ha già i suoi)
+    try { start = await trattaVario(r, start, tctx, 1 + Math.floor(r() * 2), id => { pre = { ...pre, gestures: [...pre.gestures, { tool: `bottega:${id}`, params: {}, kept: true, delta: 0 }] }; log(`Dalla bottega: ${id}.`) }) } catch { /* pazienza */ }
   }
   // il codice: chi ha scelto di scriverlo fa crescere uno shader suo (dai suoi alberi, mutati e incrociati) come fondo
   if (metodo === 'codice' && !pag) {
