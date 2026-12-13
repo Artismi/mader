@@ -131,7 +131,7 @@ export function densita(Sb: Sabbia, D: number): Float32Array {
 
 // ── il brano diventa figura ─────────────────────────────────────────────────────────────────────────────────────────
 export type Brano = { L: Float32Array; R: Float32Array; sr: number }
-export type OpzFigura = { lastra: Lastra; granelli?: number; S?: number; spinta?: number; seme?: number; fps?: number; passi?: number }
+export type OpzFigura = { lastra: Lastra; granelli?: number; S?: number; spinta?: number; seme?: number; fps?: number; passi?: number; colpo?: (t: number) => number }
 /** la figura che il brano disegna: `avanza(t)` porta la sabbia fino all'istante t (all'indietro riparte da capo, così
  *  ogni istante è sempre lo stesso) e dà i picchi sentiti; `sabbia` è lo stato. */
 export function figuraDi(B: Brano, o: OpzFigura) {
@@ -150,6 +150,13 @@ export function figuraDi(B: Brano, o: OpzFigura) {
     const fm = ultimi.length ? ultimi.reduce((s, p) => s + p.f * p.a, 0) / ultimi.reduce((s, p) => s + p.a, 0) : 0
     // `passi`: quante volte la sabbia salta per fotogramma (la sabbia vera ci mette un minuto a fare la figura; in un reel
     // di pochi secondi per sezione si accelera il tempo della sabbia, non quello della musica)
+    // il colpo: un attacco della musica (una cassa, una nota battuta) è a banda larga e fa saltare tutta la lastra, anche
+    // le linee nodali; la sabbia si sparpaglia e tra un colpo e l'altro la figura si ricompone: così la sabbia va a tempo
+    const c = o.colpo ? Math.min(1, Math.max(0, o.colpo(t))) : 0
+    if (c > 0.1) { const r = Sb.r, l = 0.008 + 0.05 * c, q = 0.3 + 0.6 * c
+      for (let i = 0; i < Sb.x.length; i++) { if (r() > q) continue; const th = 2 * Math.PI * r(), d = l * r()
+        let nx = Sb.x[i] + d * Math.cos(th), ny = Sb.y[i] + d * Math.sin(th)
+        nx = nx < 0 ? -nx : nx > 1 ? 2 - nx : nx; ny = ny < 0 ? -ny : ny > 1 ? 2 - ny : ny; Sb.x[i] = nx; Sb.y[i] = ny } }
     for (let j = 0; j < (o.passi ?? 1); j++) scuoti(Sb, acc, S, fm, o.lastra.lato, 1 / fps); ultimaAcc = acc }
   return {
     spinta, S,
@@ -162,7 +169,7 @@ export function figuraDi(B: Brano, o: OpzFigura) {
 
 /** disegna la sabbia come macchie di densità (non punti tondi): la densità su una griglia fine, sfumata di un poco,
  *  diventa inchiostro sulla carta; `alone` mostra anche, debolissima, la vibrazione sotto. */
-export function disegnaFigura(g: CanvasRenderingContext2D, F: ReturnType<typeof figuraDi>, x: number, y: number, lato: number, o: { carta: string; inchiostro: string; alone?: boolean }) {
+export function disegnaFigura(g: CanvasRenderingContext2D, F: ReturnType<typeof figuraDi>, x: number, y: number, lato: number, o: { carta: string; inchiostro: string; alone?: boolean; trasparente?: boolean }) {
   const D = Math.max(64, Math.min(512, Math.round(lato / 2))), d = densita(F.sabbia, D), b = new Float32Array(D * D)
   for (let yy = 0; yy < D; yy++) for (let xx = 0; xx < D; xx++) { let s = 0, w = 0
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = xx + i, Y = yy + j; if (X < 0 || Y < 0 || X >= D || Y >= D) continue; const k = (i || j) ? (i && j ? 0.25 : 0.5) : 1; s += d[Y * D + X] * k; w += k }
@@ -173,6 +180,7 @@ export function disegnaFigura(g: CanvasRenderingContext2D, F: ReturnType<typeof 
   let amx = 1e-9; if (o.alone) for (const v of A) amx = Math.max(amx, v)
   for (let i = 0; i < D * D; i++) { const k = 1 - Math.exp(-b[i] / (media * 1.5))
     const al = o.alone ? 0.08 * A[Math.floor((Math.floor(i / D) / D) * S) * S + Math.floor(((i % D) / D) * S)] / amx : 0, u = Math.min(1, k + al)
+    if (o.trasparente) { for (let ch = 0; ch < 3; ch++) im.data[i * 4 + ch] = I[ch]; im.data[i * 4 + 3] = Math.round(255 * Math.min(1, k * 1.3)); continue }
     for (let ch = 0; ch < 3; ch++) im.data[i * 4 + ch] = C[ch] + (I[ch] - C[ch]) * u; im.data[i * 4 + 3] = 255 }
   cg.putImageData(im, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(c, x, y, lato, lato)
 }

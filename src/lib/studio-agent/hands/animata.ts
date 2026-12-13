@@ -9,7 +9,7 @@
  * Da qui: il reel di tavole animate (intere, a tempo di musica) e la tavola animata da sola (post).
  */
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
-import { drawLayer, ANELLO, type Layer, type Sheet } from './sheet'
+import { drawLayer, flatten, ANELLO, type Layer, type Sheet } from './sheet'
 import { toolById, ANIMABILI, type ToolCtx } from './tools'
 import type { Brano } from '../suono/beat'
 import { nuvolaDi, disegnaNuvola, type Nuvola, type OpzioniRaccolta } from './raccolta'
@@ -72,13 +72,30 @@ export function pianoTavola(s: Sheet, a: Animazione, durata: number) {
 }
 
 /** disegna la tavola al tempo t (dall'inizio della sua ripresa) dentro un fotogramma W×H */
-export async function disegnaTavola(g: CanvasRenderingContext2D, W: number, H: number, s: Sheet, a: Animazione, piano: Map<number, { t0: number; d: number }>, t: number, durata: number, rig: ReturnType<typeof rigeneratore>, extra?: (i: number, l: Layer) => boolean) {
+/** il fondo di una tavola che non riempie il fotogramma verticale: la tavola stessa, ingrandita e sfocata (niente fasce
+ *  di carta vuota sopra e sotto, niente riquadro che si vede) */
+const fondiSfocati = new WeakMap<Sheet, HTMLCanvasElement>()
+export function fondoSfocato(s: Sheet, W: number, H: number): HTMLCanvasElement {
+  const v = fondiSfocati.get(s); if (v && v.width === W && v.height === H) return v
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!
+  const p = flatten(s, 200 / s.W), k = Math.max(W / p.width, H / p.height) * 1.2
+  g.fillStyle = s.bg; g.fillRect(0, 0, W, H); g.filter = 'blur(34px)'
+  g.drawImage(p, (W - p.width * k) / 2, (H - p.height * k) / 2, p.width * k, p.height * k); g.filter = 'none'
+  fondiSfocati.set(s, c); return c
+}
+let telaT: HTMLCanvasElement | null = null
+function tela(W: number, H: number) { if (!telaT || telaT.width !== W || telaT.height !== H) { telaT = document.createElement('canvas'); telaT.width = W; telaT.height = H } const g = telaT.getContext('2d')!; g.clearRect(0, 0, W, H); return g }
+
+export async function disegnaTavola(g0: CanvasRenderingContext2D, W: number, H: number, s: Sheet, a: Animazione, piano: Map<number, { t0: number; d: number }>, t: number, durata: number, rig: ReturnType<typeof rigeneratore>, extra?: (i: number, l: Layer) => boolean) {
+  // la tavola a tutta larghezza, centrata; la camera quasi ferma: un respiro e una deriva lenta. Se la tavola è più bassa
+  // del fotogramma, sopra e sotto non resta carta vuota: c'è la tavola stessa sfocata, e i bordi della tavola sfumano dentro
+  const k = W / s.W, bh = s.H * k, fasce = bh < H - 2, z = 1 + a.camera * 0.05 * (t / Math.max(1, durata)), dy = (H - bh) / 2, deriva = a.camera * 6 * (t / Math.max(1, durata))
+  g0.save(); g0.fillStyle = s.bg; g0.fillRect(0, 0, W, H); if (fasce) g0.drawImage(fondoSfocato(s, W, H), 0, 0); g0.restore()
+  const g = fasce ? tela(W, H) : g0
   g.save()
-  g.fillStyle = s.bg; g.fillRect(0, 0, W, H)
-  // la tavola a tutta larghezza, centrata; la camera quasi ferma: un respiro e una deriva lenta
-  const k = W / s.W, z = 1 + a.camera * 0.05 * (t / Math.max(1, durata)), dy = (H - s.H * k) / 2
   g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2)
-  g.translate(0, dy - a.camera * 6 * (t / Math.max(1, durata))); g.scale(k, k)
+  g.translate(0, dy - deriva); g.scale(k, k)
+  if (fasce) { g.fillStyle = s.bg; g.fillRect(0, 0, s.W, s.H) }
   for (const [i, l] of s.layers.entries()) {
     if (extra && extra(i, l)) continue
     const p = piano.get(i) ?? { t0: 0, d: 0.01 }, u = (t - p.t0) / p.d
@@ -97,12 +114,16 @@ export async function disegnaTavola(g: CanvasRenderingContext2D, W: number, H: n
     drawLayer(g, s, lay, t) // con il suo moto nativo
   }
   g.restore()
+  if (fasce) { const y0 = H / 2 + (dy - deriva - H / 2) * z, y1 = y0 + bh * z, f = bh * z * 0.08
+    const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(f / (bh * z), 'rgba(0,0,0,1)'); gr.addColorStop(1 - f / (bh * z), 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)')
+    g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore(); g0.drawImage(g.canvas, 0, 0) }
+  { const g = g0
   // la luce: una macchia morbida che attraversa il fotogramma (in schermo sui fondi scuri, in moltiplica sui chiari… no: sempre morbida)
   if (a.luce > 0) {
     const u = t / Math.max(1, durata), cx = W * (-0.2 + 1.4 * u), cy = H * (0.25 + 0.3 * Math.sin(u * 3)), R = Math.max(W, H) * 0.55
     const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R); gr.addColorStop(0, `rgba(255,248,235,${0.38 * a.luce})`); gr.addColorStop(1, 'rgba(255,248,235,0)')
     g.save(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore()
-  }
+  } }
 }
 
 /** la figura che conta in una tavola: il livello non di testo, non a tutta pagina, più grande */
