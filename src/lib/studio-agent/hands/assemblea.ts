@@ -19,6 +19,10 @@ import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
 import type { Sheet } from './sheet'
 import { flatten } from './sheet'
 import { animazioneACaso, pianoTavola, disegnaTavola, rigeneratore, fondoSfocato } from './animata'
+import { renderFx, fxPadding } from '@/components/studio/fx/render'
+import { newFx, type FxEntry, type FxId } from '@/components/studio/fx/catalog'
+import { TEXT_STYLES } from '@/components/studio/fx/text-styles'
+import { ensureFont } from '@/components/studio/libraries/font-loader'
 import { riunisci, type OperaIn, type Persona } from '../mind/riunione'
 import { wavDi, type Musicista } from '../suono/insieme'
 import { componiOpera, CARATTERI, type Carattere } from '../suono/opera'
@@ -264,6 +268,30 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
   const figC = document.createElement('canvas'); figC.width = figC.height = 384
   const hexI = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) || 0)
   const campoC = document.createElement('canvas'), N = 160; campoC.width = campoC.height = N; const campoG = campoC.getContext('2d')!
+  // la parola: ogni sezione il suo stile di testo, scelto dal titolo e dalla sezione; i glifi si disegnano una volta, gli
+  // effetti dello stile (che spesso vivono: neon, glitch, colata, raggi, 3D) a ogni fotogramma
+  const parole = new Map<number, { testo: HTMLCanvasElement; out: HTMLCanvasElement; fx: FxEntry[] } | null>()
+  const parolaViva = async (k: number, w: string, t: number): Promise<HTMLCanvasElement | null> => {
+    if (!parole.has(k)) { let v: { testo: HTMLCanvasElement; out: HTMLCanvasElement; fx: FxEntry[] } | null = null
+      try { let h = 7; for (const ch of D.titolo + '|' + k) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+        const st = TEXT_STYLES[h % TEXT_STYLES.length]; await ensureFont(st.family, st.weight ?? 400).catch(() => false)
+        const fx = st.fx.map(([id, va, extra]) => { const e0 = newFx(id as FxId, va); return { ...e0, p: { ...e0.p, ...(extra ?? {}) } } })
+        const pad = Math.round(fxPadding({ fx }) + 40), c = document.createElement('canvas'), g2 = c.getContext('2d')!
+        let corpo = Math.round(W * 0.16); const testo = st.upper ? w.toUpperCase() : w
+        const fnt = () => `${st.weight ?? 400} ${corpo}px "${st.family}", Georgia, serif`
+        g2.font = fnt(); while (g2.measureText(testo).width > W * 0.78 && corpo > 40) { corpo -= 4; g2.font = fnt() }
+        c.width = Math.round(g2.measureText(testo).width + (st.tracking ?? 0) / 1000 * corpo * testo.length + pad * 2); c.height = Math.round(corpo * 1.4 + pad * 2)
+        const g3 = c.getContext('2d')!; g3.font = fnt(); g3.fillStyle = st.fill; g3.textBaseline = 'middle'
+        if ('letterSpacing' in g3) (g3 as unknown as { letterSpacing: string }).letterSpacing = `${(st.tracking ?? 0) / 1000 * corpo}px`
+        g3.fillText(testo, pad, c.height / 2)
+        const out = document.createElement('canvas'); out.width = c.width; out.height = c.height
+        v = { testo: c, out, fx }
+        D.verbale.push(`Tavola ${k + 1}: la parola «${testo}» in stile ${st.label.toLowerCase()}.`)
+      } catch { v = null }
+      parole.set(k, v) }
+    const v = parole.get(k); if (!v) return null
+    return renderFx(v.testo, v.out, { fx: v.fx }, 1, t) ? v.out : v.testo
+  }
   const disegna = async (x: CanvasRenderingContext2D, mano: Mano, k: number, t: number, u: number, f: number, sopra = false) => {
     const i = D.ordine[k], P = sopra ? posti[k] : { lx, ly, lato }
     if (mano === 'tavola') await disegnaTavola(x, W, H, o.fogli[i], anim[k], piani[k], t - inizi[k], fini[k] - inizi[k], rig)
@@ -274,7 +302,10 @@ export async function giraAssemblea(o: { fogli: Sheet[]; D: Decisione; suono: Su
       const w = campoPotenza(spettri[k] ?? spettri[0], D.lastra, N, t); let m = 1e-9; for (const v of w) m = Math.max(m, Math.abs(v)); const im = campoG.createImageData(N, N), I = hexI(ink)
       for (let p = 0; p < N * N; p++) { const a = Math.abs(w[p]) / m; im.data[p * 4] = I[0]; im.data[p * 4 + 1] = I[1]; im.data[p * 4 + 2] = I[2]; im.data[p * 4 + 3] = Math.round(255 * Math.min(1, Math.exp(-a * 45) * 1.4)) }
       campoG.putImageData(im, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(campoC, P.lx, P.ly, P.lato, P.lato) }
-    else if (mano === 'parola') { const e = energia[f] / emax, w = (o.temi[i] ?? D.titolo).toUpperCase(); x.fillStyle = ink; x.textAlign = 'center'; x.font = `${Math.round(W * (0.11 + e * 0.06))}px ${o.carattere ?? 'Georgia, serif'}`; x.fillText(w, W / 2, H * 0.5 + W * 0.04); x.textAlign = 'left' }
+    else if (mano === 'parola') { // la parola con uno degli stili di testo del software (cromo, oro, neon, glitch, riso, a secco…), viva nel tempo
+      const e = energia[f] / emax, P2 = await parolaViva(k, (o.temi[i] ?? D.titolo).toUpperCase(), t)
+      if (P2) { const sc = 1 + e * 0.08, w2 = P2.width * sc, h2 = P2.height * sc; x.drawImage(P2, (W - w2) / 2, H * 0.36 - h2 / 2, w2, h2) }
+      else { const w = (o.temi[i] ?? D.titolo).toUpperCase(); x.fillStyle = ink; x.textAlign = 'center'; x.font = `${Math.round(W * (0.11 + e * 0.06))}px ${o.carattere ?? 'Georgia, serif'}`; x.fillText(w, W / 2, H * 0.5 + W * 0.04); x.textAlign = 'left' } }
     else if (mano === 'ritmo') { const a = attacco[f] ?? 0; for (let j = 0; j < 4; j++) { const rr = ((t * 0.9 + j / 4) % 1) * P.lato * 0.7; x.strokeStyle = ink; x.globalAlpha = (1 - rr / (P.lato * 0.7)) * (0.25 + a * 2); x.lineWidth = 2 + a * 30; x.beginPath(); x.arc(P.lx + P.lato / 2, P.ly + P.lato / 2, rr, 0, Math.PI * 2); x.stroke() } x.globalAlpha = 1 }
   }
   const provini = o.provini ? new Set(o.provini.map(t => Math.round(t * FPS))) : null, raccolti: HTMLCanvasElement[] = []

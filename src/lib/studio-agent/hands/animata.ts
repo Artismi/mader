@@ -92,6 +92,10 @@ const misti = new Map<string, HTMLCanvasElement>()
 export async function vive(rig: ReturnType<typeof rigeneratore>, s: Sheet, l: Layer, t: number): Promise<HTMLCanvasElement | null> {
   if (!l.genera) return null
   if (l.genera.tool === 'shader') return rig(s, l, 1, t)
+  if (l.genera.tool === 'materia' && l.genera.fonte) { // gli effetti che vivono: glitch, VHS, CRT, onde, neon… col loro tempo
+    const { renderFx } = await import('@/components/studio/fx/render'), fonte = l.scale >= 0.99 ? l.genera.fonte : scontorna(l.genera.fonte)
+    let m = misti.get(l.id + '|fx'); if (!m || m.width !== fonte.width || m.height !== fonte.height) { m = document.createElement('canvas'); m.width = fonte.width; m.height = fonte.height; misti.set(l.id + '|fx', m) }
+    return renderFx(fonte, m, { fx: l.genera.p.entries as never }, 1, t) ? m : null }
   if (!ANIMABILI.has(l.genera.tool)) return null
   const N = 16, P = 8, ph = (((t / P) % 1) + 1) % 1 * N, k0 = Math.floor(ph), fr = ph - k0
   const c0 = await rig(s, l, 1, k0 / N); if (!c0) return null
@@ -134,7 +138,7 @@ export async function disegnaTavola(g0: CanvasRenderingContext2D, W: number, H: 
     let lay = l
     const v = ease(u)
     if (l.genera && u < 1) { const c = await rig(s, l, v); lay = c ? { ...l, canvas: c } : { ...l, alpha: l.alpha * v } }
-    else if (l.genera && (a.vita ?? 0) > 0) { const c = await vive(rig, s, l, t - p.t0); if (c) lay = { ...l, canvas: c, nudo: l.genera.tool !== 'shader' } }
+    else if (l.genera && (a.vita ?? 0) > 0) { const c = await vive(rig, s, l, t - p.t0); if (c) lay = { ...l, canvas: c, nudo: l.genera.tool !== 'shader' && l.scale < 0.99 } }
     else if (TXT(l)) lay = { ...l, alpha: l.alpha * v, y: l.y + (1 - v) * 0.012 }
     else if (u < 1) lay = { ...l, alpha: l.alpha * v }
     // la vita: gli strati non di testo respirano a profondità diverse (parallasse 2.5D), il fondo resta fermo

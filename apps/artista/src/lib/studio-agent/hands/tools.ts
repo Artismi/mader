@@ -11,14 +11,14 @@ import { filtro } from './filtri'
 import { fotoCosmo } from './fotocosmo'
 import { luce3d } from './luce3d'
 import { vetroTool } from './vetro'
-import { stiroTool } from './stiro'
+import { stiroTool, tasselliTool } from './stiro'
 import { particelleTool, sciameTool } from './sciame'
 import { affettatoreTool } from './affettatore'
 import { universoTool } from './universo'
 import { ondineTool, mosaicoTool, colataTool, ditherTool, memoriaTool } from './segnali'
 import { RECIPES, TONES, runRecipe, shuffle as shuffleParams, defaults, type Tone } from '@/components/studio/genera/recipes'
 import { renderFx } from '@/components/studio/fx/render'
-import { FX_DEFS, LOOKS, newFx, type FxId } from '@/components/studio/fx/catalog'
+import { FX_DEFS, LOOKS, newFx, fxDef, type FxId } from '@/components/studio/fx/catalog'
 import { FACES, loadLabFonts, perCarattere, type FaceId } from '@/components/studio/genera/fonts'
 import { fontCss, type Face } from '@/components/studio/genera/raster'
 import { pick, range, chance, type Rnd } from '../core/rng'
@@ -29,6 +29,7 @@ import { newCanvas, withLayer, replaceLayer, fullLayer, flatten, sfuma, type She
 import { runShader } from './shader'
 import { NUOVI } from './tools2'
 import { codiceVivo, rendi as rendiCodice } from './codiceVivo'
+import { GENERATORI } from './tools4'
 import { epicicli } from './epicicli'
 import { MONDI } from './tools3'
 import { comanda, COMANDATI } from '../mind/comandi'
@@ -122,18 +123,25 @@ const materia: Tool = {
   id: 'materia', label: 'Effetto', nature: 'materia',
   pushes: { complessita: 0.2, bordi: 0.1, saturazione: 0.1 },
   available: s => s.layers.length > 0,
+  // una pila, come nel pannello: uno, a volte due o tre effetti di famiglie diverse sullo stesso strato (la stratificazione
+  // del segno); gli effetti che vivono nel tempo (glitch, VHS, CRT, onde, neon, luce che filtra, 3D) restano vivi
   propose: (s, c) => {
-    const d = pick(c.r, FX_POOL)
-    const v = d.variants.length ? pick(c.r, d.variants).id : undefined
-    return { layer: someLayer(s, c.r).id, fx: d.id, variant: v, amount: Math.round(range(c.r, 50, 100)) }
+    const quanti = c.r() < 0.55 ? 1 : c.r() < 0.75 ? 2 : 3, pila: { fx: string; variant?: string; amount: number }[] = []
+    for (let k = 0; k < quanti; k++) { const libere = FX_POOL.filter(d => !pila.some(x => fxDef(x.fx)?.cat === d.cat)); if (!libere.length) break
+      const d = pick(c.r, libere); pila.push({ fx: d.id, variant: d.variants.length ? pick(c.r, d.variants).id : undefined, amount: Math.round(range(c.r, k ? 35 : 50, 100)) }) }
+    return { layer: someLayer(s, c.r).id, fx: pila[0].fx, variant: pila[0].variant, amount: pila[0].amount, pila }
   },
   apply: async (s, p) => {
     const l = s.layers.find(x => x.id === p.layer)
     if (!l) return s
-    const entry = { ...newFx(p.fx as FxId, p.variant as string | undefined), amount: p.amount as number }
+    const pila = (p.pila as { fx: string; variant?: string; amount: number }[] | undefined) ?? [{ fx: p.fx as string, variant: p.variant as string | undefined, amount: p.amount as number }]
+    const entries = pila.map(x => ({ ...newFx(x.fx as FxId, x.variant), amount: x.amount }))
     const out = newCanvas(l.canvas.width, l.canvas.height)
-    const ok = renderFx(l.canvas, out, { fx: [entry] }, 1, 0)
-    return ok ? replaceLayer(s, l.id, { canvas: out }) : s
+    const ok = renderFx(l.canvas, out, { fx: entries }, 1, 0)
+    if (!ok) return s
+    const vivo = entries.some(e => fxDef(e.id)?.animated)
+    const s2 = replaceLayer(s, l.id, { canvas: out })
+    return vivo ? { ...s2, layers: s2.layers.map(x => x.id === l.id ? { ...x, genera: { tool: 'materia', p: { entries }, fonte: l.canvas } } : x) } : s2
   },
 }
 
@@ -528,7 +536,7 @@ export async function applica(tool: Tool, s: Sheet, p: Params, c: ToolCtx): Prom
   return { ...out, layers: out.layers.map(l => (prima.has(l.id) ? l : { ...l, genera: { tool: tool.id, p, fonte } })) }
 }
 /** gli strumenti che sanno crescere e vivere */
-export const ANIMABILI = new Set(['universo', 'pattern', 'traccia', 'geometria', 'flusso', 'ornato', 'retino', 'caleido', 'grafico', 'cristallo', 'camera'])
+export const ANIMABILI = new Set(['albero', 'universo', 'pattern', 'traccia', 'geometria', 'flusso', 'ornato', 'retino', 'caleido', 'grafico', 'cristallo', 'camera'])
 
 export const TOOLS: Tool[] = [semina, materia, luce, geometria, pattern, traccia, scrivi, grana, taglia, ripeti, disponi, togli, fondo, shader, schiaccia, ...NUOVI, ...MONDI, acqua, filtro, luce3d, vetroTool, stiroTool, particelleTool, sciameTool, affettatoreTool, ondineTool, mosaicoTool, colataTool, ditherTool, memoriaTool, universoTool, cosmoTool, atomiTool, rocciaTool]
 // la ricetta: un generatore scritto dalla città in officina (una catena di strumenti), usato come uno strumento
@@ -547,6 +555,8 @@ const ricettaTool: Tool = {
 TOOLS.push(ricettaTool)
 TOOLS.push(epicicli) // cerchi che ruotano: qualunque cosa ricalcata da una catena di Fourier, col grado di complessità scelto
 TOOLS.push(codiceVivo) // il codice che scrive chi lavora (meta-generatore), se ne sa
+TOOLS.push(tasselliTool) // il provino a tasselli: c'era, ma non era sul tavolo
+TOOLS.push(...GENERATORI) // l'albero, la muffa, il tratteggio: i generatori che prima stavano fuori dallo studio
 TOOLS.push(fotoCosmo) // il fotografo del cosmo: pianeti veri di stateyour (disponibile solo se il giro ha scattato)
 // il comando (mind/comandi): con qualcuno al lavoro, le proposte degli strumenti di pattern passano dal suo gusto
 for (const t of TOOLS) if (COMANDATI.includes(t.id)) { const p0 = t.propose; t.propose = (s, c) => comanda(t.id, p0(s, c), s, c) }

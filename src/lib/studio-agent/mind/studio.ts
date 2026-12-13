@@ -102,7 +102,7 @@ function urgency(t: Tool, s: Sheet, st: AgentState, intention: Intention, f: Fea
     const eff = sense && sense.uses > 2 ? sense.effect : t.pushes
     for (const [k, target] of Object.entries(intention.targets)) u += Math.max(0, (eff[k] ?? 0) * (target - (f[k] ?? 0))) * 6
   }
-  if (!s.layers.length) u *= ['semina', 'geometria', 'pattern', 'traccia', 'shader', 'scrivi', 'cristallo', 'camera', 'universo'].includes(t.id) ? 2 : 0.05
+  if (!s.layers.length) u *= ['semina', 'geometria', 'pattern', 'traccia', 'shader', 'scrivi', 'cristallo', 'camera', 'universo', 'albero', 'muffa', 'cosmo', 'atomi', 'roccia', 'epicicli', 'codice', 'acqua', 'luce3d'].includes(t.id) ? 2 : 0.05
   if (t.id === 'schiaccia') u *= 0.3
   // troppi fogli sovrapposti: meno aggiungere, più togliere e unire
   if (s.layers.length > 7) u *= ['togli', 'schiaccia', 'disponi', 'taglia'].includes(t.id) ? 2.5 : 0.35
@@ -136,7 +136,11 @@ export async function runStudio(
     const parola = intention.word ?? ''
     // la mano libera (se c'è chi fa): anche quale strumento prendere è un numero che dà il suo cervello
     const fScelta = ctx.manoLibera?.('scelta:strumento') ?? null
-    const tool = weighted(fScelta?.r ?? r, avail.filter(t => (quadernoDi(st).schede[t.id]?.costo ?? 0) < 25000), t => urgency(t, sheet, st, intention, sheet.layers.length ? cur.f : null, st.mood) * (ctx.noText && SPERIMENTA.has(t.id) ? 1.8 : 1) * (ctx.preferiti?.includes(t.id) ? 2.5 : 1) * Math.exp(affinita(st, t.id, parola) * 6), T)
+    // usare tutto: uno strumento che ha usato meno della sua media pesa di più, uno abusato di meno (prima taglia usciva
+    // 2777 volte e gli epicicli 8); e nella stessa tavola lo stesso strumento ripetuto pesa sempre meno
+    const usiDi = (id: string) => st.tools[id]?.uses ?? 0, media = avail.reduce((a, t) => a + usiDi(t.id), 0) / Math.max(1, avail.length)
+    const varieta = (id: string) => Math.sqrt((media + 8) / (usiDi(id) + 8)) * Math.pow(0.45, genome.filter(x => x.tool === id).length * (id === 'togli' || id === 'disponi' ? 0.3 : 1))
+    const tool = weighted(fScelta?.r ?? r, avail.filter(t => (quadernoDi(st).schede[t.id]?.costo ?? 0) < 25000), t => varieta(t.id) * urgency(t, sheet, st, intention, sheet.layers.length ? cur.f : null, st.mood) * (ctx.noText && SPERIMENTA.has(t.id) ? 1.8 : 1) * (ctx.preferiti?.includes(t.id) ? 2.5 : 1) * Math.exp(affinita(st, t.id, parola) * 6), T)
     if (!tool) break
     let next: Sheet
     // le regolazioni e il dove: le sceglie lui, dal quaderno (con la tavola vuota usa la proposta dello strumento)
