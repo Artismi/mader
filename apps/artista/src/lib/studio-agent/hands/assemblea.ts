@@ -133,9 +133,14 @@ export function assemblea(o: { partecipanti: Partecipante[]; fogli: Sheet[]; aut
   const insegna: string[] = [], rotte: string[] = []
   const sezioni = ordine.map(i => {
     const chi = o.autori[i] && P.some(p => p.id === o.autori[i]) ? o.autori[i]! : P.slice().sort((a, b) => (b.interessi[o.temi[i]] ?? 0) - (a.interessi[o.temi[i]] ?? 0) + (r() - 0.5) * 0.4)[0].id
-    const A = P.find(p => p.id === chi)!, basi: Mano[] = ['tavola', 'inchiostro', 'figura', 'campo']
+    // la base è sempre la tavola (che si costruisce, o che l'inchiostro rivela): il reel è la ricerca delle tavole, la musica
+    // ci vive dentro. Prima la base poteva essere la sabbia o il campo da soli, e la tavola spariva dietro la musica
+    const A = P.find(p => p.id === chi)!, basi: Mano[] = ['tavola', 'inchiostro']
     const base = basi.map(m => ({ m, v: VUOLE_MANO[m](A) + (r() - 0.5) * 0.35 })).sort((a, b) => b.v - a.v)[0].m
     const strati: Strato[] = [{ mano: base, chi, fondi: 'source-over', alfa: 1 }]
+    // chi ha fatto la tavola e ama la sabbia o il campo li mette lui, nei vuoti della sua tavola
+    const suaMusica = (['figura', 'campo'] as Mano[]).map(m => ({ m, v: VUOLE_MANO[m](A) + (r() - 0.5) * 0.3 })).sort((a, b) => b.v - a.v)[0]
+    if (suaMusica.v > 0.55) strati.push({ mano: suaMusica.m, chi, fondi: G(A, 'contrasto') > 0.6 ? 'multiply' : 'source-over', alfa: 0.45 + G(A, 'forza') * 0.4 })
     for (const p of P.slice().sort(() => r() - 0.5)) {
       // la regola delle tre mani: chi ha voglia di novità e testardaggine la può stravolgere e metterci la sua lo stesso
       const ribelle = G(p, 'novita') > 0.68 && (G(p, 'ostinazione') > 0.6 || G(p, 'temperamento') > 0.7)

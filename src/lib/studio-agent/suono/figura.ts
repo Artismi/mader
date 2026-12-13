@@ -153,7 +153,7 @@ export function figuraDi(B: Brano, o: OpzFigura) {
     // il colpo: un attacco della musica (una cassa, una nota battuta) è a banda larga e fa saltare tutta la lastra, anche
     // le linee nodali; la sabbia si sparpaglia e tra un colpo e l'altro la figura si ricompone: così la sabbia va a tempo
     const c = o.colpo ? Math.min(1, Math.max(0, o.colpo(t))) : 0
-    if (c > 0.15) { const r = Sb.r, l = 0.004 + 0.022 * c, q = 0.15 + 0.45 * c
+    if (c > 0.2) { const r = Sb.r, l = 0.003 + 0.014 * c, q = 0.1 + 0.3 * c
       for (let i = 0; i < Sb.x.length; i++) { if (r() > q) continue; const th = 2 * Math.PI * r(), d = l * r()
         let nx = Sb.x[i] + d * Math.cos(th), ny = Sb.y[i] + d * Math.sin(th)
         nx = nx < 0 ? -nx : nx > 1 ? 2 - nx : nx; ny = ny < 0 ? -ny : ny > 1 ? 2 - ny : ny; Sb.x[i] = nx; Sb.y[i] = ny } }
@@ -170,16 +170,17 @@ export function figuraDi(B: Brano, o: OpzFigura) {
 /** disegna la sabbia come macchie di densità (non punti tondi): la densità su una griglia fine, sfumata di un poco,
  *  diventa inchiostro sulla carta; `alone` mostra anche, debolissima, la vibrazione sotto. */
 export function disegnaFigura(g: CanvasRenderingContext2D, F: ReturnType<typeof figuraDi>, x: number, y: number, lato: number, o: { carta: string; inchiostro: string; alone?: boolean; trasparente?: boolean }) {
-  const D = Math.max(64, Math.min(512, Math.round(lato / 2))), d = densita(F.sabbia, D), b = new Float32Array(D * D)
+  // una griglia dove ogni cella ha qualche granello (sotto, si disegna il caso dei granelli, una grana grigia, non la figura)
+  const D = Math.max(48, Math.min(160, Math.round(Math.sqrt(F.sabbia.x.length / 6)))), d = densita(F.sabbia, D), b = new Float32Array(D * D)
   for (let yy = 0; yy < D; yy++) for (let xx = 0; xx < D; xx++) { let s = 0, w = 0
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = xx + i, Y = yy + j; if (X < 0 || Y < 0 || X >= D || Y >= D) continue; const k = (i || j) ? (i && j ? 0.25 : 0.5) : 1; s += d[Y * D + X] * k; w += k }
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const X = xx + i, Y = yy + j; if (X < 0 || Y < 0 || X >= D || Y >= D) continue; const k = Math.exp(-(i * i + j * j) / 2); s += d[Y * D + X] * k; w += k }
     b[yy * D + xx] = s / w }
   const media = F.sabbia.x.length / (D * D), hex = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), C = hex(o.carta), I = hex(o.inchiostro)
   const c = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(D, D) : Object.assign(document.createElement('canvas'), { width: D, height: D })) as HTMLCanvasElement
   const cg = c.getContext('2d')!, im = cg.createImageData(D, D), A = F.vibrazione, S = F.S
   let amx = 1e-9; if (o.alone) for (const v of A) amx = Math.max(amx, v)
   // l'inchiostro è dove la sabbia si ammucchia più della media (le linee): dove è sparsa uguale resta carta, non grigio
-  for (let i = 0; i < D * D; i++) { const k = 1 - Math.exp(-Math.max(0, b[i] / media - 0.95) / 0.8)
+  for (let i = 0; i < D * D; i++) { const k = 1 - Math.exp(-Math.max(0, b[i] / media - 1.3) / 0.6)
     const al = o.alone ? 0.08 * A[Math.floor((Math.floor(i / D) / D) * S) * S + Math.floor(((i % D) / D) * S)] / amx : 0, u = Math.min(1, k + al)
     if (o.trasparente) { for (let ch = 0; ch < 3; ch++) im.data[i * 4 + ch] = I[ch]; im.data[i * 4 + 3] = Math.round(255 * Math.min(1, k * 1.3)); continue }
     for (let ch = 0; ch < 3; ch++) im.data[i * 4 + ch] = C[ch] + (I[ch] - C[ch]) * u; im.data[i * 4 + 3] = 255 }
