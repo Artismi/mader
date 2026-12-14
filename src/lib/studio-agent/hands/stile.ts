@@ -49,8 +49,6 @@ export function carattereDi(chiesto: FaceId, grande: boolean): FaceId {
 }
 /** la fusione ammessa: una d'effetto fuori dallo stile diventa la più vicina tra quelle ammesse */
 export function fusioneDi(chiesta: string): string {
-  if (!ATTIVO || (ATTIVO.fusioni as string[]).includes(chiesta)) return chiesta
-  const scura = ['multiply', 'darken', 'color-burn', 'difference', 'exclusion', 'hard-light'].includes(chiesta)
-  const ok = ATTIVO.fusioni as string[]
-  return scura && ok.includes('multiply') ? 'multiply' : !scura && ok.includes('screen') ? 'screen' : 'source-over'
+  // le fusioni dello stile sono una preferenza per chi compone (la grammatica le pesa), non una censura sui livelli
+  return chiesta
 }

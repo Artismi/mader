@@ -62,9 +62,8 @@ export function redattore(s: Sheet, f?: Features, o: { margine?: number; safe?: 
   if (aree.length >= 2) { m.fuoco = aree[0] / Math.max(1e-6, aree[1]); if (m.fuoco < 1.3 && aree.length >= 3) difetto('fuoco', 'nessun punto focale: le cose pesano tutte uguale', 0.08) }
   // 8. l'economia: quanti livelli e quali fusioni
   m.livelli = cose.length
-  if (cose.length > 9) duro('economia', `${cose.length} livelli: un accumulo`); else if (cose.length > 6) difetto('economia', `${cose.length} livelli`, 0.03 * (cose.length - 6))
-  const strane = s.layers.filter(l => !FUSIONI_OK.has(l.blend)).length; m.fusioni = strane
-  if (strane > 1) difetto('fusioni', `${strane} fusioni d'effetto (difference, exclusion…)`, 0.05 * strane)
+  // quanti livelli e quali fusioni si misurano ma non si puniscono: la stratificazione è una qualità delle tavole, non un difetto
+  m.fusioni = s.layers.filter(l => !FUSIONI_OK.has(l.blend)).length
   // 9. il respiro: né vuota né piena fino all'orlo
   if (f) { m.vuoto = f.vuoto ?? 0.3
     if ((f.vuoto ?? 0.3) < 0.06 && (f.complessita ?? 0) > 0.6) difetto('respiro', 'piena fino all\'orlo, senza respiro', 0.12)
@@ -81,13 +80,7 @@ export function redattore(s: Sheet, f?: Features, o: { margine?: number; safe?: 
 export function ripara(s: Sheet, red: Redazione, mg = 0.035): { sheet: Sheet; fatto: string[] } {
   const fatto: string[] = []
   let layers = s.layers.slice()
-  // 1. i livelli in più
-  const cose = () => layers.filter((l, i) => i > 0 && !l.meta && !TESTO.test(l.kind))
-  if (cose().length > 8) {
-    const peso = (l: Layer) => { const b = scatolaDi(s, l); return b.w * b.h * l.alpha }
-    const via = cose().sort((a, b) => peso(a) - peso(b)).slice(0, cose().length - 8)
-    layers = layers.filter(l => !via.includes(l)); fatto.push(`tolgo ${via.length} livelli piccoli (${via.map(l => l.kind).join(', ')})`)
-  }
+  // (i livelli in più non si tolgono: l'accumulo non è un difetto da riparare)
   // 2. i testi dentro i margini
   layers = layers.map(l => {
     if (!l.meta?.text) return l
