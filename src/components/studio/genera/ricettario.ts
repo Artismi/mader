@@ -15,9 +15,9 @@
  * per scelta, sapendo di farlo.
  */
 import { blurMask, combine, dither, drawMask, fbm, halftone, kaleido, liquid, makeCanvas, maskToCanvas, newMask, noise2, polar, remap, rng, slices, stretch, text, fitSize, xerox, grain, type Ctx, type Mask, type Rnd } from './raster'
-import { growth, inkPlume, sigil, thornRing, band, swash, lozenge, taper, walk, type Pt } from './strokes'
+import { growth, inkPlume, sigil, thornRing, lozenge, taper, walk, whip, type Pt } from './strokes'
 import { shade, type Material } from './material'
-import { coffeeRings, crescent, membrane, neuralNet } from './organic'
+import { crescent, membrane, neuralNet } from './organic'
 import { DISPLAY_FACES, FACES } from './fonts'
 import { TONES, type Tone } from './recipes'
 
@@ -34,6 +34,69 @@ type Pezzo = { m: Mask; ctx?: undefined }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const cl01 = (x: number) => Math.max(0, Math.min(1, x))
 
+// ─── tratti continui: i segni solisti disegnati come li traccia una mano ─────
+// Ogni ramo nasce dal tratto da cui parte: stesso punto, stessa direzione, stesso spessore in quel punto; poi si apre,
+// si piega con una curvatura che cresce (la frusta) e finisce ad ago. Le spine sono rami brevi, non triangoli appoggiati.
+type Ramo = { pts: Pt[]; ang: number[]; w: (t: number) => number }
+function ramo(x: number, y: number, a: number, L: number, c0: number, c1: number, w0: number, gonfio: number, gamma = 2.4): Ramo {
+  const { pts, angles } = whip(x, y, a, L, c0, c1, gamma, Math.max(0.8, L / 260))
+  // parte esattamente da w0 (si salda al tratto madre), si gonfia appena, poi un assottigliamento lungo fino all'ago
+  return { pts, ang: angles, w: t => (w0 * (1 - t) + w0 * gonfio * Math.sin(Math.PI * Math.min(1, t * 1.6)) * (1 - t)) * Math.pow(1 - t, 0.35) }
+}
+const traccia = (ctx: Ctx, b: Ramo) => taper(ctx, b.pts, t => b.w(t))
+/** una spina che nasce da un ramo al punto t, tangente al ramo e poi divergente */
+function spina(ctx: Ctx, b: Ramo, t: number, lato: number, L: number) {
+  const i = Math.round(t * (b.pts.length - 1)), [x, y] = b.pts[i], a = b.ang[i], w0 = b.w(t)
+  traccia(ctx, ramo(x, y, a + lato * 0.15, L, lato * 0.9, lato * 0.2, w0 * 0.95, 0, 1))
+}
+
+/** fascia: un'asse a fuso, e dai suoi fianchi rami che ne escono tangenti, si alzano e si chiudono a uncino */
+function fascia(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number[]) {
+  const half = R * lerp(0.85, 1.05, p[0]), peso = lerp(0.6, 1.5, p[1]), wa = R * 0.03 * peso
+  const asse: Pt[] = []; for (let i = 0; i <= 400; i++) asse.push([cx - half + 2 * half * i / 400, cy])
+  const wAsse = (u: number) => wa * Math.pow(Math.sin(Math.PI * u), 0.6) // u in 0..1 lungo l'asse
+  taper(ctx, asse, t => wAsse(t))
+  const n = 2 + Math.floor(r() * 2), rami: { b: Ramo; t: number; lato: number }[] = []
+  for (let k = 0; k < n; k++) {
+    const u = 0.5 + (0.08 + 0.36 * (k + 0.5) / n), x = cx - half + 2 * half * u, su = k % 2 === 0 ? -1 : 1
+    const L = R * lerp(0.55, 0.8, r()) * (1 - k * 0.2) * peso ** 0.3
+    // esce dall'asse quasi parallelo (verso l'esterno), si alza e si richiude verso il centro: la frusta
+    const b = ramo(x, cy, su * 0.2, L, su * 1.6, su * 9, wAsse(u) * 1.05, 1.6, 2)
+    rami.push({ b, t: 0.35 + 0.15 * r(), lato: -su })
+  }
+  const disegna = () => { for (const x of rami) { traccia(ctx, x.b); spina(ctx, x.b, x.t, x.lato, R * 0.16 * peso) } }
+  disegna(); ctx.save(); ctx.translate(2 * cx, 0); ctx.scale(-1, 1); disegna(); ctx.restore()
+  // il nodo al centro: un rombo che nasce dall'asse (stesso nero, punte lunghe)
+  const d = wa * 1.1; ctx.beginPath(); ctx.moveTo(cx, cy - d * 4); ctx.quadraticCurveTo(cx + d * 0.25, cy - d * 0.25, cx + d * 1.4, cy); ctx.quadraticCurveTo(cx + d * 0.25, cy + d * 0.25, cx, cy + d * 4); ctx.quadraticCurveTo(cx - d * 0.25, cy + d * 0.25, cx - d * 1.4, cy); ctx.quadraticCurveTo(cx - d * 0.25, cy - d * 0.25, cx, cy - d * 4); ctx.fill()
+}
+
+/** anelli: cerchi aperti tracciati a pennino (pieni e filetti secondo la direzione), che si chiudono ad ago;
+ *  al più una fila di punti regolari dentro. Niente grumi. */
+function anelli(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number[]) {
+  const n = 1 + Math.round(p[0] * 2), pen = -0.75, wMax = R * lerp(0.025, 0.06, p[2])
+  for (let k = 0; k < n; k++) {
+    const rr = R * (0.85 - k * lerp(0.12, 0.22, p[1])), off = k ? R * 0.05 * (r() - 0.5) : 0, a0 = r() * Math.PI * 2, giro = Math.PI * 2 * lerp(0.82, 0.96, r())
+    const pts: Pt[] = []; for (let i = 0; i <= 720; i++) { const a = a0 + giro * i / 720; pts.push([cx + off + Math.cos(a) * rr, cy + Math.sin(a) * rr]) }
+    const w = wMax * (1 - k * 0.3)
+    taper(ctx, pts, (t, ang) => w * (0.12 + 0.88 * Math.abs(Math.sin(ang - pen))) * Math.pow(Math.min(1, t / 0.12), 0.8) * Math.pow(1 - t, 0.5))
+  }
+  if (p[3] > 0.45) { const m = 6 + Math.round(p[3] * 10), rr = R * (0.85 - n * 0.2) * 0.85, dim = wMax * 0.35; for (let i = 0; i < m; i++) { const a = (i / m) * Math.PI * 2; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, dim, 0, Math.PI * 2); ctx.fill() } }
+}
+
+/** svolazzi: un ghirigoro a pennino largo, un'onda che esce dal centro e si avvolge in una spirale aperta, specchiato;
+ *  il secondo ghirigoro nasce dal primo (stesso punto, stessa direzione), non accanto */
+function svolazzi(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number[]) {
+  const pen = -0.6, nib = R * lerp(0.05, 0.09, p[3]), L = R * lerp(1.1, 1.6, p[1]), giri = lerp(16, 30, p[2])
+  const pennino = (b: { pts: Pt[] }, peso: number) => taper(ctx, b.pts, (t, a) => nib * peso * (0.1 + 0.9 * Math.abs(Math.sin(a - pen))) * Math.pow(Math.min(1, t / 0.06), 0.6) * Math.pow(1 - t, 0.45))
+  const uno = () => {
+    const a = whip(cx + nib * 0.6, cy, -0.35, L, -1.2, giri, 2.2, Math.max(0.8, L / 400)); pennino(a, 1)
+    if (p[0] > 0.3) { const i = Math.round(a.pts.length * lerp(0.25, 0.4, r())), [x, y] = a.pts[i]; pennino(whip(x, y, a.angles[i], L * 0.45, 0.6, -giri * 0.75, 2.2, Math.max(0.8, L / 400)), 0.7) }
+    if (p[0] > 0.7) { const i = Math.round(a.pts.length * 0.12), [x, y] = a.pts[i]; pennino(whip(x, y, a.angles[i], L * 0.35, 1.4, giri * 0.6, 2.2, Math.max(0.8, L / 400)), 0.55) }
+  }
+  uno(); ctx.save(); ctx.translate(2 * cx, 0); ctx.scale(-1, 1); uno(); ctx.restore()
+  lozenge(ctx, cx, cy, nib * 1.3)
+}
+
 // ─── SEGNI: disegnano una maschera W×H, centrata in (cx,cy) con raggio R ─────
 type Segno = { nome: string; np: number; testo?: boolean; solo?: boolean; fa: (W: number, H: number, cx: number, cy: number, R: number, p: number[], r: Rnd, seed: number, parola: string) => Mask }
 const SEGNI: Record<string, Segno> = {
@@ -42,10 +105,10 @@ const SEGNI: Record<string, Segno> = {
   membrana: { nome: 'membrana', np: 5, fa: (W, H, cx, cy, R, p, r) => membrane(W, H, cx, cy, R, r, { shape: [0, 1, 3][Math.floor(p[0] * 3) % 3], cells: Math.round(lerp(10, 70, p[1])), web: lerp(0.4, 2, p[2]), holes: lerp(0.7, 0.95, p[3]), claws: p[4], clawLen: lerp(0.4, 1.2, p[4]), mirror: p[0] < 0.33 || p[0] > 0.66, varied: p[3], detail: p[2] * 0.8 }) },
   rete: { nome: 'rete', np: 4, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => neuralNet(ctx, r, cx - R, cy - R, R * 2, R * 2, R * 2.5, { nodes: Math.round(lerp(4, 30, p[0])), links: Math.round(lerp(1, 5, p[1])), tendrils: Math.round(lerp(0, 5, p[2])), weight: lerp(0.4, 2, p[3]), reach: lerp(0.3, 2, p[1]) })) },
   pennacchio: { nome: 'pennacchio', np: 3, fa: (W, H, cx, cy, R, p, _r, seed) => drawMask(W, H, ctx => { ctx.globalAlpha = 1; inkPlume(ctx, seed, cx, cy - R, R * 2.5, R * lerp(1.4, 2, p[0]), Math.round(lerp(1000, 5200, p[1])), { turb: 0.4 + lerp(0, 1.4, p[2]), spread: lerp(0.2, 1.8, p[0]), alpha: 0.05 }) }) },
-  anelli: { nome: 'anelli', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r) => coffeeRings(W, H, cx, cy, R * 0.85, r, R * 2.5, { big: Math.round(lerp(2, 4, p[0])), bubbles: Math.round(lerp(0, 10, p[1])), gap: lerp(0.6, 1.6, p[2]), stars: 0, detail: lerp(0, 0.3, p[3]) }) },
+  anelli: { nome: 'anelli', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => anelli(ctx, r, cx, cy, R, p)) },
   spine: { nome: 'corona di spine', np: 3, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => thornRing(ctx, r, cx, cy, R * lerp(0.55, 0.9, p[0]), R * 2.5, Math.round(lerp(8, 40, p[1])), lerp(0.4, 1.7, p[2]))) },
-  fascia: { nome: 'fascia', np: 2, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => band(ctx, r, cx, cy, R * lerp(1.5, 2.1, p[0]), R * 2.5, lerp(0.4, 1.7, p[1]))) },
-  svolazzi: { nome: 'svolazzi', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => { const n = Math.round(lerp(1, 3, p[0])), nib = R * lerp(0.018, 0.04, p[3]); for (let i = 0; i < n; i++) { const y = cy + (i - (n - 1) / 2) * R * 0.32, L = R * lerp(0.6, 1.0, p[1]) * (1 - i * 0.15), cu = lerp(1.4, 2.6, p[2]), a = -0.15 - r() * 0.2; for (const dir of [1, -1]) { ctx.save(); if (dir < 0) { ctx.translate(2 * cx, 0); ctx.scale(-1, 1) } swash(ctx, cx + nib, y, a, L, cu, nib, -0.75, 1); ctx.restore() } } lozenge(ctx, cx, cy, nib * 2.2) }) },
+  fascia: { nome: 'fascia', np: 2, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => fascia(ctx, r, cx, cy, R, p)) },
+  svolazzi: { nome: 'svolazzi', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => svolazzi(ctx, r, cx, cy, R, p)) },
   falci: { nome: 'falce', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => { const n = 1; for (let i = 0; i < n; i++) crescent(ctx, r, cx, cy + R * 0.45, R * (1 - i * 0.12), -Math.PI / 2 + (i / n) * Math.PI * 2, { scallops: Math.round(lerp(3, 9, p[0])), depth: lerp(0.2, 0.7, p[1]), thickness: lerp(0.08, 0.3, p[2]), sweep: 2.3, claws: p[2] }) }) },
   isoipse: { nome: 'isoipse', np: 3, fa: (W, H, cx, cy, R, p, _r, seed) => { const n = noise2(seed), m = newMask(W, H), f = lerp(0.5, 1.6, p[0]) / R, k = lerp(3, 11, p[1]), sp = lerp(0.04, 0.14, p[2]); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.hypot(x - cx, y - cy) / R; if (d > 1.15) continue; const v = fbm(n, x * f, y * f, 2) * k, fr = Math.abs(v - Math.round(v)); m.a[y * W + x] = fr < sp ? 255 * (1 - Math.max(0, d - 0.85) / 0.3) : 0 } return m } },
   tratteggio: { nome: 'tratteggio', np: 4, fa: (W, H, cx, cy, R, p, r, seed) => { const n = noise2(seed); return drawMask(W, H, ctx => { const passo = R * lerp(0.03, 0.09, p[0]), ang = p[1] * Math.PI, lw = Math.max(0.6, passo * lerp(0.15, 0.55, p[2])); ctx.lineWidth = lw; ctx.lineCap = 'round'; const strati = 1 + Math.round(p[3] * 2); for (let s = 0; s < strati; s++) { const a = ang + s * Math.PI / (strati + 1); for (let t = -R * 1.2; t < R * 1.2; t += passo) { const pts: Pt[] = []; for (let u = -R * 1.2; u < R * 1.2; u += passo * 0.5) { const x = cx + Math.cos(a) * u - Math.sin(a) * t, y = cy + Math.sin(a) * u + Math.cos(a) * t, d = Math.hypot(x - cx, y - cy) / R, soglia = fbm(n, x / R * 2, y / R * 2, 3) * 0.5 + 0.5; if (d < 1 && soglia > 0.3 + s * 0.15 + d * 0.3) pts.push([x, y]); else if (pts.length > 1) { taper(ctx, pts.splice(0), q => lw * (0.5 + Math.sin(Math.PI * q))) } else pts.length = 0 } if (pts.length > 1) taper(ctx, pts, q => lw * (0.5 + Math.sin(Math.PI * q))) } } void r }) } },
