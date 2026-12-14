@@ -17,6 +17,7 @@ import { emptySheet, flatten, newCanvas, sfuma, type Sheet, type Layer } from '.
 import { ingombro } from './messi'
 import { pennella, maschera } from './atlante'
 import { vuole } from './individuo'
+import { proponiImpaginazione } from '../hands/impagina'
 import { inventa, muta, incrocia, nomina, geni, type Genoma } from '@/components/studio/genera/ricettario'
 
 export type Ruolo = 'fondo' | 'campo' | 'materia' | 'figura' | 'controcanto' | 'intarsio' | 'dettaglio' | 'luce' | 'grana'
@@ -108,6 +109,8 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   const nodo = (ruolo: Ruolo, perche: string, extra: Partial<Nodo> = {}): Nodo => {
     const sc = scegli(ruolo, perche), p = proponi(sc.tool)
     let rotta = sc.rotta
+    // i motivi dei mondi (Cristallo, la camera, l'universo) si impaginano secondo il ruolo: superficie o figura in pagina
+    if (sc.tool === 'cristallo' || sc.tool === 'camera' || sc.tool === 'universo') p.imp = proponiImpaginazione(r, TUTTA.has(ruolo))
     if (sc.tool === 'ricettario') { const x = dalRicettario(g, r, ruolo, rompe); p.genoma = x.g; p.piece = !TUTTA.has(ruolo); perche = `${perche}: ${x.come}`; if (x.fuori && !rotta) rotta = `porta la ricetta fuori misura (${nomina(x.g)})` }
     return { ruolo, tool: sc.tool, p, perche, x: 0.5, y: 0.5, s: 1, rot: 0, alpha: 1, blend: 'source-over', rotta, ...extra }
   }
