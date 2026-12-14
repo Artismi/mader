@@ -30,7 +30,7 @@ export interface Layer {
    *  appare = c'è da subito (la carta, il fondo); stende = si stende da un punto (da, in frazioni del foglio, anche fuori);
    *  traccia = cresce lungo il suo inchiostro; scrive = si scrive riga per riga. gruppo: gli strati dello stesso gruppo
    *  nascono insieme (le ripetizioni di un motivo), sfalsati di poco */
-  nasce?: { modo: 'appare' | 'stende' | 'traccia' | 'scrive'; da?: [number, number]; gruppo?: number }
+  nasce?: { modo: 'appare' | 'stende' | 'traccia' | 'scrive' | 'mappa'; da?: [number, number]; gruppo?: number; /** con 'mappa': quando arriva ogni punto (grigio 0..1, nelle coordinate della tela dello strato) */ mappa?: HTMLCanvasElement }
 }
 
 /** il movimento di un livello, in un anello che si chiude (periodo in secondi, divisore dell'anello): ampiezza in

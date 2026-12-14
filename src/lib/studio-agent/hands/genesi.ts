@@ -22,7 +22,7 @@ const TESTO = /testo|tipografia|etichette|firma|piastra/
 const RADICE = /crescita|albero|rete|ramo|radice|muffa|flusso/
 const Q = 4 // la mappa dei tempi è a un quarto della risoluzione
 
-interface Strato { reg?: { R: Registro; tela: HTMLCanvasElement; fatti: number }; cv: HTMLCanvasElement; l: Layer; blend: GlobalCompositeOperation; alpha: number; tempi: Float32Array | null; w: number; h: number; t0: number; d: number; testo: boolean; gruppo: number; parole: number; vive: boolean }
+interface Strato { reg?: { R: Registro; tela: HTMLCanvasElement; fatti: number }; cv: HTMLCanvasElement; l: Layer; blend: GlobalCompositeOperation; alpha: number; tempi: Float32Array | null; a: Float32Array; lungo: boolean; w: number; h: number; t0: number; d: number; testo: boolean; gruppo: number; parole: number; vive: boolean }
 
 /**
  * la mappa dei tempi di uno strato: quando ogni punto arriva (0..1). Ogni parte connessa (un rosone, un ramo, una
@@ -99,6 +99,8 @@ function prepara(s: Sheet, W: number, H: number): { strati: Strato[]; carta: HTM
     // come nasce: quello che dice lo strato; altrimenti un fondo pieno quasi uniforme è carta, un altro fondo si stende,
     // le parole si scrivono, il resto traccia
     let modo = l0.nasce?.modo
+    const mp = l0.nasce?.mappa
+    if (modo === 'mappa' && !(typeof HTMLCanvasElement !== 'undefined' && mp instanceof HTMLCanvasElement && mp.width === l0.canvas.width && mp.height === l0.canvas.height)) modo = 'traccia'
     if (!modo) {
       if (testo) modo = 'scrive'
       else if (l0.scale >= 0.99 && cop > 0.95) { let v = 0, mm = 0, n = 0; for (let i = 0; i < w * h; i += 7) { const L = d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]; mm += L; v += L * L; n++ } modo = v / n - (mm / n) ** 2 < 200 || idx === 0 ? 'appare' : 'stende' }
@@ -106,7 +108,13 @@ function prepara(s: Sheet, W: number, H: number): { strati: Strato[]; carta: HTM
     }
     if (modo === 'appare') { gc.save(); gc.globalAlpha = l0.alpha; gc.globalCompositeOperation = l0.blend; gc.drawImage(cv, 0, 0); gc.restore(); return }
     let tempi: Float32Array
-    if (modo === 'scrive') tempi = scrittura(a, w, h)
+    if (modo === 'mappa') {
+      // l'arte impaginata porta con sé come si è fatta: la mappa dei tempi dei suoi strati, posata come lei
+      const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d', { willReadFrequently: true })!
+      g2.scale(1 / Q, 1 / Q); g2.translate(0, oy); g2.scale(k, k); drawLayer(g2, s, { ...l, canvas: mp!, nudo: true })
+      const d2 = g2.getImageData(0, 0, w, h).data; tempi = new Float32Array(w * h)
+      for (let i = 0; i < w * h; i++) tempi[i] = d2[i * 4 + 3] > 20 ? d2[i * 4] / 255 : 1
+    } else if (modo === 'scrive') tempi = scrittura(a, w, h)
     else if (modo === 'stende') tempi = stesura(w, h, l0.nasce?.da ?? [idx % 2 ? 1.05 : -0.05, -0.05], oy, Hs)
     else {
       let ox = 0, oy2 = 0, sw = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = a[y * w + x]; if (v > 0.1) { ox += x * v; oy2 += y * v; sw += v } }
@@ -116,7 +124,7 @@ function prepara(s: Sheet, W: number, H: number): { strati: Strato[]; carta: HTM
     // una composizione che ha il registro dei suoi gesti si disegna gesto per gesto (sulla sua tela, che poi si posa)
     const R = (l0.canvas as HTMLCanvasElement & { registro?: Registro }).registro
     const reg = R && R.W === l0.canvas.width && R.H === l0.canvas.height ? { R, tela: Object.assign(document.createElement('canvas'), { width: R.W, height: R.H }), fatti: 0 } : undefined
-    strati.push({ reg, cv, l: l0, blend: l0.blend, alpha: l0.alpha, tempi, w, h, t0: 0, d: 1, testo: modo === 'scrive', gruppo: l0.nasce?.gruppo ?? 1000 + idx, parole, vive: l0.genera?.tool === 'shader' })
+    strati.push({ reg, cv, l: l0, blend: l0.blend, alpha: l0.alpha, tempi, a, lungo: modo === 'mappa', w, h, t0: 0, d: 1, testo: modo === 'scrive', gruppo: l0.nasce?.gruppo ?? 1000 + idx, parole, vive: l0.genera?.tool === 'shader' })
   })
   return { strati, carta }
 }
@@ -125,6 +133,51 @@ function prepara(s: Sheet, W: number, H: number): { strati: Strato[]; carta: HTM
 export function durataTavola(s: Sheet): number {
   const corpo = s.layers.filter(l => !l.meta?.text && !TESTO.test(l.kind)).length, parole = s.layers.filter(l => l.meta?.text).reduce((a, l) => a + l.meta!.text.split(/\s+/).filter(Boolean).length, 0)
   return Math.max(3.6, Math.min(8, 2.4 + Math.min(1, corpo * 0.12) + 0.6 + parole * 0.22))
+}
+
+/** i tempi di una tavola che dura D secondi: la costruzione nei primi 1.6–3.4 s, gruppo dopo gruppo (gli strati di un
+ *  gruppo insieme, sfalsati); le parole quando le figure sono quasi fatte, svelte; poi la tavola resta, finita.
+ *  Un disegno che si fa gesto per gesto (o un'arte impaginata che porta i suoi tempi) occupa quasi tutta la tavola */
+function programma(strati: Strato[], D: number) {
+  const cost = Math.max(1.6, Math.min(3.4, D * 0.55)), figure = strati.filter(s => !s.testo), parole = strati.filter(s => s.testo)
+  const gruppi = [...new Set(figure.map(s => s.gruppo))], fF = parole.length ? 0.8 : 1, passo = cost * fF / Math.max(1, gruppi.length)
+  figure.forEach(s => { const gi = gruppi.indexOf(s.gruppo), nel = figure.filter(x => x.gruppo === s.gruppo), j = nel.indexOf(s); s.t0 = gi * passo * 0.7 + j * Math.min(0.12, passo * 0.5 / nel.length); s.d = Math.max(0.7, passo * 1.6) })
+  for (const s of figure) if (s.reg || s.lungo) { s.d = Math.max(2.2, D - s.t0 - Math.min(1.4, D * 0.18)) }
+  let tp = cost * fF * 0.75
+  parole.forEach(s => { s.t0 = tp; s.d = Math.max(0.3, Math.min(1.2, s.parole * 0.07)); tp += s.d * 0.6 })
+}
+
+/** quando arriva ogni punto di uno strato che si disegna gesto per gesto (rifacendo i gesti a pezzi) */
+function tempiRegistro(st: Strato, s: Sheet, w: number, h: number): Float32Array {
+  const R = st.reg!.R, K = 24, tela = document.createElement('canvas'); tela.width = R.W; tela.height = R.H
+  const m = document.createElement('canvas'); m.width = w; m.height = h; const gm = m.getContext('2d', { willReadFrequently: true })!
+  const T = new Float32Array(w * h).fill(1), fatto = new Uint8Array(w * h); let da = 0
+  for (let k = 1; k <= K; k++) {
+    const q = k / K, meta = R.peso[R.gesti.length] * (1 - Math.pow(1 - q, 1.6)); let fino = da; while (fino < R.gesti.length && R.peso[fino] <= meta) fino++
+    if (k === K) fino = R.gesti.length
+    if (fino > da) { rifai(tela.getContext('2d')!, R, da, fino); da = fino }
+    gm.clearRect(0, 0, w, h); gm.save(); gm.scale(w / s.W, h / s.H); drawLayer(gm, s, { ...st.l, canvas: tela, moto: undefined, alpha: 1, blend: 'source-over', nudo: true }); gm.restore()
+    const d = gm.getImageData(0, 0, w, h).data
+    for (let i = 0; i < w * h; i++) if (!fatto[i] && st.a[i] > 0.1 && d[i * 4 + 3] / 255 >= st.a[i] * 0.5) { fatto[i] = 1; T[i] = q }
+  }
+  return T
+}
+
+/** la mappa dei tempi di un'intera tavola (grigio: 0 subito, bianco per ultimo), alla risoluzione delle mappe: serve
+ *  quando la tavola diventa l'arte di un'impaginazione, perché lì dentro continui a farsi come si è fatta */
+export function mappaTempi(s: Sheet): HTMLCanvasElement {
+  const P = prepara(s, s.W, s.H), D = durataTavola(s); programma(P.strati, D)
+  const w = Math.ceil(s.W / Q), h = Math.ceil(s.H / Q), G = new Float32Array(w * h)
+  for (const st of P.strati) {
+    if (st.testo) continue
+    const loc = st.reg ? tempiRegistro(st, s, w, h) : st.tempi
+    for (let i = 0; i < w * h; i++) if (st.a[i] > 0.1) { const v = st.t0 + (loc ? loc[i] : 0) * st.d; if (v > G[i]) G[i] = v }
+  }
+  let mx = 0; for (const v of G) if (v > mx) mx = v
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!, im = g.createImageData(w, h)
+  for (let i = 0; i < w * h; i++) { const v = Math.round((G[i] / (mx || 1)) * 255); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255 }
+  g.putImageData(im, 0, 0)
+  return c
 }
 
 const morbido = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
@@ -163,16 +216,7 @@ export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: 
     let i = 0; while (i < n - 1 && t >= inizi[i + 1]) i++
     if (i !== cur) {
       cur = i; P = prepara(o.fogli[i], W, H)
-      // i tempi: la costruzione nei primi 2.4–3.4 s, gruppo dopo gruppo (gli strati di un gruppo insieme, sfalsati);
-      // le parole quando le figure sono quasi fatte, svelte; poi la tavola resta, finita, quanto serve a leggerla
-      const D = fini[i] - inizi[i], cost = Math.max(1.6, Math.min(3.4, D * 0.55)), figure = P.strati.filter(s => !s.testo), parole = P.strati.filter(s => s.testo)
-      const gruppi = [...new Set(figure.map(s => s.gruppo))], fF = parole.length ? 0.8 : 1, passo = cost * fF / Math.max(1, gruppi.length)
-      figure.forEach(s => { const gi = gruppi.indexOf(s.gruppo), nel = figure.filter(x => x.gruppo === s.gruppo), j = nel.indexOf(s); s.t0 = gi * passo * 0.7 + j * Math.min(0.12, passo * 0.5 / nel.length); s.d = Math.max(0.7, passo * 1.6) })
-      // una composizione che si disegna gesto per gesto occupa quasi tutta la tavola: il disegno è lo spettacolo, le
-      // parole arrivano mentre il disegno va avanti, alla fine resta un momento finita
-      for (const s of figure) if (s.reg) { s.d = Math.max(2.2, D - s.t0 - Math.min(1.4, D * 0.18)) }
-      let tp = cost * fF * 0.75
-      parole.forEach(s => { s.t0 = tp; s.d = Math.max(0.3, Math.min(1.2, s.parole * 0.07)); tp += s.d * 0.6 })
+      programma(P.strati, fini[i] - inizi[i])
     }
     const tl = t - inizi[i] + (spinta(t) - spinta(inizi[i])) * 0.5
     g.drawImage(P!.carta, 0, 0)
