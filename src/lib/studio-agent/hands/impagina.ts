@@ -16,9 +16,10 @@
  * ritmo chiude. Il motivo si rende alla misura vera del modulo (niente ingrandimenti sfocati).
  */
 import { newCanvas } from './sheet'
+import { componi } from './componi'
 import type { Rnd } from '../core/rng'
 
-export type Forma = 'carta' | 'fregio' | 'fasce' | 'colonna' | 'cornice' | 'riquadro' | 'medaglione' | 'emblema' | 'meta' | 'tappeto' | 'frontespizio' | 'alternato' | 'sovrastampa' | 'anelli' | 'arco' | 'rosone' | 'scacchiera' | 'mezzagoccia' | 'gradiente' | 'riserva' | 'diagonali'
+export type Forma = 'carta' | 'fregio' | 'fasce' | 'colonna' | 'cornice' | 'riquadro' | 'medaglione' | 'emblema' | 'meta' | 'tappeto' | 'frontespizio' | 'alternato' | 'sovrastampa' | 'anelli' | 'arco' | 'rosone' | 'scacchiera' | 'mezzagoccia' | 'gradiente' | 'riserva' | 'diagonali' | 'composizione'
 export interface Impaginazione {
   forma: Forma
   /** quante volte il modulo sta nel lato corto della forma */
@@ -35,6 +36,8 @@ export interface Impaginazione {
   margine?: number; k?: number; sbilancia?: number
   /** fuori griglia, per scelta: la fascia esce dal bordo, la cornice tiene due lati soli, il fregio si inclina */
   libera?: boolean; inclina?: number; lati?: number
+  /** il seme dell'assemblaggio procedurale (le composizioni si costruiscono per divisioni, nodo per nodo) */
+  seme?: number; pieno?: boolean
 }
 
 const SEZ = [0.12, 1 / 3, 0.5, 2 / 3, 0.88]
@@ -42,12 +45,12 @@ const pk = <T,>(r: Rnd, a: readonly T[]) => a[Math.floor(r() * a.length)]
 
 /** a tutta pagina (fondo, campo) o come figura: le forme adatte a ciascun ruolo */
 export function proponiImpaginazione(r: Rnd, pieno: boolean, o: { pesi?: Record<string, number>; libera?: boolean } = {}): Impaginazione {
-  const tutte: Forma[] = pieno ? ['tappeto', 'sovrastampa', 'carta', 'cornice', 'frontespizio', 'meta', 'fasce', 'alternato', 'anelli', 'arco', 'scacchiera', 'mezzagoccia', 'gradiente', 'riserva', 'diagonali', 'rosone'] : ['frontespizio', 'alternato', 'fregio', 'riquadro', 'medaglione', 'emblema', 'colonna', 'fasce', 'anelli', 'rosone', 'riserva', 'arco']
+  const tutte: Forma[] = pieno ? ['tappeto', 'sovrastampa', 'carta', 'cornice', 'frontespizio', 'meta', 'fasce', 'alternato', 'anelli', 'arco', 'scacchiera', 'mezzagoccia', 'gradiente', 'riserva', 'diagonali', 'rosone', 'composizione', 'composizione', 'composizione'] : ['frontespizio', 'composizione', 'composizione', 'alternato', 'fregio', 'riquadro', 'medaglione', 'emblema', 'colonna', 'fasce', 'anelli', 'rosone', 'riserva', 'arco']
   // le forme pesano col gusto di chi impagina (quello che gli è riuscito torna più spesso), mai a zero
   const w = tutte.map(f => Math.exp(Math.max(-1.5, Math.min(1.5, o.pesi?.[`imp:${f}`] ?? 0))))
   let x = r() * w.reduce((a, b) => a + b, 0), forma = tutte[0]; for (let i = 0; i < tutte.length; i++) if ((x -= w[i]) <= 0) { forma = tutte[i]; break }
   const base = proponiImpaginazione0(r, pieno)
-  return { ...base, forma, n: forma === 'carta' || forma === 'sovrastampa' ? 2 + Math.floor(r() * 6) : 1 + Math.floor(r() * 3), dove: r() < 0.6 ? base.dove : 0.1 + r() * 0.8, margine: 0.025 + r() * 0.08, k: 2 + Math.floor(r() * 4), sbilancia: r() < 0.5 ? 0 : (r() - 0.5) * 0.5,
+  return { ...base, forma, n: forma === 'carta' || forma === 'sovrastampa' ? 2 + Math.floor(r() * 6) : 1 + Math.floor(r() * 3), dove: r() < 0.6 ? base.dove : 0.1 + r() * 0.8, margine: 0.025 + r() * 0.08, k: 2 + Math.floor(r() * 4), sbilancia: r() < 0.5 ? 0 : (r() - 0.5) * 0.5, seme: Math.floor(r() * 2 ** 31), pieno,
     ...(o.libera ? { libera: true, inclina: (r() - 0.5) * 0.5, lati: 1 + Math.floor(r() * 3) } : {}) }
 }
 function proponiImpaginazione0(r: Rnd, pieno: boolean): Impaginazione {
@@ -58,9 +61,12 @@ function proponiImpaginazione0(r: Rnd, pieno: boolean): Impaginazione {
 
 type Rett = { x: number; y: number; w: number; h: number }
 /** la misura del modulo per una forma: serve a rendere il motivo alla risoluzione giusta prima di impaginarlo */
+/** le forme che si assemblano con la grammatica (componi.ts): il nome fissa solo la prima mossa */
+const PROCEDURALI = new Set<Forma>(['composizione', 'rosone', 'anelli', 'tappeto', 'frontespizio'])
 export function modulo(W: number, H: number, imp: Impaginazione): number {
   const m = Math.min(W, H), forme = rettangoli(W, H, imp)
   if (imp.forma === 'carta' || imp.forma === 'sovrastampa') return Math.round(W / imp.n)
+  if (PROCEDURALI.has(imp.forma)) return Math.round(m * (0.14 + imp.misura * 0.4))
   if (imp.forma === 'tappeto') return Math.round((W - 2 * m * (0.1 + imp.misura * 0.25)) / Math.max(2, imp.n + 1))
   if (imp.forma === 'frontespizio') return Math.round(m * 0.62 / Math.max(1, imp.n))
   if (imp.forma === 'alternato') return Math.round(m * (0.1 + imp.misura * 0.4))
@@ -106,6 +112,7 @@ function tessi(g: CanvasRenderingContext2D, mot: HTMLCanvasElement, R: Rett, T: 
 
 /** dispone il motivo (reso alla misura di `modulo`) secondo l'impaginazione; restituisce una pagina trasparente */
 export function impagina(mot: HTMLCanvasElement, W: number, H: number, imp: Impaginazione, colore: string, altri: HTMLCanvasElement[] = [], accento?: string): HTMLCanvasElement {
+  if (PROCEDURALI.has(imp.forma)) return componi(mot, altri, W, H, { seme: imp.seme ?? Math.floor((imp.dove * 7919 + imp.misura * 104729 + imp.n) * 1e4), ink: colore, acc: accento ?? colore, radice: imp.forma, pieno: imp.pieno, margine: imp.margine })
   if (['tappeto', 'frontespizio', 'alternato', 'sovrastampa', 'anelli', 'arco', 'rosone', 'scacchiera', 'mezzagoccia', 'gradiente', 'riserva', 'diagonali'].includes(imp.forma)) return composta(mot, altri, W, H, imp, colore, accento ?? colore)
   const out = newCanvas(W, H), g = out.getContext('2d')!, m = Math.min(W, H), T = modulo(W, H, imp), lw = Math.max(1, m * 0.0018)
   const filetto = (R: Rett, dentro = 0) => { if (!imp.filetti) return; g.save(); g.strokeStyle = colore; g.lineWidth = lw; g.strokeRect(R.x - dentro, R.y - dentro, R.w + 2 * dentro, R.h + 2 * dentro); g.restore() }
