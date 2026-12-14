@@ -135,6 +135,9 @@ export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: 
   const rig = rigeneratore()
   // i confini: dalla musica, o in proporzione a quanto c'è da fare e da leggere
   let inizi = o.confini && o.confini.length === n ? o.confini.slice() : (() => { const p = o.fogli.map(durataTavola), tot = p.reduce((a, b) => a + b, 0); let acc = 0; return p.map(x => { const v = acc / tot * o.durata; acc += x; return Math.round(v / (beat * 4)) * beat * 4 }) })()
+  // nessuna tavola sta ferma molto più di quanto le serve: se i confini della musica gliene danno troppo, si ridistribuisce
+  { const fn = inizi.map((v, i) => (i < n - 1 ? inizi[i + 1] : o.durata) - v), bisogno = o.fogli.map(durataTavola)
+    if (fn.some((x, i) => x > bisogno[i] * 1.35 + beat * 4)) { let acc = 0; inizi = bisogno.map(b => { const v = Math.round(acc / (beat * 4)) * beat * 4; acc += b; return v }); o = { ...o, durata: Math.min(o.durata, acc) } } }
   inizi[0] = 0; inizi = inizi.map((v, i) => i ? Math.max(v, inizi[i - 1] + beat * 4) : 0)
   const fini = inizi.map((_, i) => i < n - 1 ? inizi[i + 1] : o.durata)
   const cassa = (o.cassa ?? []).slice().sort((a, b) => a - b)

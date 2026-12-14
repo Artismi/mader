@@ -131,6 +131,10 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   // 2. i campi: da uno a tre strati di materia, trasparenti, con una fusione che li lega (più strati: una rottura)
   const nC = rompe('troppi campi') ? 4 + Math.floor(r() * 2) : Math.floor(tra(r, 0.5, 2.2) * (0.6 + 0.8 * pesoRegola(g, 'campi')) )
   for (let i = 0; i < nC; i++) { const fx = rompe('fusione d\'effetto'); nodi.push(nodo('campo', `campo ${i + 1}`, { alpha: tra(r, 0.5, 0.95), blend: fx ? uno(r, FUSIONI_EFFETTO) : uno(r, FUSIONI_CAMPO), ...(fx ? { rotta: 'una fusione d\'effetto su un campo' } : {}) })) }
+  // un campo che è un pattern impaginato (carta, tappeto, rosone, composizione…) è la struttura decorativa della tavola:
+  // resta solo e pieno, gli altri campi non ci si impastano sopra (tenerli tutti è una rottura)
+  { const iP = nodi.findIndex(n => n.ruolo === 'campo' && PATTERN.has(n.tool))
+    if (iP >= 0 && !rompe('pattern impastato con altri campi')) { const P = nodi[iP]; P.alpha = 1; P.blend = 'source-over'; for (let k = nodi.length - 1; k >= 0; k--) if (nodi[k].ruolo === 'campo' && k !== iP) nodi.splice(k, 1); regole.push('il pattern è la struttura: campo solo') } }
   if (nC) regole.push(`campi ×${nC}${nC > 3 ? ' (rompe: più di tre)' : ''}`)
   // 3. le figure: una per soggetto; il protagonista su un terzo o al centro, la scala dall'intenzione; lo stile del segno
   const big = it.q.scala === 'monumentale' ? tra(r, 0.7, 1.0) : tra(r, 0.32, 0.55)
