@@ -91,7 +91,10 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   const g = gustoDi(st, chi.id), regole: string[] = [], nodi: Nodo[] = []
   // la voglia di rompere: dalla novità, dal temperamento, dal disordine; e da com'è andata le altre volte che ha rotto
   const pRompe = cl(0.04 + 0.16 * G(chi, 'novita') + 0.1 * G(chi, 'temperamento') + 0.08 * (1 - G(chi, 'ordine')) + (g.rotte.n >= 3 ? 0.6 * (g.rotte.m - g.media) : 0), 0.01, 0.6)
-  const rompe = (cosa: string) => vuole(chi.id, pRompe, r, [cosa])
+  // rompere è una scelta, non un'abitudine: in una tavola si rompe una cosa (la seconda è rara, la terza mai), e la
+  // voglia per ogni punto è divisa per i punti in cui si potrebbe rompere, così il Cauto rompe poco e l'Inquieto di più
+  let rotte = 0
+  const rompe = (cosa: string) => { if (rotte >= 2) return false; const p = (pRompe / 4) * (rotte ? 0.2 : 1); const si = vuole(chi.id, p, r, [cosa]); if (si) rotte++; return si }
   const scegli = (ruolo: Ruolo, perche: string): { tool: string; rotta?: string } => {
     const dentro = fonti(ruolo).filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
     const esp = (id: string) => (1 + Math.max(0, chi.mano.tools[id]?.gain ?? 0) * 2) * (PREFERITI[ruolo]?.includes(id) ? 2 : 1) * pesoRegola(g, `${ruolo}:${id}`)
