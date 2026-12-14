@@ -199,8 +199,33 @@ function corona(k: K, tipo: 'mot' | 'spicchi' | 'oculi' | 'negativo', A: HTMLCan
  * Compone una pagina. `radice` è un suggerimento (rosone, tappeto, frontespizio…): fissa solo la prima mossa, il resto
  * lo decide la grammatica. A è il motivo principale, gli altri fanno fasce e guardie; l'accento colora una parte.
  */
+/**
+ * Il registro dei gesti: la composizione non si disegna di colpo, si registra gesto per gesto (ogni modulo posato, ogni
+ * fetta d'anello, ogni perlina), nell'ordine in cui l'ornatista la costruisce. Rifatto tutto, è la tavola ferma; rifatto
+ * a poco a poco, è la tavola che si disegna: l'animazione è il disegno stesso, non qualcosa che gli si mette sopra.
+ */
+export type Gesto = [0, string, unknown[]] | [1, string, unknown]
+export interface Registro { gesti: Gesto[]; peso: Float32Array; W: number; H: number }
+function registratore(gesti: Gesto[]): CanvasRenderingContext2D {
+  return new Proxy({} as CanvasRenderingContext2D, {
+    get: (_t, nome: string) => (...args: unknown[]) => { gesti.push([0, nome, args]) },
+    set: (_t, nome: string, v: unknown) => { gesti.push([1, nome, v]); return true },
+  })
+}
+/** esegue i gesti da `da` ad `a` su un contesto vero (lo stato del contesto segue, perché i gesti si eseguono in ordine) */
+export function rifai(g: CanvasRenderingContext2D, R: Registro, da: number, a: number) {
+  const G = g as unknown as Record<string, unknown>
+  for (let i = da; i < a; i++) { const x = R.gesti[i]; if (x[0] === 1) G[x[1]] = x[2]; else (G[x[1]] as (...a: unknown[]) => void).apply(g, x[2]) }
+}
+/** quanto pesa ogni gesto nel tempo: un modulo grande più di una fetta d'anello, i cambi di stato niente */
+function pesi(gesti: Gesto[]): Float32Array {
+  const p = new Float32Array(gesti.length + 1); let acc = 0
+  gesti.forEach((x, i) => { p[i] = acc; if (x[0] === 0 && (x[1] === 'drawImage' || x[1] === 'fill' || x[1] === 'stroke' || x[1] === 'strokeRect' || x[1] === 'fillRect')) { const a = x[2] as number[]; const area = x[1] === 'drawImage' && a.length >= 5 ? Math.abs((a[a.length - 2] as number) * (a[a.length - 1] as number)) : 400; acc += Math.pow(Math.max(1, area), 0.35) } })
+  p[gesti.length] = acc; return p
+}
+
 export function componi(A: HTMLCanvasElement, altri: HTMLCanvasElement[], W: number, H: number, o: { seme: number; ink: string; acc: string; radice?: string; pieno?: boolean; margine?: number }): HTMLCanvasElement {
-  const out = newCanvas(W, H), g = out.getContext('2d')!, m = Math.min(W, H), r = rng(o.seme)
+  const out = newCanvas(W, H), gesti: Gesto[] = [], g = registratore(gesti), m = Math.min(W, H), r = rng(o.seme)
   const B = altri[0] ?? A, C = altri[1] ?? B
   const k: K = { g, mot: [tingi(A, o.ink), tingi(B, r() < 0.6 ? o.acc : o.ink), tingi(C, o.ink)], ink: o.ink, acc: o.acc, lw: Math.max(1, m * 0.0016), m, nodi: 0 }
   const mg = m * (o.margine ?? tra(r, 0.04, 0.09)), pagina = { x: mg, y: mg, w: W - 2 * mg, h: H - 2 * mg }
@@ -214,5 +239,9 @@ export function componi(A: HTMLCanvasElement, altri: HTMLCanvasElement[], W: num
     if (r() < 0.5) disco(k, W / 2, H * tra(r, 0.38, 0.55), w / 2, seme(r), 0)
     else { const h = Math.min(H - 2 * mg, w * tra(r, 0.7, 1.4)); rettangolo(k, { x: (W - w) / 2, y: (H - h) * tra(r, 0.3, 0.6), w, h }, seme(r), 0, sc(r, [['cornice', 1], ['griglia', 1], ['fasce', 1], ['medaglione', 1]])) }
   } else rettangolo(k, pagina, seme(r), 0, rad === 'tappeto' ? 'cornice' : rad === 'frontespizio' ? 'fasce' : undefined)
+  // la tavola ferma è il registro rifatto tutto; il registro resta attaccato alla tela, per chi la vuole veder nascere
+  const R: Registro = { gesti, peso: pesi(gesti), W, H }
+  rifai(out.getContext('2d')!, R, 0, gesti.length)
+  ;(out as HTMLCanvasElement & { registro?: Registro }).registro = R
   return out
 }

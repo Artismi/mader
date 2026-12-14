@@ -16,12 +16,13 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
 import { drawLayer, type Layer, type Sheet } from './sheet'
 import { rigeneratore } from './animata'
+import { rifai, type Registro } from './componi'
 
 const TESTO = /testo|tipografia|etichette|firma|piastra/
 const RADICE = /crescita|albero|rete|ramo|radice|muffa|flusso/
 const Q = 4 // la mappa dei tempi è a un quarto della risoluzione
 
-interface Strato { cv: HTMLCanvasElement; l: Layer; blend: GlobalCompositeOperation; alpha: number; tempi: Float32Array | null; w: number; h: number; t0: number; d: number; testo: boolean; gruppo: number; parole: number; vive: boolean }
+interface Strato { reg?: { R: Registro; tela: HTMLCanvasElement; fatti: number }; cv: HTMLCanvasElement; l: Layer; blend: GlobalCompositeOperation; alpha: number; tempi: Float32Array | null; w: number; h: number; t0: number; d: number; testo: boolean; gruppo: number; parole: number; vive: boolean }
 
 /**
  * la mappa dei tempi di uno strato: quando ogni punto arriva (0..1). Ogni parte connessa (un rosone, un ramo, una
@@ -112,7 +113,10 @@ function prepara(s: Sheet, W: number, H: number): { strati: Strato[]; carta: HTM
       tempi = crescita(a, w, h, [ox / sw, oy2 / sw], RADICE.test(l0.genera?.tool ?? l0.kind))
     }
     const parole = testo ? (l0.meta?.text ?? '').split(/\s+/).filter(Boolean).length : 0
-    strati.push({ cv, l: l0, blend: l0.blend, alpha: l0.alpha, tempi, w, h, t0: 0, d: 1, testo: modo === 'scrive', gruppo: l0.nasce?.gruppo ?? 1000 + idx, parole, vive: l0.genera?.tool === 'shader' })
+    // una composizione che ha il registro dei suoi gesti si disegna gesto per gesto (sulla sua tela, che poi si posa)
+    const R = (l0.canvas as HTMLCanvasElement & { registro?: Registro }).registro
+    const reg = R && R.W === l0.canvas.width && R.H === l0.canvas.height ? { R, tela: Object.assign(document.createElement('canvas'), { width: R.W, height: R.H }), fatti: 0 } : undefined
+    strati.push({ reg, cv, l: l0, blend: l0.blend, alpha: l0.alpha, tempi, w, h, t0: 0, d: 1, testo: modo === 'scrive', gruppo: l0.nasce?.gruppo ?? 1000 + idx, parole, vive: l0.genera?.tool === 'shader' })
   })
   return { strati, carta }
 }
@@ -164,6 +168,9 @@ export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: 
       const D = fini[i] - inizi[i], cost = Math.max(1.6, Math.min(3.4, D * 0.55)), figure = P.strati.filter(s => !s.testo), parole = P.strati.filter(s => s.testo)
       const gruppi = [...new Set(figure.map(s => s.gruppo))], fF = parole.length ? 0.8 : 1, passo = cost * fF / Math.max(1, gruppi.length)
       figure.forEach(s => { const gi = gruppi.indexOf(s.gruppo), nel = figure.filter(x => x.gruppo === s.gruppo), j = nel.indexOf(s); s.t0 = gi * passo * 0.7 + j * Math.min(0.12, passo * 0.5 / nel.length); s.d = Math.max(0.7, passo * 1.6) })
+      // una composizione che si disegna gesto per gesto occupa quasi tutta la tavola: il disegno è lo spettacolo, le
+      // parole arrivano mentre il disegno va avanti, alla fine resta un momento finita
+      for (const s of figure) if (s.reg) { s.d = Math.max(2.2, D - s.t0 - Math.min(1.4, D * 0.18)) }
       let tp = cost * fF * 0.75
       parole.forEach(s => { s.t0 = tp; s.d = Math.max(0.3, Math.min(1.2, s.parole * 0.07)); tp += s.d * 0.6 })
     }
@@ -172,6 +179,14 @@ export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: 
     for (const s of P!.strati) {
       const p = (tl - s.t0) / s.d
       if (p <= 0) continue
+      if (s.reg) {
+        const q = Math.min(1, p), meta = s.reg.R.peso[s.reg.R.gesti.length] * (1 - Math.pow(1 - q, 1.6))
+        let fino = s.reg.fatti; while (fino < s.reg.R.gesti.length && s.reg.R.peso[fino] <= meta) fino++
+        if (q >= 1) fino = s.reg.R.gesti.length
+        if (fino > s.reg.fatti) { rifai(s.reg.tela.getContext('2d')!, s.reg.R, s.reg.fatti, fino); s.reg.fatti = fino }
+        const S = o.fogli[i], k = W / S.W; g.save(); g.translate(0, Math.round((H - S.H * k) / 2)); g.scale(k, k); drawLayer(g, S, { ...s.l, canvas: s.reg.tela, moto: undefined, nudo: true }); g.restore()
+        continue
+      }
       if (p >= 1.02 && s.vive) { // ciò che ha un tempo suo continua a vivere: lo shader gira col suo istante
         const c = await rig(o.fogli[i], s.l, 1, tl).catch(() => null)
         if (c) { const S = o.fogli[i], k = W / S.W; g.save(); g.translate(0, Math.round((H - S.H * k) / 2)); g.scale(k, k); drawLayer(g, S, { ...s.l, canvas: c, moto: undefined, nudo: true }); g.restore(); continue }

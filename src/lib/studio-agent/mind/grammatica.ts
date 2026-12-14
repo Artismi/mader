@@ -128,6 +128,20 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   // 1. il fondo: una materia a tutta pagina (la carta nuda è una rottura)
   if (rompe('carta nuda')) regole.push('rompe: niente fondo, la carta nuda')
   else { nodi.push(nodo('fondo', 'il fondo, a tutta pagina')); regole.push('fondo') }
+  // la tavola composta, il caso di tutti i giorni: la carta, una composizione procedurale fatta con un generatore di
+  // pattern (rosone, tappeto, fasce, griglie, medaglioni…) che è la struttura della pagina, al più una figura sola.
+  // Poche cose, impaginate: è il lavoro del designer. Il collage a molti strati resta, ma è la rottura, non la regola
+  const disp = ['cristallo', 'camera'].filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
+  if (disp.length && !rompe('collage invece della tavola composta')) {
+    const tool = uno(r, disp), p = proponi(tool), pi: Record<string, number> = {}; for (const [k, v] of Object.entries(g.w)) if (k.startsWith('imp:')) pi[k] = v
+    const forma = pesato(r, { composizione: 5, rosone: 1.5, tappeto: 1.5, frontespizio: 1, anelli: 0.7 } as Record<string, number>)
+    p.imp = { ...proponiImpaginazione(r, true, { pesi: pi }), forma }
+    nodi.push({ ruolo: 'campo', tool, p, perche: `la struttura della pagina: ${forma} con ${tool}`, x: 0.5, y: 0.5, s: 1, rot: 0, alpha: 1, blend: 'source-over' }); regole.push(`tavola composta (${forma})`)
+    if (r() < 0.3) { const pf = proponi('ricettario'), x = dalRicettario(g, r, 'figura', rompe); pf.genoma = x.g; pf.piece = true
+      const [fx, fy] = uno(r, [[1 / 3, 1 / 3], [2 / 3, 1 / 3], [0.5, 0.62], [2 / 3, 2 / 3]] as [number, number][])
+      nodi.push({ ruolo: 'figura', tool: 'ricettario', p: pf, perche: `una figura sola: ${x.come}`, x: fx, y: fy, s: tra(r, 0.28, 0.42), rot: 0, alpha: 1, blend: 'multiply' }); regole.push('una figura') }
+    return { fondo, nodi, regole }
+  }
   // 2. i campi: da uno a tre strati di materia, trasparenti, con una fusione che li lega (più strati: una rottura)
   const nC = rompe('troppi campi') ? 4 + Math.floor(r() * 2) : Math.floor(tra(r, 0.5, 2.2) * (0.6 + 0.8 * pesoRegola(g, 'campi')) )
   for (let i = 0; i < nC; i++) { const fx = rompe('fusione d\'effetto'); nodi.push(nodo('campo', `campo ${i + 1}`, { alpha: tra(r, 0.5, 0.95), blend: fx ? uno(r, FUSIONI_EFFETTO) : uno(r, FUSIONI_CAMPO), ...(fx ? { rotta: 'una fusione d\'effetto su un campo' } : {}) })) }
