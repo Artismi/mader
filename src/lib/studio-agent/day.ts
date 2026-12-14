@@ -1579,7 +1579,12 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
           log(`Assemblea del reel: ascoltano il brano (${D.musica}): quasi non si sente (baricentro ${Math.round(a.centro)} Hz, forza ${a.forza.toFixed(3)}); lo riscrivono, ${alt}.`); D.musica = alt; suono = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9), secondi: secondiReel }) }
         for (const x of suono.descrizione) log(`Il brano dell'assemblea: ${x}.`)
         log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; ${Math.round(suono.durata)} secondi di musica loro.`)
-        const video = await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
+        // la genesi: il reel è la tavola che si fa (ogni strato nasce come è stato disegnato), non un motore che ci gira sopra
+        const { giraGenesi } = await import('./hands/genesi')
+        const ordG = D.ordine.map(i => fogli[i]), confG = suono.opera?.tavole?.length === ordG.length ? suono.opera.tavole.map(x => x.da) : undefined
+        const video = W_.__reelModo ? await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
+          : await giraGenesi({ fogli: ordG, durata: suono.durata, confini: confG, beat: suono.opera?.beat, cassa: suono.opera?.cassa }).catch(e => { log(`Genesi: ${e instanceof Error ? e.message : e}`); return null })
+        if (!W_.__reelModo) log(`Reel: la genesi delle ${ordG.length} tavole, ogni strato nasce lungo il suo tratto; nessun filtro sopra.`)
         { const rg = D.verbale.find(x => x.startsWith('Regia:')); if (rg) log(rg) }
         if (video instanceof Blob) { try { const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null; if (VA?.arte) for (const x of daTavole) { const tv = x?.id ? VA.arte.tavole?.l.find(z => z.id === x.id) : undefined; if (tv) { tv.stato = 'uscita'; tv.uscita = st0.day } } } catch { /* */ }
           return { video, audio: suono.wav } }
@@ -1594,6 +1599,14 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
       }
     }
   } catch (e) { log(`Assemblea del reel: ${e instanceof Error ? e.message : e}`) }
+  // la genesi anche qui: le tavole si fanno a tempo del brano; i vecchi modi (coreografo, montaggio, regia…) solo se chiesti
+  if (!W_.__reelModo && !W_.__tavole) {
+    try {
+      const { giraGenesi } = await import('./hands/genesi')
+      const video = await giraGenesi({ fogli, durata: brano.durata, beat: brano.beat, cassa: brano.cassa })
+      if (video instanceof Blob) { log(`Reel: la genesi delle ${fogli.length} tavole, ogni strato nasce lungo il suo tratto; nessun filtro sopra.`); (st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = 'genesi'; return { video, audio: wav(audio) } }
+    } catch (e) { log(`Genesi: ${e instanceof Error ? e.message : e}`) }
+  }
   const pianoR = progettaReel(st0, r, fogli, { rels: info.map(x => x.rel), geni: geniR, chi: chiR?.nome, nuvola: nuvolaR, forza: W_.__tavole ? 'tavole' : W_.__reelModo ?? modoAssemblea })
   for (const p of pianoR.perche) log(`Regia del reel: ${p}.`)
   ricordaReel(st0, pianoR.modo)
