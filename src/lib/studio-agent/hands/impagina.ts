@@ -187,18 +187,26 @@ function composta(A: HTMLCanvasElement, altri: HTMLCanvasElement[], W: number, H
       void Bt
     }
   } else if (imp.forma === 'rosone') {
-    // i moduli a raggiera: ogni anello ne tiene di più, girati lungo il raggio; al centro un modulo solo
-    const cx = W / 2 + (imp.sbilancia ?? 0) * W * 0.3, cy = H * (0.4 + imp.dove * 0.2), T0 = modulo(W, H, imp), At = tinta(A, ink), Bt = tinta(B, acc)
-    g.drawImage(At, cx - T0 / 2, cy - T0 / 2, T0, T0)
-    let rr = T0 * 0.95, T = T0 * 0.8, i = 0
-    while (rr < Math.hypot(W, H) * 0.55 && i < 8) { const n = Math.max(6, Math.round(2 * Math.PI * rr / (T * 1.05))); for (let j = 0; j < n; j++) { const a = (j / n) * Math.PI * 2 + (i % 2) * Math.PI / n; g.save(); g.translate(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); g.rotate(a + Math.PI / 2); g.drawImage(i % 2 ? Bt : At, -T / 2, -T / 2, T, T); g.restore() } rr += T * (0.9 + 0.3 * imp.misura); T *= 1 + (imp.sbilancia ?? 0) * 0.6 + 0.12; i++ }
+    // a raggiera ma continuo: ogni giro è una corona in cui il modulo si piega a spicchio e tocca il vicino a specchio
+    // (niente quadrati posati, niente cunei vuoti); giri larghi e guardie sottili alternati, il passo che cresce
+    const cx = W / 2 + (imp.sbilancia ?? 0) * W * 0.3, cy = H * (0.4 + imp.dove * 0.2), T0 = modulo(W, H, imp), At = tinta(A, ink), Bt = tinta(B, acc), Ct = tinta(C, ink)
+    const r0 = T0 * 0.55
+    g.save(); g.beginPath(); g.arc(cx, cy, r0, 0, Math.PI * 2); g.clip(); g.drawImage(At, cx - r0, cy - r0, r0 * 2, r0 * 2); g.restore()
+    let rr = r0, i = 0, h = T0 * 0.6, cresce = 1.12 + 0.2 * imp.misura
+    const fine = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy))
+    while (rr < fine && i < 14) {
+      const guardia = i % 2 === 1, hi = guardia ? h * 0.28 : h
+      piega(g, guardia ? Ct : (i % 4 === 0 ? Bt : At), cx, cy, rr, rr + hi, 0, Math.PI * 2)
+      if (imp.filetti) { g.save(); g.strokeStyle = ink; g.lineWidth = lw; for (const q of [rr, rr + hi]) { g.beginPath(); g.arc(cx, cy, q, 0, Math.PI * 2); g.stroke() } g.restore() }
+      rr += hi; if (!guardia) h *= cresce; i++
+    }
   } else if (imp.forma === 'scacchiera' || imp.forma === 'mezzagoccia') {
     const T = modulo(W, H, imp), At = tinta(A, ink), Bt = tinta(B, acc), nx = Math.ceil(W / T) + 1, ny = Math.ceil(H / T) + 2
     for (let i = -1; i < nx; i++) for (let j = -1; j < ny; j++) {
       const x = i * T, y = j * T + (imp.forma === 'mezzagoccia' && i % 2 ? T / 2 : 0), pari = (i + j) % 2 === 0
       g.save(); g.translate(x + T / 2, y + T / 2); g.scale(i % 2 ? -1 : 1, 1)
       if (imp.forma === 'scacchiera' && !pari) { g.fillStyle = ink; g.fillRect(-T / 2, -T / 2, T, T); g.globalCompositeOperation = 'destination-out'; g.drawImage(Bt, -T / 2, -T / 2, T, T) } // in negativo
-      else g.drawImage(imp.forma === 'mezzagoccia' && i % 2 ? Bt : At, -T / 2, -T / 2, T, T)
+      else g.drawImage(At, -T / 2, -T / 2, T, T) // la mezza goccia è un motivo solo: lo sfalsamento si legge
       g.restore() }
   } else if (imp.forma === 'gradiente') {
     // il modulo rimpicciolisce attraverso la pagina, riga per riga (una prospettiva piatta, un'onda di scala)
