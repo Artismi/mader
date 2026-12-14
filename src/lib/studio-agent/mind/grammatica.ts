@@ -46,14 +46,17 @@ const PER_NATURA: Record<Ruolo, string[]> = {
 // quello che la bottega ha già imparato a fare bene in quel ruolo (i suggerimenti delle ricette di prima): pesano di più
 const PREFERITI: Partial<Record<Ruolo, string[]>> = {
   fondo: ['shader', 'pattern', 'semina', 'universo', 'acqua', 'codice', 'texture', 'ondine', 'colata', 'mosaico'],
-  campo: ['ricettario', 'semina', 'pattern', 'shader', 'grana', 'retino', 'flusso', 'ondine', 'muffa', 'texture', 'vetro'],
+  campo: ['ricettario', 'cristallo', 'camera', 'universo', 'semina', 'pattern', 'shader', 'grana', 'retino', 'flusso', 'ondine', 'muffa', 'texture', 'vetro'],
   figura: ['ricettario', 'cristallo', 'atomi', 'roccia', 'cosmo', 'semina', 'muffa', 'albero', 'ornato', 'caleido', 'luce3d', 'camera', 'ricetta', 'geometria'],
-  controcanto: ['ricettario', 'pattern', 'ornato', 'flusso', 'traccia', 'geometria', 'retino'],
+  controcanto: ['ricettario', 'cristallo', 'camera', 'universo', 'pattern', 'ornato', 'flusso', 'traccia', 'geometria', 'retino'],
   intarsio: ['ricettario', 'semina', 'albero', 'muffa', 'cristallo', 'geometria', 'atomi'],
   dettaglio: ['ricettario', 'semina', 'traccia', 'albero', 'geometria', 'ornato', 'atomi'],
   materia: ['grana', 'retino', 'dither', 'deforma', 'stiro', 'sfasa', 'affettatore', 'filtro', 'memoria', 'ombra'],
   luce: ['luce', 'duotono', 'luce3d'], grana: ['grana', 'retino', 'dither', 'texture'],
 }
+/** i generatori di pattern (Cristallo, la camera, l'universo di stateyour): portano un'impaginazione loro (fregio,
+ *  rosone, composizione…), sono la parte decorativa ed editoriale della tavola, e pesano di più */
+const PATTERN = new Set(['cristallo', 'camera', 'universo'])
 const fonti = (ruolo: Ruolo, fuori = false) => TOOLS.filter(t => !MAI.has(t.id) && (fuori || PER_NATURA[ruolo].includes(t.nature) || PREFERITI[ruolo]?.includes(t.id))).map(t => t.id)
 
 // ── il gusto di ognuno per le regole e per le rotture (si salva nello stato) ──
@@ -98,7 +101,7 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   const rompe = (cosa: string) => { if (rotte >= 2) return false; const p = (pRompe / 4) * (rotte ? 0.2 : 1); const si = vuole(chi.id, p, r, [cosa]); if (si) rotte++; return si }
   const scegli = (ruolo: Ruolo, perche: string): { tool: string; rotta?: string } => {
     const dentro = fonti(ruolo).filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
-    const esp = (id: string) => (1 + Math.max(0, chi.mano.tools[id]?.gain ?? 0) * 2) * (PREFERITI[ruolo]?.includes(id) ? 2 : 1) * pesoRegola(g, `${ruolo}:${id}`)
+    const esp = (id: string) => (1 + Math.max(0, chi.mano.tools[id]?.gain ?? 0) * 2) * (PREFERITI[ruolo]?.includes(id) ? 2 : 1) * (PATTERN.has(id) && ruolo !== 'fondo' && ruolo !== 'materia' && ruolo !== 'grana' && ruolo !== 'luce' ? 3 : 1) * pesoRegola(g, `${ruolo}:${id}`)
     if (rompe(`fonte ${ruolo}`)) {
       const fuori = fonti(ruolo, true).filter(id => !dentro.includes(id) && TOOLS.find(t => t.id === id)?.available(vuoto, c))
       if (fuori.length) { const tool = uno(r, fuori); return { tool, rotta: `usa ${tool} come ${ruolo}, che non è il suo ruolo (${perche})` } }
@@ -201,12 +204,12 @@ function ripetizioni(n: Nodo): [number, number, number][] {
   }
   return out
 }
-/** da dove si stende uno strato a tutta pagina: un lato, un angolo (anche un po' fuori dal foglio) o il centro */
+/** da dove si stende uno strato a tutta pagina: un lato o un angolo (anche un po' fuori dal foglio) */
 function nascita(r: () => number): [number, number] {
   const q = r()
-  if (q < 0.45) return ([[0.5, -0.1], [0.5, 1.1], [-0.1, 0.5], [1.1, 0.5]] as [number, number][])[Math.floor(r() * 4)]
-  if (q < 0.8) return ([[-0.05, -0.05], [1.05, -0.05], [-0.05, 1.05], [1.05, 1.05]] as [number, number][])[Math.floor(r() * 4)]
-  return [0.35 + r() * 0.3, 0.35 + r() * 0.3]
+  // mai dal centro: un fondo pieno che si allarga dal mezzo si legge come un buco, non come una stesura
+  if (q < 0.55) return ([[0.5, -0.1], [0.5, 1.1], [-0.1, 0.5], [1.1, 0.5]] as [number, number][])[Math.floor(r() * 4)]
+  return ([[-0.05, -0.05], [1.05, -0.05], [-0.05, 1.05], [1.05, 1.05]] as [number, number][])[Math.floor(r() * 4)]
 }
 /** fa la derivazione: gli strati a tutta pagina si applicano sul foglio, le figure si fanno a parte e si posano */
 export async function componiStrati(d: Derivazione, c0: ToolCtx, W: number, H: number, colori: string[], r: () => number): Promise<Sheet | null> {
@@ -214,6 +217,14 @@ export async function componiStrati(d: Derivazione, c0: ToolCtx, W: number, H: n
   let s: Sheet = emptySheet(W, H, d.fondo)
   for (const n of d.nodi) {
     const t = TOOLS.find(x => x.id === n.tool); if (!t) continue
+    // un pattern impaginato (fregio, medaglione, rosone, composizione…) si posa sulla pagina com'è: l'impaginazione è
+    // già il suo posto, i margini, la misura. Ritagliarlo e rimpicciolirlo come una figura ne butterebbe via il disegno
+    if (PATTERN.has(n.tool) && n.p.imp && !TUTTA.has(n.ruolo)) {
+      const prima = s.layers.length, gr = d.nodi.indexOf(n)
+      try { s = await t.apply(s, n.p, c) } catch { continue }
+      s = { ...s, layers: s.layers.map((l, i) => i >= prima ? { ...l, alpha: l.alpha * n.alpha, blend: n.blend === 'source-over' ? 'source-over' : n.blend, nasce: { modo: 'traccia' as const, gruppo: gr } } : l) }
+      continue
+    }
     if (TUTTA.has(n.ruolo)) {
       const prima = s.layers.length
       try { s = await t.apply(s, n.p, c) } catch { continue }
