@@ -67,7 +67,7 @@ const tra = (r: () => number, a: number, b: number) => a + (b - a) * r()
 const cl = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 function pesato<T extends string>(r: () => number, w: Record<T, number>): T { const ks = Object.keys(w) as T[], t = ks.reduce((a, k) => a + Math.max(0, w[k]), 0); let x = r() * t; for (const k of ks) if ((x -= Math.max(0, w[k])) <= 0) return k; return ks[0] }
 
-const FUSIONI_CAMPO: GCO[] = ['multiply', 'overlay', 'soft-light', 'screen']
+const FUSIONI_CAMPO: GCO[] = ['multiply', 'multiply', 'overlay', 'screen', 'source-over'] // niente soft-light: impasta
 const FUSIONI_EFFETTO: GCO[] = ['difference', 'exclusion', 'hard-light', 'color-dodge', 'luminosity', 'hue']
 
 /** una ricetta dal ricettario di chi lavora: una che gli è riuscita, mutata o incrociata con un'altra, oppure una nuova
@@ -119,8 +119,8 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   if (rompe('carta nuda')) regole.push('rompe: niente fondo, la carta nuda')
   else { nodi.push(nodo('fondo', 'il fondo, a tutta pagina')); regole.push('fondo') }
   // 2. i campi: da uno a tre strati di materia, trasparenti, con una fusione che li lega (più strati: una rottura)
-  const nC = rompe('troppi campi') ? 4 + Math.floor(r() * 3) : Math.floor(tra(r, 0.6, 2.6) * (0.6 + 0.8 * pesoRegola(g, 'campi')) )
-  for (let i = 0; i < nC; i++) { const fx = rompe('fusione d\'effetto'); nodi.push(nodo('campo', `campo ${i + 1}`, { alpha: tra(r, 0.2, 0.7), blend: fx ? uno(r, FUSIONI_EFFETTO) : uno(r, FUSIONI_CAMPO), ...(fx ? { rotta: 'una fusione d\'effetto su un campo' } : {}) })) }
+  const nC = rompe('troppi campi') ? 4 + Math.floor(r() * 2) : Math.floor(tra(r, 0.5, 2.2) * (0.6 + 0.8 * pesoRegola(g, 'campi')) )
+  for (let i = 0; i < nC; i++) { const fx = rompe('fusione d\'effetto'); nodi.push(nodo('campo', `campo ${i + 1}`, { alpha: tra(r, 0.5, 0.95), blend: fx ? uno(r, FUSIONI_EFFETTO) : uno(r, FUSIONI_CAMPO), ...(fx ? { rotta: 'una fusione d\'effetto su un campo' } : {}) })) }
   if (nC) regole.push(`campi ×${nC}${nC > 3 ? ' (rompe: più di tre)' : ''}`)
   // 3. le figure: una per soggetto; il protagonista su un terzo o al centro, la scala dall'intenzione; lo stile del segno
   const big = it.q.scala === 'monumentale' ? tra(r, 0.7, 1.0) : tra(r, 0.32, 0.55)
@@ -161,7 +161,7 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   // 7. la materia, la luce, la grana: i trattamenti che l'intenzione chiede (e a volte quelli che non chiede)
   const vuoleMateria = it.q.materia !== 'liscia', vuoleLuce = it.q.luce !== 'piena'
   if (vuoleMateria && r() < 0.8) { nodi.push(nodo('materia', `materia ${it.q.materia}`)); regole.push('materia') }
-  if (vuoleLuce && r() < 0.7) { nodi.push(nodo('luce', `luce ${it.q.luce}`)); regole.push('luce') }
+  if (vuoleLuce && r() < 0.3) { nodi.push(nodo('luce', `luce ${it.q.luce}`)); regole.push('luce') }
   if (r() < 0.55 * pesoRegola(g, 'grana')) { nodi.push(nodo('grana', 'la grana su tutto')); regole.push('grana') }
   for (const n of nodi) if (n.rotta) regole.push(`rompe: ${n.rotta}`)
   return { fondo, nodi, regole }
@@ -180,7 +180,7 @@ async function pezzo(n: Nodo, c: ToolCtx, W: number, H: number, colori: string[]
   // l'intarsio: dentro la sagoma, una composizione sua
   if (n.dentro?.length) { const sub = await componiStrati({ fondo: 'rgba(0,0,0,0)', nodi: n.dentro, regole: [] }, c, cv.width, cv.height, colori, r)
     if (sub) { const k = newCanvas(cv.width, cv.height), g = k.getContext('2d')!; g.drawImage(flatten(sub, 1), 0, 0, cv.width, cv.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.35; g.drawImage(cv, 0, 0); cv = k } }
-  return sfuma(cv, 0.06)
+  return sfuma(cv, 0.025) // bordi appena ammorbiditi: la figura resta netta
 }
 const lid = () => `g${Math.random().toString(36).slice(2, 9)}`
 function ripetizioni(n: Nodo): [number, number, number][] {

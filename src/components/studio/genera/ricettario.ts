@@ -97,23 +97,188 @@ function svolazzi(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number
   lozenge(ctx, cx, cy, nib * 1.3)
 }
 
+// ─── segni disegnati con cura: luce, contorni, incisione ─────────────────────
+const sstep = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+/** il tono di una sfera illuminata (0 luce .. 1 ombra), con il bordo che sfuma: la forma che incisione e puntinato descrivono */
+function tonoSfera(x: number, y: number, cx: number, cy: number, R: number, lx: number, ly: number): { t: number; z: number; dentro: number } {
+  const u = (x - cx) / R, v = (y - cy) / R, d2 = u * u + v * v
+  if (d2 >= 1) return { t: 0, z: 0, dentro: 0 }
+  const z = Math.sqrt(1 - d2), lz = Math.sqrt(Math.max(0, 1 - lx * lx - ly * ly)), lam = Math.max(0, u * lx + v * ly + z * lz)
+  return { t: Math.min(1, Math.pow(1 - lam, 1.3) * 1.05), z, dentro: sstep(1, 0.985, Math.sqrt(d2)) }
+}
+
+/** corona di spine: un anello a fuso e le spine che fanno parte del suo contorno (fianchi concavi, punta a uncino) */
+function corona(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number[]) {
+  const R0 = R * lerp(0.6, 0.8, p[0]), w = R * lerp(0.025, 0.06, p[2]), n = Math.round(lerp(9, 30, p[1])), verso = r() < 0.5 ? -1 : 1
+  const sp = Array.from({ length: n }, (_, i) => ({ a: (i + 0.3 * (r() - 0.5)) / n * Math.PI * 2, L: R * lerp(0.08, 0.2, p[2]) * (0.75 + 0.5 * r()), fuori: i % 3 === 2 && p[1] > 0.5 ? -1 : 1 }))
+  const wA = Math.PI * 2 / n * 0.45
+  const bordo = (lato: number) => { const pts: Pt[] = []; const m = 2400
+    for (let i = 0; i <= m; i++) { let a = (i / m) * Math.PI * 2, rr = R0 + lato * w / 2 * (0.75 + 0.25 * Math.sin(a * 3 + 1))
+      for (const s of sp) { if (s.fuori !== lato) continue; let d = a - s.a; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; const x = Math.abs(d) / wA; if (x >= 1) continue; const f = Math.pow(1 - x, 3); rr += lato * s.L * f; a += verso * 0.35 * (s.L / R0) * Math.pow(f, 4) }
+      pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]) }
+    return pts }
+  const est = bordo(1), int = bordo(-1)
+  ctx.beginPath(); est.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath()
+  for (let i = int.length - 1; i >= 0; i--) i === int.length - 1 ? ctx.moveTo(int[i][0], int[i][1]) : ctx.lineTo(int[i][0], int[i][1]); ctx.closePath()
+  ctx.fill('evenodd')
+}
+
+/** isoipse: curve di livello di spessore costante (la distanza dalla curva divisa per la pendenza), come una carta incisa */
+function isoipse(W: number, H: number, cx: number, cy: number, R: number, p: number[], seed: number): Mask {
+  const n = noise2(seed), m = newMask(W, H), f = lerp(0.6, 1.8, p[0]) / R, k = lerp(4, 10, p[1]), lw = Math.max(0.7, R * lerp(0.0025, 0.009, p[2]))
+  const v = (x: number, y: number) => (fbm(n, x * f, y * f, 3) + 0.6 * Math.hypot(x - cx, y - cy) / R * (p[0] - 0.3)) * k
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.hypot(x - cx, y - cy) / R; if (d > 1.02) continue
+    const c = v(x, y), gx = (v(x + 1, y) - v(x - 1, y)) / 2, gy = (v(x, y + 1) - v(x, y - 1)) / 2, g = Math.hypot(gx, gy) + 1e-6
+    const dist = Math.abs(c - Math.round(c)) / g, ink = 1 - sstep(lw * 0.5, lw * 0.5 + 1, dist)
+    // ogni quinta curva più spessa, come nelle carte
+    const maestra = Math.round(c) % 5 === 0 ? 1 - sstep(lw, lw + 1, dist) : 0
+    m.a[y * W + x] = 255 * Math.max(ink, maestra) * sstep(1.02, 0.9, d) }
+  return m
+}
+
+/** incisione: una sfera (o un ciottolo) descritta da linee parallele che si gonfiano nell'ombra e seguono la forma */
+function incisione(W: number, H: number, cx: number, cy: number, R: number, p: number[], seed: number): Mask {
+  const m = newMask(W, H), passo = R * lerp(0.022, 0.05, p[0]), ang = lerp(-0.9, 0.9, p[1]), ca = Math.cos(ang), sa = Math.sin(ang), n = noise2(seed)
+  const la = lerp(-2.4, -0.6, p[2]), lx = Math.cos(la) * 0.7, ly = Math.sin(la) * 0.7, croce = p[3] > 0.5, pietra = p[1] > 0.7
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const deform = pietra ? 1 + 0.18 * fbm(n, Math.atan2(y - cy, x - cx) * 0.8, 0.5, 2) : 1
+    const T = tonoSfera(cx + (x - cx) / deform, cy + (y - cy) / deform, cx, cy, R, lx, ly); if (!T.dentro) continue
+    // la linea curva sulla superficie: la coordinata perpendicolare si sposta con la profondità
+    const u = (-(x - cx) * sa + (y - cy) * ca) + T.z * R * 0.35, fr = Math.abs(((u / passo) % 1 + 1) % 1 - 0.5) * passo
+    const w = passo * 0.5 * Math.min(0.95, 0.08 + T.t * 0.95)
+    let ink = 1 - sstep(w - 0.6, w + 0.6, fr)
+    if (croce && T.t > 0.62) { const u2 = ((x - cx) * ca + (y - cy) * sa) + T.z * R * 0.3, f2 = Math.abs(((u2 / passo) % 1 + 1) % 1 - 0.5) * passo, w2 = passo * 0.5 * (T.t - 0.62) * 1.6; ink = Math.max(ink, 1 - sstep(w2 - 0.6, w2 + 0.6, f2)) }
+    m.a[y * W + x] = 255 * ink * T.dentro }
+  return m
+}
+
+/** puntinato: la stessa sfera fatta a punti, uno per cella di una griglia mossa, più fitti nell'ombra (lo stipple) */
+function puntinato(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number[]) {
+  const c = R * lerp(0.014, 0.03, p[0]), dim = c * lerp(0.22, 0.38, p[1]), la = lerp(-2.4, -0.6, p[2]), lx = Math.cos(la) * 0.7, ly = Math.sin(la) * 0.7
+  for (let y = cy - R; y < cy + R; y += c) for (let x = cx - R; x < cx + R; x += c) {
+    const px = x + (r() - 0.5) * c * 0.9, py = y + (r() - 0.5) * c * 0.9, T = tonoSfera(px, py, cx, cy, R, lx, ly)
+    if (!T.dentro || r() > Math.pow(T.t, 1.4) * 1.1) continue
+    ctx.beginPath(); ctx.arc(px, py, dim * (0.8 + 0.4 * r()), 0, Math.PI * 2); ctx.fill() }
+}
+
+/** rosone: petali a mandorla in due o tre giri sfalsati, ognuno con il suo vuoto dentro; un bottone al centro */
+function rosone(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number[]) {
+  const n = Math.round(lerp(6, 16, p[0])), giri = 1 + Math.round(p[1] * 2), pieno = p[2] > 0.5
+  const petalo = (a: number, r0: number, r1: number, larg: number) => {
+    const L = r1 - r0, ca = Math.cos(a), sa = Math.sin(a), P = (u: number, v: number): [number, number] => [cx + ca * (r0 + u * L) - sa * v, cy + sa * (r0 + u * L) + ca * v]
+    const forma = (k: number) => { const pts: [number, number][] = []; for (let i = 0; i <= 60; i++) { const u = i / 60; pts.push(P(0.5 + (u - 0.5) * k, larg * k * Math.pow(Math.sin(Math.PI * u), 0.85))) } for (let i = 60; i >= 0; i--) { const u = i / 60; pts.push(P(0.5 + (u - 0.5) * k, -larg * k * Math.pow(Math.sin(Math.PI * u), 0.85))) } return pts }
+    ctx.beginPath(); forma(1).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath()
+    if (!pieno) { const q = forma(0.72); q.reverse().forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath() }
+    ctx.fill('evenodd')
+  }
+  for (let g = giri - 1; g >= 0; g--) { const r0 = R * (0.16 + g * 0.24), r1 = r0 + R * lerp(0.3, 0.42, p[3]), off = g % 2 ? Math.PI / n : 0
+    for (let i = 0; i < n; i++) petalo(off + (i / n) * Math.PI * 2, r0, r1, (r1 - r0) * Math.tan(Math.PI / n) * 0.55) }
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.1, 0, Math.PI * 2); ctx.fill()
+  ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.06, 0, Math.PI * 2); ctx.fill(); ctx.globalCompositeOperation = 'source-over'
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.035, 0, Math.PI * 2); ctx.fill(); void r
+}
+
+/** onde: linee di flusso a distanza costante (non si toccano mai), sottili e lunghe, dentro un cerchio che sfuma */
+function onde(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number[], seed: number) {
+  const n = noise2(seed), gap = R * lerp(0.025, 0.06, p[0]), f = lerp(0.5, 1.8, p[1]) / R, lw = Math.max(0.6, gap * lerp(0.12, 0.35, p[2])), vortice = p[3]
+  const cs = gap * 0.5, G = new Map<string, Pt[]>(), key = (x: number, y: number) => `${Math.floor(x / cs)},${Math.floor(y / cs)}`
+  const vicino = (x: number, y: number, d: number) => { const gx = Math.floor(x / cs), gy = Math.floor(y / cs), k = Math.ceil(d / cs); for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) { const c = G.get(`${gx + i},${gy + j}`); if (c) for (const q of c) if (Math.hypot(q[0] - x, q[1] - y) < d) return true } return false }
+  const ang = (x: number, y: number) => fbm(n, x * f, y * f, 2) * Math.PI * 1.6 + vortice * Math.atan2(y - cy, x - cx) * 1.0
+  const dentro = (x: number, y: number) => Math.hypot(x - cx, y - cy) < R * 0.98
+  const semi: Pt[] = []; for (let y = cy - R; y < cy + R; y += gap * 1.5) for (let x = cx - R; x < cx + R; x += gap * 1.5) semi.push([x + (r() - 0.5) * gap, y + (r() - 0.5) * gap])
+  for (let i = semi.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [semi[i], semi[j]] = [semi[j], semi[i]] }
+  const passo = gap * 0.3
+  for (const [sx, sy] of semi) { if (!dentro(sx, sy) || vicino(sx, sy, gap)) continue
+    const linea: Pt[] = [[sx, sy]]
+    for (const dir of [1, -1]) { let x = sx, y = sy; const mezza: Pt[] = []
+      for (let k = 0; k < 600; k++) { const a = ang(x, y); x += Math.cos(a) * passo * dir; y += Math.sin(a) * passo * dir; if (!dentro(x, y) || vicino(x, y, gap * 0.9)) break; mezza.push([x, y]) }
+      if (dir > 0) linea.push(...mezza); else linea.unshift(...mezza.reverse()) }
+    if (linea.length < 12) continue
+    for (const q of linea) { const k = key(q[0], q[1]); const c = G.get(k); if (c) c.push(q); else G.set(k, [q]) }
+    taper(ctx, linea, t => lw * Math.pow(Math.sin(Math.PI * t), 0.3)) }
+}
+
+/** fillotassi: l'angolo d'oro, come i semi del girasole; ogni seme una mandorla orientata, più grande verso il bordo */
+function fillotassi(ctx: Ctx, cx: number, cy: number, R: number, p: number[]) {
+  const N = Math.round(lerp(120, 700, p[0])), c = R / Math.sqrt(N), d = 137.50776 * Math.PI / 180, forma = Math.floor(p[1] * 3), cresce = lerp(0.3, 1, p[2])
+  for (let i = 1; i <= N; i++) { const rr = c * Math.sqrt(i), a = i * d, x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr, s = c * 0.42 * (1 - cresce + cresce * rr / R + 0.2)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a)
+    if (forma === 0) { ctx.beginPath(); ctx.arc(0, 0, s * 0.8, 0, Math.PI * 2); ctx.fill() }
+    else if (forma === 1) { ctx.beginPath(); ctx.moveTo(-s * 1.3, 0); ctx.quadraticCurveTo(0, -s * 0.8, s * 1.3, 0); ctx.quadraticCurveTo(0, s * 0.8, -s * 1.3, 0); ctx.fill() }
+    else { ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.7, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.7, 0); ctx.closePath(); ctx.fill() }
+    ctx.restore() }
+}
+
+/** piuma: un rachide che si piega, e le barbe che nascono da lui, fitte, curve verso la punta; qua e là si aprono */
+function piuma(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number[]) {
+  const L = R * 1.8, curva = lerp(-0.8, 0.8, p[0]), dens = Math.round(lerp(50, 140, p[1])), larg = R * lerp(0.28, 0.5, p[2])
+  const rach = whip(cx - Math.sin(-0.2) * L / 2, cy + L / 2, -Math.PI / 2 - 0.2, L, curva * 0.5, curva, 1.5, Math.max(0.8, L / 500))
+  taper(ctx, rach.pts, t => R * 0.022 * Math.pow(1 - t, 0.7) + 0.4)
+  const env = (t: number) => Math.pow(Math.sin(Math.PI * Math.min(1, (t - 0.12) / 0.88)), 0.8) * (t > 0.12 ? 1 : 0)
+  for (const lato of [1, -1]) { let apre = 0
+    for (let i = 0; i < dens; i++) { const t = 0.12 + 0.86 * i / dens, j = Math.round(t * (rach.pts.length - 1)), [x, y] = rach.pts[j], a = rach.angles[j]
+      if (r() < 0.04) apre = 2 + Math.floor(r() * 4); const sl = apre-- > 0 ? 0.25 : 0
+      const b = whip(x, y, a + lato * (0.75 + sl), larg * env(t) * (0.9 + 0.2 * r()), -lato * 0.5, -lato * 0.9, 1.6, 1)
+      taper(ctx, b.pts, q => R * 0.006 * (1 - q) + 0.35) } }
+}
+
+/** fiamma: lingue che salgono da una base comune, si gonfiano, si torcono e finiscono ad ago; la base le tiene insieme */
+function fiamma(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, p: number[], seed: number) {
+  const n = 3 + Math.round(p[0] * 5), alt = R * lerp(1.2, 1.8, p[1]), torsione = lerp(0.6, 2.4, p[2]), base = cy + R * 0.85, nz = noise2(seed)
+  for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) - 0.5 : 0, x0 = cx + u * R * 0.7, h = alt * (1 - Math.abs(u) * 1.1) * (0.8 + 0.3 * r())
+    const pts: Pt[] = []; for (let k = 0; k <= 120; k++) { const t = k / 120; pts.push([x0 + u * R * 0.35 * t + Math.sin(t * Math.PI * torsione + i) * R * 0.08 * t + nz(i, t * 2) * R * 0.05 * t, base - h * t]) }
+    const w = R * lerp(0.16, 0.3, p[3]) * (1 - Math.abs(u) * 0.8)
+    taper(ctx, pts, t => w * Math.pow(Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.75)), 0.9) * Math.pow(1 - t, 0.6)) }
+  ctx.beginPath(); ctx.ellipse(cx, base, R * 0.5, R * 0.09, 0, 0, Math.PI * 2); ctx.fill()
+}
+
+/** schegge: un disco che si spacca in schegge di Voronoi, con fessure sottili; qualcuna salta via o manca */
+function schegge(W: number, H: number, cx: number, cy: number, R: number, p: number[], r: Rnd): Mask {
+  const N = Math.round(lerp(8, 40, p[0])), gap = Math.max(1, R * lerp(0.006, 0.025, p[1])), esplode = R * lerp(0, 0.03, p[2]), manca = lerp(0, 0.3, p[3])
+  const S = Array.from({ length: N }, () => { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R; return { x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, via: r() < manca } })
+  const sh = S.map(s => { const dx = s.x - cx, dy = s.y - cy, d = Math.hypot(dx, dy) || 1; return [dx / d * esplode * (d / R), dy / d * esplode * (d / R)] })
+  const m = newMask(W, H)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    // ogni scheggia si sposta: si guarda da dove viene il pixel per ognuna e si tiene la più vicina coerente
+    let best = 0
+    for (let k = 0; k < N; k++) { if (S[k].via) continue; const ox = x - sh[k][0], oy = y - sh[k][1]; if (Math.hypot(ox - cx, oy - cy) > R) continue
+      let d1 = Infinity, d2 = Infinity, i1 = -1; for (let j = 0; j < N; j++) { const d = (S[j].x - ox) ** 2 + (S[j].y - oy) ** 2; if (d < d1) { d2 = d1; d1 = d; i1 = j } else if (d < d2) d2 = d }
+      if (i1 !== k) continue; const bordo = (Math.sqrt(d2) - Math.sqrt(d1)) / 2; best = Math.max(best, sstep(gap * 0.5, gap * 0.5 + 1, bordo) * sstep(R, R - 1.5, Math.hypot(ox - cx, oy - cy))) }
+    m.a[y * W + x] = 255 * best }
+  return m
+}
+
+/** moiré: due famiglie di cerchi concentrici sottili, i centri appena sfalsati: le frange nascono da sole */
+function moire(ctx: Ctx, cx: number, cy: number, R: number, p: number[]) {
+  const passo = R * lerp(0.018, 0.04, p[0]), off = R * lerp(0.05, 0.3, p[1]), lw = passo * lerp(0.25, 0.5, p[2]), a = p[3] * Math.PI * 2
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip(); ctx.lineWidth = lw
+  for (const [ox, oy] of [[-off / 2, 0], [off / 2, 0]].map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)])) for (let rr = passo; rr < R * 1.4; rr += passo) { ctx.beginPath(); ctx.arc(cx + ox, cy + oy, rr, 0, Math.PI * 2); ctx.stroke() }
+  ctx.restore()
+}
+
 // ─── SEGNI: disegnano una maschera W×H, centrata in (cx,cy) con raggio R ─────
 type Segno = { nome: string; np: number; testo?: boolean; solo?: boolean; fa: (W: number, H: number, cx: number, cy: number, R: number, p: number[], r: Rnd, seed: number, parola: string) => Mask }
 const SEGNI: Record<string, Segno> = {
   sigillo: { nome: 'sigillo', np: 5, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => sigil(ctx, r, cx, cy, R * 1.9, { strokes: Math.round(lerp(6, 11, p[0])), spikes: Math.round(lerp(0, 3, p[1])), hook: p[2], weight: lerp(0.5, 1.6, p[3]), spine: p[4] > 0.4, arcs: p[4] > 0.7 })) },
-  crescita: { nome: 'crescita', np: 4, fa: (W, H, cx, cy, R, p, r, seed) => drawMask(W, H, ctx => { const n = p[3] < 0.6 ? 1 : 2; for (let i = 0; i < n; i++) growth(ctx, r, seed + i, cx + (r() - 0.5) * R * 0.5, cy + R * 0.85, -Math.PI / 2 + (r() - 0.5) * 0.6, R * 2.3, { depth: Math.round(lerp(3, 6, p[0])), spread: lerp(0.15, 0.8, p[1]), weight: lerp(0.5, 1.6, p[2]), nodes: p[3] > 0.5 }) }) },
+  crescita: { nome: 'crescita', np: 4, fa: (W, H, cx, cy, R, p, r, seed) => drawMask(W, H, ctx => { const n = 1; for (let i = 0; i < n; i++) growth(ctx, r, seed + i, cx + (r() - 0.5) * R * 0.5, cy + R * 0.85, -Math.PI / 2 + (r() - 0.5) * 0.6, R * 2.3, { depth: Math.round(lerp(3, 6, p[0])), spread: lerp(0.15, 0.8, p[1]), weight: lerp(0.5, 1.4, p[2]), nodes: false }) }) },
   membrana: { nome: 'membrana', np: 5, fa: (W, H, cx, cy, R, p, r) => membrane(W, H, cx, cy, R, r, { shape: [0, 1, 3][Math.floor(p[0] * 3) % 3], cells: Math.round(lerp(10, 70, p[1])), web: lerp(0.4, 2, p[2]), holes: lerp(0.7, 0.95, p[3]), claws: p[4], clawLen: lerp(0.4, 1.2, p[4]), mirror: p[0] < 0.33 || p[0] > 0.66, varied: p[3], detail: p[2] * 0.8 }) },
-  rete: { nome: 'rete', np: 4, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => neuralNet(ctx, r, cx - R, cy - R, R * 2, R * 2, R * 2.5, { nodes: Math.round(lerp(4, 30, p[0])), links: Math.round(lerp(1, 5, p[1])), tendrils: Math.round(lerp(0, 5, p[2])), weight: lerp(0.4, 2, p[3]), reach: lerp(0.3, 2, p[1]) })) },
+  rete: { nome: 'rete', np: 4, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => neuralNet(ctx, r, cx - R, cy - R, R * 2, R * 2, R * 2.5, { nodes: Math.round(lerp(5, 16, p[0])), links: Math.round(lerp(1, 3, p[1])), tendrils: Math.round(lerp(0, 3, p[2])), weight: lerp(0.4, 1.2, p[3]), reach: lerp(0.4, 1.2, p[1]) })) },
   pennacchio: { nome: 'pennacchio', np: 3, fa: (W, H, cx, cy, R, p, _r, seed) => drawMask(W, H, ctx => { ctx.globalAlpha = 1; inkPlume(ctx, seed, cx, cy - R, R * 2.5, R * lerp(1.4, 2, p[0]), Math.round(lerp(1000, 5200, p[1])), { turb: 0.4 + lerp(0, 1.4, p[2]), spread: lerp(0.2, 1.8, p[0]), alpha: 0.05 }) }) },
   anelli: { nome: 'anelli', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => anelli(ctx, r, cx, cy, R, p)) },
-  spine: { nome: 'corona di spine', np: 3, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => thornRing(ctx, r, cx, cy, R * lerp(0.55, 0.9, p[0]), R * 2.5, Math.round(lerp(8, 40, p[1])), lerp(0.4, 1.7, p[2]))) },
+  spine: { nome: 'corona di spine', np: 3, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => corona(ctx, r, cx, cy, R, p)) },
   fascia: { nome: 'fascia', np: 2, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => fascia(ctx, r, cx, cy, R, p)) },
   svolazzi: { nome: 'svolazzi', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => svolazzi(ctx, r, cx, cy, R, p)) },
   falci: { nome: 'falce', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => { const n = 1; for (let i = 0; i < n; i++) crescent(ctx, r, cx, cy + R * 0.45, R * (1 - i * 0.12), -Math.PI / 2 + (i / n) * Math.PI * 2, { scallops: Math.round(lerp(3, 9, p[0])), depth: lerp(0.2, 0.7, p[1]), thickness: lerp(0.08, 0.3, p[2]), sweep: 2.3, claws: p[2] }) }) },
-  isoipse: { nome: 'isoipse', np: 3, fa: (W, H, cx, cy, R, p, _r, seed) => { const n = noise2(seed), m = newMask(W, H), f = lerp(0.5, 1.6, p[0]) / R, k = lerp(3, 11, p[1]), sp = lerp(0.04, 0.14, p[2]); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.hypot(x - cx, y - cy) / R; if (d > 1.15) continue; const v = fbm(n, x * f, y * f, 2) * k, fr = Math.abs(v - Math.round(v)); m.a[y * W + x] = fr < sp ? 255 * (1 - Math.max(0, d - 0.85) / 0.3) : 0 } return m } },
-  tratteggio: { nome: 'tratteggio', np: 4, fa: (W, H, cx, cy, R, p, r, seed) => { const n = noise2(seed); return drawMask(W, H, ctx => { const passo = R * lerp(0.03, 0.09, p[0]), ang = p[1] * Math.PI, lw = Math.max(0.6, passo * lerp(0.15, 0.55, p[2])); ctx.lineWidth = lw; ctx.lineCap = 'round'; const strati = 1 + Math.round(p[3] * 2); for (let s = 0; s < strati; s++) { const a = ang + s * Math.PI / (strati + 1); for (let t = -R * 1.2; t < R * 1.2; t += passo) { const pts: Pt[] = []; for (let u = -R * 1.2; u < R * 1.2; u += passo * 0.5) { const x = cx + Math.cos(a) * u - Math.sin(a) * t, y = cy + Math.sin(a) * u + Math.cos(a) * t, d = Math.hypot(x - cx, y - cy) / R, soglia = fbm(n, x / R * 2, y / R * 2, 3) * 0.5 + 0.5; if (d < 1 && soglia > 0.3 + s * 0.15 + d * 0.3) pts.push([x, y]); else if (pts.length > 1) { taper(ctx, pts.splice(0), q => lw * (0.5 + Math.sin(Math.PI * q))) } else pts.length = 0 } if (pts.length > 1) taper(ctx, pts, q => lw * (0.5 + Math.sin(Math.PI * q))) } } void r }) } },
-  puntinato: { nome: 'puntinato', np: 3, fa: (W, H, cx, cy, R, p, r, seed) => { const n = noise2(seed); return drawMask(W, H, ctx => { const N = Math.round(lerp(1500, 14000, p[0])), dim = R * lerp(0.003, 0.012, p[1]); for (let i = 0; i < N; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d, v = fbm(n, x / R * lerp(1, 4, p[2]), y / R * lerp(1, 4, p[2]), 3) * 0.5 + 0.5; if (r() < v * v * 1.6) { ctx.beginPath(); ctx.arc(x, y, dim * (0.4 + v), 0, Math.PI * 2); ctx.fill() } } }) } },
-  rombi: { nome: 'rombi e riccioli', np: 3, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => { const n = Math.round(lerp(4, 16, p[0])); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, d = R * lerp(0.3, 0.9, p[1]); lozenge(ctx, cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * lerp(0.03, 0.09, p[2])); const w = walk(cx + Math.cos(a) * d * 0.5, cy + Math.sin(a) * d * 0.5, a + Math.PI / 2, R * 0.5, t => (8 * t) / R, 1.5); taper(ctx, w.pts, t => R * 0.012 * Math.sin(Math.PI * t) + 0.5) } void r }) },
+  isoipse: { nome: 'isoipse', np: 3, fa: (W, H, cx, cy, R, p, _r, seed) => isoipse(W, H, cx, cy, R, p, seed) },
+  tratteggio: { nome: 'incisione', np: 4, fa: (W, H, cx, cy, R, p, _r, seed) => incisione(W, H, cx, cy, R, p, seed) },
+  puntinato: { nome: 'puntinato', np: 3, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => puntinato(ctx, r, cx, cy, R, p)) },
+  rombi: { nome: 'rosone', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => rosone(ctx, r, cx, cy, R, p)) },
+  onde: { nome: 'onde', np: 4, fa: (W, H, cx, cy, R, p, r, seed) => drawMask(W, H, ctx => onde(ctx, r, cx, cy, R, p, seed)) },
+  fillotassi: { nome: 'semi a spirale', np: 3, fa: (W, H, cx, cy, R, p) => drawMask(W, H, ctx => fillotassi(ctx, cx, cy, R, p)) },
+  piuma: { nome: 'piuma', np: 3, solo: true, fa: (W, H, cx, cy, R, p, r) => drawMask(W, H, ctx => piuma(ctx, r, cx, cy, R, p)) },
+  fiamma: { nome: 'fiamma', np: 4, solo: true, fa: (W, H, cx, cy, R, p, r, seed) => drawMask(W, H, ctx => fiamma(ctx, r, cx, cy, R, p, seed)) },
+  schegge: { nome: 'schegge', np: 4, fa: (W, H, cx, cy, R, p, r) => schegge(W, H, cx, cy, R, p, r) },
+  moire: { nome: 'moiré', np: 4, fa: (W, H, cx, cy, R, p) => drawMask(W, H, ctx => moire(ctx, cx, cy, R, p)) },
   parola: { nome: 'parola', np: 3, testo: true, fa: (W, H, cx, cy, R, p, _r, _s, parola) => drawMask(W, H, ctx => { const f = FACES[DISPLAY_FACES[Math.floor(p[0] * DISPLAY_FACES.length) % DISPLAY_FACES.length].id]; const s = (parola || ' ').toUpperCase(); const size = Math.min(fitSize(ctx, s, f, R * lerp(1.4, 2.1, p[1])), R * lerp(0.6, 1.4, p[2])); text(ctx, s, cx, cy + size * 0.35, f, size, 'center') }) },
 }
 
