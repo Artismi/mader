@@ -49,7 +49,7 @@ export async function impaginaMotore(o: { W: number; H: number; stile: string; i
   const arteURL = o.arte ? o.arte.toDataURL('image/png') : ''
   const contenuto: ComposeContent = { ...o.contenuto, image: o.arte ? { url: arteURL, alt: o.contenuto.title } : undefined }
   const spec: ComposeBoard = { style: o.stile, layout: o.impaginazione, width: o.W, height: o.H, content: contenuto, density: o.densita ?? 'ricco', texture: o.texture ?? 'stile', ...(o.colori ? { colors: { bg: o.colori.bg, ink: o.colori.ink, accent: o.colori.accent } } : {}) }
-  await composeBoard(canvas as unknown as fabric.Canvas, tavola, spec, 0, 1)
+  await composeBoard(canvas as unknown as fabric.Canvas, tavola, spec, 0, 1, true)
   canvas.renderAll()
   // ogni oggetto diventa un livello, al suo posto (centro, misura, rotazione già dentro il disegno)
   const layers: Layer[] = []

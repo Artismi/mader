@@ -70,7 +70,7 @@ export function rich(src: string, boldWeight: number | string = 700) {
 }
 
 /* ───────────── composizione ───────────── */
-export async function composeBoard(canvas: fabric.Canvas, artboard: fabric.FabricObject, spec: ComposeBoard, index = 0, total = 1) {
+export async function composeBoard(canvas: fabric.Canvas, artboard: fabric.FabricObject, spec: ComposeBoard, index = 0, total = 1, attendi = false) {
   const S: StyleDef = styleOf(spec.style)
   const L = layoutOf(spec.layout)
   const pal: Palette = { ...(S.palettes[Math.min(spec.palette ?? 0, S.palettes.length - 1)] ?? S.palettes[0]), ...(spec.colors ?? {}) }
@@ -98,6 +98,8 @@ export async function composeBoard(canvas: fabric.Canvas, artboard: fabric.Fabri
   const boardName = String(artboard.get('name') ?? '')
   const slug = (spec.name ?? c.title ?? 'tavola').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'tavola'
   const added: Obj[] = []
+  // le immagini arrivano dopo i segnaposto: chi impagina per salvare (l'artista) le aspetta prima di leggere la tavola
+  const attese: Promise<unknown>[] = []
 
   // geometria
   const s = Math.min(W, H)
@@ -232,7 +234,7 @@ export async function composeBoard(canvas: fabric.Canvas, artboard: fabric.Fabri
     ph.set({ left: box.x + ph.pathOffset.x - ph.width / 2, top: box.y + ph.pathOffset.y - ph.height / 2 })
     put(ph, role)
     if (!imgUrl) return ph
-    loadImg().then(img => {
+    attese.push(loadImg().then(img => {
       if (!canvas.getObjects().includes(ph)) return
       if (!img) {
         // la foto non è arrivata: niente buco piatto, un riempimento generativo nei colori della tavola
@@ -259,7 +261,7 @@ export async function composeBoard(canvas: fabric.Canvas, artboard: fabric.Fabri
       const at = canvas.getObjects().indexOf(ph)
       canvas.insertAt(at, o); canvas.remove(ph)
       canvas.requestRenderAll()
-    })
+    }))
     return ph
   }
   /** la foto come arte: nella forma dello stile, o a strisce sfalsate come un collage */
@@ -427,6 +429,7 @@ export async function composeBoard(canvas: fabric.Canvas, artboard: fabric.Fabri
       canvas.requestRenderAll()
       return img
     })
+    attese.push(ready)
     return { ph, ready }
   }
   /** punti d'inchiostro veri dell'illustrazione: per ogni quota, il primo pixel pieno da sinistra */
@@ -1281,6 +1284,7 @@ export async function composeBoard(canvas: fabric.Canvas, artboard: fabric.Fabri
   added.filter(o => behind.test(String(o.get('name')))).forEach(o => canvas.moveObjectTo(o, canvas.getObjects().indexOf(bg) + 1))
   // la parola fantasma sta sotto a tutto
   added.filter(o => /_parola-fondo/.test(String(o.get('name')))).forEach(o => canvas.moveObjectTo(o, canvas.getObjects().indexOf(bg) + 1))
+  if (attendi) await Promise.all(attese)
   canvas.requestRenderAll()
   return added
 }
