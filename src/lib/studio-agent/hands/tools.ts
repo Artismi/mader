@@ -20,6 +20,7 @@ import { ondineTool, mosaicoTool, colataTool, ditherTool, memoriaTool } from './
 import { RECIPES, TONES, runRecipe, shuffle as shuffleParams, defaults, type Tone } from '@/components/studio/genera/recipes'
 import { renderFx } from '@/components/studio/fx/render'
 import { FX_DEFS, LOOKS, newFx, fxDef, type FxId } from '@/components/studio/fx/catalog'
+import { inventa as inventaRicetta, rendi as rendiRicetta, type Genoma } from '@/components/studio/genera/ricettario'
 import { FACES, loadLabFonts, perCarattere, type FaceId } from '@/components/studio/genera/fonts'
 import { fontCss, type Face } from '@/components/studio/genera/raster'
 import { pick, range, chance, type Rnd } from '../core/rng'
@@ -582,7 +583,21 @@ TOOLS.push(epicicli) // cerchi che ruotano: qualunque cosa ricalcata da una cate
 TOOLS.push(codiceVivo) // il codice che scrive chi lavora (meta-generatore), se ne sa
 TOOLS.push(tasselliTool) // il provino a tasselli: c'era, ma non era sul tavolo
 TOOLS.push(...GENERATORI) // l'albero, la muffa, il tratteggio: i generatori che prima stavano fuori dallo studio
-TOOLS.push(fotoCosmo) // il fotografo del cosmo: pianeti veri di stateyour (disponibile solo se il giro ha scattato)
+TOOLS.push(fotoCosmo)
+// il ricettario procedurale: una ricetta è un genoma (segno → deformazione → materia → posa) che si inventa, si muta e
+// si incrocia; chi lavora la riceve dal suo ricettario (mind/grammatica) e la può portare fuori misura
+const ricettario: Tool = {
+  id: 'ricettario', label: 'ricetta procedurale', nature: 'segno',
+  pushes: { densita: 0.25, complessita: 0.25, elementi: 0.2 },
+  available: () => true,
+  propose: (s, c) => ({ genoma: inventaRicetta(c.r), seed: Math.floor(c.r() * 1e9), piece: s.layers.length > 0 || c.r() < 0.5 }),
+  apply: async (s, p, c) => {
+    const g = p.genoma as Genoma | undefined; if (!g?.segno?.length) return s
+    const cv = rendiRicetta(g, s.W, s.H, p.seed as number, { trasparente: !!p.piece || s.bg === 'rgba(0,0,0,0)', colori: c.colori })
+    return withLayer(s, fullLayer(s, lid(), 'ricettario', cv, 'source-over'))
+  },
+}
+TOOLS.push(ricettario) // il fotografo del cosmo: pianeti veri di stateyour (disponibile solo se il giro ha scattato)
 // il comando (mind/comandi): con qualcuno al lavoro, le proposte degli strumenti di pattern passano dal suo gusto
 for (const t of TOOLS) if (COMANDATI.includes(t.id)) { const p0 = t.propose; t.propose = (s, c) => comanda(t.id, p0(s, c), s, c) }
 export const toolById = (id: string) => TOOLS.find(t => t.id === id)

@@ -17,6 +17,7 @@ import { emptySheet, flatten, newCanvas, sfuma, type Sheet, type Layer } from '.
 import { ingombro } from './messi'
 import { pennella, maschera } from './atlante'
 import { vuole } from './individuo'
+import { inventa, muta, incrocia, nomina, geni, type Genoma } from '@/components/studio/genera/ricettario'
 
 export type Ruolo = 'fondo' | 'campo' | 'materia' | 'figura' | 'controcanto' | 'intarsio' | 'dettaglio' | 'luce' | 'grana'
 type GCO = GlobalCompositeOperation
@@ -36,26 +37,26 @@ export type PerGrammatica = { soggetti: { parola: string; aspetto: string }[]; r
 // ── le fonti di ogni ruolo: lette dagli strumenti per la loro natura (uno strumento nuovo entra da solo) ──
 const MAI = new Set(['scrivi', 'tipografia', 'taglia', 'togli', 'disponi', 'fondo'])
 const PER_NATURA: Record<Ruolo, string[]> = {
-  fondo: ['materia', 'ripetizione', 'struttura', 'luce'], campo: ['materia', 'ripetizione', 'struttura', 'trasformazione'],
+  fondo: ['ricettario', 'materia', 'ripetizione', 'struttura', 'luce'], campo: ['materia', 'ripetizione', 'struttura', 'trasformazione'],
   materia: ['materia', 'trasformazione'], figura: ['segno', 'struttura', 'ripetizione', 'trasformazione'],
-  controcanto: ['segno', 'ripetizione', 'struttura'], intarsio: ['segno', 'struttura'], dettaglio: ['segno', 'ripetizione', 'struttura'],
+  controcanto: ['ricettario', 'segno', 'ripetizione', 'struttura'], intarsio: ['segno', 'struttura'], dettaglio: ['segno', 'ripetizione', 'struttura'],
   luce: ['luce'], grana: ['materia'],
 }
 // quello che la bottega ha già imparato a fare bene in quel ruolo (i suggerimenti delle ricette di prima): pesano di più
 const PREFERITI: Partial<Record<Ruolo, string[]>> = {
   fondo: ['shader', 'pattern', 'semina', 'universo', 'acqua', 'codice', 'texture', 'ondine', 'colata', 'mosaico'],
-  campo: ['semina', 'pattern', 'shader', 'grana', 'retino', 'flusso', 'ondine', 'muffa', 'texture', 'vetro'],
-  figura: ['cristallo', 'atomi', 'roccia', 'cosmo', 'semina', 'muffa', 'albero', 'ornato', 'caleido', 'luce3d', 'camera', 'ricetta', 'geometria'],
-  controcanto: ['pattern', 'ornato', 'flusso', 'traccia', 'geometria', 'retino'],
-  intarsio: ['semina', 'albero', 'muffa', 'cristallo', 'geometria', 'atomi'],
-  dettaglio: ['semina', 'traccia', 'albero', 'geometria', 'ornato', 'atomi'],
+  campo: ['ricettario', 'semina', 'pattern', 'shader', 'grana', 'retino', 'flusso', 'ondine', 'muffa', 'texture', 'vetro'],
+  figura: ['ricettario', 'cristallo', 'atomi', 'roccia', 'cosmo', 'semina', 'muffa', 'albero', 'ornato', 'caleido', 'luce3d', 'camera', 'ricetta', 'geometria'],
+  controcanto: ['ricettario', 'pattern', 'ornato', 'flusso', 'traccia', 'geometria', 'retino'],
+  intarsio: ['ricettario', 'semina', 'albero', 'muffa', 'cristallo', 'geometria', 'atomi'],
+  dettaglio: ['ricettario', 'semina', 'traccia', 'albero', 'geometria', 'ornato', 'atomi'],
   materia: ['grana', 'retino', 'dither', 'deforma', 'stiro', 'sfasa', 'affettatore', 'filtro', 'memoria', 'ombra'],
   luce: ['luce', 'duotono', 'luce3d'], grana: ['grana', 'retino', 'dither', 'texture'],
 }
 const fonti = (ruolo: Ruolo, fuori = false) => TOOLS.filter(t => !MAI.has(t.id) && (fuori || PER_NATURA[ruolo].includes(t.nature) || PREFERITI[ruolo]?.includes(t.id))).map(t => t.id)
 
 // ── il gusto di ognuno per le regole e per le rotture (si salva nello stato) ──
-type Gusto = { w: Record<string, number>; rotte: { n: number; m: number }; media: number; n: number }
+type Gusto = { w: Record<string, number>; rotte: { n: number; m: number }; media: number; n: number; ricette?: { g: Genoma; v: number }[] }
 type ConGrammatica = AgentState & { grammatica?: Record<string, Gusto> }
 const gustoDi = (st: AgentState, id: string): Gusto => (((st as ConGrammatica).grammatica ??= {})[id] ??= { w: {}, rotte: { n: 0, m: 0 }, media: 0.5, n: 0 })
 const pesoRegola = (g: Gusto, k: string) => Math.exp(Math.max(-2, Math.min(2, g.w[k] ?? 0)))
@@ -68,6 +69,22 @@ function pesato<T extends string>(r: () => number, w: Record<T, number>): T { co
 
 const FUSIONI_CAMPO: GCO[] = ['multiply', 'overlay', 'soft-light', 'screen']
 const FUSIONI_EFFETTO: GCO[] = ['difference', 'exclusion', 'hard-light', 'color-dodge', 'luminosity', 'hue']
+
+/** una ricetta dal ricettario di chi lavora: una che gli è riuscita, mutata o incrociata con un'altra, oppure una nuova
+ *  inventata col suo gusto per i geni. Portarla fuori misura (numeri oltre l'intervallo in cui il gesto riesce) è una rottura. */
+function dalRicettario(g: Gusto, r: () => number, ruolo: Ruolo, rompe: (cosa: string) => boolean): { g: Genoma; come: string; fuori: boolean } {
+  const pesi: Record<string, number> = {}; for (const [k, v] of Object.entries(g.w)) if (k.startsWith('gene:')) pesi[k.slice(5)] = v
+  const mie = (g.ricette ?? []).slice().sort((a, b) => b.v - a.v), fuori = rompe('ricetta fuori misura')
+  let x: Genoma, come: string
+  if (mie.length && r() < Math.min(0.7, 0.2 + mie.length * 0.08)) {
+    const a = mie[Math.floor(Math.pow(r(), 2) * mie.length)].g
+    if (mie.length > 1 && r() < 0.3) { const b = mie[Math.floor(r() * mie.length)].g; x = muta(incrocia(a, b, r), r, 0.15, fuori); come = `incrocia due sue ricette: ${nomina(x)}` }
+    else { x = muta(a, r, 0.12 + 0.3 * r(), fuori); come = `riprende una sua ricetta: ${nomina(x)}` }
+  } else { x = inventa(r, { pesi }); if (fuori) x = muta(x, r, 0.5, true); come = `inventa una ricetta: ${nomina(x)}` }
+  // a tutta pagina la ricetta sta sola al centro o si ripete per coprire; come dettaglio è un segno solo
+  if (ruolo === 'dettaglio' || ruolo === 'figura' || ruolo === 'intarsio') x.posa = { k: r() < 0.75 ? 'uno' : 'specchio', p: [0.9, 0.5, 0.5] }
+  return { g: x, come, fuori }
+}
 
 /** la derivazione: le regole (pesate dal gusto di chi lavora) applicate all'intenzione, con le rotture che decide di fare */
 export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () => number, c: ToolCtx, vuoto: Sheet): Derivazione {
@@ -85,7 +102,12 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
     return { tool: pesato(r, Object.fromEntries(dentro.map(id => [id, esp(id) * (0.5 + r())])) as Record<string, number>) }
   }
   const proponi = (tool: string) => { try { return TOOLS.find(t => t.id === tool)!.propose(vuoto, c) } catch { return {} } }
-  const nodo = (ruolo: Ruolo, perche: string, extra: Partial<Nodo> = {}): Nodo => { const sc = scegli(ruolo, perche); return { ruolo, tool: sc.tool, p: proponi(sc.tool), perche, x: 0.5, y: 0.5, s: 1, rot: 0, alpha: 1, blend: 'source-over', rotta: sc.rotta, ...extra } }
+  const nodo = (ruolo: Ruolo, perche: string, extra: Partial<Nodo> = {}): Nodo => {
+    const sc = scegli(ruolo, perche), p = proponi(sc.tool)
+    let rotta = sc.rotta
+    if (sc.tool === 'ricettario') { const x = dalRicettario(g, r, ruolo, rompe); p.genoma = x.g; p.piece = !TUTTA.has(ruolo); perche = `${perche}: ${x.come}`; if (x.fuori && !rotta) rotta = `porta la ricetta fuori misura (${nomina(x.g)})` }
+    return { ruolo, tool: sc.tool, p, perche, x: 0.5, y: 0.5, s: 1, rot: 0, alpha: 1, blend: 'source-over', rotta, ...extra }
+  }
   const lum = (h: string) => { const n = parseInt(h.replace('#', '').slice(0, 6), 16); return ((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 }
   const ord = it.colori.slice().sort((a, b) => lum(a) - lum(b))
   const fondo = it.q.luce === 'notte' ? ord[0] : it.q.luce === 'alba' || it.q.peso === 'leggero' ? ord[ord.length - 1] : uno(r, it.colori)
@@ -208,6 +230,13 @@ export function imparaGrammatica(st: AgentState, id: string, d: Derivazione, vot
   for (const n of d.nodi) { const k = `${n.ruolo}:${n.tool}`; g.w[k] = Math.round(((g.w[k] ?? 0) + lr * A) * 1000) / 1000 }
   for (const k of ['campi', 'controcanto', 'dettagli', 'grana', 'intarsio']) if (d.regole.some(x => x.startsWith(k))) g.w[k] = Math.round(((g.w[k] ?? 0) + lr * A) * 1000) / 1000
   for (const n of d.nodi) if (n.stile) g.w[`stile:${n.stile}`] = Math.round(((g.w[`stile:${n.stile}`] ?? 0) + lr * A) * 1000) / 1000
+  // il ricettario: i geni delle ricette usate pesano col voto; le ricette venute meglio del solito si tengono (dodici al più)
+  const tutti = (ns: Nodo[]): Nodo[] => ns.flatMap(n => [n, ...tutti(n.dentro ?? [])])
+  for (const n of tutti(d.nodi)) if (n.tool === 'ricettario' && (n.p.genoma as Genoma | undefined)?.segno) {
+    const gen = n.p.genoma as Genoma
+    for (const k of geni(gen)) g.w[`gene:${k}`] = Math.round(((g.w[`gene:${k}`] ?? 0) + lr * A) * 1000) / 1000
+    if (A > 0) { (g.ricette ??= []).push({ g: gen, v: voto }); g.ricette.sort((a, b) => b.v - a.v); g.ricette.length = Math.min(g.ricette.length, 12) }
+  }
   if (d.regole.some(x => x.startsWith('rompe'))) { g.rotte.n++; g.rotte.m += (voto - g.rotte.m) / Math.min(g.rotte.n, 20) }
   g.n++; g.media += (voto - g.media) / Math.min(g.n, 30)
   // la memoria resta piccola: i pesi quasi nulli si dimenticano
