@@ -712,6 +712,9 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     let itCur: { it: Intenzione; strumenti: string[] } | null = null // l'intenzione e la procedura dell'opera, per il registro dei fatti
     if (saL) {
       const a = scegliAttivita(Bn, saL.chi, r, { i, N: plan.schede.length, ruolo: sc.ruolo, prima: !works.length, giorno: st.day, messi: puoComporre(st, usatiSeq) ? messiDaParte(st).elementi.filter(e => !usatiSeq.has(e.workId)).length : 0 }); att = a.att; perAtt = a.perche
+      // la tavola composta dalla grammatica è la strada di tutti i giorni: il collage di elementi messi da parte e la
+      // correzione del pezzo di un altro restano, ma rari (portano sulla tavola molte cose diverse, impastate)
+      if ((att === 'componi' || att === 'correggi') && r() > 0.2) { perAtt = `${perAtt}; ma oggi si fa la tavola composta`; att = 'forgia' }
       lab[att] = (lab[att] ?? 0) + 1
       if (att === 'forgia') { passiForza = 1 + Math.floor(r() * 2); scL = { ...sc, corpo: '' } }
       else if (att === 'interroga') { const m = parolaSua(st, saL.chi.id, r), fr = fraseSua(st, saL.chi.id, r); if (m && sc.a && m !== sc.a) scL = { ...sc, titolo: `E se ${sc.a} fosse ${m}?`, corpo: fr ?? sc.corpo }; else if (fr) scL = { ...sc, corpo: fr } }
@@ -1004,6 +1007,12 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         fogliR = fogliMondi(st, r, fogli[0], 4); infoR = fogliR.map(() => ({ interesse: 0.5 }))
         ;(st as AgentState & { ultimoReelMondi?: boolean }).ultimoReelMondi = true
         log('Reel: questa volta i miei mondi che crescono, senza parole.')
+      } else if (bo.length < 3 && formato.verticale && fogli.length >= 3) {
+        // le tavole di oggi sono nate per il reel: se poche passano la soglia del gusto, escono le tre migliori (il reel è
+        // la forma che porta gente nuova al profilo, e queste tavole non hanno altra uscita)
+        const { gusto: gst } = await import('./eyes/gusto'), voti = fogli.map((f, k) => ({ k, v: gst(st, measure(rasterize(flatten(f, 0.25)))) })).sort((a, b) => b.v - a.v).slice(0, Math.max(3, bo.length))
+        const tieni = voti.map(x => x.k).sort((a, b) => a - b); fogliR = tieni.map(k => fogli[k]); infoR = tieni.map(k => infoReel[k])
+        log(`Reel: delle tavole di oggi solo ${bo.length} passano la soglia; sono nate per il reel, escono le ${tieni.length} migliori.`)
       } else if (bo.length < 3) { log(`Reel: delle tavole di oggi solo ${bo.length} reggono; il reel non è un obbligo, non ne faccio di nuove apposta.`); fogliR = [] }
       const rr = fogliR.length < 3 ? null : await faiReel(st, r, fogliR, infoR, { autori: fogliR === fogli ? works.map(w => (w as Work & { autore?: { id: string } }).autore?.id) : undefined, domanda: plan.domanda, conclusione: plan.d?.testo, face: F.face as FaceId, parola: plan.d?.a ?? intention.word, esclusi: [...works.map(w => w.id), ...esclusiAH], effort: effortLab }, log); if (rr) { video = rr.video; audioReel = rr.audio } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) }
   }
