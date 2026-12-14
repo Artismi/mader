@@ -110,7 +110,11 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
     const sc = scegli(ruolo, perche), p = proponi(sc.tool)
     let rotta = sc.rotta
     // i motivi dei mondi (Cristallo, la camera, l'universo) si impaginano secondo il ruolo: superficie o figura in pagina
-    if (sc.tool === 'cristallo' || sc.tool === 'camera' || sc.tool === 'universo') p.imp = proponiImpaginazione(r, TUTTA.has(ruolo))
+    if (sc.tool === 'cristallo' || sc.tool === 'camera' || sc.tool === 'universo') {
+      const pi: Record<string, number> = {}; for (const [k, v] of Object.entries(g.w)) if (k.startsWith('imp:')) pi[k] = v
+      const libera = rompe('impaginazione fuori griglia'); p.imp = proponiImpaginazione(r, TUTTA.has(ruolo), { pesi: pi, libera })
+      if (libera && !rotta) rotta = `impagina ${sc.tool} fuori griglia`
+    }
     if (sc.tool === 'ricettario') { const x = dalRicettario(g, r, ruolo, rompe); p.genoma = x.g; p.piece = !TUTTA.has(ruolo); perche = `${perche}: ${x.come}`; if (x.fuori && !rotta) rotta = `porta la ricetta fuori misura (${nomina(x.g)})` }
     return { ruolo, tool: sc.tool, p, perche, x: 0.5, y: 0.5, s: 1, rot: 0, alpha: 1, blend: 'source-over', rotta, ...extra }
   }
@@ -243,6 +247,7 @@ export function imparaGrammatica(st: AgentState, id: string, d: Derivazione, vot
     for (const k of geni(gen)) g.w[`gene:${k}`] = Math.round(((g.w[`gene:${k}`] ?? 0) + lr * A) * 1000) / 1000
     if (A > 0) { (g.ricette ??= []).push({ g: gen, v: voto }); g.ricette.sort((a, b) => b.v - a.v); g.ricette.length = Math.min(g.ricette.length, 12) }
   }
+  for (const n of tutti(d.nodi)) { const f = (n.p.imp as { forma?: string } | undefined)?.forma; if (f) g.w[`imp:${f}`] = Math.round(((g.w[`imp:${f}`] ?? 0) + lr * A) * 1000) / 1000 }
   if (d.regole.some(x => x.startsWith('rompe'))) { g.rotte.n++; g.rotte.m += (voto - g.rotte.m) / Math.min(g.rotte.n, 20) }
   g.n++; g.media += (voto - g.media) / Math.min(g.n, 30)
   // la memoria resta piccola: i pesi quasi nulli si dimenticano

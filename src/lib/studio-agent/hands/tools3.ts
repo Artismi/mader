@@ -11,7 +11,7 @@ import { tempoDi } from './tempo'
 import { vesti, vesteACaso, type Veste } from './veste'
 const lumH = (h: string) => { const m = (h ?? '').replace('#', ''); if (m.length < 6) return 0.5; return [0, 2, 4].reduce((a, i, k) => a + [0.2126, 0.7152, 0.0722][k] * parseInt(m.slice(i, i + 2), 16) / 255, 0) }
 import { withLayer, fullLayer, type Sheet, type Layer, type Blend } from './sheet'
-import { proponiImpaginazione, impagina, modulo, type Impaginazione } from './impagina'
+import { proponiImpaginazione, impagina, modulo, succo, type Impaginazione } from './impagina'
 import type { Tool, ToolCtx } from './tools'
 import * as C from './cristallo'
 import { alLavoro } from '../mind/mani'
@@ -151,10 +151,23 @@ function mondo(tipo: 'cristallo' | 'camera'): Tool {
       if (imp) {
         // reso alla misura vera del modulo, poi impaginato a tutta pagina (trasparente): netto, con il suo ritmo
         const W = Math.round(s.W), H = Math.round(s.H), M = Math.max(160, Math.min(1800, modulo(W, H, imp)))
-        const mot = tipo === 'cristallo'
-          ? disegnaCristallo(p.indirizzo as string, { S: M, colore: p.colore as string, fondo: null, fino: T.crescita, spessore: (p.spessore as number) * Math.max(0.6, M / 900) })
-          : disegnaCamera(p.indirizzo as string, { S: M, colore: p.colore as string, fondo: null, fino: T.crescita })
-        const pag = impagina(p.veste ? vesti(mot, p.veste as Veste) : mot, W, H, imp, p.colore as string)
+        const disegna = (ind: string, S: number) => tipo === 'cristallo'
+          ? disegnaCristallo(ind, { S, colore: p.colore as string, fondo: null, fino: T.crescita, spessore: (p.spessore as number) * Math.max(0.6, S / 900) })
+          : disegnaCamera(ind, { S, colore: p.colore as string, fondo: null, fino: T.crescita })
+        // si cerca la roba succosa: l'indirizzo proposto e altri cinque, provati in piccolo; vince il più ricco di disegno
+        // (le forme composte prendono anche il secondo e il terzo, per i bordi e le guardie)
+        let scelti = p.scelti as string[] | undefined
+        if (!scelti) {
+          const giorno = String((c as ToolCtx & { giorno?: number }).giorno ?? new Date().toISOString().slice(0, 10))
+          const cand = [p.indirizzo as string, ...Array.from({ length: 5 }, () => indirizzoPer(tipo, c.r, giorno))]
+          const voti = cand.map(ind => { try { return { ind, v: succo(disegna(ind, 200)) } } catch { return { ind, v: -1 } } }).sort((a, b) => b.v - a.v)
+          // il più succoso vince spesso, non sempre (anche i pallini hanno il loro posto): si pesca con i voti come pesi
+          const pesca = () => { const tot = voti.reduce((a, x) => a + Math.max(0.002, x.v) ** 1.5, 0); let q = c.r() * tot; for (let i = 0; i < voti.length; i++) { q -= Math.max(0.002, voti[i].v) ** 1.5; if (q <= 0) return voti.splice(i, 1)[0].ind } return voti.shift()!.ind }
+          scelti = [pesca(), pesca(), pesca()]; p.scelti = scelti; p.indirizzo = scelti[0]
+        }
+        const mot = disegna(scelti[0], M), altri = scelti.slice(1).map(ind => disegna(ind, Math.max(160, Math.round(M * 0.6))))
+        const veste = (k: HTMLCanvasElement) => p.veste ? vesti(k, p.veste as Veste) : k
+        const pag = impagina(veste(mot), W, H, imp, p.colore as string, altri, c.tone.acc)
         return withLayer(s, { ...fullLayer(s, lid(), tipo, pag, p.blend as Blend, p.alpha as number), genera: { tool: tipo, p } } as Layer)
       }
       const S = 900
