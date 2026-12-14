@@ -412,41 +412,37 @@ export interface CrescentOpts { scallops: number; depth: number; thickness: numb
  * incontrano in punte rivolte verso il centro; le estremità finiscono ad ago.
  */
 export function crescent(ctx: Ctx, r: Rnd, cx: number, cy: number, R: number, rot: number, o: CrescentOpts) {
-  const a0 = rot - o.sweep / 2, a1 = rot + o.sweep / 2
-  const thick = (t: number) => R * o.thickness * Math.pow(Math.sin(Math.PI * t), 0.75)   // zero alle punte
+  // Un solo contorno chiuso, come lo traccia un illustratore: il dorso è un arco pieno che si assottiglia ad ago alle
+  // estremità; il bordo interno è una fila di smerli concavi, e ogni cuspide tra due smerli si allunga in un dente.
+  // Il fianco del dente è la continuazione dello smerlo (tangente continua, fianchi concavi), la punta si piega
+  // nel verso della falce come un uncino. Niente pezzi aggiunti: denti e corpo sono la stessa forma.
+  const a0 = rot - o.sweep / 2, a1 = rot + o.sweep / 2, k = Math.max(2, o.scallops)
+  const T = Math.max(0.04, o.thickness), D = Math.min(0.92, Math.max(0.1, o.depth))
+  const thick = (t: number) => R * T * Math.pow(Math.sin(Math.PI * t), 0.8)
   const P = (a: number, rr: number): Pt => [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]
-  ctx.beginPath()
-  const n = 240
-  for (let i = 0; i <= n; i++) { const t = i / n, p = P(a0 + (a1 - a0) * t, R); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]) }
-  // bordo interno: smerli concavi tra punte
-  const k = o.scallops
-  for (let s = k - 1; s >= 0; s--) {
-    const tA = (s + 1) / k, tB = s / k
-    const aA = a0 + (a1 - a0) * tA, aB = a0 + (a1 - a0) * tB
-    const rA = R - thick(tA), rB = R - thick(tB)
-    const tm = (tA + tB) / 2, am = a0 + (a1 - a0) * tm
-    // il centro dello smerlo rientra verso l'arco esterno (concavo visto dall'interno)
-    const rm = R - thick(tm) * (1 - o.depth)
-    const steps = 30
-    for (let q = 1; q <= steps; q++) {
-      const u = q / steps
-      // arco quadratico tra le due punte passando per il fondo dello smerlo
-      const a = aA + (aB - aA) * u
-      const base = rA + (rB - rA) * u
-      const dip = (rm - (rA + rB) / 2) * Math.pow(Math.sin(Math.PI * u), 0.55)   // fianchi ripidi: cuspidi affilate
-      const p = P(a, base + dip)
-      ctx.lineTo(p[0], p[1])
+  // i denti: uno per cuspide, più lunghi al centro della falce, ognuno con un suo piccolo scarto (la mano, non lo stampo)
+  const verso = r() < 0.5 ? -1 : 1 // tutti i denti guardano dalla stessa parte, come in una falce vera
+  const denti = Array.from({ length: k - 1 }, (_, s) => { const t = (s + 1) / k; return { t, L: (0.6 + 0.4 * o.claws) * thick(t) * (0.5 + 0.6 * Math.sin(Math.PI * t)) * (0.92 + 0.16 * r()), lean: (0.9 + 0.4 * r()) * verso } })
+  const w = 0.5 / k // mezza larghezza di un dente in t: occupa i fianchi dei due smerli vicini
+  const interno = (t: number): [number, number] => {
+    const u = t * k - Math.floor(t * k), sc = Math.sqrt(Math.max(0, 1 - Math.pow(2 * u - 1, 2))) // lo smerlo: 0 alle cuspidi, 1 al fondo
+    let rr = R - thick(t) * (1 - 0.75 * D * sc), da = 0
+    for (const d of denti) {
+      const x = Math.abs(t - d.t) / w; if (x >= 1) continue
+      const f = Math.pow(1 - x, 2.8)          // fianchi concavi, punta affilata
+      rr -= d.L * f
+      da += d.lean * (d.L / R) * Math.pow(f, 5) // solo la punta si piega: un uncino, il corpo del dente resta teso
     }
-    void am
+    return [a0 + (a1 - a0) * t + da * Math.sign(a1 - a0), Math.max(R * 0.05, rr)]
   }
+  ctx.beginPath()
+  const n = 360
+  for (let i = 0; i <= n; i++) { const t = i / n, p = P(a0 + (a1 - a0) * t, R); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]) }
+  // il bordo interno, all'indietro, fitto e con le cuspidi campionate esatte (punte nette)
+  const ts: number[] = []; const m = 160 * k
+  for (let i = m; i >= 0; i--) ts.push(i / m)
+  for (const d of denti) ts.push(d.t)
+  ts.sort((x, y) => y - x)
+  for (const t of ts) { const [a, rr] = interno(t), p = P(a, rr); ctx.lineTo(p[0], p[1]) }
   ctx.closePath(); ctx.fill()
-  // artigli: dalle punte interne, verso il centro, ricurvi nel verso della falce
-  for (let s = 1; s < k; s++) {
-    if (r() > o.claws) continue
-    const t = s / k, a = a0 + (a1 - a0) * t, base = R - thick(t)
-    const p = P(a, base)
-    const L = thick(t) * range(r, 0.9, 1.8)
-    const { pts } = whip(p[0], p[1], a + Math.PI + 0.3, L, 0.4, 2.6, 2)
-    taper(ctx, pts, tt => R * 0.032 * Math.pow(1 - tt, 1.15))
-  }
 }

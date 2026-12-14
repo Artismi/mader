@@ -4,7 +4,7 @@
  * è sbilanciata, è un pasticcio. Lo usano le voci interne e il pubblico.
  */
 import type { Features } from '../core/types'
-import type { Sheet } from '../hands/sheet'
+import { flatten, type Sheet } from '../hands/sheet'
 
 function lum(hex: string) {
   const m = hex.replace('#', '').match(/.{2}/g)
@@ -16,13 +16,41 @@ export const ratio = (a: string, b: string) => { const x = lum(a), y = lum(b); r
 
 export interface TextRead { hasText: boolean; leggibilita: number; texts: string[] }
 
-/** il testo si legge? contrasto col fondo (WCAG), corpo, livelli che lo coprono, fusione */
+const TESTO = /testo|tipografia|etichette|firma|piastra/
+const lumRGB = (r: number, g: number, b: number) => { const f = (v: number) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+const sotto = new WeakMap<Sheet, { d: Uint8ClampedArray; w: number; h: number; k: number }>()
+/** il contrasto vero di una scritta: il suo colore contro quello che ha davvero sotto le lettere (la tavola composta senza
+ *  i testi), non contro il colore di fondo dichiarato. Si prende il 15° percentile: conta dove si legge peggio */
+export function contrastoReale(s: Sheet, l: Sheet['layers'][number]): number {
+  if (!l.meta) return 21
+  try {
+    let c = sotto.get(s)
+    if (!c) { const k = 0.25, base = flatten({ ...s, layers: s.layers.filter(x => !x.meta && (x.kind === 'piastra' || !TESTO.test(x.kind))) }, k), g = base.getContext('2d', { willReadFrequently: true })!
+      c = { d: g.getImageData(0, 0, base.width, base.height).data, w: base.width, h: base.height, k }; sotto.set(s, c) }
+    const lato = Math.min(s.W, s.H) * l.scale, kk = lato / Math.max(l.canvas.width, l.canvas.height), N = 48
+    const pc = document.createElement('canvas'); pc.width = pc.height = N; const pg = pc.getContext('2d', { willReadFrequently: true })!; pg.drawImage(l.canvas, 0, 0, N, N)
+    const pd = pg.getImageData(0, 0, N, N).data, Lt = (() => { const m = l.meta.color.replace('#', ''); return m.length >= 6 ? lumRGB(parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16)) : 0 })()
+    const cs = Math.cos(l.rot), sn = Math.sin(l.rot), rs: number[] = []
+    // l'alone, il contorno e l'evidenziatore sono dentro la tela del testo: lì il fondo delle lettere è il trattamento
+    const tratt: number[] = []; let opachi = 0
+    for (let i = 0; i < N * N; i++) { if (pd[i * 4 + 3] < 128) continue; opachi++; const Lp = lumRGB(pd[i * 4], pd[i * 4 + 1], pd[i * 4 + 2]); if (Math.abs(Lp - Lt) > 0.15) tratt.push(Lp) }
+    if (tratt.length > opachi * 0.15) { tratt.sort((a, b) => a - b); const Lb = tratt[Math.floor(tratt.length / 2)]; return (Math.max(Lt, Lb) + 0.05) / (Math.min(Lt, Lb) + 0.05) }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (pd[(y * N + x) * 4 + 3] < 128) continue
+      const lx = (x / N - 0.5) * l.canvas.width * kk, ly = (y / N - 0.5) * l.canvas.height * kk, X = l.x * s.W + lx * cs - ly * sn, Y = l.y * s.H + lx * sn + ly * cs
+      const px = Math.round(X * c.k), py = Math.round(Y * c.k); if (px < 0 || py < 0 || px >= c.w || py >= c.h) continue
+      const q = (py * c.w + px) * 4, Lb = lumRGB(c.d[q], c.d[q + 1], c.d[q + 2]); rs.push((Math.max(Lt, Lb) + 0.05) / (Math.min(Lt, Lb) + 0.05)) }
+    if (rs.length < 4) return ratio(l.meta.color, s.bg)
+    rs.sort((a, b) => a - b); return rs[Math.floor(rs.length * 0.15)]
+  } catch { return ratio(l.meta.color, s.bg) }
+}
+
+/** il testo si legge? contrasto sul fondo vero (WCAG), corpo, livelli che lo coprono, fusione; conta la scritta che si legge peggio */
 export function readability(s: Sheet): TextRead {
   const idx = s.layers.map((l, i) => [l, i] as const).filter(([l]) => l.meta)
   if (!idx.length) return { hasText: false, leggibilita: 1, texts: [] }
   const scores = idx.map(([l, i]) => {
     const m = l.meta!
-    const c = Math.min(1, (ratio(m.color, s.bg) - 1) / 6)
+    const c = Math.min(1, (contrastoReale(s, l) - 1) / 6)
     const size = Math.min(1, m.size / (Math.min(s.W, s.H) * 0.035))
     const above = s.layers.slice(i + 1).filter(x => x.kind !== 'grana').length
     const cover = 1 / (1 + above * 0.45)
@@ -30,7 +58,7 @@ export function readability(s: Sheet): TextRead {
     const tilt = Math.abs(Math.sin(l.rot)) > 0.5 ? 0.7 : 1
     return c * 0.45 + size * 0.25 + cover * 0.3 * blend * tilt
   })
-  return { hasText: true, leggibilita: Math.max(...scores), texts: idx.map(([l]) => l.meta!.text) }
+  return { hasText: true, leggibilita: Math.min(...scores), texts: idx.map(([l]) => l.meta!.text) }
 }
 
 export type Flaw = 'vuota' | 'illeggibile' | 'pattern a caso' | 'non dice niente' | 'sbilanciata' | 'pasticcio'

@@ -8,6 +8,7 @@ import { newCanvas, fullLayer, type Sheet } from './sheet'
 import type { Tool } from './tools'
 import { crescitaCamera, cercaCamere, indirizzoCosmico, type Caleido } from './camera'
 import { indirizziCosmici } from '../mind/sospese'
+import { impagina, modulo, proponiImpaginazione, type Impaginazione } from './impagina'
 
 const CALEIDI: (Caleido | '')[] = ['', '', 'sei', 'quattro', 'specchio', 'giro', 'affiancata']
 const cache = new Map<string, (f: number) => HTMLCanvasElement>()
@@ -42,7 +43,16 @@ export const universoTool: Tool = {
   apply: async (s: Sheet, p, c) => {
     const q = p as { indirizzo: string; colore: string; caleido: string; fino: number; zoom: number; rot: number; alpha: number }
     const fino = c.tempo ? q.fino * c.tempo.crescita : q.fino
-    const cv = stendiUniverso(Math.round(s.W), Math.round(s.H), { ...q, fino })
+    const imp = (p as { imp?: Impaginazione }).imp ?? proponiImpaginazione(c.r, true)
+    let cv: HTMLCanvasElement
+    if (imp.forma === 'carta' && !(p as { imp?: unknown }).imp) cv = stendiUniverso(Math.round(s.W), Math.round(s.H), { ...q, fino })
+    else {
+      // il modulo dell'universo alla sua misura vera, poi impaginato come gli altri motivi
+      const W = Math.round(s.W), H = Math.round(s.H), M = Math.max(160, Math.min(1800, modulo(W, H, imp)))
+      const mot = crescitaCamera(q.indirizzo, { S: M, colore: q.colore, fondo: null, ...(q.caleido ? { caleido: q.caleido as Caleido } : {}) })(Math.max(0.02, Math.min(1, fino)))
+      cv = impagina(mot, W, H, imp, q.colore)
+      if (q.alpha < 1) { const k = newCanvas(W, H), g = k.getContext('2d')!; g.globalAlpha = q.alpha; g.drawImage(cv, 0, 0); cv = k }
+    }
     // sotto le parole e sopra il fondo: è una superficie
     const TXT = /testo|tipografia|etichette|firma|piastra/
     const i = s.layers.findIndex(l => TXT.test(l.kind)), lay = { ...fullLayer(s, `u${Date.now().toString(36)}`, 'universo', cv, 'source-over'), genera: { tool: 'universo', p: q } }

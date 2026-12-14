@@ -11,6 +11,8 @@
  * segno, così nella sequenza si vede la logica (A, poi A con B, poi A che arriva a C).
  * Ogni tavola ha un numero, un ruolo e un titolo.
  */
+import { formato } from '../core/formato'
+import { stileAttivo } from '../hands/stile'
 import type { AgentState, Reading, Work } from '../core/types'
 import { sentences } from '../reader/tokenize'
 import { pick, range, uid, weighted, type Rnd } from '../core/rng'
@@ -313,8 +315,8 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   const ctx: ToolCtx = { ...ctx0, tone: t }
   // correggere il pezzo di un altro: si parte dalle sue immagini (i suoi testi no: le parole sono di questa tavola)
   const TXTb = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
-  const daBase = !!opts.base && opts.base.W === 800 && opts.base.H === 1000
-  let s = daBase ? { ...opts.base!, layers: opts.base!.layers.filter(l => !TXTb(l)) } : emptySheet(800, 1000, t.bg)
+  const daBase = !!opts.base && opts.base.W === formato.W && opts.base.H === formato.H
+  let s = daBase ? { ...opts.base!, layers: opts.base!.layers.filter(l => !TXTb(l)) } : emptySheet(formato.W, formato.H, t.bg)
   const M = Math.min(s.W, s.H)
   const lettura: FaceId = (FACES[face] as { upper?: boolean }).upper ? ((Object.keys(FACES) as FaceId[]).find(id => !(FACES[id] as { upper?: boolean }).upper && id !== 'mono') ?? face) : face
   // 0. nelle tavole-immagine, il soggetto progettato da chi la fa: metodo, soggetto, inquadratura, colori dichiarati
@@ -336,7 +338,7 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   // 1. il campo: una materia diversa a ogni tavola
   if (!progettata && !daBase && r() < 0.85) {
     const c = await campoVario(r, s, ctx, { piece: false, alpha: range(r, 0.25, 0.75), blend: pick(r, ['source-over', 'multiply', 'overlay', 'screen']) })
-    s = c.sheet; if (c.tool) opts.log?.(`Il campo: ${c.tool}.`)
+    s = c.sheet; if (c.tool) opts.log?.(`Il campo: ${c.tool} — ${c.perche}.`)
   }
   const colori = opts.colori?.length ? opts.colori : [t.ink, t.acc]
   if (!progettata && !daBase && r() < 0.65) s = withLayer(s, campoColore(s, r, [...colori, t.bg]))
@@ -449,7 +451,12 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   if (sc.follia === 'assenza' && sc.a) sc = { ...sc, corpo: `${sc.corpo} ${realizza('(Qui doveva esserci {det:a}. Non c\'è.)', { a: sc.a })}`.trim() }
   if (L?.tipo.maiuscolo && sc.titolo.length <= 40) sc = { ...sc, titolo: sc.titolo.toUpperCase() }
   // il testo: un'idea tipografica per tavola (mai la stessa di quella prima), con le due regole ferme
-  const vietate: Impagina[] = ultimoTipo ? [ultimoTipo] : []
+  // con uno stile di serie gli interni seguono la sagoma (due impaginazioni che si alternano): un carosello ha un modello
+  const SG = stileAttivo()
+  const TUTTE: Impagina[] = ['blocco', 'gigante', 'impilato', 'verticale', 'colonna', 'divaricato', 'centrato']
+  const vietate: Impagina[] = SG?.modi?.length && sc.ruolo !== 'copertina' && sc.ruolo !== 'parola' && !sc.follia
+    ? TUTTE.filter(m => SG.modi!.length > 1 && m === ultimoTipo ? true : !SG.modi!.includes(m))
+    : ultimoTipo ? [ultimoTipo] : []
   if (sc.ruolo === 'parola') vietate.push('colonna', 'verticale')
   const imp = await impaginaTesti(s, r, { titolo: sc.titolo, corpo: sc.corpo, fonte: sc.fonte ? `fonte: ${pulisciFonte(sc.fonte)}` : undefined, numero: r() < 0.6 ? `${i}/${N}` : undefined }, {
     face: big ? face : lettura, lettura, colori: [...colori, t.ink, t.acc], bg: t.bg, maiuscolo: !!L?.tipo.maiuscolo, barra: !!L?.tipo.barra,

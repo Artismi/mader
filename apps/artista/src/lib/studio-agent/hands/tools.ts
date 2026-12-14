@@ -4,6 +4,7 @@
  * applicarlo al foglio. Lo stesso strumento, usato da intenzioni diverse,
  * fa gesti diversi: il "senso" di uno strumento lo impara usandolo.
  */
+import { carattereDi } from './stile'
 import { ricetteTenute } from '../mind/ricette'
 import { RIPOSO } from '@/components/studio/genera/recipes'
 import { acqua } from './acqua'
@@ -19,13 +20,14 @@ import { ondineTool, mosaicoTool, colataTool, ditherTool, memoriaTool } from './
 import { RECIPES, TONES, runRecipe, shuffle as shuffleParams, defaults, type Tone } from '@/components/studio/genera/recipes'
 import { renderFx } from '@/components/studio/fx/render'
 import { FX_DEFS, LOOKS, newFx, fxDef, type FxId } from '@/components/studio/fx/catalog'
+import { inventa as inventaRicetta, rendi as rendiRicetta, type Genoma } from '@/components/studio/genera/ricettario'
 import { FACES, loadLabFonts, perCarattere, type FaceId } from '@/components/studio/genera/fonts'
 import { fontCss, type Face } from '@/components/studio/genera/raster'
 import { pick, range, chance, type Rnd } from '../core/rng'
 import type { Intention, Mood, ShaderSource } from '../core/types'
 import { tempoDi, finestra } from './tempo'
 export { tempoDi, finestra }
-import { newCanvas, withLayer, replaceLayer, fullLayer, flatten, sfuma, type Sheet, type Layer, type Blend } from './sheet'
+import { newCanvas, withLayer, replaceLayer, fullLayer, flatten, sfuma, scontorna, nellaForma, type Sheet, type Layer, type Blend } from './sheet'
 import { runShader } from './shader'
 import { NUOVI } from './tools2'
 import { codiceVivo, rendi as rendiCodice } from './codiceVivo'
@@ -136,9 +138,12 @@ const materia: Tool = {
     if (!l) return s
     const pila = (p.pila as { fx: string; variant?: string; amount: number }[] | undefined) ?? [{ fx: p.fx as string, variant: p.variant as string | undefined, amount: p.amount as number }]
     const entries = pila.map(x => ({ ...newFx(x.fx as FxId, x.variant), amount: x.amount }))
-    const out = newCanvas(l.canvas.width, l.canvas.height)
-    const ok = renderFx(l.canvas, out, { fx: entries }, 1, 0)
+    // su un pezzo l'effetto lavora sulla cosa scontornata e resta nella sua forma (niente rettangolo di halftone o glitch)
+    const pezzo = l.scale < 0.99 && !/testo|tipografia|etichette|firma|piastra/.test(l.kind), fonte = pezzo ? scontorna(l.canvas, s.bg) : l.canvas
+    const out = newCanvas(fonte.width, fonte.height)
+    const ok = renderFx(fonte, out, { fx: entries }, 1, 0)
     if (!ok) return s
+    if (pezzo) nellaForma(out, fonte)
     const vivo = entries.some(e => fxDef(e.id)?.animated)
     const s2 = replaceLayer(s, l.id, { canvas: out })
     return vivo ? { ...s2, layers: s2.layers.map(x => x.id === l.id ? { ...x, genera: { tool: 'materia', p: { entries }, fonte: l.canvas } } : x) } : s2
@@ -319,7 +324,7 @@ const scrivi: Tool = {
 /** un livello di testo (usato dallo strumento, dalla redazione e dalla firma) */
 export async function textLayer(s: Sheet, o: { text: string; face: FaceId; sizePx: number; color: string; x: number; y: number; rot?: number; align?: CanvasTextAlign; blend?: Blend; kind?: string; maxW?: number }): Promise<Sheet> {
   await loadLabFonts()
-  const face: Face = FACES[o.face] ?? FACES.grotesk
+  const face: Face = FACES[carattereDi(o.face, o.sizePx >= Math.min(s.W, s.H) * 0.045)] ?? FACES.grotesk
   // un paragrafo lungo non si urla: corpo da lettura, non da titolo
   const size = Math.max(8, Math.round(o.text.length > 120 ? Math.min(o.sizePx, s.W * 0.03) : o.text.length > 60 ? Math.min(o.sizePx, s.W * 0.045) : o.sizePx))
   const txt = perCarattere(face.upper && o.text.length <= 40 ? o.text.toUpperCase() : o.text, face.family)
@@ -402,7 +407,7 @@ const taglia: Tool = {
   available: s => s.layers.length > 0,
   propose: (s, c) => ({
     layer: chance(c.r, 0.5) ? 'tutti' : someLayer(s, c.r).id,
-    shape: pick(c.r, ['rettangolo', 'cerchio', 'fascia', 'strappo']),
+    shape: pick(c.r, ['cerchio', 'fascia', 'strappo', 'strappo']),
     x: range(c.r, 0.1, 0.9), y: range(c.r, 0.1, 0.9), size: range(c.r, 0.1, 0.5), rot: range(c.r, 0, Math.PI), seed: Math.floor(c.r() * 1e9),
   }),
   apply: async (s, p) => {
@@ -578,7 +583,21 @@ TOOLS.push(epicicli) // cerchi che ruotano: qualunque cosa ricalcata da una cate
 TOOLS.push(codiceVivo) // il codice che scrive chi lavora (meta-generatore), se ne sa
 TOOLS.push(tasselliTool) // il provino a tasselli: c'era, ma non era sul tavolo
 TOOLS.push(...GENERATORI) // l'albero, la muffa, il tratteggio: i generatori che prima stavano fuori dallo studio
-TOOLS.push(fotoCosmo) // il fotografo del cosmo: pianeti veri di stateyour (disponibile solo se il giro ha scattato)
+TOOLS.push(fotoCosmo)
+// il ricettario procedurale: una ricetta è un genoma (segno → deformazione → materia → posa) che si inventa, si muta e
+// si incrocia; chi lavora la riceve dal suo ricettario (mind/grammatica) e la può portare fuori misura
+const ricettario: Tool = {
+  id: 'ricettario', label: 'ricetta procedurale', nature: 'segno',
+  pushes: { densita: 0.25, complessita: 0.25, elementi: 0.2 },
+  available: () => true,
+  propose: (s, c) => ({ genoma: inventaRicetta(c.r), seed: Math.floor(c.r() * 1e9), piece: s.layers.length > 0 || c.r() < 0.5 }),
+  apply: async (s, p, c) => {
+    const g = p.genoma as Genoma | undefined; if (!g?.segno?.length) return s
+    const cv = rendiRicetta(g, s.W, s.H, p.seed as number, { trasparente: !!p.piece || s.bg === 'rgba(0,0,0,0)', colori: c.colori })
+    return withLayer(s, fullLayer(s, lid(), 'ricettario', cv, 'source-over'))
+  },
+}
+TOOLS.push(ricettario) // il fotografo del cosmo: pianeti veri di stateyour (disponibile solo se il giro ha scattato)
 // il comando (mind/comandi): con qualcuno al lavoro, le proposte degli strumenti di pattern passano dal suo gusto
 for (const t of TOOLS) if (COMANDATI.includes(t.id)) { const p0 = t.propose; t.propose = (s, c) => comanda(t.id, p0(s, c), s, c) }
 export const toolById = (id: string) => TOOLS.find(t => t.id === id)

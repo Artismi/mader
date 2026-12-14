@@ -1,3 +1,4 @@
+import { fusioneDi } from './stile'
 /**
  * Il foglio di lavoro: uno sfondo e una pila di livelli, come fogli sulla
  * scrivania. Ogni gesto produce un nuovo foglio (i canvas già fatti non si
@@ -25,6 +26,11 @@ export interface Layer {
   moto?: Moto
   /** già scontornato (una tela viva, rifatta a ogni fotogramma): non si riscontorna */
   nudo?: boolean
+  /** come nasce sulla tavola (la tavola animata, il reel): lo decide chi lo posa, con le regole della tavola.
+   *  appare = c'è da subito (la carta, il fondo); stende = si stende da un punto (da, in frazioni del foglio, anche fuori);
+   *  traccia = cresce lungo il suo inchiostro; scrive = si scrive riga per riga. gruppo: gli strati dello stesso gruppo
+   *  nascono insieme (le ripetizioni di un motivo), sfalsati di poco */
+  nasce?: { modo: 'appare' | 'stende' | 'traccia' | 'scrive'; da?: [number, number]; gruppo?: number }
 }
 
 /** il movimento di un livello, in un anello che si chiude (periodo in secondi, divisore dell'anello): ampiezza in
@@ -61,7 +67,8 @@ export function newCanvas(w: number, h: number) {
 
 export const emptySheet = (W: number, H: number, bg: string): Sheet => ({ W, H, bg, layers: [] })
 
-export function withLayer(s: Sheet, l: Layer): Sheet { return { ...s, layers: [...s.layers, l] } }
+/** un livello entra nella tavola: dentro lo stile della serie, se ce n'è uno (fusioni ammesse) */
+export function withLayer(s: Sheet, l: Layer): Sheet { const b = fusioneDi(l.blend) as Blend; return { ...s, layers: [...s.layers, b === l.blend ? l : { ...l, blend: b }] } }
 export function replaceLayer(s: Sheet, id: string, patch: Partial<Layer>): Sheet {
   // se cambia l'immagine, la ricetta non la descrive più
   return { ...s, layers: s.layers.map(l => (l.id === id ? { ...l, ...patch, ...(patch.canvas ? { genera: undefined } : {}) } : l)) }
@@ -77,9 +84,12 @@ export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l0: Layer, t?
   ctx.translate(l.x * s.W, l.y * s.H)
   ctx.rotate(l.rot)
   if (l.flipX) ctx.scale(-1, 1)
+  // un fondo pieno ruotato non scopre gli angoli della tavola: si allarga quanto basta a coprirla
+  if (l.scale >= 0.99 && Math.abs(Math.sin(l.rot)) > 0.002) { const c = Math.abs(Math.cos(l.rot)), sn = Math.abs(Math.sin(l.rot)), dx = Math.abs(l.x - 0.5) * 2, dy = Math.abs(l.y - 0.5) * 2
+    const cov = Math.max((s.W * c + s.H * sn) / s.W, (s.W * sn + s.H * c) / s.H) * (1 + Math.max(dx, dy)); ctx.scale(cov, cov) }
   ctx.scale(k, k)
   const testo = !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
-  const cv = testo || l.nudo || l.scale >= 0.99 ? l.canvas : scontorna(l.canvas)
+  const cv = testo || l.nudo || l.scale >= 0.99 ? l.canvas : scontorna(l.canvas, s.bg)
   const m = l.moto
   if (t !== undefined && m && m.tipo !== 'fermo' && !testo && l.scale < 0.99) {
     // la cosa non scivola rigida come un foglio incollato: si piega piano, come un ramo al vento; la base resta ferma
@@ -102,11 +112,29 @@ export function drawLayer(ctx: CanvasRenderingContext2D, s: Sheet, l0: Layer, t?
  *  - una forma piena di un colore solo (un blocco voluto) resta.
  * Si calcola una volta per tela.
  */
+/** un effetto resta nella forma della cosa: non riempie di nuovo il rettangolo della sua tela (un alone breve resta) */
+export function nellaForma(out: HTMLCanvasElement, forma: HTMLCanvasElement): HTMLCanvasElement {
+  const g = out.getContext('2d'); if (!g || forma.width !== out.width || forma.height !== out.height) return out
+  g.save(); g.globalCompositeOperation = 'destination-in'; g.filter = `blur(${Math.max(1, Math.round(out.width / 300))}px)`
+  g.drawImage(forma, 0, 0); g.drawImage(forma, 0, 0); g.restore(); return out
+}
+
+/** una trama piena (shader, rumore, foto) non ha contorno: si allarga dal centro, uniforme, e si scioglie nel fondo */
+function radiale(src: HTMLCanvasElement): HTMLCanvasElement {
+  const W = src.width, H = src.height, c = newCanvas(W, H), g = c.getContext('2d')!
+  g.drawImage(src, 0, 0)
+  g.globalCompositeOperation = 'destination-in'
+  g.translate(W / 2, H / 2); g.scale(W / Math.max(W, H), H / Math.max(W, H))
+  const R = Math.max(W, H) / 2, gr = g.createRadialGradient(0, 0, 0, 0, 0, R)
+  for (let i = 0; i <= 10; i++) { const u = i / 10, v = u < 0.42 ? 1 : 1 - Math.pow((u - 0.42) / 0.58, 1.6); gr.addColorStop(u, `rgba(0,0,0,${Math.max(0, v * v * (3 - 2 * v)).toFixed(3)})`) }
+  g.fillStyle = gr; g.fillRect(-R, -R, 2 * R, 2 * R)
+  return c
+}
 const scontornate = new WeakMap<HTMLCanvasElement, { out: HTMLCanvasElement; firma: string }>()
 let piccola: CanvasRenderingContext2D | null = null
 /** un'impronta di 8×8: se la tela è stata ridisegnata (uno shader che si muove sulla stessa tela) si rifà */
 function firma(c: HTMLCanvasElement): string { try { piccola ??= newCanvas(8, 8).getContext('2d', { willReadFrequently: true }); if (!piccola) return ''; piccola.clearRect(0, 0, 8, 8); piccola.drawImage(c, 0, 0, 8, 8); const d = piccola.getImageData(0, 0, 8, 8).data; let h = 0; for (let i = 0; i < d.length; i++) h = (h * 31 + (d[i] >> 3)) | 0; return String(h) } catch { return '' } }
-export function scontorna(src: HTMLCanvasElement): HTMLCanvasElement {
+export function scontorna(src: HTMLCanvasElement, carta?: string): HTMLCanvasElement {
   const f = firma(src), v = scontornate.get(src); if (v && v.firma === f) return v.out
   const W = src.width, H = src.height
   let out = src
@@ -120,14 +148,25 @@ export function scontorna(src: HTMLCanvasElement): HTMLCanvasElement {
       const passo = Math.max(1, Math.floor((W + H) / 400))
       for (let x = 0; x < W; x += passo) bordo.push(x, (H - 1) * W + x)
       for (let y = 0; y < H; y += passo) bordo.push(y * W, y * W + W - 1)
+      // un blocco pieno coi bordi mossi (deformato, strappato, ondulato): il suo fondo non tocca i bordi della tela ma il
+      // suo profilo; lì si cerca (un albero su trasparente invece è poco pieno e resta com'è)
+      if (bordo.filter(p => d[p * 4 + 3] > 200).length <= bordo.length * 0.5) {
+        let pieni = 0; for (let p = 0; p < W * H; p += 7) if (d[p * 4 + 3] > 200) pieni++
+        if (pieni / (W * H / 7) > 0.45) { bordo.length = 0
+          for (let y = 1; y < H - 1; y += passo) for (let x = 1; x < W - 1; x += passo) { const p = y * W + x
+            if (d[p * 4 + 3] > 200 && (d[(p - 1) * 4 + 3] < 40 || d[(p + 1) * 4 + 3] < 40 || d[(p - W) * 4 + 3] < 40 || d[(p + W) * 4 + 3] < 40 || d[(p - passo) * 4 + 3] < 40 || d[(p + passo) * 4 + 3] < 40)) bordo.push(p) } } }
       const opachi = bordo.filter(p => d[p * 4 + 3] > 200)
       if (opachi.length > bordo.length * 0.5) {
         const med = [0, 1, 2].map(c => { const xs = opachi.map(p => d[p * 4 + c]).sort((a, b) => a - b); return xs[xs.length >> 1] })
         const dist = (p: number) => Math.abs(d[p * 4] - med[0]) + Math.abs(d[p * 4 + 1] - med[1]) + Math.abs(d[p * 4 + 2] - med[2])
         const uguali = opachi.filter(p => dist(p) < 40).length / opachi.length
         let fatto = false
-        if (uguali > 0.6) { // un fondo: allagarlo dai bordi
-          const T = 70, vis = new Uint8Array(W * H), pila: number[] = []
+        // un fondo si toglie solo se è carta (il colore della tavola, o un bianco, grigio, nero): un anello colorato che tocca
+        // i bordi (i cerchi concentrici di uno shader) è il motivo stesso, non il suo fondo
+        const cr = carta && /^#[0-9a-f]{6}$/i.test(carta) ? [1, 3, 5].map(i => parseInt(carta.slice(i, i + 2), 16)) : null
+        const cartaceo = Math.max(...med) - Math.min(...med) < 36 || Math.max(...med) < 72 || (!!cr && Math.abs(cr[0] - med[0]) + Math.abs(cr[1] - med[1]) + Math.abs(cr[2] - med[2]) < 60)
+        if (uguali > 0.6 && cartaceo) { // un fondo: allagarlo dai bordi
+          const T = 92, vis = new Uint8Array(W * H), pila: number[] = []
           for (const p of bordo) if (d[p * 4 + 3] > 0 && dist(p) < T) { vis[p] = 1; pila.push(p) }
           let n = 0
           while (pila.length) { const p = pila.pop()!; n++; const x = p % W, y = (p - x) / W
@@ -142,11 +181,11 @@ export function scontorna(src: HTMLCanvasElement): HTMLCanvasElement {
           const quota = n / (W * H)
           if (quota > 0.02 && quota < 0.995) {
             const c = newCanvas(W, H), cg = c.getContext('2d')!, o = cg.createImageData(W, H); o.data.set(d)
-            for (let p = 0; p < W * H; p++) if (vis[p]) { const u = Math.min(1, Math.max(0, (dist(p) - 18) / (T - 18))); o.data[p * 4 + 3] = Math.round(d[p * 4 + 3] * u * u * (3 - 2 * u)) }
+            for (let p = 0; p < W * H; p++) if (vis[p]) { const u = Math.min(1, Math.max(0, (dist(p) - 44) / (T - 44))); o.data[p * 4 + 3] = Math.round(d[p * 4 + 3] * u * u * (3 - 2 * u)) }
             cg.putImageData(o, 0, 0); out = c; fatto = true }
           else if (quota >= 0.995) fatto = true // una forma piena voluta: resta
         }
-        if (!fatto && opachi.length > bordo.length * 0.12) out = sfuma(base, 0.16) // una trama che riempie: sfuma nella tavola (una forma già scontornata resta com'è)
+        if (!fatto && opachi.length > bordo.length * 0.12) out = radiale(base) // una trama che riempie: si espande dal centro e sfuma nella tavola, rotonda (una forma già scontornata resta com'è)
       }
     }
   }

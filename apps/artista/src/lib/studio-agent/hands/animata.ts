@@ -9,7 +9,7 @@
  * Da qui: il reel di tavole animate (intere, a tempo di musica) e la tavola animata da sola (post).
  */
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
-import { drawLayer, flatten, scontorna, ANELLO, type Layer, type Sheet } from './sheet'
+import { drawLayer, flatten, scontorna, nellaForma, ANELLO, type Layer, type Sheet } from './sheet'
 import { toolById, ANIMABILI, type ToolCtx } from './tools'
 import type { Brano } from '../suono/beat'
 import { nuvolaDi, disegnaNuvola, type Nuvola, type OpzioniRaccolta } from './raccolta'
@@ -93,16 +93,16 @@ export async function vive(rig: ReturnType<typeof rigeneratore>, s: Sheet, l: La
   if (!l.genera) return null
   if (l.genera.tool === 'shader') return rig(s, l, 1, t)
   if (l.genera.tool === 'materia' && l.genera.fonte) { // gli effetti che vivono: glitch, VHS, CRT, onde, neon… col loro tempo
-    const { renderFx } = await import('@/components/studio/fx/render'), fonte = l.scale >= 0.99 ? l.genera.fonte : scontorna(l.genera.fonte)
+    const { renderFx } = await import('@/components/studio/fx/render'), fonte = l.scale >= 0.99 ? l.genera.fonte : scontorna(l.genera.fonte, s.bg)
     let m = misti.get(l.id + '|fx'); if (!m || m.width !== fonte.width || m.height !== fonte.height) { m = document.createElement('canvas'); m.width = fonte.width; m.height = fonte.height; misti.set(l.id + '|fx', m) }
-    return renderFx(fonte, m, { fx: l.genera.p.entries as never }, 1, t) ? m : null }
+    return renderFx(fonte, m, { fx: l.genera.p.entries as never }, 1, t) ? (l.scale >= 0.99 ? m : nellaForma(m, fonte)) : null }
   if (!ANIMABILI.has(l.genera.tool)) return null
   const N = 16, P = 8, ph = (((t / P) % 1) + 1) % 1 * N, k0 = Math.floor(ph), fr = ph - k0
   const c0 = await rig(s, l, 1, k0 / N); if (!c0) return null
   const c1 = fr > 0.02 ? await rig(s, l, 1, ((k0 + 1) % N) / N) : null
-  const a0 = l.scale >= 0.99 ? c0 : scontorna(c0); if (!c1) return a0
+  const a0 = l.scale >= 0.99 ? c0 : scontorna(c0, s.bg); if (!c1) return a0
   let m = misti.get(l.id); if (!m || m.width !== c0.width || m.height !== c0.height) { m = document.createElement('canvas'); m.width = c0.width; m.height = c0.height; misti.set(l.id, m) }
-  const g = m.getContext('2d')!; g.clearRect(0, 0, m.width, m.height); g.globalAlpha = 1; g.drawImage(a0, 0, 0); g.globalAlpha = fr; g.drawImage(l.scale >= 0.99 ? c1 : scontorna(c1), 0, 0); g.globalAlpha = 1
+  const g = m.getContext('2d')!; g.clearRect(0, 0, m.width, m.height); g.globalAlpha = 1; g.drawImage(a0, 0, 0); g.globalAlpha = fr; g.drawImage(l.scale >= 0.99 ? c1 : scontorna(c1, s.bg), 0, 0); g.globalAlpha = 1
   return m
 }
 
@@ -125,7 +125,7 @@ export async function disegnaTavola(g0: CanvasRenderingContext2D, W: number, H: 
   // la tavola a tutta larghezza, centrata; la camera quasi ferma: un respiro e una deriva lenta. Se la tavola è più bassa
   // del fotogramma, sopra e sotto non resta carta vuota: c'è la tavola stessa sfocata, e i bordi della tavola sfumano dentro
   const k = W / s.W, bh = s.H * k, fasce = bh < H - 2, z = 1 + a.camera * 0.05 * (t / Math.max(1, durata)), dy = (H - bh) / 2, deriva = a.camera * 6 * (t / Math.max(1, durata))
-  g0.save(); g0.fillStyle = s.bg; g0.fillRect(0, 0, W, H); if (fasce) g0.drawImage(fondoSfocato(s, W, H), 0, 0); g0.restore()
+  g0.save(); g0.fillStyle = s.bg; g0.fillRect(0, 0, W, H); g0.restore() // fuori dalla tavola il suo colore di fondo, non una sua copia sfocata (era un doppione sotto)
   const g = fasce ? tela(W, H) : g0
   g.save()
   g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2)

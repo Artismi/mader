@@ -10,6 +10,8 @@
  *  6. dibattito interno → tiene o butta
  *  7. ricorsione: codebook, criteri, voci, strumenti, registri, poetica
  */
+import { formato, impostaFormato } from './core/formato'
+import { redattore, ripara } from './eyes/redattore'
 import { trattaVario, TRATTA } from './mind/varia'
 import type { AgentState, Genome, Gesture, Intention, NotebookEntry, Reading, Ricerca, Visit, Work } from './core/types'
 import { rng, pick, weighted, uid } from './core/rng'
@@ -76,6 +78,10 @@ import { chiudiEpisodio, getEpisodi, getVisione, pianifica, rendiScheda, ultimaI
 import { raccoltaACaso } from './hands/raccolta'
 import { impaginaMotore, sceltePer } from './hands/motore'
 import { scegliRegistro, esitoRegistro, direzioneDi, strumentiDi } from './mind/direzione'
+import { faiBrief } from './mind/brief'
+import { scegliBraccio, premiaScelte, riassuntoBandito } from './mind/bandito'
+import { decidi, giudicaInsieme, accettaRiparazione, imparaAlTavolo, type Tavolo } from './mind/tavolo'
+import { attivaStile, type StileSerie } from './hands/stile'
 import { aggiornaRicette } from './mind/ricette'
 import { aggiornaCosmici, aggiornaSospese, spinta, prossimaCommissione, commissioneFatta } from './mind/sospese'
 import { smonta, evolviCoreografia, partitura, gira as giraCoreografia, descriviCoreografia, type Coreografia, type Accoppiamento } from './hands/coreografo'
@@ -207,6 +213,9 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   const A = sorgente(rng(st.seed + st.day * 7919)); agireOggi = A
   registraCopibolo(st as never)
   const r = A.r
+  // il formato: se oggi la sequenza nasce per un reel, le tavole nascono verticali, con le stesse regole di sempre
+  impostaFormato(!!(hooks.episodio !== undefined && hooks.reel && hooks.reelForza))
+  if (formato.verticale) log('Oggi le tavole nascono verticali (9:16): sono per un reel.')
 
   // 1 · rileggere
   st.mood = moodOf(st.history.slice(-5), r)
@@ -535,7 +544,26 @@ async function episodio(st: AgentState, r: () => number, hooks: DayHooks, intent
   try { return await (agireOggi ?? sorgente(r)).agisce(tReg?.chi.id, 'regia', thread ?? intention.word, () => episodioCurato(st, r, hooks, intention, thread, readings, tReg), ws => ws.length ? ws.reduce((t, w) => t + (w.kept ? 1 : 0) + w.interest, 0) / ws.length : null) }
   finally { schedaAperta?.togli(); schedaAperta = null; esciScheda?.(); esciScheda = null; tReg?.togli() }
 }
+/** il tavolo della serie: il regista, i suoi amici più vicini e chi ha lavorato oggi (abitanti veri, con un corpo) */
+function tavoloDiSerie(st: AgentState, r: () => number, tReg: Turno | null): { T: Tavolo; caratteri: Record<string, FaceId> } | null {
+  const Va = vitaDi(st); if (!Va?.ab) return null
+  const ab = Va.ab as Record<string, { corpo?: Parameters<typeof manoGeni>[0]; argomenti?: Record<string, number>; rel?: Record<string, { aff?: number }>; mano?: { firma?: { face?: string } } }>
+  const vero = (x: string | undefined): x is string => !!x && /^c\d+-/.test(x) && !!ab[x]?.corpo
+  const ids: string[] = []
+  if (vero(tReg?.chi.id)) ids.push(tReg!.chi.id)
+  for (const [id, x] of Object.entries(ab[tReg?.chi.id ?? '']?.rel ?? {}).sort((p, q) => (q[1].aff ?? 0) - (p[1].aff ?? 0)).slice(0, 3)) if (vero(id) && (x.aff ?? 0) > 0.2 && !ids.includes(id)) ids.push(id)
+  for (const id of ((st as AgentState & { sedutiOggi?: string[] }).sedutiOggi ?? []).slice(-12).reverse()) { if (ids.length >= 6) break; if (vero(id) && !ids.includes(id)) ids.push(id) }
+  if (!ids.length) return null
+  const P = ids.map(id => ({ id, nome: nomeDi(st, id), geni: manoGeni(ab[id].corpo!) as unknown as Record<string, number>, interessi: ab[id].argomenti ?? {} }))
+  const caratteri: Record<string, FaceId> = {}
+  for (const id of ids) { const f = ab[id].mano?.firma?.face; if (f && Object.keys(FACES).includes(f)) caratteri[id] = f as FaceId }
+  return { T: { P, regista: tReg?.chi.id, nome: id => nomeDi(st, id), verbale: [], r, st }, caratteri }
+}
+// lo stile della serie vale solo dentro la sequenza: si spegne comunque finisca
 async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, intention: Intention, thread: string | null, readings: Reading[], tReg: Turno | null): Promise<Work[]> {
+  try { return await episodioCuratoDentro(st, r, hooks, intention, thread, readings, tReg) } finally { attivaStile(null) }
+}
+async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayHooks, intention: Intention, thread: string | null, readings: Reading[], tReg: Turno | null): Promise<Work[]> {
   const log = hooks.log
   const N = Math.max(4, Math.min(20, hooks.episodio ?? 12))
   const F = getScuola(st)!.firma
@@ -567,7 +595,8 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   // il regista mette in fila a modo suo: chi ama l'ordine tiene il filo, chi no lo scompiglia (la copertina resta in testa,
   // la chiamata in fondo)
   { const c = tReg ? vitaDi(st)?.ab[tReg.chi.id]?.corpo : undefined, S = plan.schede as unknown[]
-    if (c && S.length > 4 && manoGeni(c).ordine < 0.35 && r() < 0.6) { const mezzo = S.slice(1, -1).sort(() => r() - 0.5); S.splice(1, S.length - 2, ...mezzo); log(`${tReg!.chi.nome} non ama l'ordine: scompiglia la sequenza.`) } }
+    // (non più: un argomento rimescolato non si segue; chi non ama l'ordine lo mostra nella forma, non nella sequenza)
+    void c; void S }
   const nEp = ((st as AgentState & { episodi?: unknown[] }).episodi?.length ?? 0) + 1
   // il linguaggio: lo sceglie (o lo inventa) per quello che sta dicendo
   const parole = [...new Set(plan.schede.flatMap(x => [x.a, x.b]).filter(Boolean) as string[])]
@@ -584,16 +613,28 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   // le follie: qualche salto dentro la sequenza (di più se è curioso, inquieto o giocoso)
   const pF = 0.12 + (st.temperature - 0.8) * 0.2 + (['curioso', 'inquieto', 'giocoso'].includes(st.mood) ? 0.1 : 0)
   let nF = 0
-  for (const sc of plan.schede) if (nF < 3 && sc.a && r() < pF) { sc.follia = pick(r, r() < 0.7 ? L.follie : ['scala', 'ossessione', 'scambio', 'assenza', 'istruzione', 'grafico', 'inversione', 'caleido']); nF++ }
+  // al più una follia per sequenza, mai sulla copertina né sulla chiusa: la serie resta una serie
+  for (const [k, sc] of plan.schede.entries()) if (nF < 1 && k > 0 && k < plan.schede.length - 1 && sc.a && r() < pF * 0.6) { sc.follia = pick(r, r() < 0.7 ? L.follie : ['scala', 'ossessione', 'scambio', 'assenza', 'istruzione', 'grafico', 'inversione', 'caleido']); nF++ }
   log(`Sequenza ${nEp} in forma «${plan.forma}», linguaggio «${L.nome}», tono ${tone.label} (${armonia}). ${perL}`)
   log(`«${plan.titolo}», ${plan.schede.length} tavole.${plan.d ? ` Il ragionamento: ${plan.d.passi} passaggi, ci credo al ${Math.round(plan.d.conf * 100)}%.` : ` Niente da dedurre oggi: leggo${plan.lettura ? ` «${plan.lettura}»` : ''}.`}${nF ? ` Salti: ${plan.schede.filter(x => x.follia).map(x => x.follia).join(', ')}.` : ''}`)
   // la direzione della sequenza: un registro solo per tutte le sue tavole (una serie coerente), con la sua economia
   const dirS = direzioneDi(L)
   log(`Direzione della sequenza, dal linguaggio: ${dirS.nome} (${dirS.passi[0]}-${dirS.passi[1]} gesti per tavola dopo la scena, ${dirS.figure} figure, vuoto almeno ${Math.round(dirS.vuoto * 100)}%${dirS.trattamento ? ', un trattamento al massimo' : ', nessun trattamento'}).`)
   ;(st as AgentState & { ultimaDirezione?: string }).ultimaDirezione = dirS.id
+  // il brief al tavolo: l'impalcatura pone le domande (caratteri, accento, economia, movimento, gabbia, sagoma, passaggio,
+  // messaggio, idea), le menti sedute rispondono a giri finché nessuno si oppone. Al tavolo siede il regista, i suoi amici
+  // e chi ha lavorato oggi; senza abitanti veri decide il bandito della bottega
+  const TS = tavoloDiSerie(st, r, tReg)
+  { const fr = (tReg?.chi.mano.firma.face ?? F.face) as FaceId
+    const B = faiBrief({ L, tone, colori, display: (Object.keys(FACES).includes(fr) ? fr : F.face) as FaceId, caratteri: TS?.caratteri, titolo: plan.titolo, domanda: plan.domanda, parole, forma: plan.forma, vuoto: dirS.vuoto, trattamento: dirS.trattamento }, r,
+      TS ? (dom, cosa, opz, aff) => decidi(TS.T, dom, cosa, opz, aff) : (dom, _c, opz) => scegliBraccio(st, dom, opz, r))
+    B.menti = TS?.T.P.map(p => p.id)
+    attivaStile(B); (st as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief = B
+    if (TS) { log(`Il brief si decide al tavolo: ${TS.T.P.map(p => p.nome).join(', ')}${tReg ? ` (apre ${tReg.chi.nome})` : ''}.`); for (const v of TS.T.verbale.splice(0)) log(`Brief al tavolo: ${v}`) }
+    log(`Brief: «${B.messaggio}». Idea: ${B.idea}. ${B.perche.join('; ')}.`) }
   // il motore di impaginazione: quanto spesso lo usa è un suo tratto (parte da metà delle sequenze)
   const MO = st as AgentState & { motore?: { p: number } }
-  const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < (MO.motore ??= { p: 0 }).p) ? (() => { const sp = sceltePer(L); return { stile: sp.stili[Math.floor(r() * sp.stili.length)], lay: sp.lay.slice().sort(() => r() - 0.5), k: 0 } })() : null
+  const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < Math.max(0.25, (MO.motore ??= { p: 0.25 }).p)) ? (() => { const sp = sceltePer(L); return { stile: sp.stili[Math.floor(r() * sp.stili.length)], lay: sp.lay.slice().sort(() => r() - 0.5), k: 0 } })() : null
   if (motoreSeq) log(`Sequenza impaginata dal motore: stile ${motoreSeq.stile}, impaginazioni ${motoreSeq.lay.join(', ')}.`)
   const Vs = vitaDi(st)
   // quello che vale per la tavola di adesso: il regista propone, chi la fa decide se seguirlo
@@ -671,6 +712,9 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
     let itCur: { it: Intenzione; strumenti: string[] } | null = null // l'intenzione e la procedura dell'opera, per il registro dei fatti
     if (saL) {
       const a = scegliAttivita(Bn, saL.chi, r, { i, N: plan.schede.length, ruolo: sc.ruolo, prima: !works.length, giorno: st.day, messi: puoComporre(st, usatiSeq) ? messiDaParte(st).elementi.filter(e => !usatiSeq.has(e.workId)).length : 0 }); att = a.att; perAtt = a.perche
+      // la tavola composta dalla grammatica è la strada di tutti i giorni: il collage di elementi messi da parte e la
+      // correzione del pezzo di un altro restano, ma rari (portano sulla tavola molte cose diverse, impastate)
+      if ((att === 'componi' || att === 'correggi') && r() > 0.2) { perAtt = `${perAtt}; ma oggi si fa la tavola composta`; att = 'forgia' }
       lab[att] = (lab[att] ?? 0) + 1
       if (att === 'forgia') { passiForza = 1 + Math.floor(r() * 2); scL = { ...sc, corpo: '' } }
       else if (att === 'interroga') { const m = parolaSua(st, saL.chi.id, r), fr = fraseSua(st, saL.chi.id, r); if (m && sc.a && m !== sc.a) scL = { ...sc, titolo: `E se ${sc.a} fosse ${m}?`, corpo: fr ?? sc.corpo }; else if (fr) scL = { ...sc, corpo: fr } }
@@ -745,6 +789,15 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
           } catch { /* resta la prima */ }
         } else log(`${saL.chi.nome} la guarda e la tiene: riuscita al ${Math.round(g1.piace * 100)}%, distanza dalle altre ${g1.d === 1 ? '—' : g1.d.toFixed(3)}.`)
       }
+      // il redattore: se la tavola ha difetti che un designer non lascerebbe passare (non si legge, esce dai margini, i testi
+      // si pestano, troppi caratteri o livelli) si rifà, al più due volte, e si tiene la migliore per redazione
+      { const R = (x: Sheet) => { const rd = redattore(x, measure(rasterize(flatten(x, 0.5)))); return TS ? giudicaInsieme(TS.T, rd) : rd }
+        let R1 = R(sheet)
+        for (let k = 0; k < 2 && (R1.duri.length || R1.qualita < 0.45); k++) {
+          log(`Il redattore la ferma (qualità ${R1.qualita.toFixed(2)}): ${[...R1.duri, ...R1.difetti].slice(0, 3).join('; ')}. Si rifà.`)
+          try { const s2 = await fa(proprio), R2 = R(s2)
+            if (R2.qualita > R1.qualita) { sheet = s2; R1 = R2; log(`Il redattore tiene la nuova (qualità ${R2.qualita.toFixed(2)}).`) } else log(`Il redattore tiene la precedente (la nuova: ${R2.qualita.toFixed(2)}).`) } catch { break } }
+        if (!R1.duri.length) log(`Il redattore la passa: qualità ${R1.qualita.toFixed(2)}${R1.difetti.length ? ` (${R1.difetti.slice(0, 2).join('; ')})` : ''}.`) }
     }
     // stratificare: dentro la tavola i pezzi degli altri, sotto i testi, con la trasparenza e il modo di fondersi del suo gusto
     if (att === 'stratifica' && saL) {
@@ -833,6 +886,17 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       } catch (e) { log(`Motore: ${e instanceof Error ? e.message : e}`) }
     }
     if (!impaginata) { const oc = occhio(sheet); sheet = oc.sheet; if (oc.note.length) log(`Occhio (${i + 1}): ${[...new Set(oc.note)].join('; ')}.`) }
+    // il redattore, su ogni tavola della serie qualunque strada abbia fatto: quello che si sistema si sistema (livelli in
+    // più, margini, testi che si pestano, piastra sotto ciò che non si legge); quello che resta duro la tiene fuori
+    // al tavolo della serie: l'impalcatura misura e nomina, ognuno pesa col suo gusto; si ripara se la maggioranza
+    // blocca qualcosa, e la riparazione si tiene se la mediana sale e nessuno di ostinato ci perde
+    const giudica = (x: Sheet) => TS ? giudicaInsieme(TS.T, redattore(x)) : { ...redattore(x), individuali: {} as Record<string, number>, verbale: [] as string[] }
+    let redS = giudica(sheet)
+    for (const v of redS.verbale.slice(0, 3)) log(`Il redattore al tavolo (${i + 1}): ${v}.`)
+    if (redS.duri.length) { const rp = ripara(sheet, redS); if (rp.fatto.length) { const r2 = giudica(rp.sheet), ok = TS ? accettaRiparazione(TS.T, redS, r2) : { si: r2.qualita >= redS.qualita, perche: '' }
+      log(`Il redattore propone (${i + 1}): ${rp.fatto.slice(0, 3).join('; ')}; qualità ${redS.qualita.toFixed(2)} → ${r2.qualita.toFixed(2)}${ok.perche ? `, ${ok.perche}` : ''}: ${ok.si ? 'si tiene' : 'si lascia com\'era'}.`)
+      if (ok.si) { sheet = rp.sheet; redS = r2 } } }
+    log(`Il redattore (${i + 1}): qualità ${redS.qualita.toFixed(2)}${redS.duri.length ? `; non passa: ${redS.duri.slice(0, 2).join('; ')}` : ''}${redS.difetti.length ? `; ${redS.difetti.slice(0, 2).join('; ')}` : ''}.`)
     const final = flatten(sheet, 1)
     const R = rasterize(final)
     const f = measure(R)
@@ -846,12 +910,13 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       id, day: st.day, createdAt: new Date().toISOString(), title: `${i + 1}/${plan.schede.length} · ${scL.titolo || sc.titolo}`, text: scL.corpo, intention: { ...intention, word: sc.a ?? intention.word }, mood: st.mood,
       readings: sc.fonte ? [{ title: sc.fonte, url: '', source: sc.fonte }] : [], gestures: [{ tool: `episodio:${sc.ruolo}`, params: {}, kept: true, delta: 0 }, ...(att ? [{ tool: `laboratorio:${att}`, params: { perche: perAtt, ...(genitori.length ? { genitori: genitori.join(',') } : {}) }, kept: true, delta: 0 }] : []), ...gestiCur],
       visual: { features: f, words: histogram(st.codebook, ps), palette: palette(R), occhio: occhioDiRaster(R) },
-      debate: { args: [], accepted: [], verdict: 'tiene', verbale: [] }, interest: interestOf(st, nov, progress), progress, novelty: nov, kept: true, image: '',
+      debate: { args: [], accepted: [], verdict: 'tiene', verbale: [] }, interest: interestOf(st, nov, progress), qualita: redS.qualita, redazione: { duri: redS.duri, difetti: redS.difetti }, progress, novelty: nov, kept: true, image: '',
       tavola: i + 1, ragione: i ? 'serie' : 'prima', episodio: { id: epId, n: nEp, i: i + 1, N: plan.schede.length, ruolo: sc.ruolo, titolo: plan.titolo },
       ...((sheet as Sheet & { progetto?: object }).progetto ? { progetto: (sheet as Sheet & { progetto?: object }).progetto } : {}),
     }
     st.recentVisual = [...st.recentVisual, { id, features: f, words: work.visual.words }].slice(-40)
     const saved = await T.saveWork(work, final.toDataURL('image/png'))
+    if (redS.duri.length) fuori.add(saved.id) // non esce: se ne restano meno di tre, rientra la migliore
     { const sa = schedaAperta as Turno | null; if (sa) { restituisci(st, sa, saved); sa.togli(); schedaAperta = null } else if (tReg) restituisci(st, tReg, saved) }
     ;(esciScheda as ((e?: number) => void) | null)?.((work.kept ? 1 : 0) + work.interest); esciScheda = null
     // nel cassetto, con i suoi livelli: potrà tornare in un discorso tra più giornate
@@ -865,11 +930,12 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       const VA = Vs as unknown as { arte?: import('./mind/arte').Arte } | null
       if (VA?.arte) { const TV = await import('./mind/tavoleVive'), concetto = sc.a ?? intention.word, TT = TV.tavoleDi(VA.arte)
         const { T: tv } = TV.nuova(TT, saL.chi.id, concetto, [concetto, intention.word, ...(plan.titolo ?? '').toLowerCase().split(/[^a-zàèéìòù]+/).filter(w => w.length > 4)], (st as AgentState & { citta?: { giorno?: number } }).citta?.giorno ?? st.day)
-        TV.versione(tv, { g: tv.nata, foglio: saved.id, anima: [], voto: Math.max(0, Math.min(1, saved.interest)), nota: 'nata nella sequenza', chi: saL.chi.id, elementi: sheet.layers.filter(l => !l.meta?.text).map(l => ({ kind: l.kind })) }) }
+        TV.versione(tv, { g: tv.nata, foglio: saved.id, anima: [], voto: Math.max(0, Math.min(1, saved.qualita ?? saved.interest)), nota: 'nata nella sequenza', chi: saL.chi.id, elementi: sheet.layers.filter(l => !l.meta?.text).map(l => ({ kind: l.kind })) }) }
     } catch { /* la tavola resta solo nella sequenza */ }
     // la misura delle muffe impara da come è venuta la tavola (interesse e gusto per la materia insieme)
-    imparaScalaMuffa(st, sheet, 0.5 * saved.interest + 0.5 * gustoVisivo(st, f))
-    imparaCollezione(st, sheet, 0.5 * saved.interest + 0.5 * gustoVisivo(st, f))
+    const qS = (saved as Work & { qualita?: number }).qualita ?? 0.5
+    imparaScalaMuffa(st, sheet, 0.5 * qS + 0.5 * gustoVisivo(st, f))
+    imparaCollezione(st, sheet, 0.5 * qS + 0.5 * gustoVisivo(st, f))
     // chi analizza misura il pezzo contro la memoria di chi l'ha fatto; poi la collettività vota, per cerchie di gusto
     if (saL) {
       const vistoQui: Visto = { words: saved.visual.words, palette: saved.visual.palette ?? [], f, id: saved.id }
@@ -893,7 +959,7 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   if (!works.length) return works
   // esce quello che ha credito da almeno due cerchie e non è banale; se è troppo poco, la collettività sceglie le più interessanti
   const escono = works.filter(w => !fuori.has(w.id))
-  if (escono.length < 3) for (const w of works.filter(w => fuori.has(w.id)).sort((a, b) => b.interest - a.interest)) { if (escono.length >= 3) break; escono.push(w); fuori.delete(w.id) }
+  if (escono.length < 3) for (const w of works.filter(w => fuori.has(w.id)).sort((a, b) => (b.qualita ?? b.interest) - (a.qualita ?? a.interest))) { if (escono.length >= 3) break; escono.push(w); fuori.delete(w.id) }
   escono.sort((a, b) => works.indexOf(a) - works.indexOf(b))
   log(`Laboratorio: ${Object.entries(lab).map(([k, n]) => `${n} ${k}`).join(', ')}. Escono ${escono.length} pezzi su ${works.length}${fuori.size ? `; ${fuori.size} restano sul banco` : ''}.`)
   if (fuori.size) for (let k = idFogli.length - 1; k >= 0; k--) if (fuori.has(idFogli[k])) { fogli.splice(k, 1); infoReel.splice(k, 1); idFogli.splice(k, 1) }
@@ -905,7 +971,8 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   let video: Blob | null = null
   let audioReel: Blob | null = null
   // il reel non nasce da ogni sequenza: lo decide il curatore, quando le tavole di più giornate si allineano in un discorso
-  if (hooks.reel) {
+  // nei giorni verticali il reel è fatto delle tavole nate per lui: niente discorso con tavole di altri giorni (4:5)
+  if (hooks.reel && !formato.verticale) {
     try {
       const tutte = await T.listWorks()
       const d = cerca(st, tutte, new Set(await T.nelCassetto()), works.map(w => w.id))
@@ -936,10 +1003,16 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
       // a volte il reel è dei suoi mondi che si creano nel tempo (cristallo, camera, muffa), a tutto schermo, strato su strato.
       // Quanto spesso è un suo tratto, che si sposta con come arrivano questi reel
       const SM = st as AgentState & { reelMondi?: { p: number } }
-      if (r() < (SM.reelMondi ??= { p: 0.3 }).p) {
+      if (!formato.verticale && r() < (SM.reelMondi ??= { p: 0.3 }).p) {
         fogliR = fogliMondi(st, r, fogli[0], 4); infoR = fogliR.map(() => ({ interesse: 0.5 }))
         ;(st as AgentState & { ultimoReelMondi?: boolean }).ultimoReelMondi = true
         log('Reel: questa volta i miei mondi che crescono, senza parole.')
+      } else if (bo.length < 3 && formato.verticale && fogli.length >= 3) {
+        // le tavole di oggi sono nate per il reel: se poche passano la soglia del gusto, escono le tre migliori (il reel è
+        // la forma che porta gente nuova al profilo, e queste tavole non hanno altra uscita)
+        const { gusto: gst } = await import('./eyes/gusto'), voti = fogli.map((f, k) => ({ k, v: gst(st, measure(rasterize(flatten(f, 0.25)))) })).sort((a, b) => b.v - a.v).slice(0, Math.max(3, bo.length))
+        const tieni = voti.map(x => x.k).sort((a, b) => a - b); fogliR = tieni.map(k => fogli[k]); infoR = tieni.map(k => infoReel[k])
+        log(`Reel: delle tavole di oggi solo ${bo.length} passano la soglia; sono nate per il reel, escono le ${tieni.length} migliori.`)
       } else if (bo.length < 3) { log(`Reel: delle tavole di oggi solo ${bo.length} reggono; il reel non è un obbligo, non ne faccio di nuove apposta.`); fogliR = [] }
       const rr = fogliR.length < 3 ? null : await faiReel(st, r, fogliR, infoR, { autori: fogliR === fogli ? works.map(w => (w as Work & { autore?: { id: string } }).autore?.id) : undefined, domanda: plan.domanda, conclusione: plan.d?.testo, face: F.face as FaceId, parola: plan.d?.a ?? intention.word, esclusi: [...works.map(w => w.id), ...esclusiAH], effort: effortLab }, log); if (rr) { video = rr.video; audioReel = rr.audio } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) }
   }
@@ -989,6 +1062,9 @@ async function episodioCurato(st: AgentState, r: () => number, hooks: DayHooks, 
   post.title = plan.titolo
   post.caption = caption
   log(`Pubblicata la sequenza ${ep.n}: ${post.views} visualizzazioni, ${post.likes} like${post.virale ? ' — virale' : ''}`)
+  // il bandito impara subito dal redattore: la qualità media delle tavole uscite premia le scelte del brief
+  { const B = (st as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief, qs = escono.map(w => w.qualita ?? w.interest ?? 0.5)
+    if (B?.scelte && qs.length) { const q = qs.reduce((a, b) => a + b, 0) / qs.length; premiaScelte(st, B.scelte, q); imparaAlTavolo(st, B.menti, B.scelte, q); const R = riassuntoBandito(st); if (R) log(`Quello che finora funziona: ${R}.`) } }
   return works
 }
 let paginaOggi: Lavoro | null = null
@@ -1030,7 +1106,7 @@ async function tavola(
   if (al && dir && infrangeCopione && (steps < dir.passi[0] || steps > dir.passi[1])) log(`${al.nome} infrange il copione del linguaggio: ${steps} gesti invece di ${dir.passi[0]}-${dir.passi[1]}.`)
   if (dir) log(`Direzione, dal linguaggio: ${dir.nome} (fino a ${steps} gesti dopo la scena, ${dir.figure} figure, vuoto almeno ${Math.round(dir.vuoto * 100)}%${dir.trattamento ? ', un trattamento al massimo' : ', nessun trattamento'}).`)
   log(`— Tavola ${n} (${ragione}), tono ${tone.label}.`)
-  let start = emptySheet(800, 1000, tone.bg)
+  let start = emptySheet(formato.W, formato.H, tone.bg)
   let pre: { gestures: Gesture[]; genome: { tool: string; params: Record<string, unknown> }[] } = { gestures: [], genome: [] }
   let costr: Awaited<ReturnType<typeof costruisci>> | null = null
   let messa: Awaited<ReturnType<typeof mettiInScena>> | null = null
@@ -1081,7 +1157,7 @@ async function tavola(
   }
   // la bottega intera: sopra la costruzione, uno o due trattamenti tra filtri, effetti, texture e generatori (i meno usati pesano di più)
   if (!pag && !en && scena) { // (la messa in scena dell'atlante ha già i suoi)
-    try { start = await trattaVario(r, start, tctx, 1 + Math.floor(r() * 2), id => { pre = { ...pre, gestures: [...pre.gestures, { tool: `bottega:${id}`, params: {}, kept: true, delta: 0 }] }; log(`Dalla bottega: ${id}.`) }) } catch { /* pazienza */ }
+    try { start = await trattaVario(r, start, tctx, 1 + Math.floor(r() * 2), (id, perche) => { pre = { ...pre, gestures: [...pre.gestures, { tool: `bottega:${id}`, params: {}, kept: true, delta: 0 }] }; log(`Dalla bottega: ${id} — ${perche}.`) }) } catch { /* pazienza */ }
   }
   // il codice: chi ha scelto di scriverlo fa crescere uno shader suo (dai suoi alberi, mutati e incrociati) come fondo
   if (metodo === 'codice' && !pag) {
@@ -1136,6 +1212,11 @@ async function tavola(
   // cosa vedrebbe chiunque, e cosa ne penserebbe il pubblico
   const read = readability(res.sheet)
   const fl = flaws(f, read, res.last.parts.intenzione ?? 0.5, res.sheet.layers.map(l => l.kind))
+  // il redattore: l'impalcatura misura, chi ha fatto la tavola (se è un abitante con un corpo) la giudica col suo gusto
+  const red = (() => { const rd = redattore(res.sheet, f), a = alLavoro(), ab = a ? vitaDi(st)?.ab?.[a.id] : undefined
+    if (!a || !ab?.corpo) return rd
+    return giudicaInsieme({ P: [{ id: a.id, nome: a.nome, geni: manoGeni(ab.corpo) as unknown as Record<string, number>, interessi: {} }], nome: () => a.nome, verbale: [], r, st }, rd) })()
+  log(`Redazione: qualità ${red.qualita.toFixed(2)}${red.duri.length ? `; non passa: ${red.duri.slice(0, 2).join('; ')}` : ''}${red.difetti.length ? `; ${red.difetti.slice(0, 2).join('; ')}` : ''}.`)
   const tagWords = [intention.word, ...(st.ricerca?.words ?? []).slice(0, 2), ...near.slice(0, 2)]
   const audience = predict(st, f, tagWords, nov, fl)
 
@@ -1149,7 +1230,8 @@ async function tavola(
   const v = verdict(args, acc)
   const verb = verbaleOf(args, acc)
   // tiene se il fronte pro regge di più e la tavola gli ha insegnato almeno qualcosa
-  const kept = v.keep && intr > 0.3
+  // la tiene se il dibattito regge e il redattore la passa (non più per "interesse", che non distingue la bella dalla generica)
+  const kept = v.keep && !red.duri.length && red.qualita >= 0.35
   if (prog) imparaProgetto(alLavoro()?.mano, prog, intr, kept)
   log(`Dibattito: ${acc.size} argomenti reggono su ${args.length}. Pro ${v.pro.toFixed(2)}, contro ${v.contro.toFixed(2)} → ${kept ? 'la tengo' : 'la butto'}.`)
   const held = args.filter(a => acc.has(a.id)).sort((a, b) => b.weight - a.weight).map(a => a.claim)
@@ -1174,7 +1256,7 @@ async function tavola(
     readings: readings.map(x => ({ title: x.title, url: x.url, source: x.source })),
     gestures, visual: vis,
     debate: { args, accepted: [...acc], verdict: kept ? 'tiene' : 'butta', verbale: verb },
-    interest: intr, progress, novelty: nov, kept, image: '', tavola: n, ragione, parti: res.last.parts,
+    interest: intr, qualita: red.qualita, redazione: { duri: red.duri, difetti: red.difetti }, progress, novelty: nov, kept, image: '', tavola: n, ragione, parti: res.last.parts,
     ...(prog ? { progetto: { modo: prog.modo, soggetto: prog.soggetto.id, piano: prog.piano, strumento: prog.soggetto.tool, dichiara: prog.dichiara } } : {}),
   }
   const saved = await T.saveWork(work, final.toDataURL('image/png'))
@@ -1196,7 +1278,7 @@ async function tavola(
       .sort((a, b) => (b.interest - (st.day - b.day) * 0.004) - (a.interest - (st.day - a.day) * 0.004))
       .slice(0, 60)
   }
-  getScuola(st)!.registro = [...getScuola(st)!.registro, { day: st.day, features: f, kept, novelty: nov, interest: intr, flaws: fl.map(x => x.flaw), targets: Object.keys(intention.targets).length, tone: tone.id }].slice(-40)
+  getScuola(st)!.registro = [...getScuola(st)!.registro, { day: st.day, features: f, kept, novelty: nov, interest: intr, flaws: fl.map(x => x.flaw), targets: Object.keys(intention.targets).length, tone: tone.id, face: F.face as FaceId, qualita: red.qualita }].slice(-40)
   // archivio degli stili: una tavola per casella, vince la migliore (qualità = interesse senza rumore né difetti)
   if (kept && res.genome.length) {
     const dom = (['punti', 'linee', 'superfici'] as const).reduce((a, k) => (f[k] > f[a] ? k : a), 'superfici' as 'punti' | 'linee' | 'superfici')
@@ -1240,6 +1322,13 @@ export async function loadOrCreate(): Promise<AgentState> {
 
 // ── il reel: un beat suo, la scena smontata, una coreografia che si evolve ──
 type ConMovimento = AgentState & { beat?: Gusto; movimento?: { memoria: Coreografia[]; rel: Record<string, Partial<Record<Accoppiamento, number>>>; diario: string[] } }
+/** le tavole di un reel stanno tutte nello stesso formato (quello della maggioranza): una tavola 4:5 in mezzo a tavole
+ *  verticali non si mette su una fascia di carta, resta fuori */
+function stessoFormato(fs: Sheet[]): Sheet[] {
+  const asp = (f: Sheet) => Math.round(f.H / f.W * 10) / 10, conta = new Map<number, number>(); for (const f of fs) conta.set(asp(f), (conta.get(asp(f)) ?? 0) + 1)
+  const top = [...conta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0], tenute = fs.filter(f => asp(f) === top)
+  return tenute.length >= 3 ? tenute : fs
+}
 async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: { rel?: string; interesse: number }[], t: { autori?: (string | undefined)[]; domanda?: string; conclusione?: string; face: FaceId; parola: string; esclusi?: string[]; effort?: Effort }, log: (m: string) => void): Promise<{ video: Blob; audio: Blob } | null> {
   const st = st0 as ConMovimento
   // le tavole che hanno poco da far vedere (solo testo su un fondo) restano fuori dal reel, se ne restano almeno due
@@ -1264,7 +1353,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   const motiviDi = (f: Sheet) => [...new Set(f.layers.filter(l => !l.meta?.text && !/fondo|colore|grana|campo|ombra/.test(l.kind)).map(l => l.genera?.tool ?? l.kind))]
   const recenti = new Set(rec.motivi.slice(-3).flat())
   const giaVisti = (f: Sheet) => { const m = motiviDi(f); return m.length ? m.filter(x => recenti.has(x)).length / m.length : 0 }
-  if (fogli.length < 4) {
+  if (fogli.length < 4 && !formato.verticale) {
     try {
       const tutte = await T.listWorks(), nel = new Set(await T.nelCassetto()), via = new Set([...(t.esclusi ?? []), ...((st0 as AgentState & { giaNeiReel?: string[] }).giaNeiReel ?? [])])
       const radice = t.parola.toLowerCase().slice(0, 5)
@@ -1281,7 +1370,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     const SP = st0 as AgentState & { astratta?: { p: number } }
     const pA = (SP.astratta ??= { p: 0.65 }).p
     ;(st0 as AgentState & { ultimoReelAstratta?: boolean }).ultimoReelAstratta = false
-    if (fogli.length >= 2 && r() < pA) {
+    if (fogli.length >= 2 && !formato.verticale && r() < pA) {
       const TXT = /testo|tipografia|etichette|firma|piastra/
       const mezzo = Math.floor(fogli.length / 2), vicina = fogli[mezzo - 1] ?? fogli[0]
       let astratta: Sheet | null = null, come = ''
@@ -1335,17 +1424,36 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     fogli = tenute.map(i => fogli[i]); info = tenute.map(i => info[i])
     const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
     const dette: string[] = [], giaDette = rec.frasi.slice(-80)
-    let tolte = 0
+    let tolte = 0, vuote = 0
+    // il riquadro di un livello sulla tavola (in frazioni): serve a togliere con la scritta anche la sua piastra
+    const scatola = (f: Sheet, l: Sheet['layers'][number]) => { const lato = Math.min(f.W, f.H) * l.scale, k = lato / Math.max(l.canvas.width, l.canvas.height), w = l.canvas.width * k / f.W, h = l.canvas.height * k / f.H
+      return { x0: l.x - w / 2, x1: l.x + w / 2, y0: l.y - h / 2, y1: l.y + h / 2 } }
     fogli = fogli.map(f => {
-      const layers = f.layers.filter(l => {
+      const via: ReturnType<typeof scatola>[] = []
+      let layers = f.layers.filter(l => {
         if (!TXT(l)) return true
         const n = norm(l.meta!.text)
         if (n.length < 3) return true
-        if (dette.some(d => d.includes(n) || n.includes(d)) || giaDette.some(d => d === n || (n.length > 12 && (d.includes(n) || n.includes(d))))) { tolte++; return false }
+        if (dette.some(d => d.includes(n) || n.includes(d)) || giaDette.some(d => d === n || (n.length > 12 && (d.includes(n) || n.includes(d))))) { tolte++; via.push(scatola(f, l)); return false }
         dette.push(n); return true
       })
+      // un blocco pieno di un colore solo, senza una scritta sopra, è una piastra vuota: nel reel non entra
+      const testiQui = layers.filter(TXT).map(l => scatola(f, l))
+      const pieno = (l: Sheet['layers'][number]) => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(l.canvas, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data
+        let mn = [255, 255, 255], mx = [0, 0, 0]; for (let p = 0; p < 64; p++) { if (d[p * 4 + 3] < 230) return false; for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], d[p * 4 + k]); mx[k] = Math.max(mx[k], d[p * 4 + k]) } }
+        return mx.every((v, k) => v - mn[k] < 14) } catch { return false } }
+      const prima = layers.length
+      layers = layers.filter(l => { if (TXT(l) || l.scale >= 0.99 || l.genera) return true
+        if (!pieno(l)) return true
+        const b = scatola(f, l); return testiQui.some(v => { const cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2; return cx > b.x0 && cx < b.x1 && cy > b.y0 && cy < b.y1 }) })
+      if (layers.length < prima) vuote += prima - layers.length
+      // la piastra senza più la sua scritta è un rettangolo vuoto: via anche lei
+      if (via.length) layers = layers.filter(l => { if (l.kind !== 'piastra') return true
+        const b = scatola(f, l), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2
+        return !via.some(v => cx > v.x0 - 0.03 && cx < v.x1 + 0.03 && cy > v.y0 - 0.03 && cy < v.y1 + 0.03) })
       return layers.length === f.layers.length ? f : { ...f, layers }
     })
+    if (vuote) log(`Reel: tolgo ${vuote} piastre vuote (blocchi pieni senza scritta).`)
     if (tolte) log(`Reel: ${tolte} scritte già dette in un'altra tavola o in un reel recente, le tolgo.`)
     rec.frasi = [...rec.frasi, ...dette].slice(-120)
     rec.motivi = [...rec.motivi, [...new Set(fogli.flatMap(motiviDi))]].slice(-6)
@@ -1393,6 +1501,25 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   // la co-progettazione: quando tocca uscire, il reel si fa con le tavole vive della città (pronte, o le migliori),
   // scelte perché raccontano una storia insieme; tra due tavole che hanno qualcosa in comune si passa con quell'elemento,
   // animato da solo; ogni tavola porta le animazioni che chi l'ha fatta ci ha messo dentro
+  // la redazione: un reel ha uno stile; quello che non c'entra resta fuori, e senza tre tavole che stanno insieme non esce
+  {
+    const { redigiReel } = await import('./mind/redazioneReel')
+    // quanto devono somigliarsi le tavole e quante tenerne lo dicono le menti che hanno deciso la serie: chi ama la
+    // novità e la complessità tollera mondi più lontani, chi ama l'ordine li vuole vicini; chi ama il vuoto ne tiene meno
+    const RT = (() => { const Va = vitaDi(st0), menti = ((st0 as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief?.menti ?? []).filter(id => Va?.ab?.[id]?.corpo)
+      if (!menti.length) return {}
+      const g = menti.map(id => manoGeni(Va!.ab![id].corpo!) as unknown as Record<string, number>), med = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)]
+      const tolleranza = med(g.map(x => 20 + 14 * (x.novita ?? 0.5) + 8 * (x.complessita ?? 0.5) - 8 * (x.ordine ?? 0.5) + 4))
+      const quante = Math.max(3, Math.min(6, Math.round(med(g.map(x => 3 + 3 * (1 - (x.vuoto ?? 0.5)))))))
+      log(`Redazione del reel al tavolo (${menti.map(id => nomeDi(st0, id)).join(', ')}): tollerano mondi lontani fino a ΔE ${Math.round(tolleranza)}, al più ${quante} tavole.`)
+      return { tolleranza, quante } })()
+    const red = redigiReel(fogli, info.map(x => x.interesse), RT)
+    // nei giorni verticali le tavole sono nate per questo reel, nello stesso giorno: la redazione le mette in fila, non le ferma
+    if (!red && formato.verticale) log('Redazione del reel: mondi diversi, ma sono le tavole nate oggi per il reel: escono tutte.')
+    else if (!red) { log('Redazione del reel: le tavole di oggi non stanno insieme (troppi mondi diversi): il reel non esce, meglio niente che un mescolone.'); return null }
+    if (red && red.tieni.length < fogli.length) { fogli = red.tieni.map(i => fogli[i]); info = red.tieni.map(i => info[i]); if (t.autori) t = { ...t, autori: red.tieni.map(i => t.autori![i]) } }
+    if (red) log(`Redazione del reel: ${red.perche}.`)
+  }
   const daTavole: ({ anima: import('./mind/tavoleVive').AnimaStrato[]; chi: string; id?: string } | null)[] = []
   try {
     const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null
@@ -1468,18 +1595,26 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
         // si rifà con la proposta che veniva dopo nel consenso
         const { ascolta, MUSICHE: TUTTE } = await import('./hands/assemblea')
         // la musica la compongono loro: un brano intero, e le tavole cadono sui confini delle sue sezioni
-        let suono = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9) })
+        // un reel dura quanto serve a vedere le tavole (2–6 s l'una, al più 35 s): non un brano da tre minuti con tavole ferme
+        const secondiReel = Math.round(Math.max(15, Math.min(35, D.sezioni.length * 5.5 + 4)))
+        let suono = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9), secondi: secondiReel })
         for (const alt of TUTTE.filter(m => m !== D.musica)) { const a = ascolta(suono); if (a.centro > 140 && a.forza > 0.02) break
-          log(`Assemblea del reel: ascoltano il brano (${D.musica}): quasi non si sente (baricentro ${Math.round(a.centro)} Hz, forza ${a.forza.toFixed(3)}); lo riscrivono, ${alt}.`); D.musica = alt; suono = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9) }) }
+          log(`Assemblea del reel: ascoltano il brano (${D.musica}): quasi non si sente (baricentro ${Math.round(a.centro)} Hz, forza ${a.forza.toFixed(3)}); lo riscrivono, ${alt}.`); D.musica = alt; suono = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9), secondi: secondiReel }) }
         for (const x of suono.descrizione) log(`Il brano dell'assemblea: ${x}.`)
         log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; ${Math.round(suono.durata)} secondi di musica loro.`)
-        const video = await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
+        // la genesi: il reel è la tavola che si fa (ogni strato nasce come è stato disegnato), non un motore che ci gira sopra
+        const { giraGenesi } = await import('./hands/genesi')
+        const ordG = stessoFormato(D.ordine.map(i => fogli[i])), confG = suono.opera?.tavole?.length === ordG.length ? suono.opera.tavole.map(x => x.da) : undefined
+        const video = W_.__reelModo ? await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
+          : await giraGenesi({ fogli: ordG, durata: suono.durata, confini: confG, beat: suono.opera?.beat, cassa: suono.opera?.cassa }).catch(e => { log(`Genesi: ${e instanceof Error ? e.message : e}`); return null })
+        if (!W_.__reelModo) log(`Reel: la genesi delle ${ordG.length} tavole, ogni strato nasce lungo il suo tratto; nessun filtro sopra.`)
+        { const rg = D.verbale.find(x => x.startsWith('Regia:')); if (rg) log(rg) }
         if (video instanceof Blob) { try { const VA = vitaDi(st0) as unknown as { arte?: import('./mind/arte').Arte } | null; if (VA?.arte) for (const x of daTavole) { const tv = x?.id ? VA.arte.tavole?.l.find(z => z.id === x.id) : undefined; if (tv) { tv.stato = 'uscita'; tv.uscita = st0.day } } } catch { /* */ }
           return { video, audio: suono.wav } }
       } else {
         modoAssemblea = D.modo as ModoReel
         // anche negli altri modi la musica la compongono loro: il brano intero prende il posto del beat
-        const op = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9) }).opera!
+        const op = musicaDi(D, partecipanti, temi, { seme: Math.floor(r() * 1e9), secondi: Math.round(Math.max(15, Math.min(35, D.sezioni.length * 5.5 + 4))) }).opera!
         const ab = new AudioBuffer({ numberOfChannels: 2, length: op.L.length, sampleRate: op.sr }); ab.getChannelData(0).set(op.L); ab.getChannelData(1).set(op.R)
         const cambio = op.sezioni.map(x => x.da).sort((a, b) => Math.abs(a - op.durata / 2) - Math.abs(b - op.durata / 2))[0] ?? op.durata / 2
         audio = ab; brano = { ...brano, descr: `brano composto da ${partecipanti.map(p => p.nome).join(', ')}`, bpm: op.bpm, beat: op.beat, battute: op.battute, durata: op.durata, cassa: op.cassa, rullante: op.rullante, hat: op.hat, battere: op.battere, cambio, energia: op.energia }
@@ -1487,6 +1622,14 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
       }
     }
   } catch (e) { log(`Assemblea del reel: ${e instanceof Error ? e.message : e}`) }
+  // la genesi anche qui: le tavole si fanno a tempo del brano; i vecchi modi (coreografo, montaggio, regia…) solo se chiesti
+  if (!W_.__reelModo && !W_.__tavole) {
+    try {
+      const { giraGenesi } = await import('./hands/genesi')
+      const video = await giraGenesi({ fogli: stessoFormato(fogli), durata: brano.durata, beat: brano.beat, cassa: brano.cassa })
+      if (video instanceof Blob) { log(`Reel: la genesi delle ${fogli.length} tavole, ogni strato nasce lungo il suo tratto; nessun filtro sopra.`); (st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = 'genesi'; return { video, audio: wav(audio) } }
+    } catch (e) { log(`Genesi: ${e instanceof Error ? e.message : e}`) }
+  }
   const pianoR = progettaReel(st0, r, fogli, { rels: info.map(x => x.rel), geni: geniR, chi: chiR?.nome, nuvola: nuvolaR, forza: W_.__tavole ? 'tavole' : W_.__reelModo ?? modoAssemblea })
   for (const p of pianoR.perche) log(`Regia del reel: ${p}.`)
   ricordaReel(st0, pianoR.modo)
@@ -1561,7 +1704,8 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
       const d01 = (() => { let d = 0; for (let j = 0; j < dati[0].length; j += 4) d += Math.abs(dati[1][j] - dati[0][j]) + Math.abs(dati[1][j + 1] - dati[0][j + 1]) + Math.abs(dati[1][j + 2] - dati[0][j + 2]); return d / (dati[0].length / 4) / 255 })()
       const parole = (sc.parole ?? []).reduce((a: number, w: unknown) => a + (typeof w === 'number' ? w : 0), 0)
       const tratti: Tratti = { materia, cambiamento: varia, ripete, tavole: volte.size / 6, durata: brano.durata / 30, aggancio: d01, apertura: gustoVisivo(st0, fs[0]), testo: Math.min(2, parole / Math.max(1, brano.durata) / 1.5), bpm: ((brano as { bpm?: number }).bpm ?? 120) / 120 }
-      return { v: materia + 0.6 * varia - 0.5 * ripete + 0.08 * volte.size - fitto, materia, varia, tratti }
+      // non vince chi ha più materia e movimento: vince chi sta nella misura (abbastanza da guardare, non un affollamento)
+      return { v: 1 - 1.5 * Math.abs(materia - 0.4) - 1.2 * Math.abs(varia - 0.25) - 0.5 * ripete + 0.05 * volte.size - fitto, materia, varia, tratti }
     }
     const versioni = [{ scena, ev, ...(await giudica(scena, ev)) }]
     for (let k = 1; k < 3; k++) {
@@ -1584,7 +1728,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     ;(st0 as AgentState & { ultimoReelTratti?: Tratti; ultimoReelDurata?: number }).ultimoReelTratti = meglio.tratti ?? undefined
     ;(st0 as AgentState & { ultimoReelDurata?: number }).ultimoReelDurata = brano.durata
     scena = meglio.scena; ev = meglio.ev
-    log(`Reel: tre versioni provate, giro quella con più materia e movimento (materia ${meglio.materia.toFixed(2)}, cambiamento ${meglio.varia.toFixed(2)}).`)
+    log(`Reel: tre versioni provate, giro quella più nella misura (materia ${meglio.materia.toFixed(2)}, cambiamento ${meglio.varia.toFixed(2)}).`)
   }
   // le lettere-forma sono già state disposte smontando le tavole: la partitura le registra com'erano
   if (t.effort) { applicaEffort(ev.coreografia, t.effort); log(`Coreografia: i gesti presi dall'Effort del laboratorio (${descriviEffort(t.effort)}).`) }
@@ -1619,7 +1763,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
 
 /** le tavole di un reel dei mondi: su un fondo della giornata, un mondo a tutto schermo e a volte un secondo che lo attraversa */
 function fogliMondi(st: AgentState, r: () => number, base: Sheet | undefined, n: number): Sheet[] {
-  const W0 = base?.W ?? 800, H0 = base?.H ?? 1000, bg = base?.bg ?? '#141414'
+  const W0 = base?.W ?? formato.W, H0 = base?.H ?? formato.H, bg = base?.bg ?? '#141414'
   const lb = lum0(bg.length >= 7 ? bg : '#141414')
   const tinte = [...new Set((base?.layers ?? []).map(l => l.meta?.color).filter((c): c is string => !!c && Math.abs(lum0(c) - lb) > 0.35)), lb > 0.5 ? '#1b1a18' : '#efe9dc']
   const out: Sheet[] = []

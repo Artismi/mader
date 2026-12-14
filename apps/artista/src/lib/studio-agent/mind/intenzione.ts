@@ -6,6 +6,7 @@
 // Da lì chi lavora scrive una procedura completa: con che strumento fare ogni soggetto e con quali regolazioni, come
 // metterli in relazione, quali trattamenti per la luce e la materia. Ne scrive più d'una (interpretazioni diverse), le fa,
 // le guarda con il suo occhio, tiene la migliore e la rivede un passo alla volta.
+import { formato } from '../core/formato'
 import type { AgentState, Intention } from '../core/types'
 import type { AlLavoro } from './mani'
 import { TOOLS, type Params, type ToolCtx } from '../hands/tools'
@@ -14,6 +15,7 @@ import { look } from './studio'
 import { rasterize, palette as paletteDi } from '../eyes/measure'
 import { occhi, type Visto } from '../eyes/occhioDi'
 import { ingombro, vedi } from './messi'
+import { deriva, componiStrati, varia, imparaGrammatica, type Derivazione } from './grammatica'
 
 export type Aspetto = 'figura' | 'campo' | 'segno' | 'folla'
 export type Relazione = 'emerge da' | 'contiene' | 'si scioglie in' | 'attraversa' | 'fa ombra a' | 'si ripete in' | 'si oppone a' | 'resta solo in'
@@ -122,16 +124,17 @@ function scrivi(st0: AgentState, it: Intenzione, chi: AlLavoro, r: () => number,
 }
 
 /** fare la procedura: ogni soggetto sul suo foglio (ritagliato se è una figura), messo al suo posto; poi i trattamenti */
-async function fai(pr: Procedura, it: Intenzione, c0: ToolCtx): Promise<Sheet | null> {
+async function fai(pr: Procedura, it: Intenzione, c0: ToolCtx, dim = 1): Promise<Sheet | null> {
+  const Wd = Math.round(formato.W * dim), Hd = Math.round(formato.H * dim) // dim < 1: un bozzetto, piccolo e veloce
   const c: ToolCtx = { ...c0, tone: { ...c0.tone, bg: pr.fondo }, colori: it.colori, noText: true }
   const layers: Layer[] = []
   for (let i = 0; i < pr.genera.length; i++) {
     const g = pr.genera[i], t = TOOL(g.tool); if (!t) continue
-    let s: Sheet; try { s = await t.apply(emptySheet(800, 1000, pr.fondo), g.p, c) } catch { continue }
+    let s: Sheet; try { s = await t.apply(emptySheet(Wd, Hd, pr.fondo), g.p, c) } catch { continue }
     const cv0 = flatten({ ...s, bg: 'rgba(0,0,0,0)' }, 1), ing = ingombro(s)
     if (ing.copre < 0.004) continue
     let cv = cv0
-    if (it.soggetti[i].aspetto !== 'campo' && ing.copre < 0.75) { const x0 = Math.max(0, ing.x0 - 0.02) * 800, y0 = Math.max(0, ing.y0 - 0.02) * 1000, w = Math.min(1, ing.x1 + 0.02) * 800 - x0, h = Math.min(1, ing.y1 + 0.02) * 1000 - y0; if (w > 8 && h > 8) { cv = newCanvas(Math.round(w), Math.round(h)); cv.getContext('2d')!.drawImage(cv0, x0, y0, w, h, 0, 0, w, h) } }
+    if (it.soggetti[i].aspetto !== 'campo' && ing.copre < 0.75) { const x0 = Math.max(0, ing.x0 - 0.02) * Wd, y0 = Math.max(0, ing.y0 - 0.02) * Hd, w = Math.min(1, ing.x1 + 0.02) * Wd - x0, h = Math.min(1, ing.y1 + 0.02) * Hd - y0; if (w > 8 && h > 8) { cv = newCanvas(Math.round(w), Math.round(h)); cv.getContext('2d')!.drawImage(cv0, x0, y0, w, h, 0, 0, w, h) } }
     const P = pr.posti[i]
     if (it.rel?.r === 'si ripete in' && i === 1) { for (let k = 0; k < 7; k++) layers.push({ id: `s${i}-${k}`, kind: `elemento:${g.tool}`, canvas: cv, x: 0.15 + 0.7 * ((k * 0.618) % 1), y: 0.15 + 0.7 * ((k * 0.382 + 0.1) % 1), scale: P.s * (0.7 + 0.6 * ((k * 0.73) % 1)), rot: P.rot, alpha: P.alpha, blend: P.blend }) }
     else layers.push({ id: `s${i}`, kind: `elemento:${g.tool}`, canvas: cv, x: P.x, y: P.y, scale: P.s, rot: P.rot, alpha: P.alpha, blend: P.blend })
@@ -139,12 +142,12 @@ async function fai(pr: Procedura, it: Intenzione, c0: ToolCtx): Promise<Sheet | 
     if (it.rel?.r === 'emerge da' && i === 1 && layers.length >= 2) { const a = layers.find(l => l.id === 's0'); if (a) { layers.splice(layers.indexOf(a), 1); layers.push(a) } }
   }
   if (!layers.length) return null
-  let s: Sheet = { W: 800, H: 1000, bg: pr.fondo, layers }
+  let s: Sheet = { W: Wd, H: Hd, bg: pr.fondo, layers }
   for (const tp of pr.tratta) {
     const t = TOOL(tp.tool); if (!t) continue
     try {
       if (tp.dove === 'tutto') { const p = Object.keys(tp.p).length ? tp.p : t.propose(s, c); tp.p = p; s = await t.apply(s, p, c) }
-      else { const l = s.layers.find(x => x.id === `s${tp.dove}`); if (!l) continue; const sub: Sheet = { W: 800, H: 1000, bg: 'rgba(0,0,0,0)', layers: [{ ...l, x: 0.5, y: 0.5, rot: 0, scale: 1, alpha: 1, blend: 'source-over' }] }; const p = Object.keys(tp.p).length ? tp.p : t.propose(sub, c); tp.p = p; const s2 = await t.apply(sub, p, c); const cv = flatten({ ...s2, bg: 'rgba(0,0,0,0)' }, 1); const g = newCanvas(l.canvas.width, l.canvas.height).getContext('2d')!; g.drawImage(cv, 0, 0, g.canvas.width, g.canvas.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(l.canvas, 0, 0); s = { ...s, layers: s.layers.map(x => x.id === l.id ? { ...x, canvas: g.canvas } : x) } }
+      else { const l = s.layers.find(x => x.id === `s${tp.dove}`); if (!l) continue; const sub: Sheet = { W: Wd, H: Hd, bg: 'rgba(0,0,0,0)', layers: [{ ...l, x: 0.5, y: 0.5, rot: 0, scale: 1, alpha: 1, blend: 'source-over' }] }; const p = Object.keys(tp.p).length ? tp.p : t.propose(sub, c); tp.p = p; const s2 = await t.apply(sub, p, c); const cv = flatten({ ...s2, bg: 'rgba(0,0,0,0)' }, 1); const g = newCanvas(l.canvas.width, l.canvas.height).getContext('2d')!; g.drawImage(cv, 0, 0, g.canvas.width, g.canvas.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(l.canvas, 0, 0); s = { ...s, layers: s.layers.map(x => x.id === l.id ? { ...x, canvas: g.canvas } : x) } }
     } catch { /* il trattamento non prende: resta com'era */ }
   }
   return s
@@ -154,40 +157,47 @@ const mostra = (x: unknown) => typeof x === 'number' ? (Math.abs(x) < 10 ? x.toF
 /** l'opera: un'intenzione, più procedure (interpretazioni), la migliore per il suo occhio, poi rivista passo per passo */
 export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx: ToolCtx, it: Intenzione, log: (m: string) => void): Promise<Opera | null> {
   const intent: Intention = { ...ctx.intention, word: it.soggetti[0]?.parola ?? ctx.intention.word, targets: { vuoto: it.q.scala === 'intima' ? 0.6 : 0.3, contrasto: it.q.peso === 'pesante' ? 0.7 : 0.35, rumore: it.q.materia === 'granulosa' || it.q.materia === 'bruciata' ? 0.6 : 0.3, curve: it.q.materia === 'liquida' ? 0.65 : 0.4 }, tools: [] }
-  const vuoto = emptySheet(800, 1000, it.colori[0]), c: ToolCtx = { ...ctx, intention: intent, colori: it.colori, noText: true }
+  const vuoto = emptySheet(formato.W, formato.H, it.colori[0]), c: ToolCtx = { ...ctx, intention: intent, colori: it.colori, noText: true }
   const guarda = (s: Sheet) => { const l = look(st, s, intent), v: Visto = { words: l.words, palette: paletteDi(rasterize(flatten(s, 0.25))), f: { ...l.f } }; return { voto: 0.35 * l.score + 0.65 * vedi(st, chi, v), v } }
   log(`${chi.nome} ha in mente: ${it.idea}.`)
   // più interpretazioni dell'intenzione (chi è curioso ne prova di più)
-  const N = 2 + Math.round(2 * G(chi, 'curiosita'))
-  let best: { pr: Procedura; s: Sheet; voto: number; v: Visto } | null = null
+  // i bozzetti: prima tante idee piccole (un quarto di lato, veloci), come i thumbnail di un designer; poi le due migliori
+  // si fanno in grande e si sceglie fra quelle. Prima si facevano 2–4 interpretazioni già in grande
+  const N = 6 + Math.round(4 * G(chi, 'curiosita'))
+  // la procedura viene dalla grammatica delle tavole (mind/grammatica.ts): strati con un ruolo, regole pesate dal suo gusto,
+  // rotture consapevoli. Prima era uno strumento per soggetto, ritagliato e posato su un fondo pieno
+  const bozzetti: { d: Derivazione; voto: number }[] = []
   for (let k = 0; k < N; k++) {
-    const pr = scrivi(st, it, chi, r, c, vuoto), s = await fai(pr, it, c); if (!s) continue
+    const d = deriva(st, it, chi, r, c, vuoto), s = await componiStrati(JSON.parse(JSON.stringify(d)), c, 200, 250, it.colori, r).catch(() => null); if (!s) continue
+    bozzetti.push({ d, voto: guarda(s).voto })
+  }
+  bozzetti.sort((a, b) => b.voto - a.voto)
+  let best: { d: Derivazione; s: Sheet; voto: number; v: Visto } | null = null
+  for (const b of bozzetti.slice(0, 2)) {
+    const s = await componiStrati(b.d, c, formato.W, formato.H, it.colori, r).catch(() => null); if (!s) continue
     const g = guarda(s)
-    if (!best || g.voto > best.voto) best = { pr, s, ...g }
+    if (!best || g.voto > best.voto) best = { d: b.d, s, ...g }
   }
   if (!best) return null
+  const descr = (d: Derivazione) => d.nodi.map(n => `${n.ruolo} ${n.tool}`).join(' + ')
   const passi: Opera['passi'] = [
-    ...best.pr.genera.map(g => ({ tool: g.tool, params: { ...g.p, perche: g.perche }, kept: true, delta: 0 })),
+    ...best.d.nodi.map(n => ({ tool: n.tool, params: { ...n.p, ruolo: n.ruolo, perche: n.perche, ...(n.rotta ? { rompe: n.rotta } : {}) }, kept: true, delta: 0 })),
     ...(it.rel ? [{ tool: `relazione: ${it.rel.r}`, params: { perche: `${it.soggetti[it.rel.a].parola} ${it.rel.r} ${it.soggetti[it.rel.b].parola}` }, kept: true, delta: 0 }] : []),
-    ...best.pr.tratta.map(t => ({ tool: t.tool, params: { ...t.p, perche: t.perche }, kept: true, delta: 0 })),
   ]
-  log(`${chi.nome}: ${N} interpretazioni, tiene quella con ${best.pr.genera.map(g => g.tool).join(' + ')}${best.pr.tratta.length ? `, trattata con ${best.pr.tratta.map(t => t.tool).join(' e ')}` : ''} (voto ${best.voto.toFixed(2)}).`)
-  // la revisione: un passo alla volta (una regolazione di uno strumento, il posto di un soggetto, togliere o cambiare un trattamento)
+  log(`${chi.nome}: ${N} bozzetti, due in grande, tiene ${descr(best.d)} (voto ${best.voto.toFixed(2)}).`)
+  for (const x of best.d.regole.filter(x => x.startsWith('rompe'))) log(`${chi.nome} ${x.replace(/^rompe: /, 'rompe la ricetta: ')}.`)
+  // la revisione: un passo alla volta sulla derivazione (regolazioni, posti, fusioni, fonti, strati in più o in meno)
   const K = 3 + Math.round(4 * G(chi, 'ostinazione') + 2 * G(chi, 'ordine'))
   let migliora = 0
   for (let k = 0; k < K; k++) {
-    const pr: Procedura = JSON.parse(JSON.stringify({ ...best.pr, genera: best.pr.genera.map(g => ({ ...g, p: { ...g.p } })) })), m = r()
-    let cosa = ''
-    if (m < 0.5 && pr.genera.length) { const g = uno(r, pr.genera), ks = Object.keys(g.p).filter(x => typeof g.p[x] === 'number' && x !== 'perche'); if (!ks.length) continue; const x = uno(r, ks), v = g.p[x] as number, a = v + (r() < 0.5 ? -1 : 1) * Math.max(Math.abs(v) * (0.15 + 0.3 * r()), 0.05); g.p[x] = v >= 0 && v <= 1 && !/seed|seme/.test(x) ? cl(a) : a; cosa = `${g.tool}: ${x} ${mostra(v)}→${mostra(g.p[x])}` }
-    else if (m < 0.8) { const i = Math.floor(r() * pr.posti.length), P = pr.posti[i]; P.x = cl(P.x + (r() - 0.5) * 0.15, 0.1, 0.9); P.y = cl(P.y + (r() - 0.5) * 0.15, 0.1, 0.9); P.s *= 0.8 + 0.4 * r(); cosa = `sposta «${it.soggetti[i]?.parola}»` }
-    else if (pr.tratta.length && r() < 0.5) { const t = pr.tratta.splice(Math.floor(r() * pr.tratta.length), 1)[0]; cosa = `toglie ${t.tool}` }
-    else { const lista = [...PER_MATERIA[it.q.materia], ...PER_LUCE[it.q.luce]].filter(id => TOOL(id)); if (!lista.length) continue; const t = uno(r, lista); pr.tratta.push({ tool: t, p: {}, dove: 'tutto', perche: `prova ${t}` }); cosa = `aggiunge ${t}` }
-    const s = await fai(pr, it, c); if (!s) continue
+    const { d, cosa } = varia(st, best.d, it, chi, r, c, vuoto); if (cosa === 'niente') continue
+    const s = await componiStrati(d, c, formato.W, formato.H, it.colori, r).catch(() => null); if (!s) continue
     const g = guarda(s), meglio = g.voto > best.voto + 0.004
     passi.push({ tool: `rivede: ${cosa}`, params: { perche: meglio ? `meglio (${best.voto.toFixed(2)}→${g.voto.toFixed(2)})` : `no (${g.voto.toFixed(2)})` }, kept: meglio, delta: g.voto - best.voto })
-    if (meglio) { best = { pr, s, ...g }; migliora++ }
+    if (meglio) { best = { d, s, ...g }; migliora++ }
   }
-  { const U = ((st as ConIntenzioni & { usati?: Record<string, string[]> }).usati ??= {}); const u = (U[chi.id] ??= []); u.push(...best.pr.genera.map(g => g.tool)); if (u.length > 12) u.splice(0, u.length - 12) }
+  imparaGrammatica(st, chi.id, best.d, best.voto)
+  { const U = ((st as ConIntenzioni & { usati?: Record<string, string[]> }).usati ??= {}); const u = (U[chi.id] ??= []); u.push(...best.d.nodi.filter(n => !['fondo', 'campo', 'materia', 'luce', 'grana'].includes(n.ruolo)).map(n => n.tool)); if (u.length > 12) u.splice(0, u.length - 12) }
   log(`${chi.nome} rivede: ${K} passi, ${migliora} tenuti (voto ${best.voto.toFixed(2)}).`)
   return { sheet: best.s, intenzione: it, voto: best.voto, v: best.v, passi }
 }

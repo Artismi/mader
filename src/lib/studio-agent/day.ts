@@ -1353,7 +1353,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   const motiviDi = (f: Sheet) => [...new Set(f.layers.filter(l => !l.meta?.text && !/fondo|colore|grana|campo|ombra/.test(l.kind)).map(l => l.genera?.tool ?? l.kind))]
   const recenti = new Set(rec.motivi.slice(-3).flat())
   const giaVisti = (f: Sheet) => { const m = motiviDi(f); return m.length ? m.filter(x => recenti.has(x)).length / m.length : 0 }
-  if (fogli.length < 4) {
+  if (fogli.length < 4 && !formato.verticale) {
     try {
       const tutte = await T.listWorks(), nel = new Set(await T.nelCassetto()), via = new Set([...(t.esclusi ?? []), ...((st0 as AgentState & { giaNeiReel?: string[] }).giaNeiReel ?? [])])
       const radice = t.parola.toLowerCase().slice(0, 5)
@@ -1370,7 +1370,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
     const SP = st0 as AgentState & { astratta?: { p: number } }
     const pA = (SP.astratta ??= { p: 0.65 }).p
     ;(st0 as AgentState & { ultimoReelAstratta?: boolean }).ultimoReelAstratta = false
-    if (fogli.length >= 2 && r() < pA) {
+    if (fogli.length >= 2 && !formato.verticale && r() < pA) {
       const TXT = /testo|tipografia|etichette|firma|piastra/
       const mezzo = Math.floor(fogli.length / 2), vicina = fogli[mezzo - 1] ?? fogli[0]
       let astratta: Sheet | null = null, come = ''

@@ -133,6 +133,10 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   // Poche cose, impaginate: è il lavoro del designer. Il collage a molti strati resta, ma è la rottura, non la regola
   const disp = ['cristallo', 'camera'].filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
   if (disp.length && !rompe('collage invece della tavola composta')) {
+    // sotto la composizione la carta: nuda, o con una grana leggera (niente fondi che fanno immagine: la struttura è lei)
+    for (let k = nodi.length - 1; k >= 0; k--) if (nodi[k].ruolo === 'fondo') nodi.splice(k, 1)
+    const calmi = ['grana', 'retino', 'texture'].filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
+    if (calmi.length && r() < 0.5) { const tf = uno(r, calmi); nodi.push({ ruolo: 'fondo', tool: tf, p: proponi(tf), perche: 'la carta, con una grana leggera', x: 0.5, y: 0.5, s: 1, rot: 0, alpha: tra(r, 0.35, 0.7), blend: 'multiply' }) }
     const tool = uno(r, disp), p = proponi(tool), pi: Record<string, number> = {}; for (const [k, v] of Object.entries(g.w)) if (k.startsWith('imp:')) pi[k] = v
     const forma = pesato(r, { composizione: 5, rosone: 1.5, tappeto: 1.5, frontespizio: 1, anelli: 0.7 } as Record<string, number>)
     p.imp = { ...proponiImpaginazione(r, true, { pesi: pi }), forma }
