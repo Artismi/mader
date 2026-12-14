@@ -1514,9 +1514,11 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
       log(`Redazione del reel al tavolo (${menti.map(id => nomeDi(st0, id)).join(', ')}): tollerano mondi lontani fino a ΔE ${Math.round(tolleranza)}, al più ${quante} tavole.`)
       return { tolleranza, quante } })()
     const red = redigiReel(fogli, info.map(x => x.interesse), RT)
-    if (!red) { log('Redazione del reel: le tavole di oggi non stanno insieme (troppi mondi diversi): il reel non esce, meglio niente che un mescolone.'); return null }
-    if (red.tieni.length < fogli.length) { fogli = red.tieni.map(i => fogli[i]); info = red.tieni.map(i => info[i]); if (t.autori) t = { ...t, autori: red.tieni.map(i => t.autori![i]) } }
-    log(`Redazione del reel: ${red.perche}.`)
+    // nei giorni verticali le tavole sono nate per questo reel, nello stesso giorno: la redazione le mette in fila, non le ferma
+    if (!red && formato.verticale) log('Redazione del reel: mondi diversi, ma sono le tavole nate oggi per il reel: escono tutte.')
+    else if (!red) { log('Redazione del reel: le tavole di oggi non stanno insieme (troppi mondi diversi): il reel non esce, meglio niente che un mescolone.'); return null }
+    if (red && red.tieni.length < fogli.length) { fogli = red.tieni.map(i => fogli[i]); info = red.tieni.map(i => info[i]); if (t.autori) t = { ...t, autori: red.tieni.map(i => t.autori![i]) } }
+    if (red) log(`Redazione del reel: ${red.perche}.`)
   }
   const daTavole: ({ anima: import('./mind/tavoleVive').AnimaStrato[]; chi: string; id?: string } | null)[] = []
   try {
