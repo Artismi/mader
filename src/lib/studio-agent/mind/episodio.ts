@@ -11,6 +11,7 @@
  * segno, così nella sequenza si vede la logica (A, poi A con B, poi A che arriva a C).
  * Ogni tavola ha un numero, un ruolo e un titolo.
  */
+import { formato } from '../core/formato'
 import { stileAttivo } from '../hands/stile'
 import type { AgentState, Reading, Work } from '../core/types'
 import { sentences } from '../reader/tokenize'
@@ -314,8 +315,8 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   const ctx: ToolCtx = { ...ctx0, tone: t }
   // correggere il pezzo di un altro: si parte dalle sue immagini (i suoi testi no: le parole sono di questa tavola)
   const TXTb = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
-  const daBase = !!opts.base && opts.base.W === 800 && opts.base.H === 1000
-  let s = daBase ? { ...opts.base!, layers: opts.base!.layers.filter(l => !TXTb(l)) } : emptySheet(800, 1000, t.bg)
+  const daBase = !!opts.base && opts.base.W === formato.W && opts.base.H === formato.H
+  let s = daBase ? { ...opts.base!, layers: opts.base!.layers.filter(l => !TXTb(l)) } : emptySheet(formato.W, formato.H, t.bg)
   const M = Math.min(s.W, s.H)
   const lettura: FaceId = (FACES[face] as { upper?: boolean }).upper ? ((Object.keys(FACES) as FaceId[]).find(id => !(FACES[id] as { upper?: boolean }).upper && id !== 'mono') ?? face) : face
   // 0. nelle tavole-immagine, il soggetto progettato da chi la fa: metodo, soggetto, inquadratura, colori dichiarati

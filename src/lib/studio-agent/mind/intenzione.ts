@@ -6,6 +6,7 @@
 // Da lì chi lavora scrive una procedura completa: con che strumento fare ogni soggetto e con quali regolazioni, come
 // metterli in relazione, quali trattamenti per la luce e la materia. Ne scrive più d'una (interpretazioni diverse), le fa,
 // le guarda con il suo occhio, tiene la migliore e la rivede un passo alla volta.
+import { formato } from '../core/formato'
 import type { AgentState, Intention } from '../core/types'
 import type { AlLavoro } from './mani'
 import { TOOLS, type Params, type ToolCtx } from '../hands/tools'
@@ -124,7 +125,7 @@ function scrivi(st0: AgentState, it: Intenzione, chi: AlLavoro, r: () => number,
 
 /** fare la procedura: ogni soggetto sul suo foglio (ritagliato se è una figura), messo al suo posto; poi i trattamenti */
 async function fai(pr: Procedura, it: Intenzione, c0: ToolCtx, dim = 1): Promise<Sheet | null> {
-  const Wd = Math.round(800 * dim), Hd = Math.round(1000 * dim) // dim < 1: un bozzetto, piccolo e veloce
+  const Wd = Math.round(formato.W * dim), Hd = Math.round(formato.H * dim) // dim < 1: un bozzetto, piccolo e veloce
   const c: ToolCtx = { ...c0, tone: { ...c0.tone, bg: pr.fondo }, colori: it.colori, noText: true }
   const layers: Layer[] = []
   for (let i = 0; i < pr.genera.length; i++) {
@@ -156,7 +157,7 @@ const mostra = (x: unknown) => typeof x === 'number' ? (Math.abs(x) < 10 ? x.toF
 /** l'opera: un'intenzione, più procedure (interpretazioni), la migliore per il suo occhio, poi rivista passo per passo */
 export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx: ToolCtx, it: Intenzione, log: (m: string) => void): Promise<Opera | null> {
   const intent: Intention = { ...ctx.intention, word: it.soggetti[0]?.parola ?? ctx.intention.word, targets: { vuoto: it.q.scala === 'intima' ? 0.6 : 0.3, contrasto: it.q.peso === 'pesante' ? 0.7 : 0.35, rumore: it.q.materia === 'granulosa' || it.q.materia === 'bruciata' ? 0.6 : 0.3, curve: it.q.materia === 'liquida' ? 0.65 : 0.4 }, tools: [] }
-  const vuoto = emptySheet(800, 1000, it.colori[0]), c: ToolCtx = { ...ctx, intention: intent, colori: it.colori, noText: true }
+  const vuoto = emptySheet(formato.W, formato.H, it.colori[0]), c: ToolCtx = { ...ctx, intention: intent, colori: it.colori, noText: true }
   const guarda = (s: Sheet) => { const l = look(st, s, intent), v: Visto = { words: l.words, palette: paletteDi(rasterize(flatten(s, 0.25))), f: { ...l.f } }; return { voto: 0.35 * l.score + 0.65 * vedi(st, chi, v), v } }
   log(`${chi.nome} ha in mente: ${it.idea}.`)
   // più interpretazioni dell'intenzione (chi è curioso ne prova di più)
@@ -173,7 +174,7 @@ export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx:
   bozzetti.sort((a, b) => b.voto - a.voto)
   let best: { d: Derivazione; s: Sheet; voto: number; v: Visto } | null = null
   for (const b of bozzetti.slice(0, 2)) {
-    const s = await componiStrati(b.d, c, 800, 1000, it.colori, r).catch(() => null); if (!s) continue
+    const s = await componiStrati(b.d, c, formato.W, formato.H, it.colori, r).catch(() => null); if (!s) continue
     const g = guarda(s)
     if (!best || g.voto > best.voto) best = { d: b.d, s, ...g }
   }
@@ -190,7 +191,7 @@ export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx:
   let migliora = 0
   for (let k = 0; k < K; k++) {
     const { d, cosa } = varia(st, best.d, it, chi, r, c, vuoto); if (cosa === 'niente') continue
-    const s = await componiStrati(d, c, 800, 1000, it.colori, r).catch(() => null); if (!s) continue
+    const s = await componiStrati(d, c, formato.W, formato.H, it.colori, r).catch(() => null); if (!s) continue
     const g = guarda(s), meglio = g.voto > best.voto + 0.004
     passi.push({ tool: `rivede: ${cosa}`, params: { perche: meglio ? `meglio (${best.voto.toFixed(2)}→${g.voto.toFixed(2)})` : `no (${g.voto.toFixed(2)})` }, kept: meglio, delta: g.voto - best.voto })
     if (meglio) { best = { d, s, ...g }; migliora++ }

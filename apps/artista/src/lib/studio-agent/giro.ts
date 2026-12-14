@@ -3,6 +3,7 @@
  * gli ridà la memoria, e chiama queste funzioni: qualche studio, una sequenza, poi prepara il post
  * (per ogni tavola scelta: l'immagine e il suo pezzo di musica; il video lo monta ffmpeg fuori dal browser).
  */
+import { formato } from './core/formato'
 import { premiaScelte } from './mind/bandito'
 import { imparaAlTavolo } from './mind/tavolo'
 import { occhi, piaceA, ama, vistoDa } from './eyes/occhioDi'
@@ -103,6 +104,8 @@ export async function giro(o: { studi: number; sequenza?: boolean; epN: number; 
           }
         } catch (e) { o.log(`Tavole per il post non riuscite: ${e instanceof Error ? e.message : e}`) }
       }
+      // le tavole verticali sono nate per il reel: un carosello di Instagram non le prende (al più 4:5)
+      if (formato.verticale && P.forma === 'carosello') P = { ...P, forma: 'niente', perche: 'le tavole di oggi sono verticali, nate per il reel' }
       if (P.forma === 'niente') o.log('Questa sequenza resta nel sito: non la pubblico.')
       else { B.pronta = ep.id; B.tentativi = 0; B.forma = P.forma; B.storia = P.ids[0] }
     }

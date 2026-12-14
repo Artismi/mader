@@ -5,6 +5,7 @@
 // migliora. Oppure prende un elemento di un altro e ne ricerca il trattamento (dither, retino, duotono, grana...).
 // Le cose riuscite si mettono da parte. Da lì, con modi da curatore, si sceglie, si abbina, si compone e si migliora:
 // non tavole intere, ma elementi fatti con cura da persone diverse, messi in una struttura.
+import { formato } from '../core/formato'
 import type { AgentState, Features, Intention } from '../core/types'
 import type { AlLavoro } from './mani'
 import { TOOLS, type Params, type ToolCtx } from '../hands/tools'
@@ -83,7 +84,7 @@ export async function ricercaElemento(st: AgentState, r: () => number, chi: AlLa
   const it: Intention = { ...ctx.intention, word: immagine, targets: { ...POETICHE[poet].targets }, tools: [] }
   for (const [k, x] of Object.entries(chi.mano.gusto)) if (Math.abs(x - 0.45) > 0.2) it.targets[k] = it.targets[k] !== undefined ? (it.targets[k] + x) / 2 : x
   const c: ToolCtx = { ...ctx, intention: it, noText: true }
-  const start = base ? base.sheet : emptySheet(800, 1000, ctx.tone.bg)
+  const start = base ? base.sheet : emptySheet(formato.W, formato.H, ctx.tone.bg)
   const lista = base ? TRATTAMENTI : GENERATORI
   const pool = TOOLS.filter(t => lista.includes(t.id)).filter(t => { try { return t.available(start, c) } catch { return false } })
   if (!pool.length) return null
@@ -186,7 +187,7 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
     const inchiostro: Layer['blend'] = ctx.tone.dark ? 'screen' : 'multiply'
     const nuovo: Layer = { id: `el-${scelti[k].workId}`, kind: `elemento:${scelti[k].tool}`, canvas: cv, x: pt.x, y: pt.y, scale: pt.s, rot, alpha: k ? 0.8 + 0.2 * r() : 1, blend: k === 0 && !layers.some(l => l.kind === 'elemento:finestra') && gu(chi, 'contrasto') > 0.5 ? 'source-over' : inchiostro }
     // fuori dalle strutture rigide (asse, griglia) ogni pezzo dopo il primo si posa guardando quelli che ci sono già
-    if (k > 0 && struttura !== 'griglia' && struttura !== 'asse') { const P2 = posaRispetto({ W: 800, H: 1000, bg: ctx.tone.bg, layers }, nuovo, chi.mano.gusto as Record<string, number>, r); nuovo.x = P2.x; nuovo.y = P2.y; relazioni.push(`il ${scelti[k].tool} di ${scelti[k].nome} ${P2.detto}`) }
+    if (k > 0 && struttura !== 'griglia' && struttura !== 'asse') { const P2 = posaRispetto({ W: formato.W, H: formato.H, bg: ctx.tone.bg, layers }, nuovo, chi.mano.gusto as Record<string, number>, r); nuovo.x = P2.x; nuovo.y = P2.y; relazioni.push(`il ${scelti[k].tool} di ${scelti[k].nome} ${P2.detto}`) }
     layers.push(nuovo)
     presi.push(scelti[k])
   }
@@ -196,8 +197,8 @@ export async function componiElementi(st: AgentState, r: () => number, chi: AlLa
   const nP = Math.min(pelli.length, Math.round(0.6 + gu(chi, 'rumore') + gu(chi, 'superfici') + 0.5 * gu(chi, 'densita')))
   const SOFT: Record<string, Layer['blend']> = { grana: 'overlay', shader: 'soft-light', retino: 'multiply', duotono: 'color', sfasa: 'screen', pattern: 'soft-light', luce: 'screen', materia: 'overlay', dither: 'multiply' }
   for (const pl of pelli.sort(() => r() - 0.5).slice(0, nP)) { const k0 = Object.keys(SOFT).find(k => pl.kind.startsWith(k))
-    layers.push({ id: `pelle-${pl.kind}-${layers.length}`, kind: `pelle:${pl.kind}`, canvas: pl.canvas, x: 0.5, y: 0.5, scale: 1000 / 800, rot: 0, alpha: cl(0.25 + 0.45 * gu(chi, 'rumore') + 0.2 * r(), 0.2, 0.8), blend: k0 ? SOFT[k0] : 'soft-light' }) }
-  let base: Sheet = { W: 800, H: 1000, bg: ctx.tone.bg, layers }
+    layers.push({ id: `pelle-${pl.kind}-${layers.length}`, kind: `pelle:${pl.kind}`, canvas: pl.canvas, x: 0.5, y: 0.5, scale: formato.H / formato.W, rot: 0, alpha: cl(0.25 + 0.45 * gu(chi, 'rumore') + 0.2 * r(), 0.2, 0.8), blend: k0 ? SOFT[k0] : 'soft-light' }) }
+  let base: Sheet = { W: formato.W, H: formato.H, bg: ctx.tone.bg, layers }
   // migliorare: qualche ritocco di posto e misura, tenuto se il suo occhio la vede meglio
   const it: Intention = { ...ctx.intention, targets: Object.fromEntries(Object.entries(chi.mano.gusto).filter(([, x]) => Math.abs(x - 0.45) > 0.15)) }
   const guarda = (s: Sheet) => { const x = visto(st, s, it); return 0.4 * x.score + vedi(st, chi, x.v) }

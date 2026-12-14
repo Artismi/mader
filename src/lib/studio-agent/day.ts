@@ -10,6 +10,7 @@
  *  6. dibattito interno → tiene o butta
  *  7. ricorsione: codebook, criteri, voci, strumenti, registri, poetica
  */
+import { formato, impostaFormato } from './core/formato'
 import { redattore, ripara } from './eyes/redattore'
 import { trattaVario, TRATTA } from './mind/varia'
 import type { AgentState, Genome, Gesture, Intention, NotebookEntry, Reading, Ricerca, Visit, Work } from './core/types'
@@ -212,6 +213,9 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   const A = sorgente(rng(st.seed + st.day * 7919)); agireOggi = A
   registraCopibolo(st as never)
   const r = A.r
+  // il formato: se oggi la sequenza nasce per un reel, le tavole nascono verticali, con le stesse regole di sempre
+  impostaFormato(!!(hooks.episodio !== undefined && hooks.reel && hooks.reelForza))
+  if (formato.verticale) log('Oggi le tavole nascono verticali (9:16): sono per un reel.')
 
   // 1 · rileggere
   st.mood = moodOf(st.history.slice(-5), r)
@@ -964,7 +968,8 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   let video: Blob | null = null
   let audioReel: Blob | null = null
   // il reel non nasce da ogni sequenza: lo decide il curatore, quando le tavole di più giornate si allineano in un discorso
-  if (hooks.reel) {
+  // nei giorni verticali il reel è fatto delle tavole nate per lui: niente discorso con tavole di altri giorni (4:5)
+  if (hooks.reel && !formato.verticale) {
     try {
       const tutte = await T.listWorks()
       const d = cerca(st, tutte, new Set(await T.nelCassetto()), works.map(w => w.id))
@@ -995,7 +1000,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       // a volte il reel è dei suoi mondi che si creano nel tempo (cristallo, camera, muffa), a tutto schermo, strato su strato.
       // Quanto spesso è un suo tratto, che si sposta con come arrivano questi reel
       const SM = st as AgentState & { reelMondi?: { p: number } }
-      if (r() < (SM.reelMondi ??= { p: 0.3 }).p) {
+      if (!formato.verticale && r() < (SM.reelMondi ??= { p: 0.3 }).p) {
         fogliR = fogliMondi(st, r, fogli[0], 4); infoR = fogliR.map(() => ({ interesse: 0.5 }))
         ;(st as AgentState & { ultimoReelMondi?: boolean }).ultimoReelMondi = true
         log('Reel: questa volta i miei mondi che crescono, senza parole.')
@@ -1092,7 +1097,7 @@ async function tavola(
   if (al && dir && infrangeCopione && (steps < dir.passi[0] || steps > dir.passi[1])) log(`${al.nome} infrange il copione del linguaggio: ${steps} gesti invece di ${dir.passi[0]}-${dir.passi[1]}.`)
   if (dir) log(`Direzione, dal linguaggio: ${dir.nome} (fino a ${steps} gesti dopo la scena, ${dir.figure} figure, vuoto almeno ${Math.round(dir.vuoto * 100)}%${dir.trattamento ? ', un trattamento al massimo' : ', nessun trattamento'}).`)
   log(`— Tavola ${n} (${ragione}), tono ${tone.label}.`)
-  let start = emptySheet(800, 1000, tone.bg)
+  let start = emptySheet(formato.W, formato.H, tone.bg)
   let pre: { gestures: Gesture[]; genome: { tool: string; params: Record<string, unknown> }[] } = { gestures: [], genome: [] }
   let costr: Awaited<ReturnType<typeof costruisci>> | null = null
   let messa: Awaited<ReturnType<typeof mettiInScena>> | null = null
@@ -1308,6 +1313,13 @@ export async function loadOrCreate(): Promise<AgentState> {
 
 // ── il reel: un beat suo, la scena smontata, una coreografia che si evolve ──
 type ConMovimento = AgentState & { beat?: Gusto; movimento?: { memoria: Coreografia[]; rel: Record<string, Partial<Record<Accoppiamento, number>>>; diario: string[] } }
+/** le tavole di un reel stanno tutte nello stesso formato (quello della maggioranza): una tavola 4:5 in mezzo a tavole
+ *  verticali non si mette su una fascia di carta, resta fuori */
+function stessoFormato(fs: Sheet[]): Sheet[] {
+  const asp = (f: Sheet) => Math.round(f.H / f.W * 10) / 10, conta = new Map<number, number>(); for (const f of fs) conta.set(asp(f), (conta.get(asp(f)) ?? 0) + 1)
+  const top = [...conta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0], tenute = fs.filter(f => asp(f) === top)
+  return tenute.length >= 3 ? tenute : fs
+}
 async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: { rel?: string; interesse: number }[], t: { autori?: (string | undefined)[]; domanda?: string; conclusione?: string; face: FaceId; parola: string; esclusi?: string[]; effort?: Effort }, log: (m: string) => void): Promise<{ video: Blob; audio: Blob } | null> {
   const st = st0 as ConMovimento
   // le tavole che hanno poco da far vedere (solo testo su un fondo) restano fuori dal reel, se ne restano almeno due
@@ -1581,7 +1593,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
         log(`Reel a strati: ${D.sezioni.length} tavole, ${new Set(D.sezioni.flatMap(s => s.strati.map(x => x.chi))).size} mani; ${Math.round(suono.durata)} secondi di musica loro.`)
         // la genesi: il reel è la tavola che si fa (ogni strato nasce come è stato disegnato), non un motore che ci gira sopra
         const { giraGenesi } = await import('./hands/genesi')
-        const ordG = D.ordine.map(i => fogli[i]), confG = suono.opera?.tavole?.length === ordG.length ? suono.opera.tavole.map(x => x.da) : undefined
+        const ordG = stessoFormato(D.ordine.map(i => fogli[i])), confG = suono.opera?.tavole?.length === ordG.length ? suono.opera.tavole.map(x => x.da) : undefined
         const video = W_.__reelModo ? await giraAssemblea({ fogli, D, suono, temi, secondi, carattere: t.face }).catch(e => { log(`Reel a strati: ${e instanceof Error ? e.message : e}`); return null })
           : await giraGenesi({ fogli: ordG, durata: suono.durata, confini: confG, beat: suono.opera?.beat, cassa: suono.opera?.cassa }).catch(e => { log(`Genesi: ${e instanceof Error ? e.message : e}`); return null })
         if (!W_.__reelModo) log(`Reel: la genesi delle ${ordG.length} tavole, ogni strato nasce lungo il suo tratto; nessun filtro sopra.`)
@@ -1603,7 +1615,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
   if (!W_.__reelModo && !W_.__tavole) {
     try {
       const { giraGenesi } = await import('./hands/genesi')
-      const video = await giraGenesi({ fogli, durata: brano.durata, beat: brano.beat, cassa: brano.cassa })
+      const video = await giraGenesi({ fogli: stessoFormato(fogli), durata: brano.durata, beat: brano.beat, cassa: brano.cassa })
       if (video instanceof Blob) { log(`Reel: la genesi delle ${fogli.length} tavole, ogni strato nasce lungo il suo tratto; nessun filtro sopra.`); (st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = 'genesi'; return { video, audio: wav(audio) } }
     } catch (e) { log(`Genesi: ${e instanceof Error ? e.message : e}`) }
   }
@@ -1740,7 +1752,7 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
 
 /** le tavole di un reel dei mondi: su un fondo della giornata, un mondo a tutto schermo e a volte un secondo che lo attraversa */
 function fogliMondi(st: AgentState, r: () => number, base: Sheet | undefined, n: number): Sheet[] {
-  const W0 = base?.W ?? 800, H0 = base?.H ?? 1000, bg = base?.bg ?? '#141414'
+  const W0 = base?.W ?? formato.W, H0 = base?.H ?? formato.H, bg = base?.bg ?? '#141414'
   const lb = lum0(bg.length >= 7 ? bg : '#141414')
   const tinte = [...new Set((base?.layers ?? []).map(l => l.meta?.color).filter((c): c is string => !!c && Math.abs(lum0(c) - lb) > 0.35)), lb > 0.5 ? '#1b1a18' : '#efe9dc']
   const out: Sheet[] = []

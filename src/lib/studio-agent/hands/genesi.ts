@@ -1,26 +1,27 @@
 /**
- * La genesi: il reel è la tavola che si fa. Nessun motore separato che ci gira sopra (niente pulsazioni, niente luci,
- * niente sfocature, niente filtri): ogni strato della tavola nasce come è stato disegnato.
+ * La genesi: la tavola animata. Non è un motore per i video che gira sopra le tavole: è come la tavola nasce, secondo
+ * le sue regole. Ogni strato porta con sé come nasce (`nasce`, deciso da chi lo posa: la grammatica, l'impaginazione);
+ * se non lo porta, lo si ricava da che cos'è:
  *
- *  - un segno cresce lungo il suo tratto: la crescita parte dalla sua origine (la radice di un albero, il centro di un
- *    rosone, il primo punto di una figura) e corre sull'inchiostro, veloce dove il tratto è continuo, lenta dove deve
- *    saltare un vuoto: una composizione si apre anello per anello, una trama si stende modulo per modulo;
- *  - un fondo pieno c'è già: è la carta;
- *  - le parole si scrivono riga per riga, da sinistra a destra, dopo le figure (la gerarchia della tavola);
- *  - poi la tavola resta, finita, il tempo di leggerla; il taglio cade sul confine di una frase della musica, e la
- *    tavola dopo ricomincia dalla sua carta.
+ *  - appare: il fondo, la carta, c'è da subito;
+ *  - stende: un campo, una materia, una luce si stendono da un lato, da un angolo o dal centro, col bordo netto;
+ *  - traccia: una figura cresce lungo il suo inchiostro, ogni parte dal suo centro (o dalla radice), le parti una dopo
+ *    l'altra: un rosone si apre anello per anello, una trama si stende modulo per modulo;
+ *  - scrive: le parole riga per riga, svelte (al passo di chi legge, non una lettera alla volta).
  *
- * L'ordine e i tempi vengono dalla tavola stessa (l'ordine degli strati è quello in cui sono stati posati); la musica dà
- * solo i confini e il passo (le crescite avanzano un poco di più sui colpi di cassa).
+ * Gli strati nascono nell'ordine in cui sono stati posati (lo stesso gruppo insieme, sfalsato); quello che ha un tempo
+ * suo (uno shader) continua a vivere quando è nato. Niente pulsazioni, luci, sfocature, filtri. La tavola dura quanto
+ * serve a farsi e a leggersi, e il reel quanto le sue tavole (non quanto la canzone).
  */
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
 import { drawLayer, type Layer, type Sheet } from './sheet'
+import { rigeneratore } from './animata'
 
 const TESTO = /testo|tipografia|etichette|firma|piastra/
 const RADICE = /crescita|albero|rete|ramo|radice|muffa|flusso/
 const Q = 4 // la mappa dei tempi è a un quarto della risoluzione
 
-interface Strato { cv: HTMLCanvasElement; blend: GlobalCompositeOperation; alpha: number; tempi: Float32Array | null; w: number; h: number; t0: number; d: number; testo: boolean }
+interface Strato { cv: HTMLCanvasElement; l: Layer; blend: GlobalCompositeOperation; alpha: number; tempi: Float32Array | null; w: number; h: number; t0: number; d: number; testo: boolean; gruppo: number; parole: number; vive: boolean }
 
 /**
  * la mappa dei tempi di uno strato: quando ogni punto arriva (0..1). Ogni parte connessa (un rosone, un ramo, una
@@ -59,6 +60,15 @@ function crescita(a: Float32Array, w: number, h: number, origine: [number, numbe
   return T
 }
 
+/** stendersi da un punto: il tempo è la distanza da lì (un fronte netto che attraversa lo strato) */
+function stesura(w: number, h: number, da: [number, number], oy: number, Hs: number): Float32Array {
+  const T = new Float32Array(w * h), px = da[0] * w, py = (oy + da[1] * Hs) / Q
+  let mx = 0; for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) mx = Math.max(mx, Math.hypot(x - px, y - py))
+  let mn = Infinity; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = Math.hypot(x - px, y - py); T[y * w + x] = d; if (d < mn) mn = d }
+  for (let i = 0; i < T.length; i++) T[i] = (T[i] - mn) / Math.max(1, mx - mn)
+  return T
+}
+
 /** le parole: riga per riga (le righe d'inchiostro del riquadro), da sinistra a destra */
 function scrittura(a: Float32Array, w: number, h: number): Float32Array {
   const T = new Float32Array(w * h).fill(1), righe: [number, number][] = []
@@ -69,31 +79,48 @@ function scrittura(a: Float32Array, w: number, h: number): Float32Array {
 }
 
 function prepara(s: Sheet, W: number, H: number): { strati: Strato[]; carta: HTMLCanvasElement } {
+  // la tavola riempie il fotogramma per larghezza; se è più corta (una tavola 4:5 in un reel 9:16) sta al centro sulla sua carta
   const k = W / s.W, Hs = Math.round(s.H * k), oy = Math.round((H - Hs) / 2)
   const carta = document.createElement('canvas'); carta.width = W; carta.height = H
   const gc = carta.getContext('2d')!; gc.fillStyle = s.bg; gc.fillRect(0, 0, W, H)
   const strati: Strato[] = []
-  for (const l0 of s.layers) {
+  s.layers.forEach((l0, idx) => {
     const l: Layer = { ...l0, moto: undefined, alpha: 1, blend: 'source-over' }
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H
     const g = cv.getContext('2d', { willReadFrequently: true })!; g.translate(0, oy); g.scale(k, k); drawLayer(g, s, l)
     const testo = !!l0.meta?.text || TESTO.test(l0.kind)
-    // la mappa a bassa risoluzione
     const w = Math.ceil(W / Q), h = Math.ceil(H / Q), m = document.createElement('canvas'); m.width = w; m.height = h
     const gm = m.getContext('2d', { willReadFrequently: true })!; gm.drawImage(cv, 0, 0, w, h)
     const d = gm.getImageData(0, 0, w, h).data, a = new Float32Array(w * h); let cop = 0
     for (let i = 0; i < w * h; i++) { a[i] = d[i * 4 + 3] / 255; cop += a[i] > 0.1 ? 1 : 0 }
     cop /= w * h
-    // un fondo che copre tutto ed è quasi uniforme è carta: c'è da subito
-    if (l0.scale >= 0.99 && cop > 0.95) { let v = 0, mm = 0; for (let i = 0; i < w * h; i += 7) { const L = d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]; mm += L; v += L * L } const n = Math.ceil(w * h / 7); if (v / n - (mm / n) ** 2 < 200) { gc.save(); gc.globalAlpha = l0.alpha; gc.globalCompositeOperation = l0.blend; gc.drawImage(cv, 0, 0); gc.restore(); continue } }
-    if (cop < 0.0005) continue
-    // l'origine: la radice (il punto più basso) per ciò che cresce, il baricentro per il resto
-    let ox = 0, oy2 = 0, sw = 0, basso = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = a[y * w + x]; if (v > 0.1) { ox += x * v; oy2 += y * v; sw += v; if (y > basso) basso = y } }
-    const tool = l0.genera?.tool ?? l0.kind, cresce = RADICE.test(tool)
-    const origine: [number, number] = cresce ? [ox / sw, basso] : [ox / sw, oy2 / sw]
-    strati.push({ cv, blend: l0.blend, alpha: l0.alpha, tempi: testo ? scrittura(a, w, h) : crescita(a, w, h, origine, cresce), w, h, t0: 0, d: 1, testo })
-  }
+    if (cop < 0.0005) return
+    // come nasce: quello che dice lo strato; altrimenti un fondo pieno quasi uniforme è carta, un altro fondo si stende,
+    // le parole si scrivono, il resto traccia
+    let modo = l0.nasce?.modo
+    if (!modo) {
+      if (testo) modo = 'scrive'
+      else if (l0.scale >= 0.99 && cop > 0.95) { let v = 0, mm = 0, n = 0; for (let i = 0; i < w * h; i += 7) { const L = d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]; mm += L; v += L * L; n++ } modo = v / n - (mm / n) ** 2 < 200 || idx === 0 ? 'appare' : 'stende' }
+      else modo = 'traccia'
+    }
+    if (modo === 'appare') { gc.save(); gc.globalAlpha = l0.alpha; gc.globalCompositeOperation = l0.blend; gc.drawImage(cv, 0, 0); gc.restore(); return }
+    let tempi: Float32Array
+    if (modo === 'scrive') tempi = scrittura(a, w, h)
+    else if (modo === 'stende') tempi = stesura(w, h, l0.nasce?.da ?? [idx % 2 ? 1.05 : -0.05, -0.05], oy, Hs)
+    else {
+      let ox = 0, oy2 = 0, sw = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = a[y * w + x]; if (v > 0.1) { ox += x * v; oy2 += y * v; sw += v } }
+      tempi = crescita(a, w, h, [ox / sw, oy2 / sw], RADICE.test(l0.genera?.tool ?? l0.kind))
+    }
+    const parole = testo ? (l0.meta?.text ?? '').split(/\s+/).filter(Boolean).length : 0
+    strati.push({ cv, l: l0, blend: l0.blend, alpha: l0.alpha, tempi, w, h, t0: 0, d: 1, testo: modo === 'scrive', gruppo: l0.nasce?.gruppo ?? 1000 + idx, parole, vive: l0.genera?.tool === 'shader' })
+  })
   return { strati, carta }
+}
+
+/** quanto dura una tavola: farsi (2.4–3.4 s, più strati più tempo) e leggersi (le sue parole, al passo di chi legge) */
+export function durataTavola(s: Sheet): number {
+  const corpo = s.layers.filter(l => !l.meta?.text && !TESTO.test(l.kind)).length, parole = s.layers.filter(l => l.meta?.text).reduce((a, l) => a + l.meta!.text.split(/\s+/).filter(Boolean).length, 0)
+  return Math.max(3.6, Math.min(8, 2.4 + Math.min(1, corpo * 0.12) + 0.6 + parole * 0.22))
 }
 
 const morbido = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
@@ -101,8 +128,13 @@ const morbido = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
 /** gira il reel: le tavole una dopo l'altra, ognuna si fa e poi resta. `confini` sono gli inizi delle tavole nella musica */
 export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: number[]; beat?: number; cassa?: number[]; W?: number; H?: number; FPS?: number; provini?: number[] }): Promise<Blob | HTMLCanvasElement[]> {
   const W = o.W ?? 1080, H = o.H ?? 1920, FPS = o.FPS ?? 30, n = o.fogli.length, beat = o.beat ?? 0.5
+  // il reel dura quanto le sue tavole, non quanto la canzone: se la musica è più lunga, si taglia
+  const servono = o.fogli.reduce((acc, f) => acc + durataTavola(f), 0)
+  const durata = Math.min(o.durata, Math.max(8, servono)), corto = durata < o.durata - 0.5
+  o = { ...o, durata, confini: corto && o.confini && o.confini[o.confini.length - 1] > durata - 3 ? undefined : o.confini }
+  const rig = rigeneratore()
   // i confini: dalla musica, o in proporzione a quanto c'è da fare e da leggere
-  let inizi = o.confini && o.confini.length === n ? o.confini.slice() : (() => { const p = o.fogli.map(s => 1 + s.layers.length * 0.08 + s.layers.filter(l => l.meta?.text).reduce((a, l) => a + l.meta!.text.split(/\s+/).length, 0) * 0.1), tot = p.reduce((a, b) => a + b, 0); let acc = 0; return p.map(x => { const v = acc / tot * o.durata; acc += x; return Math.round(v / (beat * 4)) * beat * 4 }) })()
+  let inizi = o.confini && o.confini.length === n ? o.confini.slice() : (() => { const p = o.fogli.map(durataTavola), tot = p.reduce((a, b) => a + b, 0); let acc = 0; return p.map(x => { const v = acc / tot * o.durata; acc += x; return Math.round(v / (beat * 4)) * beat * 4 }) })()
   inizi[0] = 0; inizi = inizi.map((v, i) => i ? Math.max(v, inizi[i - 1] + beat * 4) : 0)
   const fini = inizi.map((_, i) => i < n - 1 ? inizi[i + 1] : o.durata)
   const cassa = (o.cassa ?? []).slice().sort((a, b) => a - b)
@@ -124,18 +156,23 @@ export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: 
     let i = 0; while (i < n - 1 && t >= inizi[i + 1]) i++
     if (i !== cur) {
       cur = i; P = prepara(o.fogli[i], W, H)
-      // i tempi: la costruzione occupa poco più di metà della tavola (mai meno di 2 s, mai più di 6), gli strati si
-      // passano il testimone sovrapponendosi; le parole vengono per ultime
-      const D = fini[i] - inizi[i], cost = Math.max(2, Math.min(6, D * 0.58)), figure = P.strati.filter(s => !s.testo), parole = P.strati.filter(s => s.testo)
-      const fF = parole.length ? 0.72 : 1
-      figure.forEach((s, k) => { const passo = cost * fF / Math.max(1, figure.length); s.t0 = k * passo * 0.75; s.d = Math.max(0.8, Math.min(cost * fF - s.t0, passo * 1.9)) })
-      parole.forEach((s, k) => { s.t0 = cost * fF * 0.85 + k * 0.35; s.d = Math.max(0.6, Math.min(2.2, cost * 0.4)) })
+      // i tempi: la costruzione nei primi 2.4–3.4 s, gruppo dopo gruppo (gli strati di un gruppo insieme, sfalsati);
+      // le parole quando le figure sono quasi fatte, svelte; poi la tavola resta, finita, quanto serve a leggerla
+      const D = fini[i] - inizi[i], cost = Math.max(1.6, Math.min(3.4, D * 0.55)), figure = P.strati.filter(s => !s.testo), parole = P.strati.filter(s => s.testo)
+      const gruppi = [...new Set(figure.map(s => s.gruppo))], fF = parole.length ? 0.8 : 1, passo = cost * fF / Math.max(1, gruppi.length)
+      figure.forEach(s => { const gi = gruppi.indexOf(s.gruppo), nel = figure.filter(x => x.gruppo === s.gruppo), j = nel.indexOf(s); s.t0 = gi * passo * 0.7 + j * Math.min(0.12, passo * 0.5 / nel.length); s.d = Math.max(0.7, passo * 1.6) })
+      let tp = cost * fF * 0.75
+      parole.forEach(s => { s.t0 = tp; s.d = Math.max(0.3, Math.min(1.2, s.parole * 0.07)); tp += s.d * 0.6 })
     }
     const tl = t - inizi[i] + (spinta(t) - spinta(inizi[i])) * 0.5
     g.drawImage(P!.carta, 0, 0)
     for (const s of P!.strati) {
       const p = (tl - s.t0) / s.d
       if (p <= 0) continue
+      if (p >= 1.02 && s.vive) { // ciò che ha un tempo suo continua a vivere: lo shader gira col suo istante
+        const c = await rig(o.fogli[i], s.l, 1, tl).catch(() => null)
+        if (c) { const S = o.fogli[i], k = W / S.W; g.save(); g.translate(0, Math.round((H - S.H * k) / 2)); g.scale(k, k); drawLayer(g, S, { ...s.l, canvas: c, moto: undefined, nudo: true }); g.restore(); continue }
+      }
       if (p >= 1.02 || !s.tempi) { g.save(); g.globalAlpha = s.alpha; g.globalCompositeOperation = s.blend; g.drawImage(s.cv, 0, 0); g.restore(); continue }
       // la maschera: arriva tutto ciò il cui tempo è passato, con un bordo di un pixel della mappa (netto a piena risoluzione)
       const q = morbido(p) * 1.02, dd = img.data, T = s.tempi, e = 0.012

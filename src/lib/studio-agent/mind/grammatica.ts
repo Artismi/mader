@@ -201,6 +201,13 @@ function ripetizioni(n: Nodo): [number, number, number][] {
   }
   return out
 }
+/** da dove si stende uno strato a tutta pagina: un lato, un angolo (anche un po' fuori dal foglio) o il centro */
+function nascita(r: () => number): [number, number] {
+  const q = r()
+  if (q < 0.45) return ([[0.5, -0.1], [0.5, 1.1], [-0.1, 0.5], [1.1, 0.5]] as [number, number][])[Math.floor(r() * 4)]
+  if (q < 0.8) return ([[-0.05, -0.05], [1.05, -0.05], [-0.05, 1.05], [1.05, 1.05]] as [number, number][])[Math.floor(r() * 4)]
+  return [0.35 + r() * 0.3, 0.35 + r() * 0.3]
+}
 /** fa la derivazione: gli strati a tutta pagina si applicano sul foglio, le figure si fanno a parte e si posano */
 export async function componiStrati(d: Derivazione, c0: ToolCtx, W: number, H: number, colori: string[], r: () => number): Promise<Sheet | null> {
   const c: ToolCtx = { ...c0, tone: { ...c0.tone, bg: d.fondo === 'rgba(0,0,0,0)' ? c0.tone.bg : d.fondo }, colori, noText: true }
@@ -212,10 +219,14 @@ export async function componiStrati(d: Derivazione, c0: ToolCtx, W: number, H: n
       try { s = await t.apply(s, n.p, c) } catch { continue }
       // i livelli nuovi prendono la fusione e la trasparenza della regola (il fondo resta pieno)
       if (n.ruolo !== 'fondo') s = { ...s, layers: s.layers.map((l, i) => i >= prima ? { ...l, alpha: l.alpha * n.alpha, blend: n.blend } : l) }
+      // come nasce: il fondo c'è già; un campo, una materia, la luce si stendono da un lato, da un angolo o dal centro
+      { const da = nascita(r), gr = d.nodi.indexOf(n); s = { ...s, layers: s.layers.map((l, i) => i >= prima ? { ...l, nasce: n.ruolo === 'fondo' ? { modo: 'appare' as const } : { modo: 'stende' as const, da, gruppo: gr } } : l) } }
       continue
     }
     const cv = await pezzo(n, c, W, H, colori, r); if (!cv) continue
-    for (const [x, y, k] of ripetizioni(n)) s = { ...s, layers: [...s.layers, { id: lid(), kind: `${n.ruolo}:${n.tool}`, canvas: cv, x: n.n ? x : n.x, y: n.n ? y : n.y, scale: n.s * k, rot: n.rot, alpha: n.alpha, blend: n.blend } as Layer] }
+    // le figure crescono lungo il loro tratto; le ripetizioni di un motivo nascono insieme (stesso gruppo)
+    const gr = d.nodi.indexOf(n)
+    for (const [x, y, k] of ripetizioni(n)) s = { ...s, layers: [...s.layers, { id: lid(), kind: `${n.ruolo}:${n.tool}`, canvas: cv, x: n.n ? x : n.x, y: n.n ? y : n.y, scale: n.s * k, rot: n.rot, alpha: n.alpha, blend: n.blend, nasce: { modo: 'traccia', gruppo: gr } } as Layer] }
   }
   return s.layers.length ? s : null
 }
