@@ -100,7 +100,7 @@ function giudica(p: Seduto, v: Vista, citta: number) {
 
 // ── le trasformazioni possibili (le mani che provano) ───────────────────────────────────────────────────────────────
 function prova(s: Sheet, p: Seduto, pezzi: Pezzo[], r: () => number, carta: string): { s: Sheet; detto: string } | null {
-  const L = s.layers.map(l => ({ ...l })), el = L.filter(l => !TXT(l) && l.kind !== 'fondo'), testi = L.filter(l => l.meta?.text)
+  const L = s.layers.map(l => ({ ...l })), el = L.filter(l => !TXT(l) && l.kind !== 'fondo' && !(l.genera?.p as { imp?: unknown } | undefined)?.imp && l.scale < 0.98 * Math.max(s.W, s.H) / Math.min(s.W, s.H) - 0.02), testi = L.filter(l => l.meta?.text)
   const scegli = <T>(a: T[]) => a[Math.floor(r() * a.length)], n = (x: number) => (r() - 0.5) * 2 * x
   const op = Math.floor(r() * 9), e = el.length ? scegli(el) : undefined, nome = (l: Layer) => l.kind === 'disegno' ? 'il disegno' : l.kind === 'fascia' ? 'la fascia' : `il pezzo «${l.kind}»`
   // le mosse sono da designer, non salti a caso: un punto forte, un gradino della scala, un allineamento. I testi non si

@@ -913,6 +913,10 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       }
       if (scartatiA) log(`(atelier: ${scartatiA} disegni di ${saL.chi.nome} lasciati fuori: sagome piatte, senza segni dentro)`)
     }
+    // da qui in poi si lavora l'immagine: i testi della scheda escono dalla tavola e tornano per ultimi (più sotto), così
+    // la seduta e lo sfoltire non rimpiccioliscono le figure per far posto a testi che poi si rimettono comunque
+    { const RT0 = (sheet as Sheet & { testiRicetta?: import('./mind/episodio').RicettaTesti }).testiRicetta
+      if (RT0 && !motoreSeq) { const loro = new Set(RT0.ids), base = new Set(RT0.base); sheet = Object.assign({ ...sheet, layers: sheet.layers.filter(l => !(loro.has(l.id) || (!base.has(l.id) && /piastra|fascia/.test(l.kind)))) }, { testiRicetta: RT0 }) } }
     // la seduta: la tavola si calcola discutendo. Siedono chi l'ha fatta, i suoi amici e chi ricerca gli stessi temi; ognuno
     // porta i suoi lavori dell'atelier e dice perché li ha fatti così; poi, coi metri della città pesati dal proprio gusto,
     // si nominano i difetti, si propongono mosse, si provano davvero e si tengono solo se nessuno le rifiuta (hands/seduta)
