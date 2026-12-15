@@ -79,6 +79,7 @@ import { schedeDaPalinsesto, type Palinsesto } from './mind/redazione'
 import { chiudiEpisodio, getEpisodi, getVisione, pianifica, rendiScheda, ultimaImpaginazione, imparaScalaMuffa } from './mind/episodio'
 import { raccoltaACaso } from './hands/raccolta'
 import { impaginaMotore, sceltePer } from './hands/motore'
+import { stampa, stampaPer, riquadroSuCarta } from './hands/stampa'
 import { scegliRegistro, esitoRegistro, direzioneDi, strumentiDi } from './mind/direzione'
 import { faiBrief } from './mind/brief'
 import { scegliBraccio, premiaScelte, riassuntoBandito } from './mind/bandito'
@@ -655,8 +656,12 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   // il motore di impaginazione (il libro degli stili: impaginazione editoriale, accoppiate di font, colori, trattamenti):
   // in prevalenza; quanto spesso lo usa è un suo tratto, ma non scende sotto sette sequenze su dieci
   const MO = st as AgentState & { motore?: { p: number } }
-  const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < Math.max(0.7, (MO.motore ??= { p: 0.7 }).p)) ? (() => { const sp = sceltePer(L); return { stile: sp.stili[Math.floor(r() * sp.stili.length)], lay: sp.lay.slice().sort(() => r() - 0.5), k: 0 } })() : null
-  if (motoreSeq) log(`Sequenza impaginata dal motore: stile ${motoreSeq.stile}, impaginazioni ${motoreSeq.lay.join(', ')}.`)
+  const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < Math.max(0.7, (MO.motore ??= { p: 0.7 }).p)) ? (() => { const sp = sceltePer(L), stile = sp.stili[Math.floor(r() * sp.stili.length)]
+    // le impaginazioni si alternano: mai due uguali di seguito (la serie è una sequenza di pagine, non la stessa ripetuta)
+    const pool = sp.lay.slice().sort(() => r() - 0.5), lay: string[] = []
+    for (let k = 0; k < 10 && pool.length; k++) { const c = pool.filter(x => x !== lay[lay.length - 1]); const tutte = [...new Set(pool)]; const scelta = (c.length ? c : tutte).find(x => !lay.includes(x)) ?? (c.length ? c : tutte)[Math.floor(r() * (c.length ? c : tutte).length)]; lay.push(scelta) }
+    return { stile, lay, k: 0, stampa: stampaPer(stile, r) } })() : null
+  if (motoreSeq) log(`Sequenza impaginata dal motore: stile ${motoreSeq.stile}, stampa ${motoreSeq.stampa}, impaginazioni ${motoreSeq.lay.join(', ')}.`)
   const Vs = vitaDi(st)
   // quello che vale per la tavola di adesso: il regista propone, chi la fa decide se seguirlo
   const detteSerie: string[] = []
@@ -935,10 +940,17 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     if (motoreSeq) {
       try {
         const TXT = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
-        const arte = flatten({ ...sheet, layers: sheet.layers.filter(l => !TXT(l)) }, 1)
+        let arte = flatten({ ...sheet, layers: sheet.layers.filter(l => !TXT(l)) }, 1)
         const lay = motoreSeq.lay[(i + motoreSeq.k) % motoreSeq.lay.length]
         const arteSheet = { ...sheet, layers: sheet.layers.filter(l => !TXT(l)) }
-        const arteTempi = hooks.reel ? await import('./hands/genesi').then(G => G.mappaTempi(arteSheet)).catch(() => undefined) : undefined
+        let arteTempi = hooks.reel ? await import('./hands/genesi').then(G => G.mappaTempi(arteSheet)).catch(() => undefined) : undefined
+        // la stampa dello stile (bicromia, sovrastampa, retino, carta) coi colori della tavola; poi al modello si dà la
+        // composizione (il motivo come l'ha disposto il generatore di disposizioni), non la carta vuota intorno
+        arte = stampa(arte, motoreSeq.stampa, { bg: tone.bg, ink: tone.ink, accent: tone.acc }, i + 1)
+        { const rq = riquadroSuCarta(arte, tone.bg)
+          if (rq) { const ta = document.createElement('canvas'); ta.width = rq.w; ta.height = rq.h; ta.getContext('2d')!.drawImage(arte, rq.x, rq.y, rq.w, rq.h, 0, 0, rq.w, rq.h)
+            if (arteTempi) { const kx = arteTempi.width / arte.width, ky = arteTempi.height / arte.height, tt = document.createElement('canvas'); tt.width = Math.max(1, Math.round(rq.w * kx)); tt.height = Math.max(1, Math.round(rq.h * ky)); tt.getContext('2d')!.drawImage(arteTempi, rq.x * kx, rq.y * ky, rq.w * kx, rq.h * ky, 0, 0, tt.width, tt.height); arteTempi = tt }
+            arte = ta } }
         const imp = await impaginaMotore({ W: sheet.W, H: sheet.H, stile: motoreSeq.stile, impaginazione: lay, arte, arteTempi, colori: { bg: tone.bg, ink: tone.ink, accent: tone.acc }, densita: dirS.figure <= 1 ? 'essenziale' : dirS.figure >= 4 ? 'massimo' : 'ricco',
           contenuto: (() => { const fonte = sc.fonte ? sc.fonte.split('/').pop()!.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 42) : ''; return { title: sc.titolo || plan.titolo, body: sc.corpo, quote: sc.corpo, eyebrow: `${i + 1}/${plan.schede.length}`, ...(fonte ? { meta: [fonte], author: fonte } : {}) } })() })
         if (imp.sheet.layers.length >= 2) { sheet = imp.sheet; impaginata = true; log(`Impaginata dal motore (${i + 1}): stile ${imp.stile}, impaginazione ${imp.impaginazione}.`) }
