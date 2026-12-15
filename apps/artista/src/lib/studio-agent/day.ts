@@ -1004,8 +1004,10 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       for (const w of [0.44, 0.36]) fasce.push({ x0: 0.05, y0: 0.06, x1: 0.05 + w, y1: 0.94 }, { x0: 0.95 - w, y0: 0.06, x1: 0.95, y1: 0.94 })
       const voto = (z: Zb, k: number) => -coperta(z) * 4 + ar(z) * 0.6 + (k === 0 && riservaT.length ? 0.15 : 0) + r() * 0.04
       const zl = fasce.map((z, k) => ({ z, v: voto(z, k), c: coperta(z) })).sort((a, b) => b.v - a.v)[0]
-      const stF = zl && (zl.c < 0.12 || !RT.stile.zona) ? { ...RT.stile, zona: zl.z, riservata: true } : RT.stile
-      if (stF !== RT.stile) log(`I testi (${i + 1}) vanno nel vuoto che le figure lasciano: ${zl.z.y0 <= 0.06 && zl.z.x1 - zl.z.x0 > 0.8 ? 'in alto' : zl.z.y1 >= 0.94 && zl.z.x1 - zl.z.x0 > 0.8 ? 'in basso' : zl.z.x0 <= 0.06 ? 'a sinistra' : 'a destra'} (coperto ${Math.round(zl.c * 100)}%).`)
+      const Z0 = RT.stile.zona, c0 = Z0 ? coperta({ x0: Z0.x0, y0: Z0.y0, x1: Z0.x1, y1: Z0.y1 ?? Math.min(0.96, Z0.y0 + 0.3) }) : 1
+      const stF = zl && (zl.c < 0.12 || zl.c < c0 - 0.08) ? { ...RT.stile, zona: zl.z, riservata: true } : RT.stile
+      if (stF === RT.stile) log(`I testi (${i + 1}) restano nella zona del linguaggio (coperta ${Math.round(c0 * 100)}%, la fascia più vuota ${Math.round((zl?.c ?? 1) * 100)}%).`)
+      else log(`I testi (${i + 1}) vanno nel vuoto che le figure lasciano: ${zl.z.y0 <= 0.06 && zl.z.x1 - zl.z.x0 > 0.8 ? 'in alto' : zl.z.y1 >= 0.94 && zl.z.x1 - zl.z.x0 > 0.8 ? 'in basso' : zl.z.x0 <= 0.06 ? 'a sinistra' : 'a destra'} (coperto ${Math.round(zl.c * 100)}%).`)
       const prima = new Set(nudo.layers.map(l => l.id)), ri = await impaginaTesti(nudo, r, RT.testi, stF, RT.vietate)
       sheet = Object.assign(ri.sheet, { testiRicetta: { ...RT, ids: ri.sheet.layers.filter(l => !prima.has(l.id)).map(l => l.id) } })
       log(`I testi per ultimi (${i + 1}): rimessi sulla tavola intera, ${ri.modo}, nello stile del linguaggio.`)
