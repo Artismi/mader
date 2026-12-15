@@ -78,7 +78,7 @@ import { loadGeneri } from './voice/lingua'
 import { schedeDaPalinsesto, type Palinsesto } from './mind/redazione'
 import { chiudiEpisodio, getEpisodi, getVisione, pianifica, rendiScheda, ultimaImpaginazione, imparaScalaMuffa } from './mind/episodio'
 import { raccoltaACaso } from './hands/raccolta'
-import { impaginaMotore, sceltePer } from './hands/motore'
+import { impaginaMotore, sceltePer, CON_ARTE } from './hands/motore'
 import { stampa, stampaPer, riquadroSuCarta } from './hands/stampa'
 import { scegliRegistro, esitoRegistro, direzioneDi, strumentiDi } from './mind/direzione'
 import { faiBrief } from './mind/brief'
@@ -653,13 +653,19 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     const R = tolleranzaDi(menti.map(id => manoGeni(Va!.ab![id].corpo!) as unknown as Record<string, number>))
     log(`La redazione al tavolo della serie: i mondi delle tavole possono allontanarsi fino a ΔE ${Math.round(R.tolleranza)}.`)
     return R } catch { return null } })()
-  // il motore di impaginazione (il libro degli stili: impaginazione editoriale, accoppiate di font, colori, trattamenti):
-  // in prevalenza; quanto spesso lo usa è un suo tratto, ma non scende sotto sette sequenze su dieci
+  // il motore di impaginazione del software: spento, salvo richiesta o se diventa un suo tratto. L'impaginazione e la
+  // tipografia della tavola vengono dal libro (il linguaggio: le sue disposizioni, il suo carattere, la sua scala)
   const MO = st as AgentState & { motore?: { p: number } }
-  const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < Math.max(0.7, (MO.motore ??= { p: 0.7 }).p)) ? (() => { const sp = sceltePer(L), stile = sp.stili[Math.floor(r() * sp.stili.length)]
+  const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < (MO.motore ??= { p: 0 }).p) ? (() => { const sp = sceltePer(L), stile = sp.stili[Math.floor(r() * sp.stili.length)]
     // le impaginazioni si alternano: mai due uguali di seguito (la serie è una sequenza di pagine, non la stessa ripetuta)
-    const pool = sp.lay.slice().sort(() => r() - 0.5), lay: string[] = []
-    for (let k = 0; k < 10 && pool.length; k++) { const c = pool.filter(x => x !== lay[lay.length - 1]); const tutte = [...new Set(pool)]; const scelta = (c.length ? c : tutte).find(x => !lay.includes(x)) ?? (c.length ? c : tutte)[Math.floor(r() * (c.length ? c : tutte).length)]; lay.push(scelta) }
+    // quelle che portano l'arte sono la regola; una sola pagina di solo testo (una citazione, un titolo gigante) è la pausa
+    // tipografico mette l'arte in una fascia sottile: vale come pausa (una al più), non come regola
+    const GRANDI = ['copertina', 'galleria', 'arte', 'diviso', 'manifesto', 'rivista', 'collage', 'cover', 'manuale']
+    let conA = [...new Set(sp.lay.filter(x => CON_ARTE.has(x) && x !== 'tipografico'))]; if (conA.length < 2) conA = [...new Set([...conA, ...GRANDI.filter(x => !conA.includes(x)).sort(() => r() - 0.5).slice(0, 2 - conA.length)])]
+    conA = conA.sort(() => r() - 0.5); const senza = [...new Set(sp.lay.filter(x => !CON_ARTE.has(x) || x === 'tipografico'))]
+    const lay: string[] = [], pausa = senza.length && r() < 0.6 ? 2 + Math.floor(r() * 3) : -1
+    for (let k = 0; k < 10; k++) { if (k === pausa) { lay.push(senza[Math.floor(r() * senza.length)]); continue }
+      const c = (conA.length ? conA : ['copertina', 'galleria']).filter(x => x !== lay[lay.length - 1]); lay.push(c.find(x => !lay.includes(x)) ?? c[Math.floor(r() * c.length)] ?? 'copertina') }
     return { stile, lay, k: 0, stampa: stampaPer(stile, r) } })() : null
   if (motoreSeq) log(`Sequenza impaginata dal motore: stile ${motoreSeq.stile}, stampa ${motoreSeq.stampa}, impaginazioni ${motoreSeq.lay.join(', ')}.`)
   const Vs = vitaDi(st)

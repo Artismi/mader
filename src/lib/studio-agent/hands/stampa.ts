@@ -39,6 +39,11 @@ export function stampa(src: HTMLCanvasElement, modo: Stampa, col: { bg: string; 
   const BG = rgb(col.bg), INK = rgb(col.ink), ACC = rgb(col.accent), scura = lumH(BG) < 0.4
   const L = new Float32Array(W * H), SAT = new Float32Array(W * H)
   for (let i = 0; i < W * H; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); L[i] = (r * 0.3 + g * 0.59 + b * 0.11) / 255; SAT[i] = mx ? (mx - mn) / mx : 0 }
+  // i livelli: la luce si stende fra il 2% più scuro e il 2% più chiaro (un'immagine chiara stampata così com'è esce slavata)
+  { const h = new Uint32Array(256); for (let i = 0; i < W * H; i++) h[Math.min(255, (L[i] * 255) | 0)]++
+    let a = 0, lo = 0, hi = 255; for (let k = 0; k < 256; k++) { a += h[k]; if (a > W * H * 0.02) { lo = k; break } }
+    a = 0; for (let k = 255; k >= 0; k--) { a += h[k]; if (a > W * H * 0.02) { hi = k; break } }
+    if (hi - lo > 8 && hi - lo < 235) { const l0 = lo / 255, k = 255 / (hi - lo); for (let i = 0; i < W * H; i++) L[i] = Math.max(0, Math.min(1, (L[i] - l0) * k)) } }
   // su carta scura la luce è l'inchiostro: si legge al contrario
   const dens = (i: number) => scura ? L[i] : 1 - L[i]
   if (modo === 'retino') {
