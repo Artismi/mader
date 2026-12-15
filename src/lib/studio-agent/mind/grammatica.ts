@@ -137,7 +137,7 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   const disp = ['cristallo', 'camera'].filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
   // in ogni linguaggio: dove il linguaggio chiama i pattern è la via di tutti i giorni; altrove la sceglie chi lavora,
   // quanto gli piacciono quei generatori (niente è escluso, cambia solo quanto è probabile)
-  const vuoleComposta = conPattern ? !rompe('collage invece della tavola composta') : r() < cl(0.2 + 0.4 * Math.max(0, ...disp.map(id => chi.mano.tools[id]?.gain ?? 0)), 0.15, 0.6)
+  const vuoleComposta = conPattern ? !rompe('collage invece della tavola composta') : r() < cl(0.38 + 0.4 * Math.max(0, ...disp.map(id => chi.mano.tools[id]?.gain ?? 0)), 0.3, 0.75)
   if (disp.length && vuoleComposta) {
     // sotto la composizione la carta: nuda, o con una grana leggera (niente fondi che fanno immagine: la struttura è lei)
     for (let k = nodi.length - 1; k >= 0; k--) if (nodi[k].ruolo === 'fondo') nodi.splice(k, 1)
@@ -163,7 +163,10 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   // un campo che è un pattern impaginato (carta, tappeto, rosone, composizione…) è la struttura decorativa della tavola:
   // resta solo e pieno, gli altri campi non ci si impastano sopra (tenerli tutti è una rottura)
   { const iP = nodi.findIndex(n => n.ruolo === 'campo' && PATTERN.has(n.tool))
-    if (iP >= 0 && !rompe('pattern impastato con altri campi')) { const P = nodi[iP]; P.alpha = 1; P.blend = 'source-over'; for (let k = nodi.length - 1; k >= 0; k--) if (nodi[k].ruolo === 'campo' && k !== iP) nodi.splice(k, 1); regole.push('il pattern è la struttura: campo solo') } }
+    if (iP >= 0 && !rompe('pattern impastato con altri campi')) { const P = nodi[iP]; P.alpha = 1; P.blend = 'source-over'; for (let k = nodi.length - 1; k >= 0; k--) if (nodi[k].ruolo === 'campo' && k !== iP) nodi.splice(k, 1); regole.push('il pattern è la struttura: campo solo')
+      // anche qui la regia della pagina: il pattern si dispone lasciando (o incorniciando) il posto alle parole
+      if (P.tool !== 'universo') { const pi: Record<string, number> = {}; for (const [k, v] of Object.entries(g.w)) if (k.startsWith('imp:')) pi[k] = v
+        const R = regiaPagina(r, pi); P.p.imp = { ...proponiImpaginazione(r, true, { pesi: pi }), ...R.imp }; P.perche = `${P.perche}; ${R.perche}`; regole.push(`regia della pagina (${R.imp.forma})`) } } }
   if (nC) regole.push(`campi ×${nC}${nC > 3 ? ' (rompe: più di tre)' : ''}`)
   // 3. le figure: una per soggetto; il protagonista su un terzo o al centro, la scala dall'intenzione; lo stile del segno
   const big = it.q.scala === 'monumentale' ? tra(r, 0.7, 1.0) : tra(r, 0.32, 0.55)

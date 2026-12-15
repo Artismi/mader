@@ -47,6 +47,25 @@ export function scontorna(src: HTMLCanvasElement, carta: string, margine = 0.03)
   const r = newCanvas(X1 - X0, Y1 - Y0); r.getContext('2d')!.drawImage(out, X0, Y0, X1 - X0, Y1 - Y0, 0, 0, X1 - X0, Y1 - Y0); return r
 }
 
+/** un disegno che vale la pena portare su una tavola: scontornato dalla sua carta e con dentro qualcosa (segni, toni,
+ *  parti). Una sagoma piatta di un colore solo (un ottagono, un quadrato pieno) o un foglio quasi vuoto non è un disegno:
+ *  sulla tavola si legge come una forma messa lì per sbaglio. null se non passa */
+export function disegnoUtile(src: HTMLCanvasElement, carta: string): HTMLCanvasElement | null {
+  const c = scontorna(src, carta); if (!c) return null
+  const S = 96, t = newCanvas(S, S), g = t.getContext('2d', { willReadFrequently: true })!; g.drawImage(c, 0, 0, S, S)
+  const d = g.getImageData(0, 0, S, S).data
+  let n = 0, m = 0, m2 = 0, bordi = 0
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = (y * S + x) * 4; if (d[i + 3] < 128) continue
+    const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; n++; m += l; m2 += l * l
+    if (x + 1 < S && d[i + 7] >= 128) bordi += Math.abs(l - (d[i + 4] * 0.3 + d[i + 5] * 0.59 + d[i + 6] * 0.11) / 255) }
+  if (n < S * S * 0.03) return null
+  const pieno = n / (S * S), sd = Math.sqrt(Math.max(0, m2 / n - (m / n) ** 2)), segno = bordi / n
+  // piatta: piena, con un tono solo e senza segni dentro
+  if (sd < 0.06 && segno < 0.02) return null
+  if (pieno > 0.72 && sd < 0.1 && segno < 0.035) return null
+  return c
+}
+
 /** la figura come finestra: dentro, la materia di un altro (un campo, un codice, una trama), tagliata sulla sua sagoma */
 export function finestra(figura: HTMLCanvasElement, materia: HTMLCanvasElement): HTMLCanvasElement {
   const W = figura.width, H = figura.height, c = newCanvas(W, H), g = c.getContext('2d')!

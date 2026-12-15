@@ -700,7 +700,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     // chi fa questa tavola: una mano della cerchia del regista (amici, chi stima). Sceglie lei se stare nel tono, nel
     // carattere e nel linguaggio che il regista ha proposto, o se fare a modo suo (chi imita e chi vuole bene al regista lo
     // segue di più; chi insiste e chi ha un tono suo forte, meno)
-    Lcur = L; dirCur = dirS; tctxCur = tctx; coloriCur = colori; let faceCur = F.face, proprio = false, parolaMia: string | null = null
+    Lcur = L; dirCur = dirS; tctxCur = tctx; coloriCur = colori; let faceCur = F.face, proprio = false, parolaMia: string | null = null, fuoriTav = false
     if (tReg && Vs) {
       let aId = scegliAutore(Vs as never, r, { giornoAgente: st.day, cerchia: tReg.chi.id })
       // chi lavora da giorni a una ricerca con le mani ha qualcosa da mostrare: la tavola tocca più spesso a lui (una
@@ -784,7 +784,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         const it = immagina(st, r, saL.chi, [sc.a ?? '', sc.b ?? '', parolaSua(st, saL.chi.id, r) ?? '', ...paroleCitta(st, saL.chi.id, r), ...(sc.catena ?? []), ...parole.slice(0, 8)])
         // i colori dell'immagine sono quelli della cornice (la tavolozza del linguaggio e del tono della tavola); quelli delle
         // immagini che ama entrano solo come rottura
-        if (!(r() < 0.1)) it.colori = coloriCur.slice(); else log(`${saL.chi.nome} porta i colori delle immagini che ama, fuori dalla tavolozza.`)
+        if (!(r() < 0.1)) it.colori = coloriCur.slice(); else { fuoriTav = true; log(`${saL.chi.nome} porta i colori delle immagini che ama, fuori dalla tavolozza.`) }
         const op = await opera(st, r, saL.chi, { ...tctxCur, colori: it.colori }, it, log)
         if (op) { sheet = await rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { colori: it.colori, L: Lcur, chi: saL.chi, log, base: op.sheet }); itCur = { it, strumenti: [...new Set(op.passi.map(p => p.tool.split(':')[0]))] }; gestiCur.push({ tool: 'intenzione', params: { perche: it.idea }, kept: true, delta: 0 }, ...op.passi) }
       } catch (e) { log(`Opera saltata: ${e instanceof Error ? e.message : e}`) }
@@ -859,27 +859,47 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       }
       if (presi.length) { gestiCur.push({ tool: 'stratifica', params: { pezzi: presi.join('; ') }, kept: true, delta: 0 }); log(`${saL.chi.nome} stratifica: ${presi.join(', ')}${dove.length ? ` (${dove.join('; ')})` : ''}.`) }
     }
+    // intonare: i generatori hanno i loro colori; le immagini che escono dal mondo di colore della serie ci vengono portate
+    // dentro tenendone la luce (hands/intona). Non quando chi la fa ha scelto di portare i colori suoi (la rottura)
+    if (sheet && !fuoriTav) try {
+      const { intona } = await import('./hands/intona'), tC = (tctxCur as { tone?: { bg: string; ink: string } }).tone ?? tone
+      const I = intona(sheet, coloriCur, { tolleranza: redazioneSerie?.tolleranza, carta: tC.bg, inchiostro: tC.ink })
+      if (I.note.length) { sheet = I.s; log(`Intonata nella tavolozza della serie: ${I.note.join('; ')}.`) }
+    } catch { /* resta com'è */ }
     // il disegno dell'atelier: se chi fa la tavola ha lavorato con le mani a un soggetto (la sua ricerca, rifatta giorno
     // dopo giorno), la tavola si costruisce attorno a quel disegno: grande, quasi al centro, sopra il resto e sotto i testi;
     // il resto della tavola (campi, pezzi degli altri) gli fa da fondo. Lo mette il disegno migliore, non sempre lo stesso
     if (saL) {
-      type RicA = { chi: string; tema: string; stato?: string; ultimo: number; parti?: { nome: string; img?: string; voto?: number }[] }
+      type RicA = { chi: string; tema: string; stato?: string; ultimo: number; parti?: { nome: string; img?: string; voto?: number; idee?: { mezzo?: string }[] }[] }
       const VaA = Vs as unknown as { arte?: { ricerche?: RicA[] } } | null
       const mie = (VaA?.arte?.ricerche ?? []).filter(R => R.chi === saL.chi.id && R.parti?.some(p => p.img && !usatiSeq.has(`atelier:${R.chi}:${R.tema}:${p.nome}`))).sort((a, b) => b.ultimo - a.ultimo)
       if (!mie.length) log(`(atelier: ${saL.chi.nome} non ha disegni suoi da mettere; ricerche nella città: ${(VaA?.arte?.ricerche ?? []).length})`)
-      const RA = mie[0], pA = RA?.parti?.filter(q => q.img && !usatiSeq.has(`atelier:${RA.chi}:${RA.tema}:${q.nome}`)).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]
-      if (RA && pA?.img) {
+      // solo disegni veri: non le scritte né le deduzioni, e non le sagome piatte (un ottagono pieno, un quadrato di un
+      // colore solo): scontornati dalla loro carta, devono avere dentro segni e toni (hands/sagoma: disegnoUtile)
+      const { disegnoUtile } = await import('./hands/sagoma')
+      const candA = mie.flatMap(R => (R.parti ?? []).filter(q => q.img && !['testo', 'deduzione'].includes(q.idee?.[q.idee.length - 1]?.mezzo ?? '') && !usatiSeq.has(`atelier:${R.chi}:${R.tema}:${q.nome}`)).map(q => ({ R, q })))
+        .sort((a, b) => (b.q.voto ?? 0) - (a.q.voto ?? 0)).slice(0, 4)
+      let scartatiA = 0
+      for (const { R: RA, q: pA } of candA) {
         const im = await new Promise<HTMLImageElement | null>(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = pA.img! })
-        if (im) {
-          const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d')!.drawImage(im, 0, 0)
-          const TXT1 = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
-          const k = sheet.layers.findIndex(TXT1), at = k < 0 ? sheet.layers.length : k
-          sheet.layers.splice(at, 0, { id: uid(), kind: 'disegno', canvas: c, x: 0.5 + (r() - 0.5) * 0.12, y: 0.46 + (r() - 0.5) * 0.08, scale: 0.58 + r() * 0.14, rot: (r() - 0.5) * 0.06, alpha: 1, blend: tone.dark ? 'screen' : 'multiply' })
-          usatiSeq.add(`atelier:${RA.chi}:${RA.tema}:${pA.nome}`)
-          gestiCur.push({ tool: 'disegno', params: { soggetto: pA.nome, ricerca: RA.tema }, kept: true, delta: 0 })
-          log(`${saL.chi.nome} costruisce la tavola attorno al suo disegno: ${pA.nome}, dalla ricerca su «${RA.tema}».`)
-        }
+        if (!im) continue
+        const c0 = document.createElement('canvas'); c0.width = im.width; c0.height = im.height; c0.getContext('2d')!.drawImage(im, 0, 0)
+        const c = disegnoUtile(c0, tone.bg); if (!c) { scartatiA++; continue }
+        const TXT1 = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
+        const k = sheet.layers.findIndex(TXT1), at = k < 0 ? sheet.layers.length : k
+        // dove: fuori dalla zona che la regia della pagina ha lasciato ai testi; più piccolo se c'è già una composizione
+        const ZT = sheet.layers.map(l => (l as { genera?: { p?: { imp?: { zonaTesto?: { x0: number; y0: number; x1: number; y1: number } } } } }).genera?.p?.imp?.zonaTesto).find(Boolean)
+        let fx = 0.5 + (r() - 0.5) * 0.12, fy = 0.46 + (r() - 0.5) * 0.08
+        if (ZT) { const cx = (ZT.x0 + ZT.x1) / 2, cy = (ZT.y0 + ZT.y1) / 2, larga = ZT.x1 - ZT.x0 > 0.7
+          if (larga) fy = cy > 0.5 ? Math.max(0.3, ZT.y0 / 2) : Math.min(0.7, (1 + ZT.y1) / 2); else fx = cx < 0.5 ? (1 + ZT.x1) / 2 : ZT.x0 / 2 }
+        const sc = ZT ? 0.4 + r() * 0.14 : 0.5 + r() * 0.16
+        sheet.layers.splice(at, 0, { id: uid(), kind: 'disegno', canvas: c, x: fx, y: fy, scale: sc, rot: (r() - 0.5) * 0.06, alpha: 1, blend: tone.dark ? 'screen' : 'multiply' })
+        usatiSeq.add(`atelier:${RA.chi}:${RA.tema}:${pA.nome}`)
+        gestiCur.push({ tool: 'disegno', params: { soggetto: pA.nome, ricerca: RA.tema }, kept: true, delta: 0 })
+        log(`${saL.chi.nome} costruisce la tavola attorno al suo disegno: ${pA.nome}, dalla ricerca su «${RA.tema}»${ZT ? ', fuori dalla zona dei testi' : ''}.`)
+        break
       }
+      if (scartatiA) log(`(atelier: ${scartatiA} disegni di ${saL.chi.nome} lasciati fuori: sagome piatte, senza segni dentro)`)
     }
     // la seduta: la tavola si calcola discutendo. Siedono chi l'ha fatta, i suoi amici e chi ricerca gli stessi temi; ognuno
     // porta i suoi lavori dell'atelier e dice perché li ha fatti così; poi, coi metri della città pesati dal proprio gusto,
@@ -893,7 +913,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const seduti = [...new Set(ids)].map(id => ({ id, nome: nomeDi(st, id), geni: (VS.ab[id]?.corpo ? manoGeni(VS.ab[id].corpo!) : {}) as Record<string, number>, tema: RS.find(R => R.chi === id)?.tema }))
       const carica = (src: string) => new Promise<HTMLCanvasElement | null>(ok => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d')!.drawImage(i, 0, 0); ok(c) }; i.onerror = () => ok(null); i.src = src })
       const pezzi: import('./hands/seduta').Pezzo[] = []
-      for (const p of seduti) { const R = RS.find(x => x.chi === p.id), q = R?.parti?.filter(x => x.img).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]; if (!R || !q?.img) continue
+      for (const p of seduti) { const R = RS.find(x => x.chi === p.id), q = R?.parti?.filter(x => x.img && !['testo', 'deduzione'].includes(x.idee?.[x.idee.length - 1]?.mezzo ?? '')).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]; if (!R || !q?.img) continue
         const cv = await carica(q.img); if (cv) pezzi.push({ id: `${R.chi}:${R.tema}:${q.nome}`, chi: R.chi, tema: R.tema, parte: q.nome, cv, perche: `porto ${q.nome} della mia ricerca su «${R.tema}», fatto ${q.idee?.[q.idee.length - 1]?.mezzo === 'shader' ? 'con uno shader' : q.idee?.[q.idee.length - 1]?.mezzo === 'disegno' ? 'a mano' : 'a parole'}${R.desiderio ? `, perché ${R.desiderio.replace(/^./, x => x.toLowerCase())}` : ''}.` }) }
       if (seduti.length >= 2) {
         const { seduta } = await import('./hands/seduta'), { gusto: gustoC } = await import('./eyes/gusto')

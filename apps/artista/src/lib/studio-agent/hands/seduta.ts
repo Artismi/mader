@@ -12,7 +12,7 @@
 // più scontento sta meglio. Si va avanti finché nessuno ha più obiezioni forti o i giri finiscono.
 import type { Sheet, Layer } from './sheet'
 import { flatten } from './sheet'
-import { scontorna } from './sagoma'
+import { disegnoUtile } from './sagoma'
 import { rasterize, measure } from '../eyes/measure'
 import { ratio } from '../eyes/judgement'
 import type { Features } from '../core/types'
@@ -119,9 +119,10 @@ function prova(s: Sheet, p: Seduto, pezzi: Pezzo[], r: () => number, carta: stri
     // niente sfocature: il fondo va dietro schiarendosi (la sua tela, e il suo disegno, restano com'erano)
     void g; f.alpha = Math.max(0.25, f.alpha * 0.55); return { s: { ...s, layers: L }, detto: 'schiarisco il fondo, che stia dietro' } }
   if (op === 7 && r() < 0.25) { const liberi = pezzi.filter(x => !L.some(l => l.id === 'pz:' + x.id)), x = liberi.find(z => z.chi === p.id && r() < 0.7) ?? (liberi.length ? scegli(liberi) : undefined); if (!x) return null
+    const cvX = disegnoUtile(x.cv, carta); if (!cvX) return null
     const at = L.findIndex(TXT); const scura = /^#?([0-9a-f]{6})$/i.test(carta.replace('#', '')) ? (() => { const v = parseInt(carta.replace('#', ''), 16); return ((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255) < 300 })() : false
     // il disegno entra scontornato (senza la sua carta) e come inchiostro: si fonde con quello che c'è sotto
-    L.splice(at < 0 ? L.length : at, 0, { id: 'pz:' + x.id, kind: 'disegno', canvas: scontorna(x.cv, carta) ?? x.cv, x: 0.2 + r() * 0.6, y: 0.25 + r() * 0.5, scale: 0.2 + r() * 0.3, rot: n(0.08), alpha: 0.7 + r() * 0.3, blend: scura ? 'screen' : 'multiply' })
+    L.splice(at < 0 ? L.length : at, 0, { id: 'pz:' + x.id, kind: 'disegno', canvas: cvX, x: 0.2 + r() * 0.6, y: 0.25 + r() * 0.5, scale: 0.2 + r() * 0.3, rot: n(0.08), alpha: 0.7 + r() * 0.3, blend: scura ? 'screen' : 'multiply' })
     return { s: { ...s, layers: L }, detto: `porto ${x.parte} della ${x.chi === p.id ? 'mia' : 'sua'} ricerca su «${x.tema}», che ci sta` } }
   return null
 }

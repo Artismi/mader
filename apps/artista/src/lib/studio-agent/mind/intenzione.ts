@@ -162,7 +162,7 @@ export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx:
   // grana non contano) ogni strato in più costa; una pagina che ha una regia (il motivo disposto, le parole con il loro
   // posto) vale di più di un accumulo
   const mestiere = (d?: Derivazione) => { if (!d) return 0; const cose = d.nodi.filter(n => !['fondo', 'grana'].includes(n.ruolo)).length
-    return -0.045 * Math.max(0, cose - 4) + (d.regole.some(x => x.startsWith('tavola composta')) ? 0.08 : 0) }
+    return -0.045 * Math.max(0, cose - 4) + (d.regole.some(x => x.startsWith('tavola composta')) ? 0.12 : d.regole.some(x => x.startsWith('regia della pagina')) ? 0.06 : 0) }
   const guarda = (s: Sheet, d?: Derivazione) => { const l = look(st, s, intent), v: Visto = { words: l.words, palette: paletteDi(rasterize(flatten(s, 0.25))), f: { ...l.f } }; return { voto: 0.35 * l.score + 0.65 * vedi(st, chi, v) + mestiere(d), v } }
   log(`${chi.nome} ha in mente: ${it.idea}.`)
   // più interpretazioni dell'intenzione (chi è curioso ne prova di più)
