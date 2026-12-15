@@ -48,8 +48,11 @@ export function sfoltisci(s0: Sheet, o: { figure: number; margine?: number; rise
     return false
   }
   const posate: Layer[] = []
+  // poche figure, piccole: chi resta prende il posto di chi è uscito (la tavola spoglia non è una tavola calma, è vuota)
+  const cresci = tenute.length <= 2 ? Math.sqrt((tenute.length === 1 ? 0.2 : 0.13) / Math.max(0.01, ...tenute.map(l => area(scatola(s, l))))) : 1
   for (const l0 of tenute) {
     const i = s.layers.indexOf(l0), l = { ...l0 }
+    if (cresci > 1.08) { l.scale *= Math.min(1.5, cresci); note.push(`ingrandisco ${l.kind}: le figure sono poche`) }
     if (posa(l, posate)) { s.layers[i] = l; posate.push(l); if (l.x !== l0.x || l.y !== l0.y || l.scale !== l0.scale) note.push(`sposto ${l.kind} su un punto libero, lontano dai testi`) }
     else { via.add(l0.id); note.push(`${l0.kind} non trova posto senza coprire i testi o le altre figure: esce`) }
   }

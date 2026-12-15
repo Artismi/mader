@@ -959,6 +959,20 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     } catch { /* resta com'è */ }
     // sfoltire: ogni passo ha messo le sue cose; prima di impaginare la tavola torna una sola immagine (hands/sfoltisci):
     // un fondo, una trama, una pelle, le figure che il linguaggio regge, nessuna sopra i testi, i testi sopra a tutto
+    // le figure ritagliate in un riquadro (un generatore col suo fondo, un'immagine col suo foglio) si staccano dal
+    // riquadro: sulla tavola entra il segno, non il rettangolo. Restano i ritagli voluti (foto, cornici, collage)
+    try { const { scontorna } = await import('./hands/sagoma'), staccate: string[] = []
+      sheet = { ...sheet, layers: sheet.layers.map(l => {
+        if (!!l.meta?.text || /testo|tipografia|etichette|firma|piastra|fascia|foto|ritaglio|cornice|collage/.test(l.kind) || l.kind === 'fondo' || ePagina(sheet!, l)) return l
+        const c = l.canvas, w = Math.min(64, c.width), h = Math.min(64, c.height), t = newCanvas(w, h), g = t.getContext('2d', { willReadFrequently: true })!; g.drawImage(c, 0, 0, w, h)
+        const d = g.getImageData(0, 0, w, h).data; let n = 0, p = 0
+        for (let x = 0; x < w; x++) for (const y of [0, h - 1]) { n++; if (d[(y * w + x) * 4 + 3] > 200) p++ }
+        for (let y = 0; y < h; y++) for (const x of [0, w - 1]) { n++; if (d[(y * w + x) * 4 + 3] > 200) p++ }
+        if (p < n * 0.7) return l
+        const cv = scontorna(c, tone.bg); if (!cv || cv.width * cv.height > c.width * c.height * 0.97) return l
+        staccate.push(l.kind); return { ...l, canvas: cv, scale: l.scale * Math.max(cv.width, cv.height) / Math.max(c.width, c.height) }
+      }) }
+      if (staccate.length) log(`Staccate dal riquadro (${i + 1}): ${staccate.join(', ')}.`) } catch { /* restano come sono */ }
     try { const { sfoltisci } = await import('./hands/sfoltisci'), SF = sfoltisci(sheet, { figure: dirS.figure, riserva: riservaT })
       if (SF.note.length) { sheet = SF.s; log(`${saL?.chi.nome ?? 'Chi la fa'} sfoltisce la tavola (${i + 1}): ${[...new Set(SF.note)].join('; ')}.`) } } catch { /* resta com'è */ }
     // il mestiere: a volte la tavola la impagina il motore del software (stile e impaginazione dal linguaggio), con dentro la sua arte
@@ -1014,7 +1028,8 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const voto = (z: Zb, k: number) => -coperta(z) * 4 + ar(z) * 0.6 + (k === 0 && riservaT.length ? 0.15 : 0) + r() * 0.04
       const zl = fasce.map((z, k) => ({ z, v: voto(z, k), c: coperta(z) })).sort((a, b) => b.v - a.v)[0]
       const Z0 = RT.stile.zona, c0 = Z0 ? coperta({ x0: Z0.x0, y0: Z0.y0, x1: Z0.x1, y1: Z0.y1 ?? Math.min(0.96, Z0.y0 + 0.3) }) : 1
-      const stF = zl && (zl.c < 0.12 || zl.c < c0 - 0.08) ? { ...RT.stile, zona: zl.z, riservata: true } : RT.stile
+      const larga = zl ? ar(zl.z) >= 0.3 : false
+      const stF = zl && (zl.c < 0.12 || zl.c < c0 - 0.08) ? { ...RT.stile, zona: zl.z, riservata: true, scala: (RT.stile.scala ?? 1) * (larga ? 1.25 : 1.1) } : RT.stile
       if (stF === RT.stile) log(`I testi (${i + 1}) restano nella zona del linguaggio (coperta ${Math.round(c0 * 100)}%, la fascia più vuota ${Math.round((zl?.c ?? 1) * 100)}%).`)
       else log(`I testi (${i + 1}) vanno nel vuoto che le figure lasciano: ${zl.z.y0 <= 0.06 && zl.z.x1 - zl.z.x0 > 0.8 ? 'in alto' : zl.z.y1 >= 0.94 && zl.z.x1 - zl.z.x0 > 0.8 ? 'in basso' : zl.z.x0 <= 0.06 ? 'a sinistra' : 'a destra'} (coperto ${Math.round(zl.c * 100)}%).`)
       const prima = new Set(nudo.layers.map(l => l.id)), ri = await impaginaTesti(nudo, r, RT.testi, stF, RT.vietate)
