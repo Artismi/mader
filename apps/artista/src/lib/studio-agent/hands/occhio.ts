@@ -34,7 +34,9 @@ function scatola(s: Sheet, l: Layer, cache: Map<HTMLCanvasElement, Box>): Box {
   return { x0: Math.min(...pts.map(p => p[0])), y0: Math.min(...pts.map(p => p[1])), x1: Math.max(...pts.map(p => p[0])), y1: Math.max(...pts.map(p => p[1])) }
 }
 
-export function occhio(s: Sheet): { sheet: Sheet; note: string[] } {
+/** soloFigure: guarda e sistema solo le figure (protagonista, margini, coperture). I testi, quando li impagina il libro
+ *  per ultimi (il linguaggio dentro la gabbia del brief), non passano da una seconda scala e da una seconda griglia */
+export function occhio(s: Sheet, o: { soloFigure?: boolean } = {}): { sheet: Sheet; note: string[] } {
   const cache = new Map<HTMLCanvasElement, Box>(), note: string[] = []
   const L = s.layers.map(l => ({ ...l, meta: l.meta ? { ...l.meta } : undefined }))
   // il margine: proporzionato al lato corto (come nel mestiere editoriale), uguale per tutta la tavola
@@ -81,6 +83,7 @@ export function occhio(s: Sheet): { sheet: Sheet; note: string[] } {
     }
     if (best && bc < inter(b, box(altri[0]))) { sposta(l, b, best[0], best[1]); note.push(`sposto ${l.kind} dove c'è vuoto`) }
   }
+  if (o.soloFigure) return { sheet: { ...s, layers: L }, note }
   // 5. la scala tipografica: le misure dei testi stanno su una scala modulare (corpo → sottotitolo → titolo, rapporto 1.5);
   //    due misure troppo vicine (che si confondono) diventano la stessa; il titolo sta almeno due gradini sopra il corpo
   {

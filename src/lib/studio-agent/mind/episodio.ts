@@ -305,6 +305,8 @@ const lid2 = () => `e${Math.random().toString(36).slice(2, 9)}`
 const IMMAGINE_RUOLI = new Set<Ruolo>(['immagine', 'visione', 'copertina', 'silenzio', 'altra'])
 const FORMA_RUOLO: Partial<Record<Ruolo, Forma>> = { immagine: 'icona', visione: 'racconto', copertina: 'manifesto', silenzio: 'sensazione', altra: 'ambiente' }
 
+/** come sono stati messi i testi di una tavola: cosa dicono, con che stile, e quali livelli sono loro */
+export type RicettaTesti = { testi: import('../hands/tipo').Testi; stile: import('../hands/tipo').StileTipo; vietate: import('../hands/tipo').Impagina[]; modo: import('../hands/tipo').Impagina; ids: string[]; base: string[] }
 export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number, N: number, nEp: number, ctx0: ToolCtx, face0: FaceId, opts: { studio?: (s: Sheet) => Promise<Sheet>; colori?: string[]; L?: Linguaggio; chi?: { nome: string; mano: Mano } | null; log?: (m: string) => void; proprio?: boolean; parola?: string | null; base?: Sheet | null } = {}): Promise<Sheet> {
   const L = opts.L
   let sc = sc0
@@ -462,13 +464,19 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
     ? TUTTE.filter(m => SG.modi!.length > 1 && m === ultimoTipo ? true : !SG.modi!.includes(m))
     : ultimoTipo ? [ultimoTipo] : []
   if (sc.ruolo === 'parola') vietate.push('colonna', 'verticale')
-  const imp = await impaginaTesti(s, r, { titolo: sc.titolo, corpo: sc.corpo, fonte: sc.fonte ? `fonte: ${pulisciFonte(sc.fonte)}` : undefined, numero: r() < 0.6 ? `${i}/${N}` : undefined }, {
+  const testiT = { titolo: sc.titolo, corpo: sc.corpo, fonte: sc.fonte ? `fonte: ${pulisciFonte(sc.fonte)}` : undefined, numero: r() < 0.6 ? `${i}/${N}` : undefined }
+  const stileT = {
     face: big ? face : lettura, lettura, colori: [...colori, t.ink, t.acc], bg: t.bg, maiuscolo: !!L?.tipo.maiuscolo, barra: !!L?.tipo.barra,
     espressivo: !!L?.tipo.immagine || sc.ruolo === 'parola' || sc.ruolo === 'copertina' || !!sc.follia, zona: riservata ?? zona, riservata: !!riservata,
-  }, vietate)
+  }
+  const prima = new Set(s.layers.map(l => l.id))
+  const imp = await impaginaTesti(s, r, testiT, stileT, vietate)
   s = imp.sheet
   ultimoTipo = imp.modo
-  return s
+  // la ricetta dei testi resta con la tavola: dopo che tutte le immagini sono entrate (i pezzi degli altri, il disegno
+  // dell'atelier, la seduta) i testi si rimettono una volta sola, sulla tavola intera (day.ts: i testi per ultimi)
+  const RT: RicettaTesti = { testi: testiT, stile: stileT, vietate: TUTTE.filter(m => m !== imp.modo), modo: imp.modo, ids: s.layers.filter(l => !prima.has(l.id)).map(l => l.id), base: [...prima] }
+  return Object.assign(s, { testiRicetta: RT })
 }
 
 /** i segni in fila, uniti da frecce: si vede il passaggio da un concetto all'altro */

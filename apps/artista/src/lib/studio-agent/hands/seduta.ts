@@ -103,12 +103,15 @@ function prova(s: Sheet, p: Seduto, pezzi: Pezzo[], r: () => number, carta: stri
   const L = s.layers.map(l => ({ ...l })), el = L.filter(l => !TXT(l) && l.kind !== 'fondo'), testi = L.filter(l => l.meta?.text)
   const scegli = <T>(a: T[]) => a[Math.floor(r() * a.length)], n = (x: number) => (r() - 0.5) * 2 * x
   const op = Math.floor(r() * 9), e = el.length ? scegli(el) : undefined, nome = (l: Layer) => l.kind === 'disegno' ? 'il disegno' : l.kind === 'fascia' ? 'la fascia' : `il pezzo «${l.kind}»`
-  if (op === 0 && e) { e.x = cl(e.x + n(0.18), 0.05, 0.95); e.y = cl(e.y + n(0.18), 0.05, 0.95); return { s: { ...s, layers: L }, detto: `sposto ${nome(e)}` } }
-  if (op === 1 && e) { const f = Math.exp(n(0.35)); e.scale = cl(e.scale * f, 0.08, 1.4); return { s: { ...s, layers: L }, detto: `${f > 1 ? 'ingrandisco' : 'riduco'} ${nome(e)}` } }
+  // le mosse sono da designer, non salti a caso: un punto forte, un gradino della scala, un allineamento. I testi non si
+  // toccano qui: si mettono per ultimi, sulla tavola intera (day.ts)
+  if (op === 0 && e) { const P = ([[1 / 3, 1 / 3], [2 / 3, 1 / 3], [0.5, 0.5], [1 / 3, 2 / 3], [2 / 3, 2 / 3], [0.5, 1 / 3], [0.5, 2 / 3]] as [number, number][]).filter(([x, y]) => Math.hypot(x - e.x, y - e.y) > 0.04).sort((a, b) => Math.hypot(a[0] - e.x, a[1] - e.y) - Math.hypot(b[0] - e.x, b[1] - e.y))
+    const q = P[Math.floor(r() * Math.min(2, P.length))]; if (!q) return null; e.x = q[0]; e.y = q[1]; return { s: { ...s, layers: L }, detto: `porto ${nome(e)} su un punto forte` } }
+  if (op === 1 && e) { const f = r() < 0.5 ? 1.5 : 1 / 1.5; e.scale = cl(e.scale * f, 0.08, 1.4); return { s: { ...s, layers: L }, detto: `${f > 1 ? 'ingrandisco' : 'riduco'} ${nome(e)} di un gradino della scala` } }
   if (op === 2 && e) { const f = Math.exp(n(0.5)); e.alpha = cl(e.alpha * f, 0.1, 1); return { s: { ...s, layers: L }, detto: `${f > 1 ? 'rinforzo' : 'schiarisco'} ${nome(e)}` } }
   if (op === 3 && e && el.length > 2) return { s: { ...s, layers: L.filter(l => l !== e) }, detto: `tolgo ${nome(e)}` }
-  if (op === 4 && e && L.length > 2) { const i = L.indexOf(e), j = cl(i + (r() < 0.5 ? -1 : 1), 0, L.length - 1); [L[i], L[j]] = [L[j], L[i]]; return { s: { ...s, layers: L }, detto: `porto ${nome(e)} ${j > i ? 'sopra' : 'sotto'}` } }
-  if (op === 5 && testi.length) { const t = scegli(testi); t.x = cl(t.x + n(0.15), 0.1, 0.9); t.y = cl(t.y + n(0.2), 0.06, 0.94); return { s: { ...s, layers: L }, detto: 'sposto il testo' } }
+  if (op === 4 && e && L.length > 2) { const i = L.indexOf(e), j = cl(i + (r() < 0.5 ? -1 : 1), 0, L.length - 1); if (j === i || TXT(L[j]) || L[j].kind === 'fondo') return null; [L[i], L[j]] = [L[j], L[i]]; return { s: { ...s, layers: L }, detto: `porto ${nome(e)} ${j > i ? 'sopra' : 'sotto'}` } }
+  if (op === 5 && e && el.length >= 2) { const f = scegli(el.filter(x => x !== e)); if (!f) return null; const vert = r() < 0.5; if (vert) e.x = f.x; else e.y = f.y; return { s: { ...s, layers: L }, detto: `allineo ${nome(e)} ${vert ? 'sull\'asse' : 'sulla riga'} di ${nome(f)}` } }
   if (op === 6 && testi.length) { const t = scegli(testi), b = scatola(s, t), c = document.createElement('canvas'); c.width = Math.max(2, Math.round(b.w * s.W * 1.12)); c.height = Math.max(2, Math.round(b.h * s.H * 1.5))
     const g = c.getContext('2d')!; g.fillStyle = carta; g.fillRect(0, 0, c.width, c.height)
     L.splice(L.indexOf(t), 0, { id: uid(), kind: 'fascia', canvas: c, x: t.x, y: t.y, scale: Math.max(c.width, c.height) / Math.min(s.W, s.H), rot: t.rot, alpha: 0.6 + r() * 0.35, blend: 'source-over' })

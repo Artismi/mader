@@ -962,7 +962,19 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         if (imp.sheet.layers.length >= 2) { sheet = imp.sheet; impaginata = true; log(`Impaginata dal motore (${i + 1}): stile ${imp.stile}, impaginazione ${imp.impaginazione}.`) }
       } catch (e) { log(`Motore: ${e instanceof Error ? e.message : e}`) }
     }
-    if (!impaginata) { const oc = occhio(sheet); sheet = oc.sheet; if (oc.note.length) log(`Occhio (${i + 1}): ${[...new Set(oc.note)].join('; ')}.`) }
+    // i testi per ultimi: tutte le immagini sono entrate (opera, pezzi degli altri, disegno dell'atelier, seduta), l'occhio
+    // ha sistemato le figure; ora i testi della scheda si rimettono una volta sola, con la stessa idea tipografica e lo
+    // stesso stile del libro (il linguaggio, i caratteri del brief, la gabbia), guardando la tavola com'è davvero
+    const RT = (sheet as Sheet & { testiRicetta?: import('./mind/episodio').RicettaTesti }).testiRicetta
+    if (!impaginata) { const oc = occhio(sheet, { soloFigure: !!RT }); sheet = oc.sheet; if (oc.note.length) log(`Occhio (${i + 1}): ${[...new Set(oc.note)].join('; ')}.`) }
+    if (!impaginata && RT) try {
+      const base = new Set(RT.base), loro = new Set(RT.ids)
+      const nudo = { ...sheet, layers: sheet.layers.filter(l => !(loro.has(l.id) || (!base.has(l.id) && /piastra|fascia/.test(l.kind)))) }
+      const { impaginaTesti } = await import('./hands/tipo')
+      const prima = new Set(nudo.layers.map(l => l.id)), ri = await impaginaTesti(nudo, r, RT.testi, RT.stile, RT.vietate)
+      sheet = Object.assign(ri.sheet, { testiRicetta: { ...RT, ids: ri.sheet.layers.filter(l => !prima.has(l.id)).map(l => l.id) } })
+      log(`I testi per ultimi (${i + 1}): rimessi sulla tavola intera, ${ri.modo}, nello stile del linguaggio.`)
+    } catch (e) { log(`Testi per ultimi: ${e instanceof Error ? e.message : e}`) }
     // il redattore, su ogni tavola della serie qualunque strada abbia fatto: quello che si sistema si sistema (livelli in
     // più, margini, testi che si pestano, piastra sotto ciò che non si legge); quello che resta duro la tiene fuori
     // al tavolo della serie: l'impalcatura misura e nomina, ognuno pesa col suo gusto; si ripara se la maggioranza

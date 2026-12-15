@@ -100,8 +100,12 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
     // nella riserva: se è più grande della zona si stringe (in proporzione, il corpo con lui), e si porta dentro
     if (ZR && !rot) {
       const lim = prossimo?.ruolo === 'titolo' ? 0.62 : 1, k = Math.min(1, (ZR.x1 - ZR.x0) / (cv.width / s.W), (ZR.y1 - ZR.y0) * lim / (cv.height / s.H))
-      if (k < 0.995) { const c2 = newCanvas(Math.max(1, Math.round(cv.width * k)), Math.max(1, Math.round(cv.height * k))); c2.getContext('2d')!.drawImage(cv, 0, 0, c2.width, c2.height); cv = c2; if (prossimo) prossimo = { ...prossimo, size: prossimo.size * k } }
-      x0 = Math.max(ZR.x0, Math.min(ZR.x1 - cv.width / s.W, x0)); y0 = Math.max(ZR.y0, Math.min(ZR.y1 - cv.height / s.H, y0))
+      // il titolo non si rimpicciolisce sotto i tre quarti della sua misura per entrare in una fascia stretta: resta
+      // grande e si posa dove l'ha messo l'idea tipografica (la gerarchia vale più della riserva)
+      if (!(prossimo?.ruolo === 'titolo' && k < 0.75)) {
+        if (k < 0.995) { const c2 = newCanvas(Math.max(1, Math.round(cv.width * k)), Math.max(1, Math.round(cv.height * k))); c2.getContext('2d')!.drawImage(cv, 0, 0, c2.width, c2.height); cv = c2; if (prossimo) prossimo = { ...prossimo, size: prossimo.size * k } }
+        x0 = Math.max(ZR.x0, Math.min(ZR.x1 - cv.width / s.W, x0)); y0 = Math.max(ZR.y0, Math.min(ZR.y1 - cv.height / s.H, y0))
+      }
     }
     const w = cv.width / s.W, h = cv.height / s.H
     // dentro la gabbia: le lettere partono da un bordo di colonna e la prima riga sta sulla linea di base
