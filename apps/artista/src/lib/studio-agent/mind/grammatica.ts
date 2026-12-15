@@ -104,7 +104,7 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   const rompe = (cosa: string) => { if (rotte >= 2) return false; const p = (pRompe / 4) * (rotte ? 0.2 : 1); const si = vuole(chi.id, p, r, [cosa]); if (si) rotte++; return si }
   const scegli = (ruolo: Ruolo, perche: string): { tool: string; rotta?: string } => {
     const dentro = fonti(ruolo).filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
-    const esp = (id: string) => (1 + Math.max(0, chi.mano.tools[id]?.gain ?? 0) * 2) * (PREFERITI[ruolo]?.includes(id) ? 2 : 1) * (PATTERN.has(id) && conPattern && ruolo !== 'fondo' && ruolo !== 'materia' && ruolo !== 'grana' && ruolo !== 'luce' ? 3 : 1) * pesoRegola(g, `${ruolo}:${id}`)
+    const esp = (id: string) => (1 + Math.max(0, chi.mano.tools[id]?.gain ?? 0) * 2) * (PREFERITI[ruolo]?.includes(id) ? 2 : 1) * (PATTERN.has(id) && ruolo !== 'fondo' && ruolo !== 'materia' && ruolo !== 'grana' && ruolo !== 'luce' ? (conPattern ? 3 : 1.6) : 1) * pesoRegola(g, `${ruolo}:${id}`)
     if (rompe(`fonte ${ruolo}`)) {
       const fuori = fonti(ruolo, true).filter(id => !dentro.includes(id) && TOOLS.find(t => t.id === id)?.available(vuoto, c))
       if (fuori.length) { const tool = uno(r, fuori); return { tool, rotta: `usa ${tool} come ${ruolo}, che non è il suo ruolo (${perche})` } }
@@ -135,8 +135,10 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   // pattern (rosone, tappeto, fasce, griglie, medaglioni…) che è la struttura della pagina, al più una figura sola.
   // Poche cose, impaginate: è il lavoro del designer. Il collage a molti strati resta, ma è la rottura, non la regola
   const disp = ['cristallo', 'camera'].filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
-  // solo se il linguaggio della serie lavora coi pattern (svizzero, datapoesia, ornamento…): altrimenti comanda lui
-  if (disp.length && conPattern && !rompe('collage invece della tavola composta')) {
+  // in ogni linguaggio: dove il linguaggio chiama i pattern è la via di tutti i giorni; altrove la sceglie chi lavora,
+  // quanto gli piacciono quei generatori (niente è escluso, cambia solo quanto è probabile)
+  const vuoleComposta = conPattern ? !rompe('collage invece della tavola composta') : r() < cl(0.2 + 0.4 * Math.max(0, ...disp.map(id => chi.mano.tools[id]?.gain ?? 0)), 0.15, 0.6)
+  if (disp.length && vuoleComposta) {
     // sotto la composizione la carta: nuda, o con una grana leggera (niente fondi che fanno immagine: la struttura è lei)
     for (let k = nodi.length - 1; k >= 0; k--) if (nodi[k].ruolo === 'fondo') nodi.splice(k, 1)
     const calmi = ['grana', 'retino', 'texture'].filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })

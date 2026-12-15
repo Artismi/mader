@@ -165,7 +165,8 @@ const flusso: Tool = {
 
 const tipografia: Tool = {
   id: 'tipografia', label: 'Parola come immagine', nature: 'parola', pushes: { contrasto: 0.2, orizzontali: 0.1 },
-  available: (_s, c) => !!c.tipoOk,
+  // la parola come immagine è di casa nei linguaggi tipografici; negli altri resta possibile, più di rado
+  available: (_s, c) => !!c.tipoOk || c.r() < 0.3,
   propose: (_s, c) => ({ modo: pick(c.r, ['gigante', 'tessitura', 'barra', 'colonna']), testo: c.say().slice(0, 140), face: pick(c.r, ['condensato', 'espanso', 'grotesk', 'bodoni', 'gotico', 'mono'] as FaceId[]), colore: pick(c.r, colori(c)), barra: pick(c.r, [c.tone.acc, c.tone.ink, ...colori(c)]), y: range(c.r, 0.15, 0.85), blend: pick(c.r, ['source-over', 'difference', 'multiply', 'overlay']) }),
   apply: async (s, p) => {
     await loadLabFonts()
