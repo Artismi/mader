@@ -14,7 +14,7 @@
  * serve a farsi e a leggersi, e il reel quanto le sue tavole (non quanto la canzone).
  */
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer'
-import { drawLayer, type Layer, type Sheet } from './sheet'
+import { drawLayer, flatten, type Layer, type Sheet } from './sheet'
 import { rigeneratore } from './animata'
 import { rifai, type Registro } from './componi'
 
@@ -84,6 +84,10 @@ function prepara(s: Sheet, W: number, H: number): { strati: Strato[]; carta: HTM
   const k = W / s.W, Hs = Math.round(s.H * k), oy = Math.round((H - Hs) / 2)
   const carta = document.createElement('canvas'); carta.width = W; carta.height = H
   const gc = carta.getContext('2d')!; gc.fillStyle = s.bg; gc.fillRect(0, 0, W, H)
+  // sopra e sotto la tavola, il colore dei suoi bordi (non il colore di fondo dichiarato, che può non vedersi): la tavola
+  // continua nel fotogramma invece di stare tra due fasce di un altro colore
+  if (oy > 0) try { const f = flatten(s, 0.1), fg = f.getContext('2d', { willReadFrequently: true })!, bordo = (y: number) => { const d = fg.getImageData(0, y, f.width, 1).data; let R = 0, G = 0, B = 0; for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2] } const n = d.length / 4; return `rgb(${Math.round(R / n)},${Math.round(G / n)},${Math.round(B / n)})` }
+    gc.fillStyle = bordo(0); gc.fillRect(0, 0, W, oy + 2); gc.fillStyle = bordo(f.height - 1); gc.fillRect(0, oy + Hs - 2, W, H - oy - Hs + 2) } catch { /* resta il fondo */ }
   const strati: Strato[] = []
   s.layers.forEach((l0, idx) => {
     const l: Layer = { ...l0, moto: undefined, alpha: 1, blend: 'source-over' }
@@ -194,7 +198,7 @@ export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: 
   let inizi = o.confini && o.confini.length === n ? o.confini.slice() : (() => { const p = o.fogli.map(durataTavola), tot = p.reduce((a, b) => a + b, 0); let acc = 0; return p.map(x => { const v = acc / tot * o.durata; acc += x; return Math.round(v / (beat * 4)) * beat * 4 }) })()
   // nessuna tavola sta ferma molto più di quanto le serve: se i confini della musica gliene danno troppo, si ridistribuisce
   { const fn = inizi.map((v, i) => (i < n - 1 ? inizi[i + 1] : o.durata) - v), bisogno = o.fogli.map(durataTavola)
-    if (fn.some((x, i) => x > bisogno[i] * 1.35 + beat * 4)) { let acc = 0; inizi = bisogno.map(b => { const v = Math.round(acc / (beat * 4)) * beat * 4; acc += b; return v }); o = { ...o, durata: Math.min(o.durata, acc) } } }
+    if (fn.some((x, i) => x > bisogno[i] * 1.35 + beat * 4 || x < bisogno[i] * 0.6)) { let acc = 0; inizi = bisogno.map(b => { const v = Math.round(acc / (beat * 4)) * beat * 4; acc += b; return v }); o = { ...o, durata: Math.min(o.durata, acc) } } }
   inizi[0] = 0; inizi = inizi.map((v, i) => i ? Math.max(v, inizi[i - 1] + beat * 4) : 0)
   const fini = inizi.map((_, i) => i < n - 1 ? inizi[i + 1] : o.durata)
   const cassa = (o.cassa ?? []).slice().sort((a, b) => a - b)
