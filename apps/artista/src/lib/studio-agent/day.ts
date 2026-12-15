@@ -717,17 +717,22 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         const segue = vuole(sa.chi.id, 0.2 + (g?.imitazione ?? 0.5) * 0.4 + Math.max(0, aff) * 0.4 - (g?.ostinazione ?? 0.5) * 0.3, r)
         if (segue) log(`La tavola la fa ${sa.chi.nome}, nel tono del regista.`)
         else {
-          const t2 = TONES.find(t => t.id === sa.chi.mano.firma.tone) ?? tone
-          if (vuole(sa.chi.id, 0.3 + (sa.chi.mano.sa.linguaggi ?? 0) * 0.5, r)) { Lcur = scegliLinguaggio(st, r, [sc.a ?? intention.word].filter(Boolean) as string[]).L; dirCur = direzioneDi(Lcur) }
+          // a modo suo, ma dentro la cornice della serie: il linguaggio (il suo book: toni, armonie, caratteri, impaginazione)
+          // resta quello deciso al tavolo. Il suo tono, se il linguaggio lo prevede; se no, il tono del linguaggio più
+          // vicino al suo. Il carattere resta quello del brief. Uscire dal linguaggio è una rottura rara e dichiarata
+          const tSuo = TONES.find(t => t.id === sa.chi.mano.firma.tone) ?? tone
+          const ammessi = TONES.filter(t => Lcur.toni.includes(t.id))
+          const t2 = ammessi.includes(tSuo) ? tSuo : ammessi.length ? ammessi.slice().sort((a, b) => dEcol(labCol(a.bg), labCol(tSuo.bg)) - dEcol(labCol(b.bg), labCol(tSuo.bg)))[0] : tone
+          if (r() < 0.08 * (0.5 + (sa.chi.mano.sa.linguaggi ?? 0))) { Lcur = scegliLinguaggio(st, r, [sc.a ?? intention.word].filter(Boolean) as string[]).L; dirCur = direzioneDi(Lcur); log(`${sa.chi.nome} rompe la cornice: esce dal linguaggio della serie, «${Lcur.nome}».`) }
           // il suo tono, se sta nel mondo della serie; se ne esce troppo, la redazione lo tiene nel tono del regista
           const lontano = redazioneSerie ? dEcol(labCol(t2.bg), labCol(tone.bg)) : 0, t3 = redazioneSerie && lontano > redazioneSerie.tolleranza ? tone : t2
           if (t3 !== t2) log(`La redazione: il tono di ${sa.chi.nome} (${t2.id}) è lontano dal mondo della serie (ΔE ${Math.round(lontano)}): la fa a modo suo, nel tono della serie.`)
           coloriCur = tavolozza(t3, r, Lcur.armonie).colori
           tctxCur = { ...tctx, tone: t3, colori: coloriCur, tipoOk: Lcur.tipo.immagine, preferiti: Lcur.strumenti }
-          faceCur = (Object.keys(FACES).includes(sa.chi.mano.firma.face) ? sa.chi.mano.firma.face : F.face) as typeof F.face
+          faceCur = F.face
           // a modo suo vuol dire anche l'immagine: progetta lui soggetto e metodo, a volte partendo da una parola sua
           proprio = true; parolaMia = parolaSua(st, sa.chi.id, r)
-          log(`La tavola la fa ${sa.chi.nome}, a modo suo: tono ${t2.label}, carattere ${faceCur}${Lcur !== L ? `, linguaggio «${Lcur.nome}»` : ''}; progetta da sé il soggetto${parolaMia ? `, pensando a «${parolaMia}»` : ''}.`)
+          log(`La tavola la fa ${sa.chi.nome}, a modo suo dentro il linguaggio «${Lcur.nome}»: tono ${t3.label}${t3 !== tSuo ? ` (il suo sarebbe ${tSuo.label})` : ''}, carattere della serie ${faceCur}; progetta da sé il soggetto${parolaMia ? `, pensando a «${parolaMia}»` : ''}.`)
         }
       }
     }
@@ -777,6 +782,9 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       try {
         occhioPer(st, saL.chi.id, opereOcchi)
         const it = immagina(st, r, saL.chi, [sc.a ?? '', sc.b ?? '', parolaSua(st, saL.chi.id, r) ?? '', ...paroleCitta(st, saL.chi.id, r), ...(sc.catena ?? []), ...parole.slice(0, 8)])
+        // i colori dell'immagine sono quelli della cornice (la tavolozza del linguaggio e del tono della tavola); quelli delle
+        // immagini che ama entrano solo come rottura
+        if (!(r() < 0.1)) it.colori = coloriCur.slice(); else log(`${saL.chi.nome} porta i colori delle immagini che ama, fuori dalla tavolozza.`)
         const op = await opera(st, r, saL.chi, { ...tctxCur, colori: it.colori }, it, log)
         if (op) { sheet = await rendiScheda(st, r, scL, i + 1, plan.schede.length, nEp, tctxCur, faceCur, { colori: it.colori, L: Lcur, chi: saL.chi, log, base: op.sheet }); itCur = { it, strumenti: [...new Set(op.passi.map(p => p.tool.split(':')[0]))] }; gestiCur.push({ tool: 'intenzione', params: { perche: it.idea }, kept: true, delta: 0 }, ...op.passi) }
       } catch (e) { log(`Opera saltata: ${e instanceof Error ? e.message : e}`) }

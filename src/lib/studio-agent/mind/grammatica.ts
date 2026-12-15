@@ -57,6 +57,8 @@ const PREFERITI: Partial<Record<Ruolo, string[]>> = {
 /** i generatori di pattern (Cristallo, la camera, l'universo di stateyour): portano un'impaginazione loro (fregio,
  *  rosone, composizione…), sono la parte decorativa ed editoriale della tavola, e pesano di più */
 const PATTERN = new Set(['cristallo', 'camera', 'universo'])
+/** il linguaggio in uso lavora coi pattern: i suoi strumenti preferiti li chiamano */
+const chiamaPattern = (pref?: string[]) => !!pref?.some(x => /pattern|ornato|caleido|cristallo|camera/.test(x))
 const fonti = (ruolo: Ruolo, fuori = false) => TOOLS.filter(t => !MAI.has(t.id) && (fuori || PER_NATURA[ruolo].includes(t.nature) || PREFERITI[ruolo]?.includes(t.id))).map(t => t.id)
 
 // ── il gusto di ognuno per le regole e per le rotture (si salva nello stato) ──
@@ -93,6 +95,7 @@ function dalRicettario(g: Gusto, r: () => number, ruolo: Ruolo, rompe: (cosa: st
 /** la derivazione: le regole (pesate dal gusto di chi lavora) applicate all'intenzione, con le rotture che decide di fare */
 export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () => number, c: ToolCtx, vuoto: Sheet): Derivazione {
   const g = gustoDi(st, chi.id), regole: string[] = [], nodi: Nodo[] = []
+  const conPattern = chiamaPattern(c.preferiti)
   // la voglia di rompere: dalla novità, dal temperamento, dal disordine; e da com'è andata le altre volte che ha rotto
   const pRompe = cl(0.04 + 0.16 * G(chi, 'novita') + 0.1 * G(chi, 'temperamento') + 0.08 * (1 - G(chi, 'ordine')) + (g.rotte.n >= 3 ? 0.6 * (g.rotte.m - g.media) : 0), 0.01, 0.6)
   // rompere è una scelta, non un'abitudine: in una tavola si rompe una cosa (la seconda è rara, la terza mai), e la
@@ -101,7 +104,7 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   const rompe = (cosa: string) => { if (rotte >= 2) return false; const p = (pRompe / 4) * (rotte ? 0.2 : 1); const si = vuole(chi.id, p, r, [cosa]); if (si) rotte++; return si }
   const scegli = (ruolo: Ruolo, perche: string): { tool: string; rotta?: string } => {
     const dentro = fonti(ruolo).filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
-    const esp = (id: string) => (1 + Math.max(0, chi.mano.tools[id]?.gain ?? 0) * 2) * (PREFERITI[ruolo]?.includes(id) ? 2 : 1) * (PATTERN.has(id) && ruolo !== 'fondo' && ruolo !== 'materia' && ruolo !== 'grana' && ruolo !== 'luce' ? 3 : 1) * pesoRegola(g, `${ruolo}:${id}`)
+    const esp = (id: string) => (1 + Math.max(0, chi.mano.tools[id]?.gain ?? 0) * 2) * (PREFERITI[ruolo]?.includes(id) ? 2 : 1) * (PATTERN.has(id) && conPattern && ruolo !== 'fondo' && ruolo !== 'materia' && ruolo !== 'grana' && ruolo !== 'luce' ? 3 : 1) * pesoRegola(g, `${ruolo}:${id}`)
     if (rompe(`fonte ${ruolo}`)) {
       const fuori = fonti(ruolo, true).filter(id => !dentro.includes(id) && TOOLS.find(t => t.id === id)?.available(vuoto, c))
       if (fuori.length) { const tool = uno(r, fuori); return { tool, rotta: `usa ${tool} come ${ruolo}, che non è il suo ruolo (${perche})` } }
@@ -132,7 +135,8 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
   // pattern (rosone, tappeto, fasce, griglie, medaglioni…) che è la struttura della pagina, al più una figura sola.
   // Poche cose, impaginate: è il lavoro del designer. Il collage a molti strati resta, ma è la rottura, non la regola
   const disp = ['cristallo', 'camera'].filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
-  if (disp.length && !rompe('collage invece della tavola composta')) {
+  // solo se il linguaggio della serie lavora coi pattern (svizzero, datapoesia, ornamento…): altrimenti comanda lui
+  if (disp.length && conPattern && !rompe('collage invece della tavola composta')) {
     // sotto la composizione la carta: nuda, o con una grana leggera (niente fondi che fanno immagine: la struttura è lei)
     for (let k = nodi.length - 1; k >= 0; k--) if (nodi[k].ruolo === 'fondo') nodi.splice(k, 1)
     const calmi = ['grana', 'retino', 'texture'].filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
