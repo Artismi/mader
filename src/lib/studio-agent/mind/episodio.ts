@@ -422,6 +422,10 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   if (opts.studio && (!progettata || daBase)) { try { s = await opts.studio(s) } catch { /* resta com'è */ } }
   if (sc.ruolo === 'parola') zona = { x0: 0.07, y0: pick(r, [0.5, 0.6]), x1: 0.93 }
   if (sc.corpo.length > 160 && zona.y0 > 0.6) zona = { ...zona, y0: 0.56 }
+  // la regia della pagina decisa con l'immagine (la zona lasciata alle parole dal motivo): le parole stanno lì
+  let riservata: { x0: number; y0: number; x1: number; y1: number } | undefined
+  for (const l of s.layers) { const z = (l.genera?.p as { imp?: { zonaTesto?: { x0: number; y0: number; x1: number; y1: number } } } | undefined)?.imp?.zonaTesto; if (z) riservata = z }
+  if (riservata) zona = { x0: riservata.x0, y0: riservata.y0, x1: riservata.x1 }
   // 3. il testo: intestazione, titolo, corpo; la piastra solo se sotto c'è troppa materia
   const ink = [t.ink, t.acc, t.bg, '#111111', '#f4f2ec'].sort((a, b) => ratio(b, t.bg) - ratio(a, t.bg))[0]
   const prova = { ...s, layers: [] }
@@ -460,7 +464,7 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   if (sc.ruolo === 'parola') vietate.push('colonna', 'verticale')
   const imp = await impaginaTesti(s, r, { titolo: sc.titolo, corpo: sc.corpo, fonte: sc.fonte ? `fonte: ${pulisciFonte(sc.fonte)}` : undefined, numero: r() < 0.6 ? `${i}/${N}` : undefined }, {
     face: big ? face : lettura, lettura, colori: [...colori, t.ink, t.acc], bg: t.bg, maiuscolo: !!L?.tipo.maiuscolo, barra: !!L?.tipo.barra,
-    espressivo: !!L?.tipo.immagine || sc.ruolo === 'parola' || sc.ruolo === 'copertina' || !!sc.follia, zona,
+    espressivo: !!L?.tipo.immagine || sc.ruolo === 'parola' || sc.ruolo === 'copertina' || !!sc.follia, zona: riservata ?? zona, riservata: !!riservata,
   }, vietate)
   s = imp.sheet
   ultimoTipo = imp.modo

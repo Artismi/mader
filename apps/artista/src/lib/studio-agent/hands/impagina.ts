@@ -22,6 +22,9 @@ import type { Rnd } from '../core/rng'
 export type Forma = 'carta' | 'fregio' | 'fasce' | 'colonna' | 'cornice' | 'riquadro' | 'medaglione' | 'emblema' | 'meta' | 'tappeto' | 'frontespizio' | 'alternato' | 'sovrastampa' | 'anelli' | 'arco' | 'rosone' | 'scacchiera' | 'mezzagoccia' | 'gradiente' | 'riserva' | 'diagonali' | 'composizione'
 export interface Impaginazione {
   forma: Forma
+  /** la regia della pagina: dove vanno le parole (frazioni), e la fascia a filo che il motivo lascia libera per loro */
+  zonaTesto?: { x0: number; y0: number; x1: number; y1: number }
+  banda?: [number, number]
   /** quante volte il modulo sta nel lato corto della forma */
   n: number
   /** dove, sulla griglia: riga o colonna (0..1, già agganciata), lato per la metà */

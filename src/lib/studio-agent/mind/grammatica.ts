@@ -144,11 +144,16 @@ export function deriva(st: AgentState, it: PerGrammatica, chi: AlLavoro, r: () =
     const calmi = ['grana', 'retino', 'texture'].filter(id => { try { return TOOLS.find(t => t.id === id)!.available(vuoto, c) } catch { return false } })
     if (calmi.length && r() < 0.5) { const tf = uno(r, calmi); nodi.push({ ruolo: 'fondo', tool: tf, p: proponi(tf), perche: 'la carta, con una grana leggera', x: 0.5, y: 0.5, s: 1, rot: 0, alpha: tra(r, 0.35, 0.7), blend: 'multiply' }) }
     const tool = uno(r, disp), p = proponi(tool), pi: Record<string, number> = {}; for (const [k, v] of Object.entries(g.w)) if (k.startsWith('imp:')) pi[k] = v
-    const forma = pesato(r, { composizione: 5, rosone: 1.5, tappeto: 1.5, frontespizio: 1, anelli: 0.7 } as Record<string, number>)
-    p.imp = { ...proponiImpaginazione(r, true, { pesi: pi }), forma }
-    nodi.push({ ruolo: 'campo', tool, p, perche: `la struttura della pagina: ${forma} con ${tool}`, x: 0.5, y: 0.5, s: 1, rot: 0, alpha: 1, blend: 'source-over' }); regole.push(`tavola composta (${forma})`)
+    // la regia della pagina, da designer: prima dove stanno le parole, poi la disposizione del motivo che le lascia
+    // respirare o le incornicia (una fascia riservata nel pieno, una metà, un fregio, un riquadro, un medaglione, una
+    // colonna, una cornice). Ogni scelta pesa col gusto di chi impagina (quello che gli è riuscito torna)
+    const R = regiaPagina(r, pi)
+    p.imp = { ...proponiImpaginazione(r, true, { pesi: pi }), ...R.imp }
+    nodi.push({ ruolo: 'campo', tool, p, perche: `la struttura della pagina: ${R.perche}, con ${tool}`, x: 0.5, y: 0.5, s: 1, rot: 0, alpha: 1, blend: 'source-over' }); regole.push(`tavola composta (${R.imp.forma}; ${R.perche})`)
     if (r() < 0.3) { const pf = proponi('ricettario'), x = dalRicettario(g, r, 'figura', rompe); pf.genoma = x.g; pf.piece = true
-      const [fx, fy] = uno(r, [[1 / 3, 1 / 3], [2 / 3, 1 / 3], [0.5, 0.62], [2 / 3, 2 / 3]] as [number, number][])
+      // la figura sta su un punto forte fuori dalla zona delle parole
+      const Z = R.imp.zonaTesto!, fuori = ([[1 / 3, 1 / 3], [2 / 3, 1 / 3], [0.5, 0.38], [1 / 3, 2 / 3], [2 / 3, 2 / 3], [0.5, 0.62]] as [number, number][]).filter(([x, y]) => !(x > Z.x0 - 0.1 && x < Z.x1 + 0.1 && y > Z.y0 - 0.14 && y < Z.y1 + 0.1))
+      const [fx, fy] = fuori.length ? uno(r, fuori) : [0.5, 0.36]
       nodi.push({ ruolo: 'figura', tool: 'ricettario', p: pf, perche: `una figura sola: ${x.come}`, x: fx, y: fy, s: tra(r, 0.28, 0.42), rot: 0, alpha: 1, blend: 'multiply' }); regole.push('una figura') }
     return { fondo, nodi, regole }
   }
@@ -302,4 +307,33 @@ export function imparaGrammatica(st: AgentState, id: string, d: Derivazione, vot
   g.n++; g.media += (voto - g.media) / Math.min(g.n, 30)
   // la memoria resta piccola: i pesi quasi nulli si dimenticano
   for (const k of Object.keys(g.w)) if (Math.abs(g.w[k]) < 0.005) delete g.w[k]
+}
+
+/** la regia della pagina: dove vanno le parole e quale disposizione del motivo le accompagna */
+type ZonaT = { x0: number; y0: number; x1: number; y1: number }
+function regiaPagina(r: () => number, pi: Record<string, number>): { imp: Record<string, unknown> & { forma: string; zonaTesto?: ZonaT }; perche: string } {
+  const basso: ZonaT = { x0: 0.07, y0: 0.68, x1: 0.93, y1: 0.95 }, alto: ZonaT = { x0: 0.07, y0: 0.06, x1: 0.93, y1: 0.33 }
+  const scelte: { forma: string; imp: Record<string, unknown>; zona: ZonaT; w: number; perche: string }[] = []
+  // il pieno (le composizioni procedurali e le trame): le parole in una fascia riservata, a filo, con i filetti
+  const PIENE: [string, number][] = [['composizione', 4], ['rosone', 1.6], ['tappeto', 1.6], ['frontespizio', 1.2], ['anelli', 0.8], ['carta', 0.8], ['sovrastampa', 0.6], ['scacchiera', 0.6], ['mezzagoccia', 0.6], ['diagonali', 0.6], ['alternato', 0.7], ['arco', 0.5], ['gradiente', 0.5]]
+  for (const [f, w] of PIENE) {
+    scelte.push({ forma: f, imp: { pieno: true, banda: [0.64, 1] }, zona: basso, w: w * 0.6, perche: `${f} a tutta pagina, le parole nella fascia riservata in basso` })
+    scelte.push({ forma: f, imp: { pieno: true, banda: [0, 0.36] }, zona: alto, w: w * 0.4, perche: `${f} a tutta pagina, le parole nella fascia riservata in alto` })
+  }
+  // le disposizioni parziali: il motivo da una parte, le parole dall'altra
+  scelte.push({ forma: 'meta', imp: { lato: 'sopra' }, zona: { ...basso, y0: 0.58 }, w: 1.4, perche: 'il motivo nella metà alta, le parole sotto' })
+  scelte.push({ forma: 'meta', imp: { lato: 'sotto' }, zona: { ...alto, y1: 0.45 }, w: 0.9, perche: 'il motivo nella metà bassa, le parole sopra' })
+  scelte.push({ forma: 'fregio', imp: { dove: 0.2, misura: 0.22 + r() * 0.12 }, zona: { ...basso, y0: 0.5 }, w: 1.1, perche: 'un fregio in alto, le parole sotto' })
+  scelte.push({ forma: 'fregio', imp: { dove: 0.84, misura: 0.18 + r() * 0.1 }, zona: { ...alto, y1: 0.6 }, w: 0.8, perche: 'un fregio al piede, le parole sopra' })
+  scelte.push({ forma: 'riquadro', imp: { dove: 0.32, misura: 0.3 + r() * 0.2 }, zona: basso, w: 1.2, perche: 'un riquadro nel terzo alto, le parole sotto' })
+  scelte.push({ forma: 'medaglione', imp: { dove: 0.3, misura: 0.25 + r() * 0.2 }, zona: basso, w: 1.2, perche: 'un medaglione sul terzo alto, le parole sotto' })
+  scelte.push({ forma: 'emblema', imp: { misura: 0.12 + r() * 0.1 }, zona: basso, w: 0.8, perche: 'un emblema sulla sezione aurea, le parole sotto' })
+  scelte.push({ forma: 'colonna', imp: { dove: 0.12, misura: 0.24 + r() * 0.1 }, zona: { x0: 0.4, y0: 0.3, x1: 0.93, y1: 0.95 }, w: 0.9, perche: 'una colonna a sinistra, le parole nelle colonne a destra' })
+  scelte.push({ forma: 'colonna', imp: { dove: 0.88, misura: 0.24 + r() * 0.1 }, zona: { x0: 0.07, y0: 0.3, x1: 0.6, y1: 0.95 }, w: 0.7, perche: 'una colonna a destra, le parole a sinistra' })
+  scelte.push({ forma: 'cornice', imp: { misura: 0.1 + r() * 0.12 }, zona: { x0: 0.18, y0: 0.56, x1: 0.82, y1: 0.84 }, w: 0.9, perche: 'una cornice, le parole dentro' })
+  scelte.push({ forma: 'riserva', imp: { pieno: true }, zona: basso, w: 0.7, perche: 'il motivo con la sua riserva, le parole lì' })
+  const pesi = scelte.map(x => x.w * Math.exp(Math.max(-1.5, Math.min(1.5, pi[`imp:${x.forma}`] ?? 0))))
+  let q = r() * pesi.reduce((a, b) => a + b, 0), k = 0; for (; k < scelte.length - 1; k++) if ((q -= pesi[k]) <= 0) break
+  const S = scelte[k]
+  return { imp: { ...S.imp, forma: S.forma, zonaTesto: S.zona }, perche: S.perche }
 }

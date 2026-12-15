@@ -69,7 +69,7 @@ function righe(text: string, F: Face, sizePx: number, maxPx: number, color: stri
 }
 
 export interface Testi { titolo: string; corpo?: string; fonte?: string; numero?: string }
-export interface StileTipo { face: FaceId; lettura: FaceId; colori: string[]; bg: string; maiuscolo?: boolean; barra?: boolean; espressivo?: boolean; zona?: { x0: number; y0: number; x1: number }
+export interface StileTipo { face: FaceId; lettura: FaceId; colori: string[]; bg: string; maiuscolo?: boolean; barra?: boolean; espressivo?: boolean; zona?: { x0: number; y0: number; x1: number; y1?: number }; /** la zona è una riserva della pagina: titolo, corpo e fonte ci stanno dentro */ riservata?: boolean
   /** solo le lettere, senza aloni, contorni né evidenziatori (chi lo usa decide il colore da sé) */
   nudo?: boolean }
 
@@ -87,13 +87,22 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
   const modi: Impagina[] = (['blocco', 'gigante', 'impilato', 'verticale', 'colonna', 'divaricato', 'centrato'] as Impagina[])
     .filter(m => !vietate.includes(m))
     .filter(m => (m === 'gigante' || m === 'impilato' || m === 'centrato' ? corto || st.espressivo : true))
-    .filter(m => (m === 'verticale' ? titolo.length <= 40 : true))
+    .filter(m => (m === 'verticale' ? titolo.length <= 40 && !st.riservata : true))
+    .filter(m => (m === 'colonna' && st.riservata ? (st.zona!.x1 - st.zona!.x0) <= 0.6 : true))
   const pesi: Record<Impagina, number> = { blocco: 1, gigante: st.espressivo ? 2 : 1, impilato: corto ? 1.6 : 0.4, verticale: 0.9, colonna: 1, divaricato: 1.2, centrato: st.espressivo ? 1.4 : 0.8 }
   const modo: Impagina = modi.length ? pickPesato(r, modi, pesi) : 'blocco'
   const occupati: Rett[] = []
   // cosa dice e quanto è grande il prossimo testo che si mette (serve a chi lo rilegge: il reel, il tempo di lettura)
   let prossimo: Layer['meta'] | undefined
-  const metti = (cv: HTMLCanvasElement, x0: number, y0: number, rot = 0, kind = 'testo') => {
+  const ZR = st.riservata && st.zona ? { x0: st.zona.x0, y0: st.zona.y0, x1: st.zona.x1, y1: st.zona.y1 ?? 0.96 } : null
+  const metti = (cv0: HTMLCanvasElement, x0: number, y0: number, rot = 0, kind = 'testo') => {
+    let cv = cv0
+    // nella riserva: se è più grande della zona si stringe (in proporzione, il corpo con lui), e si porta dentro
+    if (ZR && !rot) {
+      const lim = prossimo?.ruolo === 'titolo' ? 0.62 : 1, k = Math.min(1, (ZR.x1 - ZR.x0) / (cv.width / s.W), (ZR.y1 - ZR.y0) * lim / (cv.height / s.H))
+      if (k < 0.995) { const c2 = newCanvas(Math.max(1, Math.round(cv.width * k)), Math.max(1, Math.round(cv.height * k))); c2.getContext('2d')!.drawImage(cv, 0, 0, c2.width, c2.height); cv = c2; if (prossimo) prossimo = { ...prossimo, size: prossimo.size * k } }
+      x0 = Math.max(ZR.x0, Math.min(ZR.x1 - cv.width / s.W, x0)); y0 = Math.max(ZR.y0, Math.min(ZR.y1 - cv.height / s.H, y0))
+    }
     const w = cv.width / s.W, h = cv.height / s.H
     // dentro la gabbia: le lettere partono da un bordo di colonna e la prima riga sta sulla linea di base
     if (G && !rot && prossimo) {
@@ -215,6 +224,10 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
     if (G && !p.fonte) p.maxW = misura(p.size * M, W, p.maxW)
     let size = p.size, prov = righe(p.text, p.F, size * M, p.maxW * W, '#000')
     const posti = (w: number, h: number): Rett[] => {
+      if (ZR) { const b = { x0: Math.max(ZR.x0, Math.min(ZR.x1 - w, rTit.x0)), y0: rTit.y1 + 0.02 }
+        const dentro = [b, { x0: ZR.x0, y0: rTit.y1 + 0.02 }, { x0: ZR.x1 - w, y0: rTit.y1 + 0.02 }, { x0: ZR.x0, y0: ZR.y1 - h }, { x0: ZR.x1 - w, y0: ZR.y1 - h }, { x0: ZR.x0, y0: ZR.y0 }, { x0: ZR.x1 - w, y0: ZR.y0 }]
+          .map(q => ({ x0: q.x0, y0: q.y0, x1: q.x0 + w, y1: q.y0 + h })).filter(q => q.x0 >= ZR.x0 - 0.005 && q.y0 >= ZR.y0 - 0.005 && q.x1 <= ZR.x1 + 0.005 && q.y1 <= ZR.y1 + 0.005)
+        if (dentro.length) return dentro }
       const below = { x0: rTit.x0 < 0.5 ? Math.max(0.06, rTit.x0) : 0.06, y0: rTit.y1 + 0.02 }, above = { x0: below.x0, y0: rTit.y0 - 0.02 - h }
       return [
         { x0: below.x0, y0: below.y0 }, { x0: above.x0, y0: above.y0 },
@@ -222,7 +235,7 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
       ].map(q => ({ x0: q.x0, y0: q.y0, x1: q.x0 + w, y1: q.y0 + h })).filter(q => q.x0 >= 0.03 && q.y0 >= 0.05 && q.x1 <= 0.97 && q.y1 <= 0.97)
     }
     let posto: Rett | undefined
-    for (let k = 0; k < 5 && !posto; k++) {
+    for (let k = 0; k < (ZR ? 9 : 5) && !posto; k++) {
       const liberi = posti(prov.w / W, prov.h / H).filter(q => !occupati.some(o => tocca(o, q)))
       // fra i posti liberi, quello più calmo sotto (poca materia = si legge meglio)
       posto = liberi.map((q, i) => { mediaSotto(s, q); return { q, v: (mediaSotto as unknown as { varianza: number }).varianza + i * 2 } }).sort((a, b) => a.v - b.v)[0]?.q

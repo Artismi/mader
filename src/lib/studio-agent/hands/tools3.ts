@@ -12,6 +12,7 @@ import { vesti, vesteACaso, type Veste } from './veste'
 const lumH = (h: string) => { const m = (h ?? '').replace('#', ''); if (m.length < 6) return 0.5; return [0, 2, 4].reduce((a, i, k) => a + [0.2126, 0.7152, 0.0722][k] * parseInt(m.slice(i, i + 2), 16) / 255, 0) }
 import { withLayer, fullLayer, type Sheet, type Layer, type Blend } from './sheet'
 import { proponiImpaginazione, impagina, modulo, succo, type Impaginazione } from './impagina'
+import type { Gesto, Registro } from './componi'
 import type { Tool, ToolCtx } from './tools'
 import * as C from './cristallo'
 import { alLavoro } from '../mind/mani'
@@ -168,6 +169,8 @@ function mondo(tipo: 'cristallo' | 'camera'): Tool {
         const mot = disegna(scelti[0], M), altri = scelti.slice(1).map(ind => disegna(ind, Math.max(160, Math.round(M * 0.6))))
         const veste = (k: HTMLCanvasElement) => p.veste ? vesti(k, p.veste as Veste) : k
         const pag = impagina(veste(mot), W, H, imp, p.colore as string, altri, c.tone.acc)
+        // la fascia riservata alle parole: il motivo non ci entra (né nel disegno né nella sua genesi), a filo, con i filetti
+        if (imp.banda) riservaTesto(pag, imp.banda, imp.filetti ? p.colore as string : null, imp.margine ?? 0.06)
         return withLayer(s, { ...fullLayer(s, lid(), tipo, pag, p.blend as Blend, p.alpha as number), genera: { tool: tipo, p } } as Layer)
       }
       const S = 900
@@ -184,3 +187,21 @@ function mondo(tipo: 'cristallo' | 'camera'): Tool {
 export const cristallo = mondo('cristallo')
 export const camera = mondo('camera')
 export const MONDI: Tool[] = [cristallo, camera]
+
+/** toglie al motivo una fascia a filo (y0..y1 in frazioni) e la segna coi filetti; se il motivo ha il registro dei suoi
+ *  gesti, il registro impara la stessa riserva (un ritaglio prima del primo gesto), così la genesi la rispetta */
+function riservaTesto(pag: HTMLCanvasElement, banda: [number, number], filetto: string | null, margine: number) {
+  const W = pag.width, H = pag.height, y0 = Math.round(banda[0] * H), y1 = Math.round(banda[1] * H), g = pag.getContext('2d')!
+  g.save(); g.globalCompositeOperation = 'destination-out'; g.fillRect(0, y0, W, y1 - y0); g.restore()
+  const mg = Math.min(W, H) * margine, lw = Math.max(1, Math.min(W, H) * 0.0022), righe = [y0, y1].filter(y => y > 2 && y < H - 2)
+  const tratti: Gesto[] = filetto ? [[1, 'strokeStyle', filetto], [1, 'lineWidth', lw], [0, 'beginPath', []], ...righe.flatMap(y => [[0, 'moveTo', [mg, y + 0.5]], [0, 'lineTo', [W - mg, y + 0.5]]] as Gesto[]), [0, 'stroke', []]] : []
+  if (filetto) { const G = g as unknown as Record<string, unknown>; for (const x of tratti) { if (x[0] === 1) G[x[1]] = x[2]; else (G[x[1]] as (...a: unknown[]) => void).apply(g, x[2] as unknown[]) } }
+  const R = (pag as HTMLCanvasElement & { registro?: Registro }).registro
+  if (R) {
+    const pre: Gesto[] = [[0, 'save', []], [0, 'beginPath', []], ...(y0 > 0 ? [[0, 'rect', [0, 0, W, y0]] as Gesto] : []), ...(y1 < H ? [[0, 'rect', [0, y1, W, H - y1]] as Gesto] : []), [0, 'clip', []]]
+    const post: Gesto[] = [[0, 'restore', []], ...tratti]
+    const gesti = [...pre, ...R.gesti, ...post], peso = new Float32Array(gesti.length + 1), fine = R.peso[R.gesti.length]
+    for (let i = 0; i < gesti.length + 1; i++) peso[i] = i < pre.length ? 0 : i < pre.length + R.gesti.length ? R.peso[i - pre.length] : fine
+    ;(pag as HTMLCanvasElement & { registro?: Registro }).registro = { ...R, gesti, peso }
+  }
+}

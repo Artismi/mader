@@ -122,6 +122,23 @@ export function ripara(s: Sheet, red: Redazione, mg = 0.035): { sheet: Sheet; fa
     if (inter(A, B) > 0.15 * Math.min(A.w * A.h, B.w * B.h)) piccoli.add(a)
   }
   if (piccoli.size) { layers = layers.filter(l => !piccoli.has(l)); fatto.push(`tolgo ${[...piccoli].map(l => `«${l.meta!.text.slice(0, 12)}»`).join(', ')} che pestava un testo`) }
+  // 3b. i testi che si pestano: il doppione (la stessa frase due volte) si toglie; il più piccolo si sposta sotto (o sopra)
+  // quello che pesta, sullo stesso allineamento, dove c'è posto e non tocca nessun altro testo
+  { const area = (l: Layer) => { const b = scatolaDi(s, l); return b.w * b.h }
+    for (let giro = 0; giro < 6; giro++) {
+      const T = layers.filter(l => l.meta?.text && l.alpha > 0.2 && !l.rot)
+      let coppia: [Layer, Layer] | null = null
+      for (let i = 0; i < T.length && !coppia; i++) for (let j = i + 1; j < T.length && !coppia; j++) { const A = scatolaDi(s, T[i]), B = scatolaDi(s, T[j]); if (inter(A, B) > 0.15 * Math.min(A.w * A.h, B.w * B.h)) coppia = area(T[i]) >= area(T[j]) ? [T[i], T[j]] : [T[j], T[i]] }
+      if (!coppia) break
+      const [grande, piccolo] = coppia
+      if (normaTesto(grande.meta!.text) === normaTesto(piccolo.meta!.text) || normaTesto(grande.meta!.text).includes(normaTesto(piccolo.meta!.text))) { layers = layers.filter(l => l !== piccolo); fatto.push(`tolgo il doppione di «${piccolo.meta!.text.slice(0, 14)}»`); continue }
+      const G = scatolaDi(s, grande), P = scatolaDi(s, piccolo), altri = T.filter(l => l !== grande && l !== piccolo).map(l => scatolaDi(s, l))
+      const prova = (y: number) => { const q = { x0: P.x0, x1: P.x1, y0: y - P.h / 2, y1: y + P.h / 2, w: P.w, h: P.h }; return q.y0 >= mg && q.y1 <= 1 - mg && !altri.some(o => inter(o, q) > 0) && inter(G, q) === 0 ? y : null }
+      const y = prova(G.y1 + 0.015 + P.h / 2) ?? prova(G.y0 - 0.015 - P.h / 2)
+      if (y !== null) { layers = layers.map(l => l === piccolo ? { ...l, y } : l); fatto.push(`sposto «${piccolo.meta!.text.slice(0, 14)}» ${y > grande.y ? 'sotto' : 'sopra'} «${grande.meta!.text.slice(0, 14)}»`) }
+      else if (['fonte', 'numero'].includes(piccolo.meta?.ruolo ?? '')) { layers = layers.filter(l => l !== piccolo); fatto.push(`tolgo «${piccolo.meta!.text.slice(0, 12)}» che pestava un testo`) }
+      else break
+    } }
   // 4. sotto il testo che non si legge, una piastra
   const nonLegge = red.duri.filter(d => d.includes('non si legge')).map(d => d.match(/«(.*?)»/)?.[1] ?? '')
   if (nonLegge.length && typeof document !== 'undefined') {
