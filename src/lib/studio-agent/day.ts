@@ -991,7 +991,22 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const base = new Set(RT.base), loro = new Set(RT.ids)
       const nudo = { ...sheet, layers: sheet.layers.filter(l => !(loro.has(l.id) || (!base.has(l.id) && /piastra|fascia/.test(l.kind)))) }
       const { impaginaTesti } = await import('./hands/tipo')
-      const prima = new Set(nudo.layers.map(l => l.id)), ri = await impaginaTesti(nudo, r, RT.testi, RT.stile, RT.vietate)
+      // dove vanno: nel posto che lo sfoltire ha tenuto libero, se è ancora libero; se no nella fascia (in alto, in basso,
+      // a sinistra, a destra) che le figure lasciano più vuota. La zona diventa una riserva: i testi ci entrano, non vanno sulle figure
+      const { scatola } = await import('./hands/posa')
+      const figZ = nudo.layers.filter(l => !(!!l.meta?.text || /testo|tipografia|etichette|firma|piastra|fascia/.test(l.kind)) && l.kind !== 'fondo' && !ePagina(nudo, l) && l.alpha > 0.05).map(l => scatola(nudo, l))
+      type Zb = { x0: number; y0: number; x1: number; y1: number }
+      const ar = (b: Zb) => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0)
+      const coperta = (z: Zb) => figZ.reduce((t, b) => t + ar({ x0: Math.max(z.x0, b.x0), y0: Math.max(z.y0, b.y0), x1: Math.min(z.x1, b.x1), y1: Math.min(z.y1, b.y1) }), 0) / Math.max(1e-6, ar(z))
+      const fasce: Zb[] = []
+      if (riservaT.length) fasce.push(riservaT.reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), y0: Math.min(u.y0, b.y0), x1: Math.max(u.x1, b.x1), y1: Math.max(u.y1, b.y1) })))
+      for (const h of [0.4, 0.32, 0.25]) fasce.push({ x0: 0.06, y0: 0.05, x1: 0.94, y1: 0.05 + h }, { x0: 0.06, y0: 0.95 - h, x1: 0.94, y1: 0.95 })
+      for (const w of [0.44, 0.36]) fasce.push({ x0: 0.05, y0: 0.06, x1: 0.05 + w, y1: 0.94 }, { x0: 0.95 - w, y0: 0.06, x1: 0.95, y1: 0.94 })
+      const voto = (z: Zb, k: number) => -coperta(z) * 4 + ar(z) * 0.6 + (k === 0 && riservaT.length ? 0.15 : 0) + r() * 0.04
+      const zl = fasce.map((z, k) => ({ z, v: voto(z, k), c: coperta(z) })).sort((a, b) => b.v - a.v)[0]
+      const stF = zl && (zl.c < 0.12 || !RT.stile.zona) ? { ...RT.stile, zona: zl.z, riservata: true } : RT.stile
+      if (stF !== RT.stile) log(`I testi (${i + 1}) vanno nel vuoto che le figure lasciano: ${zl.z.y0 <= 0.06 && zl.z.x1 - zl.z.x0 > 0.8 ? 'in alto' : zl.z.y1 >= 0.94 && zl.z.x1 - zl.z.x0 > 0.8 ? 'in basso' : zl.z.x0 <= 0.06 ? 'a sinistra' : 'a destra'} (coperto ${Math.round(zl.c * 100)}%).`)
+      const prima = new Set(nudo.layers.map(l => l.id)), ri = await impaginaTesti(nudo, r, RT.testi, stF, RT.vietate)
       sheet = Object.assign(ri.sheet, { testiRicetta: { ...RT, ids: ri.sheet.layers.filter(l => !prima.has(l.id)).map(l => l.id) } })
       log(`I testi per ultimi (${i + 1}): rimessi sulla tavola intera, ${ri.modo}, nello stile del linguaggio.`)
     } catch (e) { log(`Testi per ultimi: ${e instanceof Error ? e.message : e}`) }
