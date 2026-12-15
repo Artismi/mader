@@ -52,6 +52,8 @@ const PESO: Record<Tema, (p: Partecipante) => number> = {
   respiro: p => 0.4 + 1.0 * G(p, 'vuoto'),
   rumore: p => 1.2 - 0.8 * G(p, 'complessita'),
   vuota: p => 1.3 - 1.0 * G(p, 'vuoto'),
+  ripetuta: p => 0.7 + 0.6 * G(p, 'testi') + 0.3 * G(p, 'novita'),
+  piastra: p => 0.6 + 0.8 * G(p, 'ordine'),
 }
 /** chi blocca un difetto duro: chi ci tiene e ha temperamento; le regole ferme le bloccano tutti */
 const blocca = (p: Partecipante, v: Voce) => v.ferma || (v.dura && PESO[v.tema](p) * (0.7 + 0.6 * G(p, 'temperamento')) >= 0.85)

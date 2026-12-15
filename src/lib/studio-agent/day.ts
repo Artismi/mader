@@ -25,6 +25,8 @@ import { vesti, vesteACaso, fondoCosmico } from './hands/veste'
 import { GENERICI } from './mind/pensiero'
 import { posDi } from './reader/concepts'
 import { cerca, merita, raccontato, decidiForma } from './mind/curatore'
+import { dE as dEcol, lab as labCol, tolleranzaDi } from './mind/redazioneReel'
+import { normaTesto } from './eyes/redattore'
 import { buone, tavoleAdHoc } from './mind/adhoc'
 import { TONES } from '@/components/studio/genera/recipes'
 import { emptySheet, flatten, newCanvas, type Sheet } from './hands/sheet'
@@ -258,7 +260,17 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   const precEp = hooks.episodio ? getEpisodi(st).slice(-1)[0] as (ReturnType<typeof getEpisodi>[number] & { coppia?: string }) | undefined : undefined
   const daPrec = precEp?.coppia && r() < 0.65 ? precEp.coppia.split('|')[1] : undefined
   if (daPrec) log(`Riparto da dove avevo finito: "${daPrec}".`)
-  const thread = daPrec ?? domEp ?? step?.word ?? openQ[0]?.word ?? (voids.length ? pick(r, voids) : null)
+  // il curatore lavora a monte: se tra le giornate un discorso si allinea, la sequenza di oggi lo continua (il tema
+  // e la domanda vengono da lì); le tavole si fanno per quel discorso, non si rimontano dopo quelle di altri giorni
+  let discorso: import('./mind/curatore').Discorso | null = null
+  delete (st as AgentState & { discorsoOggi?: unknown }).discorsoOggi
+  if (hooks.episodio !== undefined && hooks.reel) try {
+    const { cerca, merita } = await import('./mind/curatore')
+    const d = cerca(st, await T.listWorks(), new Set(await T.nelCassetto()), []), m = merita(st, d)
+    log(`Curatore: ${m.perche}.`)
+    if (d && (m.si || hooks.reelForza)) { discorso = d; (st as AgentState & { discorsoOggi?: unknown }).discorsoOggi = d; log(`Curatore: oggi si continua il discorso su «${d.tema}», che attraversa ${d.giorni.length} giornate.`) }
+  } catch (e) { log(`Curatore: ${e instanceof Error ? e.message : e}`) }
+  const thread = discorso?.tema ?? daPrec ?? domEp ?? step?.word ?? openQ[0]?.word ?? (voids.length ? pick(r, voids) : null)
   if (thread) log(`Seguo un filo: "${thread}".`)
   const readings = await gather(st, r, thread, E0, log).catch(e => { log(`Non riesco a leggere (${e instanceof Error ? e.message : e}): lavoro con quello che ho.`); return [] as Reading[] })
   if (!readings.length) log('Non sono riuscito a leggere niente: lavoro con quello che ho.')
@@ -633,12 +645,20 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     attivaStile(B); (st as AgentState & { ultimoBrief?: StileSerie }).ultimoBrief = B
     if (TS) { log(`Il brief si decide al tavolo: ${TS.T.P.map(p => p.nome).join(', ')}${tReg ? ` (apre ${tReg.chi.nome})` : ''}.`); for (const v of TS.T.verbale.splice(0)) log(`Brief al tavolo: ${v}`) }
     log(`Brief: «${B.messaggio}». Idea: ${B.idea}. ${B.perche.join('; ')}.`) }
+  // la redazione siede al tavolo della serie, a monte: decide quanto i mondi delle tavole possono allontanarsi, e lo fa
+  // valere mentre si fanno (non lasciando fuori dopo quello che non c'entra)
+  const redazioneSerie = (() => { try { const Va = vitaDi(st), menti = (TS?.T.P.map(p => p.id) ?? []).filter(id => Va?.ab?.[id]?.corpo)
+    if (!menti.length) return null
+    const R = tolleranzaDi(menti.map(id => manoGeni(Va!.ab![id].corpo!) as unknown as Record<string, number>))
+    log(`La redazione al tavolo della serie: i mondi delle tavole possono allontanarsi fino a ΔE ${Math.round(R.tolleranza)}.`)
+    return R } catch { return null } })()
   // il motore di impaginazione: quanto spesso lo usa è un suo tratto (parte da metà delle sequenze)
   const MO = st as AgentState & { motore?: { p: number } }
   const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < Math.max(0.25, (MO.motore ??= { p: 0.25 }).p)) ? (() => { const sp = sceltePer(L); return { stile: sp.stili[Math.floor(r() * sp.stili.length)], lay: sp.lay.slice().sort(() => r() - 0.5), k: 0 } })() : null
   if (motoreSeq) log(`Sequenza impaginata dal motore: stile ${motoreSeq.stile}, impaginazioni ${motoreSeq.lay.join(', ')}.`)
   const Vs = vitaDi(st)
   // quello che vale per la tavola di adesso: il regista propone, chi la fa decide se seguirlo
+  const detteSerie: string[] = []
   let Lcur = L, dirCur = dirS, tctxCur = tctx, coloriCur = colori
   const studio = async (s0: Sheet) => {
     const it: Intention = { ...intention, targets: {}, tools: [...strumentiDi(Lcur), 'materia', 'luce', 'shader', 'grana', 'filtro', 'traccia', 'taglia'] }
@@ -699,8 +719,11 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         else {
           const t2 = TONES.find(t => t.id === sa.chi.mano.firma.tone) ?? tone
           if (vuole(sa.chi.id, 0.3 + (sa.chi.mano.sa.linguaggi ?? 0) * 0.5, r)) { Lcur = scegliLinguaggio(st, r, [sc.a ?? intention.word].filter(Boolean) as string[]).L; dirCur = direzioneDi(Lcur) }
-          coloriCur = tavolozza(t2, r, Lcur.armonie).colori
-          tctxCur = { ...tctx, tone: t2, colori: coloriCur, tipoOk: Lcur.tipo.immagine, preferiti: Lcur.strumenti }
+          // il suo tono, se sta nel mondo della serie; se ne esce troppo, la redazione lo tiene nel tono del regista
+          const lontano = redazioneSerie ? dEcol(labCol(t2.bg), labCol(tone.bg)) : 0, t3 = redazioneSerie && lontano > redazioneSerie.tolleranza ? tone : t2
+          if (t3 !== t2) log(`La redazione: il tono di ${sa.chi.nome} (${t2.id}) è lontano dal mondo della serie (ΔE ${Math.round(lontano)}): la fa a modo suo, nel tono della serie.`)
+          coloriCur = tavolozza(t3, r, Lcur.armonie).colori
+          tctxCur = { ...tctx, tone: t3, colori: coloriCur, tipoOk: Lcur.tipo.immagine, preferiti: Lcur.strumenti }
           faceCur = (Object.keys(FACES).includes(sa.chi.mano.firma.face) ? sa.chi.mano.firma.face : F.face) as typeof F.face
           // a modo suo vuol dire anche l'immagine: progetta lui soggetto e metodo, a volte partendo da una parola sua
           proprio = true; parolaMia = parolaSua(st, sa.chi.id, r)
@@ -893,7 +916,9 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     // più, margini, testi che si pestano, piastra sotto ciò che non si legge); quello che resta duro la tiene fuori
     // al tavolo della serie: l'impalcatura misura e nomina, ognuno pesa col suo gusto; si ripara se la maggioranza
     // blocca qualcosa, e la riparazione si tiene se la mediana sale e nessuno di ostinato ci perde
-    const giudica = (x: Sheet) => TS ? giudicaInsieme(TS.T, redattore(x)) : { ...redattore(x), individuali: {} as Record<string, number>, verbale: [] as string[] }
+    // il redattore sa che cosa è già stato detto: nelle tavole di oggi prima di questa e nei reel recenti
+    const dette = [...detteSerie, ...((st as AgentState & { reelRecenti?: { frasi: string[] } }).reelRecenti?.frasi ?? []).slice(-80)]
+    const giudica = (x: Sheet) => TS ? giudicaInsieme(TS.T, redattore(x, undefined, { dette })) : { ...redattore(x, undefined, { dette }), individuali: {} as Record<string, number>, verbale: [] as string[] }
     let redS = giudica(sheet)
     for (const v of redS.verbale.slice(0, 3)) log(`Il redattore al tavolo (${i + 1}): ${v}.`)
     if (redS.duri.length) { const rp = ripara(sheet, redS); if (rp.fatto.length) { const r2 = giudica(rp.sheet), ok = TS ? accettaRiparazione(TS.T, redS, r2) : { si: r2.qualita >= redS.qualita, perche: '' }
@@ -919,6 +944,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     }
     st.recentVisual = [...st.recentVisual, { id, features: f, words: work.visual.words }].slice(-40)
     const saved = await T.saveWork(work, final.toDataURL('image/png'))
+    for (const l of sheet.layers) if (l.meta?.text) { const n = normaTesto(l.meta.text); if (n.length >= 3) detteSerie.push(n) }
     if (redS.duri.length) fuori.add(saved.id) // non esce: se ne restano meno di tre, rientra la migliore
     { const sa = schedaAperta as Turno | null; if (sa) { restituisci(st, sa, saved); sa.togli(); schedaAperta = null } else if (tReg) restituisci(st, tReg, saved) }
     ;(esciScheda as ((e?: number) => void) | null)?.((work.kept ? 1 : 0) + work.interest); esciScheda = null
@@ -973,38 +999,9 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   const partitura = { ...partitura0, sezioni: riuscite.map((i, k) => ({ ...partitura0.sezioni[i], ultimo: k === riuscite.length - 1 })) }
   let video: Blob | null = null
   let audioReel: Blob | null = null
-  // il reel non nasce da ogni sequenza: lo decide il curatore, quando le tavole di più giornate si allineano in un discorso
-  // nei giorni verticali il reel è fatto delle tavole nate per lui: niente discorso con tavole di altri giorni (4:5)
-  if (hooks.reel && !formato.verticale) {
-    try {
-      const tutte = await T.listWorks()
-      const d = cerca(st, tutte, new Set(await T.nelCassetto()), works.map(w => w.id))
-      const m = merita(st, d)
-      log(`Curatore: ${m.perche}.`)
-      if (d && (m.si || hooks.reelForza)) {
-        const fogliD: Sheet[] = [], infoD: { rel?: string; interesse: number }[] = []
-        for (const id of d.ids) { const j = await T.prendiFoglio(id); if (!j) continue; fogliD.push(await ricostruisci(JSON.parse(j))); infoD.push({ interesse: tutte.find(x => x.id === id)?.interest ?? 0.5 }) }
-        // se tra le tavole del discorso le buone sono meno di quattro, ne fa di nuove apposta (sul tema del discorso)
-        const nbD = buone(st, fogliD, intention).length
-        // le tavole non si fanno apposta per riempire un reel: se il discorso ne ha poche buone, il reel non c'è
-        if (nbD < 3) log(`Curatore: il discorso su «${d.tema}» ha solo ${nbD} tavole buone: niente reel, non lo forzo.`)
-        if (nbD >= 3 && fogliD.length >= 3) {
-          log(`Curatore: racconto «${d.tema}» con ${fogliD.length} tavole di ${d.giorni.length} giornate.`)
-          const rr = await reelTavole(st, r, fogliD, d.tema, log)
-          if (rr) { video = rr.video; audioReel = rr.audio; raccontato(st, d) }
-        }
-      }
-    } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) }
-  }
-  // l'agenda vuole un reel e nessun discorso tra più giornate è pronto: racconta la sequenza di oggi
-  if (hooks.reel && hooks.reelForza && !video && fogli.length >= 1) {
-    try {
-      log('Reel: nessun discorso tra più giornate, racconto la sequenza di oggi.')
-      // il reel sono le tavole di oggi, quelle che escono, così come le ha fatte il motore delle tavole: nessuna scelta
-      // a parte, nessun ritocco; si animano facendosi, strato per strato, gesto per gesto
-      const rr = fogli.length ? await reelTavole(st, r, fogli, plan.d?.a ?? intention.word, log) : null
-      if (rr) { video = rr.video; audioReel = rr.audio } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) }
-  }
+  // il reel sono le tavole che escono oggi, come le ha fatte il motore delle tavole: la curatela, la redazione, il
+  // redattore e il brano si sono decisi a monte, mentre si facevano; qui si animano e basta (più sotto, col brano)
+  const reelOggi = !!(hooks.reel && fogli.length)
   // la musica dell'episodio la compongono loro: chi ha fatto le tavole che escono (se non c'è nessuno con un corpo, chi
   // era al banco) scrive e suona insieme un brano intero; ogni tavola ne porta un tratto, e il brano si ascolta tutto di fila
   const autoriEp = [...new Map(escono.map(w => [(w as Work & { autore?: { id: string } }).autore?.id, w] as const).filter(([id]) => !!id && !!Vs?.ab?.[id!]?.corpo)).entries()]
@@ -1017,7 +1014,9 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   if (operaEp) for (const x of descrOpera) log(`Il brano dell'episodio: ${x}.`)
   else log(`Musica: ${descrMusica}. Le tavole durano da ${Math.min(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} a ${Math.max(...partitura.sezioni.map((_, k) => durata(partitura, k))).toFixed(1)} secondi, quanto serve per leggerle.${partitura.grooveCodice ? ` Il groove me lo scrivo: ${partitura.grooveCodice}.` : ''}`)
   const nomiMusica = musicistiEp.map(m => m.chi), elenco = nomiMusica.length > 1 ? `${nomiMusica.slice(0, -1).join(', ')} e ${nomiMusica[nomiMusica.length - 1]}` : nomiMusica[0]
-  const musicaCap = operaEp ? `un brano intero che ${nomiMusica.length > 1 ? `hanno scritto e suonato insieme ${elenco}` : `ha scritto e suonato ${elenco}`}` : undefined
+  const musicaCap0 = operaEp ? `un brano intero che ${nomiMusica.length > 1 ? `hanno scritto e suonato insieme ${elenco}` : `ha scritto e suonato ${elenco}`}` : undefined
+  const musicaCap = musicaCap0
+  if (reelOggi) { try { const rr = await reelTavole(st, r, fogli, plan.d?.a ?? intention.word, log, operaEp); if (rr) { video = rr.video; audioReel = rr.audio; { const DO = st as AgentState & { discorsoOggi?: import('./mind/curatore').Discorso }; if (DO.discorsoOggi) { raccontato(st, DO.discorsoOggi); delete DO.discorsoOggi } } } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) } }
   const prec = getEpisodi(st).slice(-1)[0] as ({ conclusione?: string; domanda?: string } | undefined)
   // la didascalia: ne scrive alcune (con e senza una storia del maestro che tocca le stesse parole) e tiene quella la cui
   // voce è più vicina a quella del manuale — frasi corte, cose concrete, domande vere, «noi», poche parole astratte
@@ -1319,12 +1318,24 @@ function stessoFormato(fs: Sheet[]): Sheet[] {
   return tenute.length >= 3 ? tenute : fs
 }
 /** il reel: le tavole come sono, che si fanno (hands/genesi), su un brano che dura quanto loro. Nient'altro */
-async function reelTavole(st0: AgentState, r: () => number, fogli: Sheet[], parola: string, log: (m: string) => void): Promise<{ video: Blob; audio: Blob } | null> {
+async function reelTavole(st0: AgentState, r: () => number, fogli: Sheet[], parola: string, log: (m: string) => void, opera?: SpecOpera): Promise<{ video: Blob; audio: Blob } | null> {
   if (typeof VideoEncoder === 'undefined' || !fogli.length) return null
   const st = st0 as ConMovimento
   const { giraGenesi, durataTavola } = await import('./hands/genesi')
+  // le frasi che passano nel reel: il redattore delle prossime tavole sa che sono già dette
+  { const RR = st0 as AgentState & { reelRecenti?: { motivi: string[][]; frasi: string[] } }, rec = (RR.reelRecenti ??= { motivi: [], frasi: [] })
+    rec.frasi = [...rec.frasi, ...fogli.flatMap(f => f.layers.filter(l => l.meta?.text).map(l => normaTesto(l.meta!.text)).filter(n => n.length >= 3))].slice(-120) }
   await loadLabFonts()
   const servono = fogli.reduce((a, f) => a + durataTavola(f), 0)
+  // il brano dell'episodio: l'hanno scritto e suonato gli autori delle tavole, deciso con la serie; dura quanto le tavole
+  if (opera) try {
+    const { componiOpera, wavOpera } = await import('./suono/opera')
+    const op = componiOpera({ ...opera, tavole: fogli.length, secondi: Math.round(Math.max(10, Math.min(40, servono))) })
+    const video = await giraGenesi({ fogli, durata: op.durata, confini: op.tavole.map(x => x.da), beat: op.beat, cassa: op.cassa })
+    if (video instanceof Blob) { (st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = 'genesi'
+      log(`Reel: le ${fogli.length} tavole di oggi come sono, che si fanno strato per strato, sul brano dei loro autori.`)
+      return { video, audio: new Blob([new Uint8Array(wavOpera(op))], { type: 'audio/wav' }) } }
+  } catch (e) { log(`Brano dell'episodio: ${e instanceof Error ? e.message : e}; suono un beat.`) }
   const gusto = st.beat ?? (st.beat = { stili: [], pattern: [] })
   let migliore: { audio: AudioBuffer; brano: Awaited<ReturnType<typeof suonaBeat>>['brano']; voto: number; stile: ReturnType<typeof scegliStile> } | null = null
   for (let k = 0; k < 3; k++) {

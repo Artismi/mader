@@ -5,7 +5,7 @@ import type { Sheet } from '../hands/sheet'
 import { redattore } from '../eyes/redattore'
 
 type Lab = [number, number, number]
-function lab(hex: string): Lab {
+export function lab(hex: string): Lab {
   const m = hex.replace('#', ''); if (m.length < 6) return [50, 0, 0]
   const lin = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
   const [r, g, b] = [0, 2, 4].map(i => lin(parseInt(m.slice(i, i + 2), 16)))
@@ -13,7 +13,7 @@ function lab(hex: string): Lab {
   const f = (t: number) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116
   return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))]
 }
-const dE = (a: Lab, b: Lab) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * 0.8, (a[2] - b[2]) * 0.8)
+export const dE = (a: Lab, b: Lab) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * 0.8, (a[2] - b[2]) * 0.8)
 
 /** il colore che domina la tavola (il fondo, o il campo pieno che lo copre) */
 function tonoDi(f: Sheet): string {
@@ -42,4 +42,11 @@ export function redigiReel(fogli: Sheet[], interesse: number[], o: { tolleranza?
   const tieni = meglio.con.slice().sort((a, b) => (interesse[b] ?? 0.5) - (interesse[a] ?? 0.5)).slice(0, quante).sort((a, b) => a - b)
   const fuori = n - tieni.length, luce = L[meglio.i][0] > 55 ? 'chiaro' : 'scuro'
   return { tieni, perche: `uno stile solo (${luce}, sul tono ${tonoDi(fogli[meglio.i])}): tengo ${tieni.length} tavole${fuori ? `, ne lascio fuori ${fuori} che non c'entrano` : ''}` }
+}
+
+/** quanto lontano può andare il colore di una tavola dal mondo della serie (ΔE), e quante tavole: lo dicono le menti
+ *  sedute al tavolo della serie (chi ama novità e complessità tollera mondi lontani, chi ama l'ordine li vuole vicini) */
+export function tolleranzaDi(geni: Record<string, number>[]): { tolleranza: number; quante: number } {
+  const med = (xs: number[]) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)]
+  return { tolleranza: med(geni.map(x => 20 + 14 * (x.novita ?? 0.5) + 8 * (x.complessita ?? 0.5) - 8 * (x.ordine ?? 0.5) + 4)), quante: Math.max(3, Math.min(6, Math.round(med(geni.map(x => 3 + 3 * (1 - (x.vuoto ?? 0.5))))))) }
 }

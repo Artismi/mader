@@ -8,7 +8,7 @@ import { contrastoReale } from './judgement'
 
 /** una voce del redattore: che cosa ha visto, quanto pesa per chi non ha un gusto suo, se per l'impalcatura è dura.
  *  «ferma» vuol dire che è una regola ferma dell'impalcatura (non si legge davvero, esce dalla pagina): nessuno la discute */
-export type Tema = 'leggibilita' | 'margini' | 'interfaccia' | 'sovrapposizione' | 'famiglie' | 'gerarchia' | 'allineamento' | 'fuoco' | 'economia' | 'fusioni' | 'respiro' | 'rumore' | 'vuota'
+export type Tema = 'leggibilita' | 'margini' | 'interfaccia' | 'sovrapposizione' | 'famiglie' | 'gerarchia' | 'allineamento' | 'fuoco' | 'economia' | 'fusioni' | 'respiro' | 'rumore' | 'vuota' | 'ripetuta' | 'piastra'
 export interface Voce { tema: Tema; testo: string; peso: number; dura: boolean; ferma?: boolean }
 export interface Redazione { qualita: number; duri: string[]; difetti: string[]; misure: Record<string, number>; voci: Voce[] }
 
@@ -24,7 +24,20 @@ export function scatolaDi(s: Sheet, l: Layer) {
 }
 const inter = (a: ReturnType<typeof scatolaDi>, b: ReturnType<typeof scatolaDi>) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0))
 
-export function redattore(s: Sheet, f?: Features, o: { margine?: number; safe?: { alto: number; basso: number } } = {}): Redazione {
+/** le scritte già dette (nelle tavole prima di questa, nella serie e nei reel recenti), normalizzate */
+export const normaTesto = (x: string) => x.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
+const giaDetta = (n: string, dette: string[]) => n.length >= 3 && dette.some(d => d === n || (n.length > 12 && d.length > 12 && (d.includes(n) || n.includes(d))))
+/** un blocco pieno di un colore solo (una piastra) */
+function pieno(l: Layer): boolean { try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(l.canvas, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data
+  const mn = [255, 255, 255], mx = [0, 0, 0]; for (let p = 0; p < 64; p++) { if (d[p * 4 + 3] < 230) return false; for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], d[p * 4 + k]); mx[k] = Math.max(mx[k], d[p * 4 + k]) } }
+  return mx.every((v, k) => v - mn[k] < 14) } catch { return false } }
+/** le piastre vuote: blocchi pieni di un colore, non a tutta pagina, non generati, senza una scritta sopra */
+export function piastreVuote(s: Sheet): Layer[] {
+  const testi = s.layers.filter(l => l.meta?.text).map(l => scatolaDi(s, l))
+  return s.layers.filter(l => !l.meta?.text && l.scale < 0.99 && !l.genera && pieno(l) && !testi.some(v => { const b = scatolaDi(s, l), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2; return cx > b.x0 && cx < b.x1 && cy > b.y0 && cy < b.y1 }))
+}
+
+export function redattore(s: Sheet, f?: Features, o: { margine?: number; safe?: { alto: number; basso: number }; dette?: string[] } = {}): Redazione {
   const duri: string[] = [], difetti: string[] = [], m: Record<string, number> = {}, voci: Voce[] = []
   let pena = 0
   const duro = (tema: Tema, testo: string, ferma = false) => { duri.push(testo); voci.push({ tema, testo, peso: 0.25, dura: true, ferma }) }
@@ -69,6 +82,10 @@ export function redattore(s: Sheet, f?: Features, o: { margine?: number; safe?: 
     if ((f.vuoto ?? 0.3) < 0.06 && (f.complessita ?? 0) > 0.6) difetto('respiro', 'piena fino all\'orlo, senza respiro', 0.12)
     if ((f.rumore ?? 0) > 0.55) difetto('rumore', 'rumorosa', 0.08)
     if ((f.densita ?? 0.3) < 0.04 && !testi.length) difetto('vuota', 'vuota', 0.15) }
+  // 10. niente si ripete: una scritta già detta in un'altra tavola della serie (o in un reel recente) non si ridice
+  if (o.dette?.length) for (const l of testi) if (giaDetta(normaTesto(l.meta!.text), o.dette)) duro('ripetuta', `«${l.meta!.text.slice(0, 24)}» è già detta in un'altra tavola`)
+  // 11. niente piastre vuote: un blocco pieno senza una scritta sopra è un rettangolo che non dice niente
+  if (typeof document !== 'undefined') for (const l of piastreVuote(s)) duro('piastra', `una piastra vuota (${l.kind}) senza scritta sopra`)
   const qualita = Math.max(0, Math.min(1, 1 - pena - 0.25 * duri.length))
   return { qualita, duri, difetti, misure: m, voci }
 }
@@ -80,6 +97,12 @@ export function redattore(s: Sheet, f?: Features, o: { margine?: number; safe?: 
 export function ripara(s: Sheet, red: Redazione, mg = 0.035): { sheet: Sheet; fatto: string[] } {
   const fatto: string[] = []
   let layers = s.layers.slice()
+  // 0. la scritta già detta si toglie, e con lei la sua piastra; le piastre vuote si tolgono
+  const ripetute = red.voci.filter(v => v.tema === 'ripetuta').map(v => v.testo.match(/«(.*?)»/)?.[1] ?? '').filter(Boolean)
+  if (ripetute.length) { const via = layers.filter(l => l.meta?.text && ripetute.some(t => l.meta!.text.startsWith(t))), box = via.map(l => scatolaDi(s, l))
+    layers = layers.filter(l => !via.includes(l) && !(l.kind === 'piastra' && box.some(v => { const b = scatolaDi(s, l), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2; return cx > v.x0 - 0.03 && cx < v.x1 + 0.03 && cy > v.y0 - 0.03 && cy < v.y1 + 0.03 })))
+    if (via.length) fatto.push(`tolgo ${via.map(l => `«${l.meta!.text.slice(0, 14)}»`).join(', ')}, già detto`) }
+  if (red.voci.some(v => v.tema === 'piastra') && typeof document !== 'undefined') { const pv = new Set(piastreVuote({ ...s, layers })); if (pv.size) { layers = layers.filter(l => !pv.has(l)); fatto.push(`tolgo ${pv.size} piastre vuote`) } }
   // (i livelli in più non si tolgono: l'accumulo non è un difetto da riparare)
   // 2. i testi dentro i margini
   layers = layers.map(l => {
