@@ -848,6 +848,8 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const TXT0 = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
       const presi: string[] = [], dove: string[] = []
       for (const p of pezziDaStratificare(Bn, saL.chi, r, 1 + Math.floor(r() * 3), usatiSeq)) {
+        // la tavola regge tante figure quante dice il linguaggio: quando ci sono, i pezzi degli altri non entrano più
+        if (sheet.layers.filter(l => !TXT0(l) && l.kind !== 'fondo' && !ePagina(sheet!, l)).length >= dirS.figure) { if (!presi.length) log(`${saL.chi.nome} non stratifica: la tavola ha già le ${dirS.figure} figure che il linguaggio regge.`); break }
         const j = await T.prendiFoglio(p.workId).catch(() => null); if (!j) continue
         try {
           // le figure dell'altro (non i suoi trattamenti a tutta pagina), scontornate: entrano come inchiostri, non come fogli
@@ -900,7 +902,9 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         const TXT1 = (l: Sheet['layers'][number]) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra/.test(l.kind)
         const k = sheet.layers.findIndex(TXT1), at = k < 0 ? sheet.layers.length : k
         // dove: fuori dalla zona che la regia della pagina ha lasciato ai testi; più piccolo se c'è già una composizione
+        const ZL = ((sheet as Sheet & { testiRicetta?: { stile?: { zona?: { x0: number; y0: number; x1: number; y1?: number } } } }).testiRicetta?.stile?.zona)
         const ZT = sheet.layers.map(l => (l as { genera?: { p?: { imp?: { zonaTesto?: { x0: number; y0: number; x1: number; y1: number } } } } }).genera?.p?.imp?.zonaTesto).find(Boolean)
+          ?? (ZL ? { x0: ZL.x0, y0: ZL.y0, x1: ZL.x1, y1: ZL.y1 ?? Math.min(0.96, ZL.y0 + 0.3) } : undefined)
         let fx = 0.5 + (r() - 0.5) * 0.12, fy = 0.46 + (r() - 0.5) * 0.08
         if (ZT) { const cx = (ZT.x0 + ZT.x1) / 2, cy = (ZT.y0 + ZT.y1) / 2, larga = ZT.x1 - ZT.x0 > 0.7
           if (larga) fy = cy > 0.5 ? Math.max(0.3, ZT.y0 / 2) : Math.min(0.7, (1 + ZT.y1) / 2); else fx = cx < 0.5 ? (1 + ZT.x1) / 2 : ZT.x0 / 2 }
@@ -915,8 +919,14 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     }
     // da qui in poi si lavora l'immagine: i testi della scheda escono dalla tavola e tornano per ultimi (più sotto), così
     // la seduta e lo sfoltire non rimpiccioliscono le figure per far posto a testi che poi si rimettono comunque
+    let riservaT: { x0: number; y0: number; x1: number; y1: number }[] = []
     { const RT0 = (sheet as Sheet & { testiRicetta?: import('./mind/episodio').RicettaTesti }).testiRicetta
-      if (RT0 && !motoreSeq) { const loro = new Set(RT0.ids), base = new Set(RT0.base); sheet = Object.assign({ ...sheet, layers: sheet.layers.filter(l => !(loro.has(l.id) || (!base.has(l.id) && /piastra|fascia/.test(l.kind)))) }, { testiRicetta: RT0 }) } }
+      if (RT0 && !motoreSeq) { const loro = new Set(RT0.ids), base = new Set(RT0.base)
+        // il posto dei testi resta riservato: dove stavano (le loro scatole, non le pagine intere) o la zona del linguaggio
+        { const { scatola } = await import('./hands/posa'), Z = (RT0.stile as { zona?: { x0: number; y0: number; x1: number; y1?: number } }).zona
+          riservaT = sheet.layers.filter(l => loro.has(l.id) && !/piastra|fascia/.test(l.kind)).map(l => scatola(sheet!, l)).filter(b => (b.x1 - b.x0) * (b.y1 - b.y0) < 0.45)
+          if (!riservaT.length && Z) riservaT = [{ x0: Z.x0, y0: Z.y0, x1: Z.x1, y1: Z.y1 ?? Math.min(0.96, Z.y0 + 0.3) }] }
+        sheet = Object.assign({ ...sheet, layers: sheet.layers.filter(l => !(loro.has(l.id) || (!base.has(l.id) && /piastra|fascia/.test(l.kind)))) }, { testiRicetta: RT0 }) } }
     // la seduta: la tavola si calcola discutendo. Siedono chi l'ha fatta, i suoi amici e chi ricerca gli stessi temi; ognuno
     // porta i suoi lavori dell'atelier e dice perché li ha fatti così; poi, coi metri della città pesati dal proprio gusto,
     // si nominano i difetti, si propongono mosse, si provano davvero e si tengono solo se nessuno le rifiuta (hands/seduta)
@@ -949,7 +959,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     } catch { /* resta com'è */ }
     // sfoltire: ogni passo ha messo le sue cose; prima di impaginare la tavola torna una sola immagine (hands/sfoltisci):
     // un fondo, una trama, una pelle, le figure che il linguaggio regge, nessuna sopra i testi, i testi sopra a tutto
-    try { const { sfoltisci } = await import('./hands/sfoltisci'), SF = sfoltisci(sheet, { figure: dirS.figure })
+    try { const { sfoltisci } = await import('./hands/sfoltisci'), SF = sfoltisci(sheet, { figure: dirS.figure, riserva: riservaT })
       if (SF.note.length) { sheet = SF.s; log(`${saL?.chi.nome ?? 'Chi la fa'} sfoltisce la tavola (${i + 1}): ${[...new Set(SF.note)].join('; ')}.`) } } catch { /* resta com'è */ }
     // il mestiere: a volte la tavola la impagina il motore del software (stile e impaginazione dal linguaggio), con dentro la sua arte
     let impaginata = false

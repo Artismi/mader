@@ -12,7 +12,7 @@ const area = (b: Scatola) => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0)
 const inter = (a: Scatola, b: Scatola) => area({ x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) })
 const PUNTI: [number, number][] = [[1 / 3, 1 / 3], [2 / 3, 1 / 3], [0.5, 0.4], [1 / 3, 0.62], [2 / 3, 0.62], [0.5, 0.58], [0.3, 0.45], [0.7, 0.45]]
 
-export function sfoltisci(s0: Sheet, o: { figure: number; margine?: number }): { s: Sheet; note: string[] } {
+export function sfoltisci(s0: Sheet, o: { figure: number; margine?: number; riserva?: Scatola[] }): { s: Sheet; note: string[] } {
   const s = { ...s0, layers: s0.layers.slice() }, note: string[] = [], M = o.margine ?? 0.06
   const pagina = (l: Layer) => l.scale >= 0.98 * Math.max(s.W, s.H) / Math.min(s.W, s.H) - 0.02 || l.kind === 'fondo'
   const T = s.layers.filter(TXT), P = s.layers.filter(l => !TXT(l) && pagina(l)), F = s.layers.filter(l => !TXT(l) && !pagina(l) && l.alpha > 0.05)
@@ -29,7 +29,7 @@ export function sfoltisci(s0: Sheet, o: { figure: number; margine?: number }): {
   const tenute = rank.slice(0, N).map(x => x.l), fuori = rank.slice(N).map(x => x.l)
   for (const l of fuori) via.add(l.id)
   if (fuori.length) note.push(`tolgo ${fuori.length} figure di troppo (il linguaggio ne regge ${N})`)
-  const boxT = T.filter(l => !/piastra|fascia/.test(l.kind)).map(l => scatola(s, l))
+  const boxT = T.filter(l => !/piastra|fascia/.test(l.kind)).map(l => scatola(s, l)).concat(o.riserva ?? [])
   // un posto per una figura: dentro i margini, lontano dai testi e dalle figure già posate
   const posa = (l: Layer, altri: Layer[]): boolean => {
     for (let k = 0; k < 3; k++) {
