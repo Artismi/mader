@@ -652,9 +652,10 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     const R = tolleranzaDi(menti.map(id => manoGeni(Va!.ab![id].corpo!) as unknown as Record<string, number>))
     log(`La redazione al tavolo della serie: i mondi delle tavole possono allontanarsi fino a ΔE ${Math.round(R.tolleranza)}.`)
     return R } catch { return null } })()
-  // il motore di impaginazione: quanto spesso lo usa è un suo tratto (parte da metà delle sequenze)
+  // il motore di impaginazione (il libro degli stili: impaginazione editoriale, accoppiate di font, colori, trattamenti):
+  // in prevalenza; quanto spesso lo usa è un suo tratto, ma non scende sotto sette sequenze su dieci
   const MO = st as AgentState & { motore?: { p: number } }
-  const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < Math.max(0.25, (MO.motore ??= { p: 0.25 }).p)) ? (() => { const sp = sceltePer(L); return { stile: sp.stili[Math.floor(r() * sp.stili.length)], lay: sp.lay.slice().sort(() => r() - 0.5), k: 0 } })() : null
+  const motoreSeq = ((typeof window !== 'undefined' && (window as unknown as { __motore?: boolean }).__motore) || r() < Math.max(0.7, (MO.motore ??= { p: 0.7 }).p)) ? (() => { const sp = sceltePer(L); return { stile: sp.stili[Math.floor(r() * sp.stili.length)], lay: sp.lay.slice().sort(() => r() - 0.5), k: 0 } })() : null
   if (motoreSeq) log(`Sequenza impaginata dal motore: stile ${motoreSeq.stile}, impaginazioni ${motoreSeq.lay.join(', ')}.`)
   const Vs = vitaDi(st)
   // quello che vale per la tavola di adesso: il regista propone, chi la fa decide se seguirlo
@@ -925,6 +926,10 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         gestiCur.push({ tool: 'seduta', params: { seduti: seduti.map(p => p.nome).join(', '), prima: +S2.prima.toFixed(2), dopo: +S2.dopo.toFixed(2) }, kept: true, delta: S2.dopo - S2.prima })
       }
     } catch (e) { log(`Seduta (${i + 1}): ${e instanceof Error ? e.message : e}`) }
+    // sfoltire: ogni passo ha messo le sue cose; prima di impaginare la tavola torna una sola immagine (hands/sfoltisci):
+    // un fondo, una trama, una pelle, le figure che il linguaggio regge, nessuna sopra i testi, i testi sopra a tutto
+    try { const { sfoltisci } = await import('./hands/sfoltisci'), SF = sfoltisci(sheet, { figure: dirS.figure })
+      if (SF.note.length) { sheet = SF.s; log(`${saL?.chi.nome ?? 'Chi la fa'} sfoltisce la tavola (${i + 1}): ${[...new Set(SF.note)].join('; ')}.`) } } catch { /* resta com'è */ }
     // il mestiere: a volte la tavola la impagina il motore del software (stile e impaginazione dal linguaggio), con dentro la sua arte
     let impaginata = false
     if (motoreSeq) {

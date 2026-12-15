@@ -30,7 +30,9 @@ const PER: Record<string, { stili: string[]; lay: string[] }> = {
 export const CON_ARTE = new Set(['diviso', 'copertina', 'galleria', 'arte', 'bento', 'cover', 'tipografico', 'collage', 'drop', 'manifesto', 'manuale', 'rivista'])
 export function sceltePer(L: Linguaggio): { stili: string[]; lay: string[] } {
   const parti = L.id.split('×').filter(p => PER[p])
-  const stili = [...new Set(parti.flatMap(p => PER[p].stili))], lay = [...new Set(parti.flatMap(p => PER[p].lay))]
+  // bento e drop sono impaginazioni da sito e da merce (celle con la freccia del pulsante, il titolo ripetuto a eco):
+  // su una tavola si leggono come un'interfaccia, non come una pagina. Restano nel motore, non nelle tavole
+  const stili = [...new Set(parti.flatMap(p => PER[p].stili))], lay = [...new Set(parti.flatMap(p => PER[p].lay))].filter(x => x !== 'bento' && x !== 'drop')
   const conArte = lay.filter(x => CON_ARTE.has(x))
   return { stili: stili.length ? stili : ['editoriale'], lay: conArte.length ? [...conArte, ...conArte, ...lay.filter(x => !CON_ARTE.has(x) && x !== 'numeri' && x !== 'elenco')] : ['copertina', 'galleria'] }
 }
