@@ -158,7 +158,12 @@ const mostra = (x: unknown) => typeof x === 'number' ? (Math.abs(x) < 10 ? x.toF
 export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx: ToolCtx, it: Intenzione, log: (m: string) => void): Promise<Opera | null> {
   const intent: Intention = { ...ctx.intention, word: it.soggetti[0]?.parola ?? ctx.intention.word, targets: { vuoto: it.q.scala === 'intima' ? 0.6 : 0.3, contrasto: it.q.peso === 'pesante' ? 0.7 : 0.35, rumore: it.q.materia === 'granulosa' || it.q.materia === 'bruciata' ? 0.6 : 0.3, curve: it.q.materia === 'liquida' ? 0.65 : 0.4 }, tools: [] }
   const vuoto = emptySheet(formato.W, formato.H, it.colori[0]), c: ToolCtx = { ...ctx, intention: intent, colori: it.colori, noText: true }
-  const guarda = (s: Sheet) => { const l = look(st, s, intent), v: Visto = { words: l.words, palette: paletteDi(rasterize(flatten(s, 0.25))), f: { ...l.f } }; return { voto: 0.35 * l.score + 0.65 * vedi(st, chi, v), v } }
+  // il mestiere nel giudizio: l'occhio ama la ricchezza, il designer l'economia. Oltre quattro cose sulla pagina (fondo e
+  // grana non contano) ogni strato in più costa; una pagina che ha una regia (il motivo disposto, le parole con il loro
+  // posto) vale di più di un accumulo
+  const mestiere = (d?: Derivazione) => { if (!d) return 0; const cose = d.nodi.filter(n => !['fondo', 'grana'].includes(n.ruolo)).length
+    return -0.045 * Math.max(0, cose - 4) + (d.regole.some(x => x.startsWith('tavola composta')) ? 0.08 : 0) }
+  const guarda = (s: Sheet, d?: Derivazione) => { const l = look(st, s, intent), v: Visto = { words: l.words, palette: paletteDi(rasterize(flatten(s, 0.25))), f: { ...l.f } }; return { voto: 0.35 * l.score + 0.65 * vedi(st, chi, v) + mestiere(d), v } }
   log(`${chi.nome} ha in mente: ${it.idea}.`)
   // più interpretazioni dell'intenzione (chi è curioso ne prova di più)
   // i bozzetti: prima tante idee piccole (un quarto di lato, veloci), come i thumbnail di un designer; poi le due migliori
@@ -169,13 +174,13 @@ export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx:
   const bozzetti: { d: Derivazione; voto: number }[] = []
   for (let k = 0; k < N; k++) {
     const d = deriva(st, it, chi, r, c, vuoto), s = await componiStrati(JSON.parse(JSON.stringify(d)), c, 200, 250, it.colori, r).catch(() => null); if (!s) continue
-    bozzetti.push({ d, voto: guarda(s).voto })
+    bozzetti.push({ d, voto: guarda(s, d).voto })
   }
   bozzetti.sort((a, b) => b.voto - a.voto)
   let best: { d: Derivazione; s: Sheet; voto: number; v: Visto } | null = null
   for (const b of bozzetti.slice(0, 2)) {
     const s = await componiStrati(b.d, c, formato.W, formato.H, it.colori, r).catch(() => null); if (!s) continue
-    const g = guarda(s)
+    const g = guarda(s, b.d)
     if (!best || g.voto > best.voto) best = { d: b.d, s, ...g }
   }
   if (!best) return null
@@ -192,7 +197,7 @@ export async function opera(st: AgentState, r: () => number, chi: AlLavoro, ctx:
   for (let k = 0; k < K; k++) {
     const { d, cosa } = varia(st, best.d, it, chi, r, c, vuoto); if (cosa === 'niente') continue
     const s = await componiStrati(d, c, formato.W, formato.H, it.colori, r).catch(() => null); if (!s) continue
-    const g = guarda(s), meglio = g.voto > best.voto + 0.004
+    const g = guarda(s, d), meglio = g.voto > best.voto + 0.004
     passi.push({ tool: `rivede: ${cosa}`, params: { perche: meglio ? `meglio (${best.voto.toFixed(2)}→${g.voto.toFixed(2)})` : `no (${g.voto.toFixed(2)})` }, kept: meglio, delta: g.voto - best.voto })
     if (meglio) { best = { d, s, ...g }; migliora++ }
   }
