@@ -994,10 +994,19 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       // dove vanno: nel posto che lo sfoltire ha tenuto libero, se è ancora libero; se no nella fascia (in alto, in basso,
       // a sinistra, a destra) che le figure lasciano più vuota. La zona diventa una riserva: i testi ci entrano, non vanno sulle figure
       const { scatola } = await import('./hands/posa')
-      const figZ = nudo.layers.filter(l => !(!!l.meta?.text || /testo|tipografia|etichette|firma|piastra|fascia/.test(l.kind)) && l.kind !== 'fondo' && !ePagina(nudo, l) && l.alpha > 0.05).map(l => scatola(nudo, l))
+      // l'inchiostro delle figure (non le loro scatole, non le trame a tutta pagina) su una mappa piccola: lì dove c'è segno
       type Zb = { x0: number; y0: number; x1: number; y1: number }
       const ar = (b: Zb) => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0)
-      const coperta = (z: Zb) => figZ.reduce((t, b) => t + ar({ x0: Math.max(z.x0, b.x0), y0: Math.max(z.y0, b.y0), x1: Math.min(z.x1, b.x1), y1: Math.min(z.y1, b.y1) }), 0) / Math.max(1e-6, ar(z))
+      const NM = 48, mappa = newCanvas(NM, NM), gm = mappa.getContext('2d')!
+      for (const l of nudo.layers) {
+        if (!!l.meta?.text || /testo|tipografia|etichette|firma|piastra|fascia/.test(l.kind) || l.kind === 'fondo' || ePagina(nudo, l) || l.alpha <= 0.05) continue
+        const b = scatola(nudo, l); if (ar(b) > 0.6) continue
+        gm.globalAlpha = Math.min(1, l.alpha); gm.drawImage(l.canvas, b.x0 * NM, b.y0 * NM, (b.x1 - b.x0) * NM, (b.y1 - b.y0) * NM)
+      }
+      const px = gm.getImageData(0, 0, NM, NM).data
+      const coperta = (z: Zb) => { let n = 0, c = 0
+        for (let y = Math.max(0, Math.floor(z.y0 * NM)); y < Math.min(NM, Math.ceil(z.y1 * NM)); y++) for (let x = Math.max(0, Math.floor(z.x0 * NM)); x < Math.min(NM, Math.ceil(z.x1 * NM)); x++) { n++; if (px[(y * NM + x) * 4 + 3] > 50) c++ }
+        return n ? c / n : 1 }
       const fasce: Zb[] = []
       if (riservaT.length) fasce.push(riservaT.reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), y0: Math.min(u.y0, b.y0), x1: Math.max(u.x1, b.x1), y1: Math.max(u.y1, b.y1) })))
       for (const h of [0.4, 0.32, 0.25]) fasce.push({ x0: 0.06, y0: 0.05, x1: 0.94, y1: 0.05 + h }, { x0: 0.06, y0: 0.95 - h, x1: 0.94, y1: 0.95 })
