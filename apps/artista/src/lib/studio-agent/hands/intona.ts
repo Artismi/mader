@@ -12,8 +12,20 @@ const TXT = (l: Layer) => !!l.meta?.text || /testo|tipografia|etichette|firma|pi
 
 const labRGB = (r: number, g: number, b: number): Lab => lab('#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join(''))
 
+/** quanto i colori di un livello escono dalla tavolozza: per ogni punto colorato la distanza dal colore più vicino della
+ *  serie, in media (una macchia iridescente ha la media grigia ma ogni suo punto è lontano) */
+function fuoriDi(cv: HTMLCanvasElement, P: Lab[]): { d: number; quota: number } | null {
+  const S = 32, t = newCanvas(S, S), g = t.getContext('2d', { willReadFrequently: true })!; g.drawImage(cv, 0, 0, S, S)
+  const d = g.getImageData(0, 0, S, S).data
+  let n = 0, nc = 0, tot = 0
+  for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; if (a < 0.2) continue; n += a
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mx - mn < 28) continue
+    const c = labRGB(d[i], d[i + 1], d[i + 2]); nc += a; tot += a * Math.min(...P.map(p => dE(p, c))) }
+  if (!n || nc < n * 0.12) return null
+  return { d: tot / nc, quota: nc / n }
+}
 /** il colore di un livello: la media delle sue parti colorate (pesata per opacità), e quanta parte è colorata */
-function tintaDi(cv: HTMLCanvasElement): { c: Lab; quota: number } | null {
+export function tintaDi(cv: HTMLCanvasElement): { c: Lab; quota: number } | null {
   const S = 48, t = newCanvas(S, S), g = t.getContext('2d', { willReadFrequently: true })!; g.drawImage(cv, 0, 0, S, S)
   const d = g.getImageData(0, 0, S, S).data
   let n = 0, nc = 0, R = 0, G = 0, B = 0
@@ -46,8 +58,8 @@ export function intona(s: Sheet, tav: string[], o: { tolleranza?: number; carta?
     if (TXT(l) || l.alpha < 0.08) return l
     // una composizione col registro dei suoi gesti si rifà gesto per gesto (genesi): i suoi colori sono già quelli della tavolozza
     if ((l.canvas as HTMLCanvasElement & { registro?: unknown }).registro) return l
-    const t = tintaDi(l.canvas); if (!t) return l
-    const d = Math.min(...P.map(p => dE(p, t.c))); if (d <= tol) return l
+    const t = fuoriDi(l.canvas, P); if (!t) return l
+    const d = t.d; if (d <= tol) return l
     const k = Math.max(0.45, Math.min(0.9, (d - tol) / 35 + 0.45)) * (0.7 + 0.3 * t.quota)
     note.push(`${l.genera?.tool ?? l.kind} (ΔE ${Math.round(d)}) portato nei colori della serie al ${Math.round(k * 100)}%`)
     return { ...l, canvas: mappa(l.canvas, scala, k) }

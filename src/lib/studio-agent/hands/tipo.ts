@@ -70,6 +70,8 @@ function righe(text: string, F: Face, sizePx: number, maxPx: number, color: stri
 
 export interface Testi { titolo: string; corpo?: string; fonte?: string; numero?: string }
 export interface StileTipo { face: FaceId; lettura: FaceId; colori: string[]; bg: string; maiuscolo?: boolean; barra?: boolean; espressivo?: boolean; zona?: { x0: number; y0: number; x1: number; y1?: number }; /** la zona è una riserva della pagina: titolo, corpo e fonte ci stanno dentro */ riservata?: boolean
+  /** la scala tipografica del linguaggio (tipo.scala): quanto è grande il titolo rispetto al normale */
+  scala?: number
   /** solo le lettere, senza aloni, contorni né evidenziatori (chi lo usa decide il colore da sé) */
   nudo?: boolean }
 
@@ -146,10 +148,12 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
 
   // ── il titolo ──
   let rTit: Rett
+  // la scala del titolo viene dal libro: ogni linguaggio ha la sua (il concettuale grida, il minimo sussurra)
+  const SC = Math.max(0.8, Math.min(1.4, st.scala ?? 1))
   const prova = (size: number, maxW: number, o: Parameters<typeof righe>[5] = {}) => righe(titolo, FT, size * M, maxW * W, '#000', o)
   switch (modo) {
     case 'gigante': case 'centrato': {
-      let size = modo === 'gigante' ? range(r, 0.13, 0.19) : range(r, 0.08, 0.11)
+      let size = (modo === 'gigante' ? range(r, 0.13, 0.19) : range(r, 0.08, 0.11)) * SC
       let p = prova(size, 0.9, { lead: 0.92, align: modo === 'centrato' ? 'center' : 'left' })
       while ((p.h / H > 0.55 || p.w / W > 0.95) && size > 0.05) { size *= 0.88; p = prova(size, 0.9, { lead: 0.92, align: modo === 'centrato' ? 'center' : 'left' }) }
       const x0 = modo === 'centrato' ? (1 - p.w / W) / 2 : 0.04
@@ -166,7 +170,7 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
       break
     }
     case 'impilato': {
-      let size = 0.11
+      let size = (0.11) * SC
       let p = prova(size, 0.9, { impila: true, lead: 0.9 })
       while (p.h / H > 0.62 && size > 0.05) { size *= 0.88; p = prova(size, 0.9, { impila: true, lead: 0.9 }) }
       const x0 = pick(r, [0.05, 0.95 - p.w / W]), y0 = pick(r, [0.06, 0.94 - p.h / H])
@@ -177,7 +181,7 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
       break
     }
     case 'verticale': {
-      let size = 0.075
+      let size = (0.075) * SC
       let p = prova(size, 1.1)
       while (p.w / H > 0.9 && size > 0.035) { size *= 0.88; p = prova(size, 1.1) }
       const larg = p.h / W, lung = p.w / H
@@ -190,7 +194,7 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
     }
     case 'colonna': {
       const colW = 0.34, x0 = r() < 0.5 ? 0.06 : 0.94 - colW
-      let size = 0.05
+      let size = (0.065) * SC
       let p = prova(size, colW)
       while (p.h / H > 0.4 && size > 0.03) { size *= 0.9; p = prova(size, colW) }
       const y0 = pick(r, [0.08, 0.3])
@@ -199,7 +203,7 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
       break
     }
     case 'divaricato': {
-      let size = corto ? 0.07 : 0.05
+      let size = (corto ? 0.085 : 0.065) * SC
       let p = prova(size, 0.86)
       while (p.h / H > 0.3 && size > 0.03) { size *= 0.9; p = prova(size, 0.86) }
       const x0 = 0.06, y0 = 0.05
@@ -208,7 +212,7 @@ export async function impaginaTesti(s0: Sheet, r: Rnd, t: Testi, st: StileTipo, 
       break
     }
     default: {
-      let size = titolo.length > 60 ? 0.042 : 0.055
+      let size = (titolo.length > 60 ? 0.05 : 0.068) * SC
       let p = prova(size, Math.min(0.86, z.x1 - z.x0))
       while (p.h / H > 0.3 && size > 0.03) { size *= 0.9; p = prova(size, Math.min(0.86, z.x1 - z.x0)) }
       const y0 = Math.min(z.y0, 0.93 - p.h / H - 0.12)

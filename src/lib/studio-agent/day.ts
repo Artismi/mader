@@ -941,6 +941,12 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         gestiCur.push({ tool: 'seduta', params: { seduti: seduti.map(p => p.nome).join(', '), prima: +S2.prima.toFixed(2), dopo: +S2.dopo.toFixed(2) }, kept: true, delta: S2.dopo - S2.prima })
       }
     } catch (e) { log(`Seduta (${i + 1}): ${e instanceof Error ? e.message : e}`) }
+    // anche quello che è entrato in seduta (i pezzi degli altri, coi loro colori) passa dai colori della serie
+    if (sheet && !fuoriTav) try {
+      const { intona } = await import('./hands/intona'), tC = (tctxCur as { tone?: { bg: string; ink: string } }).tone ?? tone
+      const I = intona(sheet, coloriCur, { tolleranza: redazioneSerie?.tolleranza, carta: tC.bg, inchiostro: tC.ink })
+      if (I.note.length) { sheet = I.s; log(`Intonata dopo la seduta: ${I.note.join('; ')}.`) }
+    } catch { /* resta com'è */ }
     // sfoltire: ogni passo ha messo le sue cose; prima di impaginare la tavola torna una sola immagine (hands/sfoltisci):
     // un fondo, una trama, una pelle, le figure che il linguaggio regge, nessuna sopra i testi, i testi sopra a tutto
     try { const { sfoltisci } = await import('./hands/sfoltisci'), SF = sfoltisci(sheet, { figure: dirS.figure })

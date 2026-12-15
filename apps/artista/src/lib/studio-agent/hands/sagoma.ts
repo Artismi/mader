@@ -63,6 +63,9 @@ export function disegnoUtile(src: HTMLCanvasElement, carta: string): HTMLCanvasE
   // piatta: piena, con un tono solo e senza segni dentro
   if (sd < 0.06 && segno < 0.02) return null
   if (pieno > 0.72 && sd < 0.1 && segno < 0.035) return null
+  // un blocco: pieno fino ai bordi del suo riquadro (un quadrato, un ottagono di shader), anche se dentro ha una trama.
+  // Un disegno ha aria dentro e attorno; un blocco sulla tavola si legge come un riquadro incollato
+  if (pieno > 0.8) return null
   return c
 }
 

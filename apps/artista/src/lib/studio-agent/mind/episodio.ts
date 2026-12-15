@@ -467,7 +467,7 @@ export async function rendiScheda(st: AgentState, r: Rnd, sc0: Scheda, i: number
   const testiT = { titolo: sc.titolo, corpo: sc.corpo, fonte: sc.fonte ? `fonte: ${pulisciFonte(sc.fonte)}` : undefined, numero: r() < 0.6 ? `${i}/${N}` : undefined }
   const stileT = {
     face: big ? face : lettura, lettura, colori: [...colori, t.ink, t.acc], bg: t.bg, maiuscolo: !!L?.tipo.maiuscolo, barra: !!L?.tipo.barra,
-    espressivo: !!L?.tipo.immagine || sc.ruolo === 'parola' || sc.ruolo === 'copertina' || !!sc.follia, zona: riservata ?? zona, riservata: !!riservata,
+    espressivo: !!L?.tipo.immagine || sc.ruolo === 'parola' || sc.ruolo === 'copertina' || !!sc.follia, zona: riservata ?? zona, riservata: !!riservata, scala: L?.tipo.scala,
   }
   const prima = new Set(s.layers.map(l => l.id))
   const imp = await impaginaTesti(s, r, testiT, stileT, vietate)
