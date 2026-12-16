@@ -983,7 +983,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       if (E) {
         sheet = Object.assign(E.sheet, RTp ? { testiRicetta: { ...RTp, ids: E.testi } } : {}); pianificata = true; schemiSeq.push(E.schema); motivoSerie ??= E.protagonista
         gestiCur.push({ tool: `pianta:${E.schema}`, params: { voto: +E.voto.toFixed(3), provate: E.provate.map(p => `${p.schema} ${p.voto}`).join(', ') }, kept: true, delta: 0 })
-        log(`${saL?.chi.nome ?? 'Chi la fa'} disegna la pianta della tavola (${i + 1}): prova ${E.provate.length} piante (${E.provate.map(p => `${p.schema} ${Math.round(p.voto * 100)}`).join(', ')}); tiene «${E.schema}»${oss?.schema === E.schema ? ', la sua ossessione' : ''}: ${E.perche}.`)
+        log(`${saL?.chi.nome ?? 'Chi la fa'} disegna la pianta della tavola (${i + 1}): prova ${E.provate.length} piante (${E.provate.map(p => `${p.schema} ${Math.round(p.voto * 100)}`).join(', ')}); tiene «${E.schema}»${oss?.schema === E.schema ? ', la sua ossessione' : ''}: ${E.perche}. Materiali: ${E.materiali}.`)
       } else log(`La pianta (${i + 1}): nessun materiale da comporre, resta la tavola com'è.`)
     } catch (e) { log(`La pianta (${i + 1}): ${e instanceof Error ? e.message : e}`) }
     // sfoltire: ogni passo ha messo le sue cose; prima di impaginare la tavola torna una sola immagine (hands/sfoltisci):

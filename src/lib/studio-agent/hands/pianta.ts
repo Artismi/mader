@@ -115,6 +115,30 @@ function riquadroPieno(cv: HTMLCanvasElement): boolean {
   return piene > w * h * 0.82
 }
 
+/** il riquadro chiuso dentro il foglio: una macchia rettangolare piena su carta trasparente (un disegno a campitura, una texture).
+ *  Restituisce il riquadro ritagliato, o null se la figura ha già un contorno suo */
+function riquadroDentro(cv: HTMLCanvasElement): HTMLCanvasElement | null {
+  const w = 60, h = Math.max(8, Math.round(60 * cv.height / Math.max(1, cv.width))), m = newCanvas(w, h), g = m.getContext('2d', { willReadFrequently: true })!; g.drawImage(cv, 0, 0, w, h)
+  const a = g.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 100) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+  if (x1 < 0) return null
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1; if (bw * bh < w * h * 0.06 || bw < 6 || bh < 6) return null
+  let p = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (a[(y * w + x) * 4 + 3] > 100) p++
+  // i quattro lati del riquadro: pieni quasi tutti
+  let lati = 0, nl = 0; const t = (x: number, y: number) => { nl++; if (a[(y * w + x) * 4 + 3] > 100) lati++ }
+  for (let x = x0; x <= x1; x++) { t(x, y0); t(x, y1) } for (let y = y0; y <= y1; y++) { t(x0, y); t(x1, y) }
+  // la densità sulle strisce dei quattro lati, contro quella di dentro: una sagoma tocca il suo ingombro solo in punta,
+  // una texture quadrata (anche bucata) ci arriva piena su tutti e quattro
+  const den = (xa: number, xb: number, ya: number, yb: number) => { let k = 0, q = 0; for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { q++; if (a[(y * w + x) * 4 + 3] > 60) k++ } return k / Math.max(1, q) }
+  const dentro = p / (bw * bh), sw = Math.max(1, Math.round(Math.min(bw, bh) * 0.06))
+  const strisce = [den(x0, x1, y0, y0 + sw), den(x0, x1, y1 - sw, y1), den(x0, x0 + sw, y0, y1), den(x1 - sw, x1, y0, y1)]
+  const texture = dentro > 0.22 && Math.min(...strisce) > Math.max(0.2, dentro * 0.6)
+  if (!texture && (p < bw * bh * 0.6 || lati < nl * 0.55)) return null
+  const sx = cv.width / w, sy = cv.height / h, c = newCanvas(Math.round(bw * sx), Math.round(bh * sy))
+  c.getContext('2d')!.drawImage(cv, x0 * sx, y0 * sy, bw * sx, bh * sy, 0, 0, c.width, c.height)
+  return c
+}
+
 /** luce media (alfa pesata) di una figura, come colore */
 function coloreDi(cv: HTMLCanvasElement): string {
   const S = 32, t = newCanvas(S, S), g = t.getContext('2d', { willReadFrequently: true })!; g.drawImage(cv, 0, 0, S, S)
@@ -210,7 +234,7 @@ function carta(W: number, H: number, scura: boolean, r: Rnd): HTMLCanvasElement 
   return c
 }
 
-export interface Esito { protagonista: HTMLCanvasElement; sheet: Sheet; schema: Schema; voto: number; perche: string; provate: { schema: Schema; voto: number }[]; testi: string[] }
+export interface Esito { materiali: string; protagonista: HTMLCanvasElement; sheet: Sheet; schema: Schema; voto: number; perche: string; provate: { schema: Schema; voto: number }[]; testi: string[] }
 
 /** compone la tavola: n piante, ognuna resa, giudicata dall'occhio; tiene la migliore */
 export async function componiPianta(o: {
@@ -226,15 +250,20 @@ export async function componiPianta(o: {
   await loadLabFonts()
   const C: Corpus | null = await corpus()
   // ── i materiali ──
-  const pagina = s0.layers.filter(l => !TXT(l) && (l.kind === 'fondo' || ePagina(s0, l)))
+  // a tutta pagina: il fondo e le trame che coprono il foglio. Un «fondo» più piccolo del foglio è un riquadro: diventa figura
+  const intera = (l: Layer) => l.scale >= 0.98 * Math.max(W, H) / M - 0.02
+  const pagina = s0.layers.filter(l => !TXT(l) && ((l.kind === 'fondo' && intera(l)) || ePagina(s0, l)))
   const fondo = pagina.filter(l => l.kind === 'fondo'), altre = pagina.filter(l => l.kind !== 'fondo')
   const pelli = altre.filter(l => PELLE.test((l.genera?.tool ?? '') + ' ' + l.kind)), strutture = altre.filter(l => !pelli.includes(l))
   const struttura = strutture.find(l => /cristallo|camera|universo|pattern|ornato|tessut/.test(l.genera?.tool ?? l.kind)) ?? strutture[strutture.length - 1]
   const pelle = pelli[pelli.length - 1]
   const figure: Fig[] = []
+  const diario: string[] = []
   for (const l of s0.layers) { if (TXT(l) || pagina.includes(l) || l.alpha < 0.08) continue
-    let cv = l.nudo ? l.canvas : stacca(l.canvas, tono.bg)
-    if (riquadroPieno(cv)) cv = inSagoma(cv, r) // il riquadro che resta (una trama, una foto) prende una sagoma
+    let cv = l.nudo ? l.canvas : stacca(l.canvas, tono.bg), come = 'viva'
+    if (riquadroPieno(cv)) { cv = inSagoma(cv, r); come = 'sagomata' } // il riquadro che resta (una trama, una foto) prende una sagoma
+    else { const rq = riquadroDentro(cv); if (rq) { cv = inSagoma(rq, r); come = 'ritagliata' } } // il riquadro chiuso dentro il foglio, idem
+    diario.push(`${l.kind}${l.nudo ? ' nuda' : ''} ${l.canvas.width}×${l.canvas.height} ${come}`)
     cv = accendi(cv, tono.bg, [...o.colori, tono.ink, tono.acc])
     const v = vivezza(cv)
     if (v < 0.04) continue
@@ -275,7 +304,7 @@ export async function componiPianta(o: {
   const prova = async (schema: Schema): Promise<{ sheet: Sheet; voto: number; perche: string; testi: string[] } | null> => {
     const L: Layer[] = [...fondo.map(l => ({ ...l }))], davantiL: Layer[] = []
     const usaTrama = struttura && (schema === 'monumento' || schema === 'sovrapposti' || schema === 'costellazione' ? r() < 0.75 : r() < 0.45)
-    if (usaTrama) L.push({ ...struttura!, canvas: tramaAccesa ??= accendi(struttura!.canvas, tono.bg, [...o.colori, tono.ink, tono.acc]), alpha: struttura!.alpha * (schema === 'vuoto' || schema === 'parola' ? 0.35 : 0.85) })
+    if (usaTrama) L.push({ ...struttura!, canvas: tramaAccesa ??= (() => { const t = accendi(struttura!.canvas, tono.bg, [...o.colori, tono.ink, tono.acc]); return !intera(struttura!) && riquadroPieno(t) ? inSagoma(t, r) : t })(), alpha: struttura!.alpha * (schema === 'vuoto' || schema === 'parola' ? 0.35 : 0.85) })
     const vivo = (o.ossessione?.taglio ?? (r() < 0.6 ? 'vivo' : 'dentro')) === 'vivo'
     let tit: { size: number; x0: number; y0: number; maxW: number; rot?: number; sopra: boolean; parola?: boolean; align?: CanvasTextAlign } = { size: 0.07, x0: 0.07, y0: 0.78, maxW: 0.86, sopra: true }
     const aP = P.cv.width / P.cv.height // larghezza / altezza
@@ -420,5 +449,5 @@ export async function componiPianta(o: {
   if (!provate.length) return null
   provate.sort((a, b) => b.voto - a.voto)
   const best = provate[0]
-  return { protagonista: P.cv, sheet: best.sheet, schema: best.schema, voto: best.voto, perche: best.perche, provate: provate.map(p => ({ schema: p.schema, voto: +p.voto.toFixed(3) })), testi: best.testi }
+  return { materiali: `pagina ${pagina.map(l => l.kind).join('+') || '—'}; figure ${figure.map(f => f.l.kind).join(', ')} [${diario.join('; ')}]`, protagonista: P.cv, sheet: best.sheet, schema: best.schema, voto: best.voto, perche: best.perche, provate: provate.map(p => ({ schema: p.schema, voto: +p.voto.toFixed(3) })), testi: best.testi }
 }
