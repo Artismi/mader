@@ -94,7 +94,7 @@ function inSagoma(src: HTMLCanvasElement, r: Rnd): HTMLCanvasElement {
   const fasi = [r(), r(), r()].map(v => v * Math.PI * 2), k = [3, 5, 9].map(n => n + Math.floor(r() * 2))
   for (let a = 0; a <= 96; a++) { const t = (a / 96) * Math.PI * 2, rr = 0.46 * (1 + 0.09 * Math.sin(k[0] * t + fasi[0]) + 0.05 * Math.sin(k[1] * t + fasi[1]) + 0.025 * Math.sin(k[2] * t + fasi[2])); const px = W / 2 + Math.cos(t) * rr * W, py = H / 2 + Math.sin(t) * rr * H; a ? gm.lineTo(px, py) : gm.moveTo(px, py) }
   gm.closePath(); gm.fill()
-  g.globalCompositeOperation = 'destination-in'; g.filter = `blur(${Math.max(1, Math.min(W, H) / 120)}px)`; g.drawImage(m, 0, 0); g.filter = 'none'
+  g.globalCompositeOperation = 'destination-in'; g.filter = `blur(${Math.max(0.6, Math.min(W, H) / 500)}px)`; g.drawImage(m, 0, 0); g.filter = 'none'
   return c
 }
 
@@ -140,6 +140,41 @@ function riquadroDentro(cv: HTMLCanvasElement): HTMLCanvasElement | null {
   c.getContext('2d')!.drawImage(cv, x0 * sx, y0 * sy, bw * sx, bh * sy, 0, 0, c.width, c.height)
   return c
 }
+
+/** quanto una figura è nitida: l'energia dei dettagli fini (lo scarto da una sua copia sfocata) sui punti d'inchiostro.
+ *  Le tavole d'artista hanno segni netti (rami, spine, filamenti, retini); un alone sfocato è una macchia di generatore */
+function nitidezza(cv: HTMLCanvasElement): number {
+  const S = 128, a = newCanvas(S, S), ga = a.getContext('2d', { willReadFrequently: true })!; ga.drawImage(cv, 0, 0, S, S)
+  const b = newCanvas(S, S), gb = b.getContext('2d', { willReadFrequently: true })!; gb.filter = 'blur(2px)'; gb.drawImage(a, 0, 0); gb.filter = 'none'
+  const da = ga.getImageData(0, 0, S, S).data, db = gb.getImageData(0, 0, S, S).data; let n = 0, e = 0
+  for (let i = 0; i < da.length; i += 4) { if (da[i + 3] < 100) continue; n++
+    e += Math.abs((da[i] * 0.3 + da[i + 1] * 0.59 + da[i + 2] * 0.11) - (db[i] * 0.3 + db[i + 1] * 0.59 + db[i + 2] * 0.11)) / 255 + Math.abs(da[i + 3] - db[i + 3]) / 255 * 0.5 }
+  return n < 40 ? 0 : cl((e / n) * 6, 0, 1)
+}
+
+export type Superficie = 'retino' | 'righe' | 'statico' | 'sfumato' | 'puntini'
+/** le superfici a tutta pagina delle tavole storiche: il retino che cresce lungo una diagonale, le righe oblique su una
+ *  fascia, il rumore di uno schermo, la sfumatura fra due colori della serie, la griglia di punti */
+function superficie(tipo: Superficie, W: number, H: number, col: string, col2: string, r: Rnd): HTMLCanvasElement {
+  const c = newCanvas(W, H), g = c.getContext('2d')!
+  const ang = (r() < 0.5 ? 1 : -1) * (0.3 + r() * 0.9), ca = Math.cos(ang), sa = Math.sin(ang)
+  if (tipo === 'sfumato') { const gr = g.createLinearGradient(W * (0.5 - ca * 0.6), H * (0.5 - sa * 0.6), W * (0.5 + ca * 0.6), H * (0.5 + sa * 0.6)); gr.addColorStop(0, col2); gr.addColorStop(0.35 + r() * 0.3, col2 + '00'); g.fillStyle = gr; g.fillRect(0, 0, W, H); return c }
+  if (tipo === 'statico') { const id = g.createImageData(W, H), d = id.data; let s = (Math.floor(r() * 1e9) | 1) >>> 0
+    for (let i = 0; i < d.length; i += 4) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; const v = (s >>> 0) % 256; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255 }
+    g.putImageData(id, 0, 0); return c }
+  g.fillStyle = col
+  if (tipo === 'righe') { const passo = Math.max(W, H) * (0.012 + r() * 0.014), sp = passo * (0.25 + r() * 0.3), D = Math.hypot(W, H)
+    g.save(); g.translate(W / 2, H / 2); g.rotate(ang); const da = -D / 2 + r() * D * 0.3, fino = da + D * (0.35 + r() * 0.5)
+    for (let x = da; x < fino; x += passo) g.fillRect(x, -D / 2, sp, D); g.restore(); return c }
+  const passo = Math.max(W, H) * (tipo === 'puntini' ? 0.009 + r() * 0.008 : 0.008 + r() * 0.008)
+  for (let y = passo / 2; y < H; y += passo) for (let x = passo / 2; x < W; x += passo) {
+    const t = tipo === 'puntini' ? 0.16 : cl(((x / W - 0.5) * ca + (y / H - 0.5) * sa) * 1.3 + 0.5, 0, 1) * 0.62
+    if (tipo === 'puntini' && Math.abs((x / W - 0.5) * sa - (y / H - 0.5) * ca) > 0.22) continue
+    if (t < 0.03) continue; g.beginPath(); g.arc(x, y, passo * t, 0, Math.PI * 2); g.fill() }
+  return c
+}
+let superficiSerie: Superficie[] | null = null
+let corsivoSerie: boolean | null = null
 
 /** la figura stampata: passa per la stampa della serie (bicromia, retino, sovrastampa, carta) sul fondo della tavola,
  *  poi riprende la sua sagoma. È la materia che le tavole d'artista hanno e il generatore no */
@@ -257,7 +292,7 @@ export async function componiPianta(o: {
   sheet: Sheet; testi: Testi; stile: StileT; lay: string[]; linguaggio: string; tono: Tono; colori: string[]; r: Rnd
   n?: number; recenti?: Schema[]; ossessione?: Ossessione; figure?: number; maiuscolo?: boolean
   /** il posto nella serie (l'arco: apertura, sviluppo, chiusa) e il motivo che la serie porta con sé */
-  posto?: { i: number; N: number }; motivo?: HTMLCanvasElement; titolista?: boolean; velatura?: boolean; materia?: boolean
+  posto?: { i: number; N: number }; motivo?: HTMLCanvasElement; titolista?: boolean; velatura?: boolean; materia?: boolean; firma?: string; parolaChiave?: string
   /** le ossessioni di chi siede al tavolo: ognuno spinge per il suo schema */
   voci?: Ossessione[]
 }): Promise<Esito | null> {
@@ -286,13 +321,16 @@ export async function componiPianta(o: {
     cv = accendi(cv, tono.bg, [...o.colori, tono.ink, tono.acc])
     const v = vivezza(cv)
     if (v < 0.04) continue
-    figure.push({ l, cv, vivo: v, peso: v * (l.kind === 'disegno' ? 1.4 : 1) * (0.6 + 0.4 * Math.min(1, l.scale)) }) }
+    const nit = nitidezza(cv)
+    figure.push({ l, cv, vivo: v, peso: v * (l.kind === 'disegno' ? 1.4 : 1) * (0.6 + 0.4 * Math.min(1, l.scale)) * (0.35 + 1.3 * nit) })
+    diario[diario.length - 1] += ` n${Math.round(nit * 100)}` }
+  figure.sort((a, b) => b.peso - a.peso)
   // senza figure, la figura si cava dalla trama: un dettaglio (il generatore come materia, non come dimostrazione)
   if (!figure.length && (struttura ?? altre[0])) { const src = (struttura ?? altre[0]).canvas; for (let k = 0; k < 2; k++) { const cv = accendi(dettaglio(src, r), tono.bg, [...o.colori, tono.ink, tono.acc]); figure.push({ l: { ...(struttura ?? altre[0]), id: pid(), kind: 'dettaglio', canvas: cv, scale: 0.6, x: 0.5, y: 0.5, rot: 0, alpha: 1, blend: 'source-over' }, cv, vivo: vivezza(cv), peso: vivezza(cv) }) } }
   if (!figure.length) return null
   // la materia della serie: una stampa per tutte le tavole del giro (la sceglie il linguaggio la prima volta)
   if (o.materia !== false) {
-    materiaSerie ??= (() => { const m = stampaPer(o.lay[0] ?? o.linguaggio, r); return m === 'nessuna' || (m === 'bicromia' && r() < 0.6) ? (r() < 0.6 ? 'retino' : 'sovrastampa') : m })()
+    materiaSerie ??= (() => { const m = stampaPer(o.lay[0] ?? o.linguaggio, r); return m === 'nessuna' || m === 'bicromia' ? (r() < 0.6 ? 'retino' : 'sovrastampa') : m })()
     const col = { bg: tono.bg, ink: tono.ink, accent: tono.acc }
     for (const f of figure) if (!/disegno/.test(f.l.kind) || r() < 0.5) { try { f.cv = stampata(f.cv, materiaSerie, col, 7 + figure.indexOf(f)) } catch { /* resta com'è */ } }
     diario.push(`stampa ${materiaSerie}`)
@@ -301,7 +339,7 @@ export async function componiPianta(o: {
   let tramaAccesa: HTMLCanvasElement | undefined
   const P = figure[0], comp = figure.slice(1, 4)
   // il motivo della serie (il protagonista della prima tavola) torna: come eco, come compagno, come frammento
-  if (o.motivo && o.motivo !== P.cv && r() < 0.6) comp.unshift({ l: { ...P.l, id: pid(), kind: 'motivo-serie' }, cv: o.motivo, vivo: 0.5, peso: 0.5 })
+  if (o.motivo && o.motivo !== P.cv && nitidezza(o.motivo) > 0.45 && r() < 0.35) comp.unshift({ l: { ...P.l, id: pid(), kind: 'motivo-serie' }, cv: o.motivo, vivo: 0.5, peso: 0.5 })
   // i caratteri: quelli dello stile della serie
   const FT: Face = (FACES as Record<string, Face>)[carattereDi(o.stile.face, true)] ?? (FACES as Record<string, Face>).grotesk
   const FL: Face = (FACES as Record<string, Face>)[carattereDi(o.stile.lettura, false)] ?? FT
@@ -326,10 +364,22 @@ export async function componiPianta(o: {
   const tira = () => { const tot = SCHEMI.reduce((a, k) => a + pesi[k], 0); let v = r() * tot; for (const k of SCHEMI) { v -= pesi[k]; if (v <= 0) return k } return 'vuoto' as Schema }
   for (let k = 0; k < N * 3 && scelte.length < N; k++) { const x = tira(); if (scelte.filter(y => y === x).length < 2) scelte.push(x) }
 
-  const figLayer = (f: Fig, x: number, y: number, scale0: number, extra: Partial<Layer> = {}): Layer => { const scale = Math.min(scale0, Math.max(f.cv.width, f.cv.height) * 1.8 / M); return { ...f.l, id: pid(), canvas: f.cv, x, y, scale, rot: 0, alpha: Math.max(0.85, f.l.alpha), blend: f.l.blend === 'difference' || f.l.blend === 'exclusion' ? f.l.blend : tono.dark ? (/multiply|darken|color-burn/.test(f.l.blend) ? 'source-over' : f.l.blend) : (/screen|lighten|color-dodge|plus/.test(f.l.blend) ? 'source-over' : f.l.blend), nudo: true, ...extra } }
+  const figLayer = (f: Fig, x: number, y: number, scale0: number, extra: Partial<Layer> = {}): Layer => { const scale = Math.min(scale0, Math.max(f.cv.width, f.cv.height) * 1.3 / M); return { ...f.l, id: pid(), canvas: f.cv, x, y, scale, rot: 0, alpha: Math.max(0.85, f.l.alpha), blend: f.l.blend === 'difference' || f.l.blend === 'exclusion' ? f.l.blend : tono.dark ? (/multiply|darken|color-burn/.test(f.l.blend) ? 'source-over' : f.l.blend) : (/screen|lighten|color-dodge|plus/.test(f.l.blend) ? 'source-over' : f.l.blend), nudo: true, ...extra } }
   let cartaFoglio: HTMLCanvasElement | undefined
+  corsivoSerie ??= r() < 0.6
   const prova = async (schema: Schema): Promise<{ sheet: Sheet; voto: number; perche: string; testi: string[] } | null> => {
     const L: Layer[] = [...fondo.map(l => ({ ...l }))], davantiL: Layer[] = []
+    // la superficie: una o due delle superfici della serie, sopra il fondo, sotto tutto il resto
+    if (o.materia !== false) {
+      superficiSerie ??= (() => { const tutte: Superficie[] = ['retino', 'righe', 'statico', 'sfumato', 'puntini']; const a = tutte[Math.floor(r() * 5)]; let b = tutte[Math.floor(r() * 5)]; if (b === a) b = 'sfumato'; return [a, b] })()
+      const quante = r() < 0.35 ? 0 : r() < 0.7 ? 1 : 2
+      for (let q = 0; q < quante; q++) { const tipo = superficiSerie[q % 2] === superficiSerie[0] && q ? superficiSerie[1] : superficiSerie[r() < 0.6 ? 0 : 1]
+        const cs = colori.filter(c => c !== tono.bg).sort((a, b) => ratio(b, tono.bg) - ratio(a, tono.bg)), c1 = cs[0] ?? tono.ink, c2 = cs[1] ?? tono.acc
+        const cv = superficie(tipo, Math.round(W / 2), Math.round(H / 2), c1, c2, r)
+        L.push({ id: pid(), kind: `superficie:${tipo}`, canvas: cv, x: 0.5, y: 0.5, scale: Math.max(W, H) / M, rot: 0, nudo: true,
+          alpha: tipo === 'statico' ? 0.22 + r() * 0.2 : tipo === 'sfumato' ? 0.6 + r() * 0.3 : 0.28 + r() * 0.3,
+          blend: tipo === 'statico' ? (tono.dark ? 'screen' : 'multiply') : tipo === 'sfumato' ? 'source-over' : (tono.dark ? 'screen' : 'multiply') }) }
+    }
     const usaTrama = struttura && (schema === 'monumento' || schema === 'sovrapposti' || schema === 'costellazione' ? r() < 0.9 : r() < 0.7)
     if (usaTrama) L.push({ ...struttura!, canvas: tramaAccesa ??= (() => { const t = accendi(struttura!.canvas, tono.bg, [...o.colori, tono.ink, tono.acc]); return !intera(struttura!) && riquadroPieno(t) ? inSagoma(t, r) : t })(), alpha: struttura!.alpha * (schema === 'vuoto' || schema === 'parola' ? 0.35 : 0.85) })
     const vivo = (o.ossessione?.taglio ?? (r() < 0.6 ? 'vivo' : 'dentro')) === 'vivo'
@@ -457,9 +507,17 @@ export async function componiPianta(o: {
       // mai troncato: intero se ci sta, se no fino alla fine di una frase, se no niente
       let c = o.testi.corpo.trim()
       if (c.length > 420) { const fr = c.slice(0, 420).match(/^[\s\S]*[.!?»](?=\s|$)/); c = fr ? fr[0] : '' }
-      if (c) posa(c, FL, c.length > 260 ? 0.02 : 0.025, c.length > 200 ? 0.5 : 0.42, 'corpo')
+      const FCo: Face = corsivoSerie ? ((FACES as Record<string, Face>).newsreader ?? FL) : FL
+      if (c) posa(c, FCo, (c.length > 260 ? 0.02 : 0.025) * (corsivoSerie ? 1.1 : 1), c.length > 200 ? 0.5 : 0.42, 'corpo')
     }
-    if (o.testi.fonte && !/^(svizzero|datapoesia|brutalista|collage|riso)$/.test(o.linguaggio) ? r() < 0.4 : !!o.testi.fonte) posa(o.testi.fonte!, FM, 0.014, 0.6, 'fonte')
+    if (o.testi.fonte) posa(o.testi.fonte!, FM, 0.013, 0.6, 'fonte')
+    // l'apparato: la riga di testa (in mono, piccola, come la testatina di un libro) e la firma in corsivo
+    if (o.materia !== false) {
+      const testa = `${(o.parolaChiave ?? parolaDi(o.testi.titolo ?? '')).toLowerCase()} — ${o.linguaggio.split(/[+×]/)[0]}`.replace(/^ — /, '')
+      if (testa.length > 3 && r() < 0.8) posa(testa, FM, 0.012, 0.5, 'fonte')
+      const FC: Face = (FACES as Record<string, Face>).corsivo ?? FL
+      if (r() < 0.75) posa(o.firma ?? 'Capitolo', FC, 0.022, 0.3, 'numero')
+    }
     if (o.testi.numero) posa(o.testi.numero, FM, 0.015, 0.2, 'numero')
     // la figura davanti alla parola: sopra il titolo, sotto i testi piccoli
     const sheet: Sheet = { ...s0, layers: [...L, ...testiL.filter(l => l.meta?.ruolo === 'titolo'), ...davantiL, ...testiL.filter(l => l.meta?.ruolo !== 'titolo')] }
