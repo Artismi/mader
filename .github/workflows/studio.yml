@@ -1,5 +1,6 @@
 # Creative OS Studio: costruisce l'app desktop per Windows, macOS e Linux.
-# Parte a mano (Actions → Creative OS Studio → Run workflow) o con un tag studio-v* (es. studio-v1.0.0).
+# Parte a mano (Actions → Creative OS Studio → Run workflow), con un tag studio-v* (es. studio-v1.0.0)
+# o con un push sui rami claude/** che tocca l'app dello Studio o questo file.
 # Gli installatori si scaricano dagli artefatti del giro.
 name: Creative OS Studio
 
@@ -7,6 +8,8 @@ on:
   workflow_dispatch:
   push:
     tags: ['studio-v*']
+    branches: ['claude/**']
+    paths: ['apps/studio/**', '.github/workflows/studio.yml']
 
 jobs:
   desktop:
