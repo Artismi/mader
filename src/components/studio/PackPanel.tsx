@@ -43,11 +43,13 @@ export function PackPanel({ search, onInsert, onFill }: {
     return []
   }, [m, q, pack, packs])
 
-  if (m === undefined) return <p className="text-center text-[9px] text-white/20 mt-8 uppercase tracking-widest">Carico i pack…</p>
-  if (m === null) return (
-    <p className="text-[10px] text-white/40 leading-relaxed mt-4">
-      Nessun pack importato. Esegui <code className="text-accent">python3 scripts/import-packs.py &lt;cartella-zip&gt;</code> per generare <code>public/library/</code>.
-    </p>
+  if (m === undefined) return <p className="text-center text-[11px] text-white/55 mt-8 uppercase tracking-widest">Carico i pack…</p>
+  if (m === null || !m.items.length) return (
+    <div className="text-[12px] text-white/55 leading-relaxed mt-4 space-y-2">
+      <p className="text-white/80 font-semibold">Qui non ci sono ancora pack.</p>
+      <p>I pack sono raccolte di texture, luci, elementi e foto. Per ora puoi usare le schede <b>Texture</b>, <b>Forme</b> e <b>Icone</b>,
+        oppure trascinare una tua immagine sul foglio.</p>
+    </div>
   )
 
   const grid = (list: PackItem[]) => {
@@ -78,7 +80,7 @@ export function PackPanel({ search, onInsert, onFill }: {
         </div>
         {list.length > limit && (
           <button onClick={() => setLimit(l => l + PAGE)}
-            className="w-full mt-3 py-2 rounded-xl bg-white/5 text-[9px] font-black uppercase tracking-widest text-white/40 hover:text-white/70">
+            className="w-full mt-3 py-2 rounded-xl bg-white/5 text-[11px] font-black uppercase tracking-widest text-white/65 hover:text-white/70">
             Altri {list.length - limit}
           </button>
         )}
@@ -86,15 +88,15 @@ export function PackPanel({ search, onInsert, onFill }: {
     )
   }
 
-  if (q) return items.length ? grid(items) : <p className="text-center text-[9px] text-white/20 mt-8 uppercase tracking-widest">Nessun risultato</p>
+  if (q) return items.length ? grid(items) : <p className="text-center text-[11px] text-white/55 mt-8 uppercase tracking-widest">Nessun risultato</p>
 
   if (pack) {
     const p = packs.get(pack)!
     return (
       <div className="space-y-3">
-        <button onClick={() => setPack(null)} className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-white/40 hover:text-white">
+        <button onClick={() => setPack(null)} className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-white/65 hover:text-white">
           <ArrowLeft className="w-3 h-3" /> {p.name}
-          <span className="text-white/20 font-bold">· {p.count}{p.blend ? ` · ${BLEND[p.blend] ?? p.blend}` : ''}</span>
+          <span className="text-white/55 font-bold">· {p.count}{p.blend ? ` · ${BLEND[p.blend] ?? p.blend}` : ''}</span>
         </button>
         {grid(items)}
       </div>
@@ -107,8 +109,8 @@ export function PackPanel({ search, onInsert, onFill }: {
       <div className="flex flex-wrap gap-1">
         {m.cats.filter(c => m.packs.some(p => p.cat === c.id)).map(c => (
           <button key={c.id} onClick={() => setCat(c.id)}
-            className={cn('px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest transition-colors',
-              cat === c.id ? 'bg-accent/15 text-accent' : 'bg-white/5 text-white/35 hover:text-white/70')}>
+            className={cn('px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-widest transition-colors',
+              cat === c.id ? 'bg-accent/15 text-accent' : 'bg-white/5 text-white/60 hover:text-white/70')}>
             {c.label}
           </button>
         ))}
@@ -126,8 +128,8 @@ export function PackPanel({ search, onInsert, onFill }: {
                 ))}
               </div>
               <div className="px-2.5 py-2">
-                <p className="text-[9px] font-black uppercase tracking-wider text-white/70 group-hover:text-white truncate">{p.name}</p>
-                <p className="text-[8px] text-white/25">{p.count} asset{p.blend ? ` · ${BLEND[p.blend] ?? p.blend}` : ''}</p>
+                <p className="text-[11px] font-black uppercase tracking-wider text-white/70 group-hover:text-white truncate">{p.name}</p>
+                <p className="text-[10px] text-white/55">{p.count} asset{p.blend ? ` · ${BLEND[p.blend] ?? p.blend}` : ''}</p>
               </div>
             </button>
           )

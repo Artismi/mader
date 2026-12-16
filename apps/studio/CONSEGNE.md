@@ -1,7 +1,7 @@
 # Creative OS Studio — passaggio di consegne
 
-Ramo: `claude/trusting-bardeen-01d03o` (repo `Artismi/mader`). Cartella: `apps/studio/`.
-Stato al 16/12/2026.
+Ramo: `claude/eager-volta-uvv0hz` (repo `Artismi/mader`; prima `claude/trusting-bardeen-01d03o`). Cartella: `apps/studio/`.
+Stato al 16/12/2026 (aggiornato dopo i blocchi A e B).
 
 ---
 
@@ -72,37 +72,72 @@ Collaudo a rete bloccata (web, prima apertura): unica richiesta esterna rimasta 
 
 ## 3. Progetto completo di quello che resta
 
-Ordine consigliato: prima chiudere l'offline e il collaudo (A), poi le fondamenta della UX (B), poi menù (C),
+A e B sono fatti (sotto, lo stato). Ordine consigliato per il resto: menù (C),
 elementi mancanti (D), anteprime e gerarchie (E), personalizzazione (F), rilascio (G).
 
-### A. Offline e collaudo (richiesta 2)
+### A. Offline e collaudo (richiesta 2) — FATTO
 
-1. Far passare **tutti** i caricamenti di caratteri da un'unica funzione che chiede prima ai file locali
-   (`font-loader`, `injectGoogleFont` in `font-library.ts`, `genera/fonts.ts`, `eliteFonts` in
-   `creative-studio.tsx`), così anche la prima apertura web non esce in rete. Usare `caratteri-offline.js`.
-2. Sistemare il 404 di `/library/manifest.json` (copiarlo in sync o togliere la richiesta).
-3. Verificare Whisper a rete bloccata (registrazione → testo) nel web e in Electron.
-4. Collaudo Electron a rete bloccata (`npx electron-builder --linux dir`, poi Playwright `_electron.launch` con
-   `xvfb-run -a`): zero richieste esterne.
-5. Collaudo funzionale completo, a rete bloccata: ogni strumento, filtro, effetto, generatore, modello, export
-   (PNG/SVG/PDF/video), import immagini, salvataggio e riapertura. Tenere una tabella esito per voce.
-6. Restano volutamente online (spiegarlo nell'interfaccia, con un badge «serve internet»): immagini da prompt
-   (pollinations), il collegamento newsletter dentro l'export della landing.
+Cosa è cambiato:
+- Tutti i caricamenti di caratteri passano da `libraries/font-css.ts` (`aggiungiFoglioCaratteri`): nello Studio
+  costruisce i `@font-face` dai file locali (`window.__cosCaratteri`, impostato in `StudioApp.tsx`), e chiede alla
+  rete solo le famiglie mancanti e solo se c'è connessione. In Creative OS funziona come prima.
+- `/library/manifest.json`: `sync.mjs` copia `public/library` se c'è, altrimenti scrive un manifest vuoto.
+- Whisper nel worker: i percorsi di modelli e wasm sono assoluti (dentro un worker `blob:` quelli relativi fallivano).
+- `offline.mjs` dice il vero: «pronti» solo se tutto è scaricato, elenca quello che manca; con
+  `STUDIO_OFFLINE_RIGOROSO=1` (impostato nella CI) la build fallisce se manca qualcosa.
+- Electron: spenti aggiornamento componenti e rete di fondo di Chromium.
+- Bottega, «Ombra / estrusione»: nei formati non quadrati non era mai utilizzabile (un livello a tutto foglio ha
+  scala lato lungo/lato corto = 1,25 e il criterio chiedeva < 1,2). Ora esclude solo ciò che copre davvero tutto il
+  foglio (`sagoma` in `studio-agent/hands/tools2.ts`). Si usa per esempio sopra «Parola come immagine».
 
-### B. Fondamenta UX «a prova di bambino» (richiesta 3)
+Collaudo a rete bloccata (Playwright su `out/` e Electron con xvfb), tutto senza richieste esterne:
 
-1. **Dizionario dei nomi** — un solo file (`src/components/studio/nomi.ts`) con, per ogni strumento, filtro,
-   effetto, generatore e regolazione: nome semplice in italiano, una frase «a cosa serve», una frase «come si usa»,
-   icona, categoria, scorciatoia. Tutta l'interfaccia legge da lì (niente nomi tecnici sparsi: «Epicicli» →
-   «Cerchi di Fourier», «Stiro» → «Pixel stretch», ecc.).
-2. **Spiegazione ovunque**: tooltip ricco al passaggio (nome, frase, scorciatoia, mini‑anteprima); pulsante «?»
-   in ogni pannello; stati vuoti che dicono cosa fare («Seleziona una forma per cambiarne il colore»).
-3. **Leggibilità**: corpo minimo 12–13 px, contrasto AA, etichette sempre visibili accanto alle icone nelle barre
-   principali, zone cliccabili ≥ 32 px, niente testo grigio su grigio.
-4. **Regolazioni comprensibili**: ogni cursore con nome, valore, unità e «Ripristina»; raggruppamento
-   Base / Avanzate (le avanzate chiuse); anteprima dal vivo mentre si trascina.
-5. **Sicurezza**: annulla sempre disponibile, conferma solo per le azioni distruttive, salvataggio automatico.
-6. **Primo avvio**: tour breve (3–4 schermate) e un progetto d'esempio.
+| Area | Esito |
+|---|---|
+| Web, prima apertura | 0 richieste esterne, 0 file mancanti, 0 errori |
+| Electron | 0 richieste dalla pagina, 64 facce e 45 fogli caratteri locali |
+| Caratteri scaricati | 552 famiglie / 2625 facce (~32 MB) |
+| Whisper (video → sottotitoli) | OK, modello da `/models` |
+| Generatori (Bottega) | 44/44 (Ombra dopo la correzione); quasi tutti < 1 s |
+| Effetti / Filtri / Modelli | 55/55 · 31/31 · 20/20 |
+| Esporta PNG / JPG / SVG / PDF | OK |
+| Salva e riapri progetto | OK |
+
+Limiti noti:
+- Il modello «Diviso anni 70» (arte «albero») impiega ~40 s in un browser senza GPU: è il generatore, non la rete.
+- Restano online di proposito: immagini da prompt (pollinations) e il collegamento newsletter nell'export della
+  landing. Manca ancora il badge «serve internet» nell'interfaccia (va in D/E).
+- Electron 32 (Chromium 128): valutare l'aggiornamento; in 128 alcuni elementi flex senza altezza esplicita
+  risultavano alti 0 (corretto nei campioni di tono della Bottega).
+- Non collaudati: export video, import di immagini da disco (va fatto a mano, servono file e finestre di sistema).
+
+### B. Fondamenta UX «a prova di bambino» (richiesta 3) — FATTO (le fondamenta)
+
+- **Dizionario** `src/components/studio/nomi.ts`: strumenti (13, nomi semplici e tasti veri), gruppi della barra
+  (Seleziona · Forme · Disegna · Aggiungi), comandi, famiglie di effetti, schede della Libreria. Ogni voce ha
+  nome, «a cosa serve», «come si usa», tasto.
+- **Suggerimento** `src/components/studio/Suggerimento.tsx` al posto di `title`: riquadro con nome, tasto, a cosa
+  serve, come si usa; si apre anche da tastiera.
+- **Barra strumenti** larga con icona + nome sotto e gruppi titolati; barra in basso con interruttori a parole
+  (Griglia, Calamita, Righelli, Colonne, A mano, Gravità, Animazione), Annulla/Ripeti con testo.
+- **Barra in alto**: Guida (o Art Director in Creative OS, da `edizione.ts`), Salva, Esporta, Pubblica; tolto il
+  doppione «Launch Hub».
+- **Pannello di destra** Modifica · Livelli · Libreria; quando nulla è selezionato propone 4 azioni e
+  «Parti da un modello pronto o da un generatore». Etichette di posizione a parole (Da sinistra, Dall'alto…).
+- **Regolazioni**: nome, valore, unità e ↺ Ripristina (pannello Modifica, effetti; nella Bottega i parametri dei
+  passi hanno nomi semplici, `NOMI_REGOLAZIONI` in `BottegaPanel.tsx`, e i riferimenti interni sono nascosti).
+- **Libreria** in griglia 3×3 con icona e nome, una riga che spiega la scheda, ricerca «Cerca in …».
+- **Effetti**: schede Stili/Filtri/Regola/Effetti spiegate, famiglie con nomi semplici, miniature con suggerimento.
+- **Bottega**: gli strumenti non ancora usabili sono cliccabili e dicono cosa serve (`cosaServe` in `motore.ts`).
+- **Esporta**: «Cosa vuoi salvare · Tipo di file (con spiegazione) · Dimensione», pulsante «Salva il file».
+- **Leggibilità**: passata su tutti i pannelli: testo ≥ 10 px, grigi ≥ `text-white/55`, colori al passaggio
+  mai più scuri della base. Le regole sono in `CLAUDE.md`.
+- **Primo avvio**: benvenuto di 4 pagine (`app-studio/Benvenuto.tsx`), riapribile dalla Guida; la Guida
+  (`senza-citta/components/ui/cervello-dashboard.tsx`) spiega strumenti, dove trovare cosa e i tasti.
+
+Da fare dentro B, rimasto per i blocchi successivi: raggruppare Base / Avanzate nelle regolazioni lunghe,
+mini‑anteprima nei suggerimenti (E), salvataggio automatico e progetto d'esempio al primo avvio, intestazioni
+ancora in maiuscoletto nella Bottega e nel dialogo «Salva progetto».
 
 ### C. Barra dei menù con sottomenù (richiesta 2)
 

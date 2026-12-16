@@ -1,3 +1,4 @@
+import { aggiungiFoglioCaratteri } from './font-css';
 export const FONT_CATEGORIES = {
   'CONCEPTUAL & ABSURD (Lettering Assurdo)': [
     'Bakbak One', 'Gajraj One', 'Rubik Glitch Pop', 'Climate Crisis', 'Nablas', 'Honk', 
@@ -164,12 +165,6 @@ export const ALL_FONTS = [...new Set(Object.values(FONT_CATEGORIES).flat())];
 
 export function injectGoogleFont(fontName: string) {
   if (typeof document === 'undefined') return;
-  const id = `font-${fontName.replace(/ /g, '-').toLowerCase()}`;
-  if (document.getElementById(id)) return;
-
-  const link = document.createElement('link');
-  link.id = id;
-  link.rel = 'stylesheet';
-  link.href = `https://fonts.googleapis.com/css2?family=${fontName.replace(/ /g, '+')}&display=swap`;
-  document.head.appendChild(link);
+  aggiungiFoglioCaratteri(`font-${fontName.replace(/ /g, '-').toLowerCase()}`,
+    `https://fonts.googleapis.com/css2?family=${fontName.replace(/ /g, '+')}&display=swap`);
 }

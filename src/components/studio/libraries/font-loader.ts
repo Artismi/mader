@@ -7,6 +7,7 @@
  */
 import * as fabric from 'fabric'
 import { FONTS, type FontEntry } from './font-catalog'
+import { aggiungiFoglioCaratteri } from './font-css'
 
 const byFamily = new Map(FONTS.map(f => [f.family, f]))
 export const fontEntry = (family: string): FontEntry | undefined => byFamily.get(family)
@@ -14,18 +15,7 @@ export const fontEntry = (family: string): FontEntry | undefined => byFamily.get
 const slug = (f: string) => f.toLowerCase().replace(/\s+/g, '-')
 const gq = (f: string) => f.replace(/ /g, '+')
 
-function addCss(id: string, href: string): Promise<void> {
-  if (typeof document === 'undefined') return Promise.resolve()
-  let l = document.getElementById(id) as HTMLLinkElement | null
-  if (!l) {
-    l = document.createElement('link')
-    l.id = id; l.rel = 'stylesheet'; l.href = href
-    document.head.appendChild(l)
-  }
-  if (l.sheet) return Promise.resolve()
-  const link = l
-  return new Promise(res => { link.addEventListener('load', () => res(), { once: true }); link.addEventListener('error', () => res(), { once: true }); setTimeout(res, 8000) })
-}
+const addCss = (id: string, href: string) => aggiungiFoglioCaratteri(id, href)
 
 /** il carattere è davvero arrivato? (`fonts.check` dice sì anche quando il foglio CSS non c'è ancora) */
 const hasFace = (family: string) => [...document.fonts].some(f => f.family.replace(/["']/g, '') === family && f.status === 'loaded')

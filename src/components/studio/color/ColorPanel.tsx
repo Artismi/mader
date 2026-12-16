@@ -20,7 +20,7 @@ function Section({ title, children, right }: { title: string; children: React.Re
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <p className="text-[7px] text-white/25 uppercase tracking-widest">{title}</p>
+        <p className="text-[10px] text-white/55 uppercase tracking-widest">{title}</p>
         {right}
       </div>
       {children}
@@ -47,10 +47,10 @@ function Chip({ hex, onClick, title, size = 'md', onRemove }: { hex: string; onC
 function Row({ label, value, min, max, onChange, onCommit, suffix = '' }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; onCommit: () => void; suffix?: string }) {
   return (
     <label className="flex items-center gap-2">
-      <span className="text-[9px] text-white/40 w-20 flex-shrink-0">{label}</span>
+      <span className="text-[11px] text-white/65 w-20 flex-shrink-0">{label}</span>
       <input type="range" min={min} max={max} value={value} onChange={e => onChange(Number(e.target.value))}
         onPointerUp={onCommit} onKeyUp={onCommit} onDoubleClick={() => { onChange(0); onCommit() }} className="flex-1 accent-accent" />
-      <span className="text-[9px] font-bold text-white/60 w-10 text-right">{value}{suffix}</span>
+      <span className="text-[11px] font-bold text-white/60 w-10 text-right">{value}{suffix}</span>
     </label>
   )
 }
@@ -58,7 +58,7 @@ function Row({ label, value, min, max, onChange, onCommit, suffix = '' }: { labe
 function SmallBtn({ onClick, children, title }: { onClick: () => void; children: React.ReactNode; title?: string }) {
   return (
     <button onClick={onClick} title={title}
-      className="h-6 px-2 rounded-md text-[8px] font-bold uppercase tracking-wider bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors flex items-center gap-1">
+      className="h-6 px-2 rounded-md text-[10px] font-bold uppercase tracking-wider bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors flex items-center gap-1">
       {children}
     </button>
   )
@@ -142,15 +142,15 @@ export function ColorPanel({ canvas }: { canvas: fabric.Canvas }) {
             {rc.colors.slice(0, 16).map(u => (
               <div key={u.key} className="flex items-center gap-2">
                 <span className="w-5 h-5 rounded border border-white/15" style={{ background: u.hex, opacity: u.alpha }} title={`Originale ${u.hex.toUpperCase()}`} />
-                <span className="text-white/25 text-[10px]">→</span>
+                <span className="text-white/55 text-[10px]">→</span>
                 <label className="relative w-5 h-5 rounded border border-white/15 overflow-hidden cursor-pointer" style={{ background: map[u.key] ?? u.hex }} title="Nuovo colore">
                   <input type="color" value={map[u.key] ?? u.hex} onChange={e => setOne(u.key, e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" />
                 </label>
-                <span className="text-[9px] font-mono text-white/40 flex-1">{(map[u.key] ?? u.hex).toUpperCase()}</span>
-                <span className="text-[8px] text-white/25">×{u.count}</span>
+                <span className="text-[11px] font-mono text-white/65 flex-1">{(map[u.key] ?? u.hex).toUpperCase()}</span>
+                <span className="text-[10px] text-white/55">×{u.count}</span>
               </div>
             ))}
-            {rc.colors.length > 16 && <p className="text-[8px] text-white/30">…e altri {rc.colors.length - 16} (seguono le regolazioni sotto)</p>}
+            {rc.colors.length > 16 && <p className="text-[10px] text-white/60">…e altri {rc.colors.length - 16} (seguono le regolazioni sotto)</p>}
           </div>
           <Row label="Tonalità" value={adj.hue} min={-180} max={180} suffix="°" onChange={v => setAdjust({ hue: v })} onCommit={() => run(map, adj, true)} />
           <Row label="Saturazione" value={adj.sat} min={-100} max={100} onChange={v => setAdjust({ sat: v })} onCommit={() => run(map, adj, true)} />
@@ -178,7 +178,7 @@ export function ColorPanel({ canvas }: { canvas: fabric.Canvas }) {
       }>
         {swatches.length
           ? <div className="flex gap-1.5 flex-wrap">{swatches.map(c => <Chip key={c} hex={c} onClick={paint(c)} onRemove={() => removeSwatch(c)} />)}</div>
-          : <p className="text-[9px] text-white/30">Nessun campione: aggiungi i colori della selezione, di una foto o di un’armonia.</p>}
+          : <p className="text-[11px] text-white/60">Nessun campione: aggiungi i colori della selezione, di una foto o di un’armonia.</p>}
       </Section>
 
       {docColors.length > 0 && (

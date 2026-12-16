@@ -16,6 +16,8 @@
  *   doppio clic su immagine ritaglia dentro la cornice
  */
 import React, { useEffect, useState } from 'react'
+import { Suggerimento } from '../Suggerimento'
+import type { Voce } from '../nomi'
 import * as fabric from 'fabric'
 import {
   AlignStartVertical, AlignCenterVertical, AlignEndVertical,
@@ -72,21 +74,33 @@ const ALIGN: { mode: AlignMode; icon: React.ElementType; label: string; key: str
 ]
 const ALIGN_KEYS: Record<string, AlignMode> = { KeyA: 'left', KeyH: 'hcenter', KeyD: 'right', KeyW: 'top', KeyV: 'vcenter', KeyS: 'bottom' }
 
+/** «Nome: spiegazione · tasto — come si usa» → voce del suggerimento */
+function voceDa(title: string): Voce {
+  const [testa, uso] = title.split(' — ')
+  const [corpo, tasto] = testa.split(' · ')
+  const i = corpo.indexOf(': ')
+  return i > 0 ? { nome: corpo.slice(0, i), serve: corpo.slice(i + 2).replace(/^./, c => c.toUpperCase()) + '.', uso, tasto }
+    : { nome: corpo, serve: '', uso, tasto }
+}
+
 function Btn({ onClick, title, disabled, children, active }: { onClick: () => void; title: string; disabled?: boolean; children: React.ReactNode; active?: boolean }) {
+  // disattivo ma ancora «leggibile»: il suggerimento dice a cosa serve anche quando non si può usare
   return (
-    <button onClick={onClick} disabled={disabled} title={title}
-      className={cn('w-7 h-7 flex items-center justify-center rounded-lg transition-colors disabled:opacity-20 disabled:pointer-events-none',
-        active ? 'bg-accent/20 text-accent' : 'text-white/45 hover:text-white hover:bg-white/10')}>
-      {children}
-    </button>
+    <Suggerimento voce={voceDa(title)} lato="sopra">
+      <button onClick={() => { if (!disabled) onClick() }} aria-disabled={disabled}
+        className={cn('w-8 h-8 flex items-center justify-center rounded-lg transition-colors',
+          disabled ? 'opacity-30 cursor-default' : active ? 'bg-accent/20 text-accent' : 'text-white/75 hover:text-white hover:bg-white/10')}>
+        {children}
+      </button>
+    </Suggerimento>
   )
 }
 
 function Chip({ on, onClick, children, disabled }: { on: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
   return (
     <button onClick={onClick} disabled={disabled}
-      className={cn('px-2 py-1 rounded-md text-[9px] font-bold uppercase tracking-wider transition-colors disabled:opacity-25',
-        on ? 'bg-white/15 text-white' : 'text-white/40 hover:text-white/70 hover:bg-white/[0.06]')}>{children}</button>
+      className={cn('px-2 py-1 rounded-md text-[12px] font-semibold transition-colors disabled:opacity-30',
+        on ? 'bg-white/15 text-white' : 'text-white/70 hover:text-white hover:bg-white/[0.06]')}>{children}</button>
   )
 }
 
@@ -162,21 +176,21 @@ export function ArrangeBar({ canvas }: { canvas: fabric.Canvas | null }) {
       onMouseDown={e => { if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault() }}>
       {ALIGN.map(a => (
         <Btn key={a.mode} onClick={() => alignObjects(canvas, a.mode)} disabled={!alignable}
-          title={`${a.label}${count === 1 ? ' (alla tavola)' : ''} · ${a.key}`}>
+          title={`${a.label}: ${count === 1 ? 'sposta l’oggetto rispetto alla tavola' : 'mette in fila gli oggetti selezionati'} · ${a.key}`}>
           <a.icon className="w-3.5 h-3.5" />
         </Btn>
       ))}
       <div className="w-px h-4 bg-white/10 mx-1" />
-      <Btn onClick={() => distributeObjects(canvas, 'h')} disabled={count < 3} title="Distribuisci in orizzontale · Alt+Maiusc+H">
+      <Btn onClick={() => distributeObjects(canvas, 'h')} disabled={count < 3} title="Distribuisci in orizzontale: stessa distanza fra gli oggetti (selezionane almeno 3) · Alt+Maiusc+H">
         <AlignHorizontalSpaceAround className="w-3.5 h-3.5" />
       </Btn>
-      <Btn onClick={() => distributeObjects(canvas, 'v')} disabled={count < 3} title="Distribuisci in verticale · Alt+Maiusc+V">
+      <Btn onClick={() => distributeObjects(canvas, 'v')} disabled={count < 3} title="Distribuisci in verticale: stessa distanza fra gli oggetti (selezionane almeno 3) · Alt+Maiusc+V">
         <AlignVerticalSpaceAround className="w-3.5 h-3.5" />
       </Btn>
       <div className="w-px h-4 bg-white/10 mx-1" />
       {masked
         ? <Btn onClick={() => releaseClipMask(canvas)} title="Rilascia maschera · Ctrl+Alt+7" active><Unlink className="w-3.5 h-3.5" /></Btn>
-        : <Btn onClick={() => makeClipMask(canvas)} disabled={count < 2} title="Maschera di ritaglio: l'oggetto più in alto ritaglia gli altri · Ctrl+7"><Crop className="w-3.5 h-3.5" /></Btn>}
+        : <Btn onClick={() => makeClipMask(canvas)} disabled={count < 2} title="Maschera di ritaglio: l'oggetto più in alto ritaglia gli altri (selezionane almeno 2) · Ctrl+7"><Crop className="w-3.5 h-3.5" /></Btn>}
       <Btn onClick={() => pickColor(canvas)} title="Contagocce: prendi un colore dallo schermo · Alt+I"><Pipette className="w-3.5 h-3.5" /></Btn>
       <TransformButtons canvas={canvas} onNote={m => { setNote(m); setTick(n => n + 1) }} />
       <div className="w-px h-4 bg-white/10 mx-1" />
@@ -287,41 +301,43 @@ export function ExportMenu({ canvas, onLegacyExport, onDone }: {
   }
 
   return (
-    <div className="bg-[#141414] border border-white/10 rounded-xl shadow-2xl p-3 flex flex-col gap-3 w-[250px]">
+    <div className="bg-[#141414] border border-white/10 rounded-xl shadow-2xl p-3 flex flex-col gap-3 w-[280px]">
       <div className="flex flex-col gap-1">
-        <p className="text-[7px] text-white/25 uppercase tracking-widest">Cosa</p>
+        <p className="text-[12px] text-white/80 font-semibold">Cosa vuoi salvare</p>
         <div className="flex flex-wrap gap-1">
           <Chip on={scope === 'board'} disabled={!current} onClick={() => setScope('board')}>{current ? boardLabel(current) : 'Tavola'}</Chip>
-          <Chip on={scope === 'all'} disabled={!boards.length} onClick={() => setScope('all')}>Tutte ({boards.length})</Chip>
-          <Chip on={scope === 'selection'} disabled={!active} onClick={() => setScope('selection')}>Selezione</Chip>
-          <Chip on={scope === 'canvas'} onClick={() => setScope('canvas')}>Vista</Chip>
+          <Chip on={scope === 'all'} disabled={!boards.length} onClick={() => setScope('all')}>Tutte le tavole ({boards.length})</Chip>
+          <Chip on={scope === 'selection'} disabled={!active} onClick={() => setScope('selection')}>Solo il selezionato</Chip>
+          <Chip on={scope === 'canvas'} onClick={() => setScope('canvas')}>Quello che vedi</Chip>
         </div>
       </div>
       <div className="flex flex-col gap-1">
-        <p className="text-[7px] text-white/25 uppercase tracking-widest">Formato</p>
+        <p className="text-[12px] text-white/80 font-semibold">Tipo di file</p>
         <div className="flex gap-1">
           {(['png', 'jpg', 'svg', 'pdf'] as const).map(f => (
-            <Chip key={f} on={fmt === f} disabled={!formats.includes(f)} onClick={() => setFormat(f)}>{f}</Chip>
+            <Chip key={f} on={fmt === f} disabled={!formats.includes(f)} onClick={() => setFormat(f)}>{f.toUpperCase()}</Chip>
           ))}
         </div>
+        <p className="text-[11px] text-white/60 leading-snug">{{ png: 'Immagine nitida, anche con lo sfondo trasparente: per il web e i social.', jpg: 'Immagine leggera, per foto e invii veloci.', svg: 'Disegno ingrandibile senza perdere qualità: per loghi e stampa.', pdf: 'Documento da stampare o da mandare: una pagina per tavola.' }[fmt]}</p>
       </div>
       {fmt !== 'svg' && (
         <div className="flex flex-col gap-1">
-          <p className="text-[7px] text-white/25 uppercase tracking-widest">Scala</p>
+          <p className="text-[12px] text-white/80 font-semibold">Dimensione</p>
           <div className="flex gap-1">
-            {[1, 2, 3, 4].map(m => <Chip key={m} on={mult === m} onClick={() => setMult(m)}>{m}x</Chip>)}
+            {[1, 2, 3, 4].map(m => <Chip key={m} on={mult === m} onClick={() => setMult(m)}>{m === 1 ? 'Normale' : `${m} volte`}</Chip>)}
           </div>
+          <p className="text-[11px] text-white/60 leading-snug">Più grande = più nitida in stampa, ma il file pesa di più.</p>
         </div>
       )}
       {fmt === 'png' && (scope === 'board' || scope === 'all') && (
-        <label className="flex items-center gap-2 text-[9px] text-white/50 cursor-pointer select-none">
+        <label className="flex items-center gap-2 text-[12px] text-white/75 cursor-pointer select-none">
           <input type="checkbox" checked={transparent} onChange={e => setTransparent(e.target.checked)} className="accent-accent" />
           Sfondo trasparente
         </label>
       )}
       <button onClick={run} disabled={busy || !canvas}
-        className="h-8 rounded-lg bg-accent/90 text-black text-[9px] font-black uppercase tracking-widest hover:bg-accent disabled:opacity-40 transition-colors">
-        {busy ? 'Esporto…' : 'Esporta'}
+        className="h-9 rounded-lg bg-accent/90 text-black text-[13px] font-bold hover:bg-accent disabled:opacity-40 transition-colors">
+        {busy ? 'Esporto…' : 'Salva il file'}
       </button>
     </div>
   )

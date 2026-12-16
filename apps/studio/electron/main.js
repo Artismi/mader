@@ -15,6 +15,10 @@ const caratteri = () => indiceCaratteri ?? (indiceCaratteri = (() => {
   try { return JSON.parse(fs.readFileSync(path.join(RADICE, 'offline', 'caratteri', 'indice.json'), 'utf8')) } catch { return { famiglie: {} } }
 })())
 
+// lo Studio non va in rete da solo: niente aggiornamenti dei componenti di Chromium né controlli in background
+app.commandLine.appendSwitch('disable-component-update')
+app.commandLine.appendSwitch('disable-background-networking')
+
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEMA, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ])

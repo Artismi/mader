@@ -79,15 +79,15 @@ export function FontPicker({ value, sample, onChange, onPair, className }: {
     <div className={cn('bg-[#141414] border border-white/10 rounded-2xl shadow-2xl w-[320px] flex flex-col max-h-[70vh]', className)}>
       <div className="p-2.5 space-y-2 border-b border-white/[0.06]">
         <label className="flex items-center gap-2 h-8 px-2.5 rounded-lg bg-white/[0.05] border border-white/[0.06]">
-          <Search className="w-3.5 h-3.5 text-white/30" />
+          <Search className="w-3.5 h-3.5 text-white/60" />
           <input autoFocus value={q} onChange={e => { setQ(e.target.value); setLimit(PAGE) }} placeholder={`Cerca tra ${FONTS.length - missing.size} caratteri`}
             className="flex-1 bg-transparent text-[11px] text-white/85 placeholder:text-white/25 outline-none" aria-label="Cerca carattere" />
         </label>
         {!q && (
-          <div className="flex gap-1 overflow-x-auto scrollbar-hide pb-0.5">
+          <div className="flex flex-wrap gap-1 pb-0.5">
             {tabs.map(([id, label]) => (
               <button key={id} onClick={() => { setTab(id); setLimit(PAGE) }}
-                className={cn('h-6 px-2 rounded-md text-[9px] font-bold whitespace-nowrap flex-shrink-0', tab === id ? 'bg-violet-500/25 text-violet-200' : 'bg-white/[0.04] text-white/45 hover:text-white/75')}>{label}</button>
+                className={cn('h-6 px-2 rounded-md text-[11px] font-bold whitespace-nowrap flex-shrink-0', tab === id ? 'bg-violet-500/25 text-violet-200' : 'bg-white/[0.06] text-white/75 hover:text-white')}>{label}</button>
             ))}
           </div>
         )}
@@ -100,26 +100,26 @@ export function FontPicker({ value, sample, onChange, onPair, className }: {
               <button key={p.title + p.body} onClick={() => onPair?.(p.title, p.body)} className="w-full text-left rounded-xl p-3 bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.05]">
                 <span className="block text-[22px] leading-tight text-white" style={{ fontFamily: `"${p.title}"` }}>Titolo forte</span>
                 <span className="block text-[12px] text-white/60 mt-0.5" style={{ fontFamily: `"${p.body}"` }}>Testo di prova leggibile, per paragrafi e didascalie.</span>
-                <span className="block text-[8px] uppercase tracking-widest text-white/30 mt-2">{p.title} + {p.body} · {p.mood}</span>
+                <span className="block text-[10px] uppercase tracking-widest text-white/60 mt-2">{p.title} + {p.body} · {p.mood}</span>
               </button>
             ))}
           </div>
         ) : shown.length === 0 ? (
-          <p className="text-center text-[10px] text-white/30 py-8">{tab === 'preferiti' ? 'Nessun preferito: tocca la stella accanto a un carattere' : 'Nessun carattere trovato'}</p>
+          <p className="text-center text-[10px] text-white/60 py-8">{tab === 'preferiti' ? 'Nessun preferito: tocca la stella accanto a un carattere' : 'Nessun carattere trovato'}</p>
         ) : (
           <>
             {shown.map((f, i) => {
               const header = tab === 'tutti' && !q && (i === 0 || shown[i - 1].cat !== f.cat)
               return (
                 <React.Fragment key={f.family}>
-                  {header && <p className="px-2 pt-3 pb-1 text-[8px] font-black uppercase tracking-widest text-white/25">{catLabel[f.cat]}</p>}
+                  {header && <p className="px-2 pt-3 pb-1 text-[10px] font-black uppercase tracking-widest text-white/55">{catLabel[f.cat]}</p>}
                   <div className={cn('group flex items-center gap-1 rounded-lg', value === f.family ? 'bg-violet-500/15' : 'hover:bg-white/[0.06]')}>
                     <button onClick={() => pick(f.family)} className="flex-1 min-w-0 text-left px-2.5 py-1.5">
                       <span className="block text-[18px] leading-snug text-white/90 truncate" style={{ fontFamily: `"${f.family}", system-ui` }}>{sample?.trim() ? text : f.family}</span>
-                      <span className="block text-[8px] text-white/30 truncate">{f.family} · {f.weights.length > 1 ? `${f.weights.length} pesi` : '1 peso'}{f.source === 'fontshare' ? ' · Fontshare' : f.source === 'local' ? ' · Velvetyne' : ''}</span>
+                      <span className="block text-[10px] text-white/60 truncate">{f.family} · {f.weights.length > 1 ? `${f.weights.length} pesi` : '1 peso'}{f.source === 'fontshare' ? ' · Fontshare' : f.source === 'local' ? ' · Velvetyne' : ''}</span>
                     </button>
                     <button onClick={() => toggleFav(f.family)} title={fav.includes(f.family) ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'}
-                      className={cn('p-1.5 mr-1 rounded-md', fav.includes(f.family) ? 'text-amber-300' : 'text-white/15 opacity-0 group-hover:opacity-100 hover:text-white/60')}>
+                      className={cn('p-1.5 mr-1 rounded-md', fav.includes(f.family) ? 'text-amber-300' : 'text-white/55 opacity-0 group-hover:opacity-100 hover:text-white/60')}>
                       <Star className={cn('w-3 h-3', fav.includes(f.family) && 'fill-amber-300')} />
                     </button>
                   </div>

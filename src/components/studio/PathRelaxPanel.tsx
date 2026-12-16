@@ -200,8 +200,8 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
           <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/50">Path Relax</span>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={handleReset} className="text-[9px] font-black text-white/25 hover:text-white uppercase tracking-widest transition-colors">Reset</button>
-          <button onClick={handleClose} className="p-1.5 rounded-lg text-white/20 hover:text-white hover:bg-white/10 transition-all">
+          <button onClick={handleReset} className="text-[11px] font-black text-white/55 hover:text-white uppercase tracking-widest transition-colors">Reset</button>
+          <button onClick={handleClose} className="p-1.5 rounded-lg text-white/55 hover:text-white hover:bg-white/10 transition-all">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -211,14 +211,14 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
 
         {/* Presets */}
         <div>
-          <p className="text-[8px] font-black text-white/20 uppercase tracking-[0.3em] mb-2.5">Presets</p>
+          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2.5">Presets</p>
           <div className="flex flex-col gap-1">
             {PRESETS.map(pre => (
               <button key={pre.name} onClick={() => handlePreset(pre.p)}
                 className="flex items-center gap-3 px-3 py-2 rounded-xl border border-white/5 hover:bg-white/5 hover:border-white/10 transition-all text-left group">
                 <div className="w-2 h-2 rounded-full flex-shrink-0 transition-all group-hover:scale-125"
                   style={{ backgroundColor: pre.color, boxShadow: `0 0 5px ${pre.color}50` }} />
-                <span className="text-[9px] font-black uppercase tracking-[0.12em] text-white/35 group-hover:text-white/65 transition-colors">{pre.name}</span>
+                <span className="text-[11px] font-black uppercase tracking-[0.12em] text-white/60 group-hover:text-white/65 transition-colors">{pre.name}</span>
               </button>
             ))}
           </div>
@@ -226,14 +226,14 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
 
         {/* Subdivide */}
         <div className="space-y-3 pt-4 border-t border-white/5">
-          <p className="text-[8px] font-black text-white/20 uppercase tracking-[0.3em]">Subdivide</p>
+          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em]">Subdivide</p>
           <SRow label="Iter." value={params.subdivideN} min={0} max={4} step={1}
             onChange={v => set('subdivideN', v)} />
         </div>
 
         {/* Path Average */}
         <div className="space-y-3 pt-4 border-t border-white/5">
-          <p className="text-[8px] font-black text-white/20 uppercase tracking-[0.3em]">Path Average</p>
+          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em]">Path Average</p>
           <SRow label="Iter."  value={params.avgIter} min={0} max={12} step={1}
             onChange={v => set('avgIter', v)} />
           <SRow label="Forza"  value={params.avgStr}  min={0} max={100} step={1}
@@ -242,7 +242,7 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
 
         {/* Path Relax */}
         <div className="space-y-3 pt-4 border-t border-white/5">
-          <p className="text-[8px] font-black text-violet-400/50 uppercase tracking-[0.3em]">Path Relax</p>
+          <p className="text-[10px] font-black text-violet-400/50 uppercase tracking-[0.3em]">Path Relax</p>
           <SRow label="Iter."  value={params.relaxIter} min={0} max={12} step={1}
             onChange={v => set('relaxIter', v)} />
           <SRow label="Forza"  value={params.relaxStr}  min={0} max={100} step={1}
@@ -251,17 +251,17 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
 
         {/* Catmull-Rom */}
         <div className="pt-4 border-t border-white/5">
-          <p className="text-[8px] font-black text-white/20 uppercase tracking-[0.3em] mb-2.5">Render</p>
+          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2.5">Render</p>
           <button
             onClick={() => set('catmull', !params.catmull)}
             className={cn(
               'w-full flex items-center justify-between px-3 py-2.5 rounded-xl border transition-all',
               params.catmull
                 ? 'bg-violet-500/10 border-violet-500/30 text-violet-300'
-                : 'border-white/5 text-white/30 hover:bg-white/5 hover:border-white/10'
+                : 'border-white/5 text-white/60 hover:bg-white/5 hover:border-white/10'
             )}
           >
-            <span className="text-[9px] font-black uppercase tracking-[0.12em]">Catmull-Rom Smooth</span>
+            <span className="text-[11px] font-black uppercase tracking-[0.12em]">Catmull-Rom Smooth</span>
             <div className={cn('w-2 h-2 rounded-full transition-all', params.catmull ? 'bg-violet-400 shadow-[0_0_6px_rgba(167,139,250,0.6)]' : 'bg-white/10')} />
           </button>
         </div>
@@ -271,11 +271,11 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
       {/* Footer — Apply */}
       <div className="px-4 py-3 border-t border-white/8 flex-shrink-0 flex items-center gap-2">
         <button onClick={handleApply}
-          className="flex-1 py-2 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-[9px] font-black uppercase tracking-[0.2em] hover:bg-violet-500/30 transition-all">
+          className="flex-1 py-2 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-[11px] font-black uppercase tracking-[0.2em] hover:bg-violet-500/30 transition-all">
           Applica
         </button>
         <button onClick={handleClose}
-          className="py-2 px-3 rounded-xl border border-white/8 text-white/25 text-[9px] font-black uppercase tracking-[0.2em] hover:bg-white/5 hover:text-white/50 transition-all">
+          className="py-2 px-3 rounded-xl border border-white/8 text-white/55 text-[11px] font-black uppercase tracking-[0.2em] hover:bg-white/5 hover:text-white transition-all">
           Annulla
         </button>
       </div>
@@ -289,11 +289,11 @@ function SRow({ label, value, min, max, step, onChange, suffix = '' }: {
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[9px] text-white/30 w-10 flex-shrink-0">{label}</span>
+      <span className="text-[11px] text-white/60 w-10 flex-shrink-0">{label}</span>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(step < 1 ? parseFloat(e.target.value) : parseInt(e.target.value))}
         className="flex-1 accent-violet-400 cursor-pointer" />
-      <span className="text-[9px] text-white/40 w-8 text-right flex-shrink-0">{value}{suffix}</span>
+      <span className="text-[11px] text-white/65 w-8 text-right flex-shrink-0">{value}{suffix}</span>
     </div>
   )
 }

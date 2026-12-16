@@ -117,7 +117,7 @@ export function VideoModeModal({
           </div>
           <div>
             <h2 className="text-[11px] font-black uppercase tracking-widest text-white/90">Editor Video</h2>
-            <p className="text-[9px] text-white/30 font-bold uppercase tracking-wider">{videoName}</p>
+            <p className="text-[11px] text-white/60 font-bold uppercase tracking-wider">{videoName}</p>
           </div>
         </div>
 
@@ -127,7 +127,7 @@ export function VideoModeModal({
 
           <button onClick={onTogglePlay}
             className={cn(
-              'flex items-center gap-2 h-8 px-4 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all',
+              'flex items-center gap-2 h-8 px-4 rounded-xl font-black text-[11px] uppercase tracking-widest transition-all',
               isPlaying
                 ? 'bg-red-500/20 border border-red-500/40 text-red-300 hover:bg-red-500/30'
                 : 'bg-accent/20 border border-accent/40 text-accent hover:bg-accent/30'
@@ -138,7 +138,7 @@ export function VideoModeModal({
           </button>
 
           <button onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition-all">
+            className="w-8 h-8 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-white/65 hover:text-white transition-all">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -175,12 +175,12 @@ export function VideoModeModal({
 
         {/* Controls panel */}
         <div className="w-72 flex-shrink-0 border-l border-white/10 bg-white/[0.015] overflow-y-auto scrollbar-hide p-5 space-y-5">
-          <h3 className="text-[9px] font-black uppercase tracking-widest text-white/25 border-b border-white/5 pb-2">
+          <h3 className="text-[11px] font-black uppercase tracking-widest text-white/55 border-b border-white/5 pb-2">
             Controlli & Filtri
           </h3>
           {renderControls()}
           <button onClick={onGenerateSubtitles}
-            className="w-full flex items-center justify-center gap-2 h-9 rounded-xl bg-violet-600/20 border border-violet-500/30 text-violet-300 text-[9px] font-black uppercase tracking-widest hover:bg-violet-500/30 transition-all">
+            className="w-full flex items-center justify-center gap-2 h-9 rounded-xl bg-violet-600/20 border border-violet-500/30 text-violet-300 text-[11px] font-black uppercase tracking-widest hover:bg-violet-500/30 transition-all">
             <Mic className="w-3.5 h-3.5" /> Genera Sottotitoli AI
           </button>
         </div>

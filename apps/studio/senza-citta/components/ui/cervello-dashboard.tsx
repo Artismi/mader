@@ -1,40 +1,106 @@
 'use client'
 /**
  * Creative OS Studio: il cervello di Creative OS (memorie, vault, abilità) qui non c'è.
- * Al suo posto, dietro lo stesso pulsante, la guida di quello che c'è nello Studio.
+ * Al suo posto, dietro lo stesso pulsante («Guida»), la guida dello Studio. Gli strumenti e i comandi si leggono dal
+ * dizionario dell'editor (components/studio/nomi.ts), così la guida usa gli stessi nomi dell'interfaccia.
  */
-const SEZIONI: [string, string][] = [
-  ['Modelli', 'Libreria → modelli. Modelli procedurali: scrivi il tuo contenuto, scegli stile, impaginazione, formato e arte generativa; ogni «Crea» impagina tavole nuove. «Serie coerente» fa un carosello numerato. «Sorprendimi» inventa un modello.'],
-  ['Bottega', 'Libreria → bottega. Più di cinquanta strumenti generativi (pattern, flussi, caleidoscopi, cristalli, cosmo, atomi, rocce, muffe, alberi, retini, dither, vetro, acqua, shader…) da concatenare passo dopo passo. Ogni passo si rilancia, si regola o si toglie; la catena si salva come ricetta e rigenera varianti infinite. «Il tuo gusto» guida le proposte.'],
-  ['Genera', 'Libreria → genera. Le ricette del laboratorio: sigilli, gotico, cromo, inchiostri, distorsioni, decori, in alta risoluzione.'],
-  ['Effetti e filtri', 'Seleziona un oggetto → Proprietà. Filtri fotografici, regolazioni, effetti WebGL (retino, duotono, glitch, cromo, neon, estrusione 3D…), stili di testo, ombre e sfumature.'],
-  ['Lab', 'Nodi WebGPU: bloom, Chladni, CRT, dither, nebbia, glitch, retino, liquido, rumore, pattern, soglia, VHS.'],
-  ['Vettori', 'Penna e Bézier, forme vive (poligoni, stelle), operazioni booleane, offset, fusioni, ripetizioni, testo su tracciato, vettorializzazione delle immagini.'],
-  ['Tavole ed esportazione', 'Più tavole per progetto, allineamenti, misure, griglie editoriali; esporta PNG, JPG, SVG, PDF e video. «Launch Hub» prepara le tavole per i canali.'],
-  ['Animazione e suono', 'Timeline di animazione per livello, modalità video, tracce audio con battiti.'],
-  ['Progetti', 'Ctrl+S salva in questo dispositivo. Il pulsante «File» in basso a sinistra esporta e importa i progetti come file .cosproj.'],
+import { STRUMENTI, GRUPPI_STRUMENTI, COMANDI } from '../studio/nomi'
+
+const INIZIO: [string, string][] = [
+  ['Scegli uno strumento', 'A sinistra ci sono gli strumenti: Testo, Rettangolo, Pennello… Clicca uno strumento, poi clicca o trascina sul foglio bianco.'],
+  ['Seleziona e cambia', 'Con «Seleziona» clicca su un oggetto. A destra, in «Modifica», ne cambi colore, misura ed effetti.'],
+  ['Oppure parti da qualcosa di pronto', 'A destra, in «Libreria», trovi modelli già impaginati e generatori che creano immagini da soli.'],
+  ['Salva e porta via', 'Ctrl+S salva nel computer. «Esporta» in alto scarica il lavoro come immagine, PDF o video.'],
+]
+
+const DOVE: [string, string, string][] = [
+  ['Modelli pronti', 'Libreria → Modelli', 'Scrivi il tuo testo, scegli uno stile e premi «Crea»: lo Studio impagina tavole nuove ogni volta. «Serie coerente» fa un carosello numerato, «Sorprendimi» inventa un modello.'],
+  ['Generatori', 'Libreria → Generatori', 'Più di cinquanta generatori: pattern, flussi, caleidoscopi, cristalli, cosmo, rocce, alberi, retini, vetro, acqua… Si mettono uno dopo l’altro come passi di una ricetta. Ogni passo si rifà, si regola o si toglie. La ricetta si salva e dà varianti infinite.'],
+  ['Effetti speciali', 'Libreria → Effetti speciali', 'Sigilli, scritte gotiche, cromo, inchiostri, distorsioni e decori, in alta risoluzione.'],
+  ['Filtri ed effetti', 'Seleziona un oggetto → Modifica → Effetti (o Foto)', 'Filtri fotografici pronti, regolazioni di luce e colore, ombre, bagliori, retino, neon, 3D, glitch e molto altro. Ogni effetto ha esempi pronti da cliccare.'],
+  ['Laboratorio', 'Seleziona un oggetto → Modifica → Laboratorio', 'Effetti sperimentali dal vivo (scheda grafica): bagliore, onde, vecchio televisore, liquido, rumore.'],
+  ['Forme, icone, caratteri, texture', 'Libreria', 'Raccolte da mettere sul foglio con un clic.'],
+  ['Tavole', 'In alto: Tavole', 'Più fogli nello stesso progetto, ognuno della misura giusta (post, storia, A4…).'],
+  ['Pubblicare', 'In alto: Pubblica', 'Prepara le tavole per social, newsletter e video, con i testi pronti da copiare.'],
+  ['Animazione', 'In basso: Animazione', 'La linea del tempo per far muovere gli oggetti, con movimenti pronti.'],
+  ['Progetti', 'In alto: nome del progetto · in basso: File', 'Ctrl+S salva nel computer. «File» porta un progetto su un altro computer come file .cosproj.'],
 ]
 
 export function CervelloDashboard({ onClose }: { onClose: () => void }) {
   return (
     <div className="w-full h-full overflow-y-auto rounded-3xl bg-[#0d0d0d] border border-white/10 shadow-2xl">
-      <div className="max-w-2xl mx-auto p-8 space-y-6">
+      <div className="max-w-3xl mx-auto p-8 space-y-8">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent">Creative OS Studio</p>
-            <h2 className="text-2xl font-semibold text-white mt-1">Che cosa c&apos;è nello Studio</h2>
-            <p className="text-sm text-white/50 mt-2">Tutti gli strumenti, gli effetti, i generatori e i modelli di Creative OS, senza account e senza rete.</p>
+            <p className="text-[12px] font-semibold text-accent">Creative OS Studio · Guida</p>
+            <h2 className="text-2xl font-semibold text-white mt-1">Come si usa lo Studio</h2>
+            <p className="text-[14px] text-white/70 mt-2">Disegni, scrivi, metti foto e le trasformi con effetti e generatori. Funziona anche senza internet.
+              Passa il mouse su qualsiasi pulsante: compare a cosa serve e come si usa.</p>
           </div>
-          <button onClick={onClose} className="px-4 py-2 rounded-xl bg-white/10 text-white/80 text-xs hover:bg-white/20 shrink-0">Chiudi</button>
+          <div className="flex gap-2 shrink-0">
+            <button onClick={() => { onClose(); window.dispatchEvent(new Event('cos-studio:benvenuto')) }}
+              className="px-4 py-2 rounded-xl bg-white/10 text-white/85 text-[13px] hover:bg-white/20">Rivedi il benvenuto</button>
+            <button onClick={onClose} className="px-4 py-2 rounded-xl bg-accent text-black text-[13px] font-semibold hover:brightness-110">Chiudi</button>
+          </div>
         </div>
-        <div className="grid gap-3">
-          {SEZIONI.map(([t, d]) => (
-            <div key={t} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="text-[11px] font-black uppercase tracking-widest text-white/70">{t}</p>
-              <p className="text-[13px] text-white/55 mt-1 leading-relaxed">{d}</p>
-            </div>
-          ))}
-        </div>
+
+        <section>
+          <h3 className="text-[16px] font-semibold text-white mb-3">Da dove cominciare</h3>
+          <ol className="grid sm:grid-cols-2 gap-3">
+            {INIZIO.map(([t, d], i) => (
+              <li key={t} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 flex gap-3">
+                <span className="w-7 h-7 rounded-full bg-accent text-black text-[13px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                <div><p className="text-[14px] font-semibold text-white">{t}</p><p className="text-[13px] text-white/70 mt-1 leading-relaxed">{d}</p></div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section>
+          <h3 className="text-[16px] font-semibold text-white mb-3">Gli strumenti (a sinistra)</h3>
+          <div className="space-y-4">
+            {GRUPPI_STRUMENTI.map(g => (
+              <div key={g.nome}>
+                <p className="text-[12px] font-semibold text-white/60 mb-1.5">{g.nome}</p>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {g.strumenti.map(t => { const v = STRUMENTI[t]; return (
+                    <div key={t} className="rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2.5">
+                      <p className="text-[13px] font-semibold text-white flex items-center justify-between">{v.nome}
+                        {v.tasto && <kbd className="text-[11px] font-mono text-white/70 bg-white/10 rounded px-1.5">{v.tasto}</kbd>}</p>
+                      <p className="text-[12px] text-white/70 mt-0.5">{v.serve}</p>
+                      {v.uso && <p className="text-[12px] text-violet-200 mt-0.5">{v.uso}</p>}
+                    </div>
+                  ) })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h3 className="text-[16px] font-semibold text-white mb-3">Cosa trovi dove</h3>
+          <div className="grid gap-2.5">
+            {DOVE.map(([t, dove, d]) => (
+              <div key={t} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                <p className="text-[14px] font-semibold text-white">{t} <span className="text-[12px] font-normal text-violet-200 ml-1">{dove}</span></p>
+                <p className="text-[13px] text-white/70 mt-1 leading-relaxed">{d}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h3 className="text-[16px] font-semibold text-white mb-3">Tasti utili</h3>
+          <div className="grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-[13px] text-white/80">
+            {[COMANDI.annulla, COMANDI.ripeti, COMANDI.salva, COMANDI.nuovo, COMANDI.adatta, COMANDI.griglia,
+              { nome: 'Duplica', tasto: 'Ctrl+D' }, { nome: 'Raggruppa', tasto: 'Ctrl+G' }, { nome: 'Elimina', tasto: 'Canc' },
+              { nome: 'Sposta la vista', tasto: 'Spazio + trascina' }, { nome: 'Porta su / giù di un livello', tasto: '] / [' }].map(v => (
+              <div key={v.nome} className="flex justify-between border-b border-white/[0.06] py-1">
+                <span>{v.nome}</span><kbd className="font-mono text-[12px] text-white/70">{v.tasto}</kbd>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   )

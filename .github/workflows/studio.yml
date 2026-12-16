@@ -27,6 +27,9 @@ jobs:
           cache-dependency-path: apps/studio/package-lock.json
       - run: npm ci
       - run: npm run build
+        env:
+          # se un carattere o un modello non arriva, l'installer non si fa (senza rete mancherebbe)
+          STUDIO_OFFLINE_RIGOROSO: '1'
       - run: npx electron-builder --publish never
         env:
           # senza certificati l'app non è firmata: macOS chiede di aprirla con clic destro → Apri

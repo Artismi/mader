@@ -54,7 +54,7 @@ export function GeneratePanel({ search, onInsert }: { search: string; onInsert: 
         if (!items.length) return null
         return (
           <div key={cat}>
-            <p className="text-[9px] font-black uppercase tracking-widest text-white/20 mb-3 ml-1">{cat}</p>
+            <p className="text-[11px] font-black uppercase tracking-widest text-white/55 mb-3 ml-1">{cat}</p>
             <div className="grid grid-cols-2 gap-2.5">
               {items.map(rc => (
                 <button key={rc.id} onClick={() => setActive(rc)} title={rc.hint}
@@ -63,9 +63,9 @@ export function GeneratePanel({ search, onInsert }: { search: string; onInsert: 
                     {thumbs[rc.id]
                       // eslint-disable-next-line @next/next/no-img-element
                       ? <img src={thumbs[rc.id]} alt={rc.label} className={cn('object-contain group-hover:scale-[1.03] transition-transform', rc.piece ? 'max-w-[82%] max-h-[82%]' : 'w-full h-full')} />
-                      : <Loader2 className="w-4 h-4 text-white/20 animate-spin" />}
+                      : <Loader2 className="w-4 h-4 text-white/55 animate-spin" />}
                   </div>
-                  <span className="text-[8px] font-black uppercase tracking-widest text-white/40 group-hover:text-white/80 text-left px-1 pb-0.5">{rc.label}</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-white/65 group-hover:text-white/80 text-left px-1 pb-0.5">{rc.label}</span>
                 </button>
               ))}
             </div>
@@ -124,43 +124,43 @@ function Editor({ rc, onBack, onInsert, fontsReady }: { rc: Recipe; onBack: () =
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <button onClick={onBack} className="p-1.5 rounded-lg hover:bg-white/10 text-white/40 hover:text-white transition-colors" title="Tutte le ricette"><ArrowLeft className="w-4 h-4" /></button>
+        <button onClick={onBack} className="p-1.5 rounded-lg hover:bg-white/10 text-white/65 hover:text-white transition-colors" title="Tutte le ricette"><ArrowLeft className="w-4 h-4" /></button>
         <div className="min-w-0">
           <p className="text-[11px] font-black uppercase tracking-widest text-white/80">{rc.label}</p>
-          <p className="text-[9px] text-white/30 truncate">{rc.hint}</p>
+          <p className="text-[11px] text-white/60 truncate">{rc.hint}</p>
         </div>
       </div>
 
       <div className="rounded-2xl border border-white/10 overflow-hidden flex items-center justify-center" style={{ aspectRatio: ratio, background: transparent ? CHECKER : '#111' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {preview ? <img src={preview} alt="" className="w-full h-full object-contain" /> : <Loader2 className="w-5 h-5 text-white/20 animate-spin" />}
+        {preview ? <img src={preview} alt="" className="w-full h-full object-contain" /> : <Loader2 className="w-5 h-5 text-white/55 animate-spin" />}
       </div>
 
       <div className="flex gap-1">
         {FORMATS.map(f => (
           <button key={f.id} onClick={() => setFormat(f.id)}
-            className={cn('flex-1 h-7 rounded-lg text-[9px] font-bold transition-all', format === f.id ? 'bg-white/15 text-white' : 'bg-white/5 text-white/40 hover:text-white')}>{f.label}</button>
+            className={cn('flex-1 h-7 rounded-lg text-[11px] font-bold transition-all', format === f.id ? 'bg-white/15 text-white' : 'bg-white/5 text-white/65 hover:text-white')}>{f.label}</button>
         ))}
       </div>
 
       <div className="grid grid-cols-[1fr_1fr_1.4fr] gap-1.5">
         <button onClick={() => setSeed(newSeed())} title="Nuovo seme: stessa ricetta, segno diverso"
-          className="h-9 flex items-center justify-center gap-1.5 rounded-xl bg-white/5 border border-white/10 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white hover:bg-white/10">
+          className="h-9 flex items-center justify-center gap-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px] font-black uppercase tracking-widest text-white/60 hover:text-white hover:bg-white/10">
           <Shuffle className="w-3.5 h-3.5" /> Seme
         </button>
         <button onClick={() => { const s = newSeed(); setValues(v => shuffle(rc, v, s)); setSeed(s) }} title="Parametri a caso, dentro lo stile"
-          className="h-9 flex items-center justify-center gap-1.5 rounded-xl bg-white/5 border border-white/10 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white hover:bg-white/10">
+          className="h-9 flex items-center justify-center gap-1.5 rounded-xl bg-white/5 border border-white/10 text-[11px] font-black uppercase tracking-widest text-white/60 hover:text-white hover:bg-white/10">
           <Dices className="w-3.5 h-3.5" /> Dado
         </button>
         <button onClick={insert} disabled={busy}
-          className="h-9 flex items-center justify-center gap-1.5 rounded-xl bg-accent text-black text-[9px] font-black uppercase tracking-widest hover:brightness-110 disabled:opacity-60">
+          className="h-9 flex items-center justify-center gap-1.5 rounded-xl bg-accent text-black text-[11px] font-black uppercase tracking-widest hover:brightness-110 disabled:opacity-60">
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Inserisci
         </button>
       </div>
 
       {variants.length > 0 && (
         <div>
-          <p className="text-[8px] font-black uppercase tracking-widest text-white/20 mb-2 ml-1">Variazioni</p>
+          <p className="text-[10px] font-black uppercase tracking-widest text-white/55 mb-2 ml-1">Variazioni</p>
           <div className="grid grid-cols-6 gap-1.5">
             {variants.map(v => (
               <button key={v.s} onClick={() => setSeed(v.s)} className="rounded-lg border border-white/10 hover:border-accent/50 overflow-hidden" style={{ aspectRatio: ratio, background: transparent ? '#e9e5dc' : '#111' }}>
@@ -176,7 +176,7 @@ function Editor({ rc, onBack, onInsert, fontsReady }: { rc: Recipe; onBack: () =
         {rc.params.map(p => <ParamRow key={p.key} p={p} value={values[p.key]} onChange={v => set(p.key, v)} />)}
       </div>
 
-      <p className="text-[9px] leading-relaxed text-white/25 px-1">
+      <p className="text-[11px] leading-relaxed text-white/55 px-1">
         Inserito come immagine ad alta risoluzione ({transparent ? 'PNG scontornato' : 'tavola intera'}). Nei testi, il carattere | va a capo.
       </p>
     </div>
@@ -184,12 +184,12 @@ function Editor({ rc, onBack, onInsert, fontsReady }: { rc: Recipe; onBack: () =
 }
 
 function ParamRow({ p, value, onChange }: { p: RParam; value: RValues[string]; onChange: (v: RValues[string]) => void }) {
-  const label = <span className="text-[9px] text-white/40 w-20 flex-shrink-0 truncate">{p.label}</span>
+  const label = <span className="text-[11px] text-white/65 w-20 flex-shrink-0 truncate">{p.label}</span>
   if (p.type === 'range') return (
     <div className="flex items-center gap-2">
       {label}
       <input type="range" min={p.min} max={p.max} value={Number(value)} onChange={e => onChange(Number(e.target.value))} className="flex-1 accent-accent min-w-0" />
-      <span className="text-[9px] text-white/50 w-7 text-right tabular-nums flex-shrink-0">{Number(value)}</span>
+      <span className="text-[11px] text-white/50 w-7 text-right tabular-nums flex-shrink-0">{Number(value)}</span>
     </div>
   )
   if (p.type === 'toggle') return (
@@ -206,7 +206,7 @@ function ParamRow({ p, value, onChange }: { p: RParam; value: RValues[string]; o
       <div className="flex flex-wrap gap-1 flex-1">
         {p.options.map((o, i) => (
           <button key={o} onClick={() => onChange(i)}
-            className={cn('px-2 py-1 rounded-md text-[9px] font-bold transition-all', Number(value) === i ? 'bg-accent text-black' : 'bg-white/5 text-white/50 hover:text-white hover:bg-white/10')}>
+            className={cn('px-2 py-1 rounded-md text-[11px] font-bold transition-all', Number(value) === i ? 'bg-accent text-black' : 'bg-white/5 text-white/50 hover:text-white hover:bg-white/10')}>
             {o}
           </button>
         ))}

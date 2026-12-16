@@ -24,7 +24,9 @@
       }).join('\n')
     }).join('\n')
   }
-  var api = { eCaratteri: eCaratteri, css: css }
+  /** le famiglie chieste dall'indirizzo che nei file locali non ci sono (con la rete si prendono fuori) */
+  function mancanti(url, indice) { return famiglieDi(url, indice).filter(function (f) { return !indice.famiglie[f] }) }
+  var api = { eCaratteri: eCaratteri, css: css, mancanti: mancanti }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else radice.CaratteriOffline = api
 })(typeof self !== 'undefined' ? self : this)

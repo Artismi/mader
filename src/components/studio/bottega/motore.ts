@@ -47,6 +47,26 @@ const NOMI: Record<string, string> = {
   schiaccia: 'Unisci i livelli', ricetta: 'Ricetta della città', codice: 'Codice vivo', fotocosmo: 'Fotografia del cosmo',
   atomi: 'Atomi', cosmo: 'Cosmo', roccia: 'Roccia', ondine: 'Righe d\'onda', epicicli: 'Cerchi di Fourier', stiro: 'Pixel stretch',
 }
+/** quando uno strumento non si può usare: cosa serve, detto in chiaro (il clic sul pulsante lo mostra) */
+const SERVE: Record<string, string> = {
+  ripeti: 'Prima metti sul foglio un disegno da ripetere (non solo un pattern o la grana): per esempio «Forma geometrica», «Atomi» o «Cosmo».',
+  ornato: 'Prima metti sul foglio un disegno piccolo da ripetere: per esempio «Forma geometrica».',
+  tasselli: 'Servono almeno due disegni sul foglio (lo sfondo non conta): per esempio «Pattern» e poi «Forma geometrica».',
+  grafico: 'Servono dei numeri. Nelle «Parole» scrivi almeno cinque righe con un nome e un numero, per esempio «Gennaio 12».',
+  ombra: 'Serve una sagoma piena che non copra tutto il foglio: per esempio «Parola come immagine» (scrivi prima una parola nelle «Parole»).',
+  luce3d: 'Serve un disegno più piccolo del foglio, per esempio «Forma geometrica» o «Atomi» (e una sola luce per foglio).',
+  schiaccia: 'Servono almeno cinque disegni da unire (lo sfondo non conta).',
+  acqua: 'Servono almeno due disegni sul foglio (lo sfondo non conta): per esempio «Pattern» e poi «Forma geometrica».',
+  particelle: 'Serve un disegno più piccolo del foglio (non un testo): per esempio «Forma geometrica» o «Atomi».',
+  sciame: 'Serve un disegno più piccolo del foglio (non un testo): per esempio «Forma geometrica» o «Atomi».',
+  tratteggio: 'Servono almeno due disegni che non siano testo (lo sfondo non conta): per esempio «Pattern» e «Roccia».',
+  togli: 'Servono almeno due disegni sul foglio, oltre al motivo di base.',
+  scrivi: 'Scrivi almeno una parola nelle «Parole», qui sopra.',
+  parola: 'Scrivi almeno una parola nelle «Parole», qui sopra.',
+  shader: 'Serve uno shader: scrivilo o incollalo in «I tuoi shader», in fondo.',
+}
+export const cosaServe = (id: string) => SERVE[id] ?? 'Prima aggiungi un passo che disegni qualcosa sul foglio: per esempio «Pattern» o «Fondo».'
+
 /** strumenti che hanno senso solo dentro la città (memorie, collezioni, codice di un abitante) */
 const SOLO_CITTA = new Set(['ricetta', 'codice', 'fotocosmo'])
 
@@ -103,6 +123,9 @@ function ctxDi(imp: Impostazioni, seme: number): ToolCtx {
     quality: imp.qualita,
     noText: !parole.length,
     tipoOk: !!parole.length,
+    // le righe che finiscono con un numero («Gennaio 12», «vendite: 40») sono dati per il grafico
+    dati: parole.map(l => l.match(/^(.*?)[\s:=]+(-?\d+(?:[.,]\d+)?)\s*%?$/)).filter((m): m is RegExpMatchArray => !!m && !!m[1].trim())
+      .map(m => ({ label: m[1].trim(), v: parseFloat(m[2].replace(',', '.')) })),
     colori: imp.colori?.length ? imp.colori : [tone.bg, tone.ink, tone.acc],
     liberta: 0.3,
   }

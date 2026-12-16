@@ -39,7 +39,7 @@ export function TextCurveControl({ canvas }: { canvas: fabric.Canvas | null }) {
 
   return (
     <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-xl border border-white/5 mt-2" title="Curva il testo lungo un arco (una riga)">
-      <span className="text-[10px] font-bold text-white/30 uppercase tracking-widest">Curva</span>
+      <span className="text-[10px] font-bold text-white/60 uppercase tracking-widest">Curva</span>
       <input type="range" min={-100} max={100} value={value} onChange={e => apply(parseInt(e.target.value))}
         onDoubleClick={() => apply(0)} className="flex-1 min-w-[80px] accent-accent opacity-70 hover:opacity-100 transition-opacity" />
       <span className="text-[10px] font-black text-white/60 w-8 text-right">{value}</span>
@@ -47,7 +47,7 @@ export function TextCurveControl({ canvas }: { canvas: fabric.Canvas | null }) {
         {PRESETS.map(p => (
           <button key={p.v} onClick={() => apply(p.v)}
             className={cn('w-6 h-6 rounded-md text-[11px] leading-none transition-colors',
-              value === p.v ? 'bg-accent text-black' : 'text-white/40 hover:bg-white/10 hover:text-white')}>{p.l}</button>
+              value === p.v ? 'bg-accent text-black' : 'text-white/65 hover:bg-white/10 hover:text-white')}>{p.l}</button>
         ))}
       </div>
     </div>

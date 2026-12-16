@@ -19,8 +19,8 @@ function SR({ label, value, min, max, step = 1, onChange }: {
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="flex justify-between items-center text-[8px] font-black uppercase tracking-widest px-0.5">
-        <span className="text-white/20">{label}</span>
+      <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest px-0.5">
+        <span className="text-white/55">{label}</span>
         <span className="text-accent/60 font-mono">{value.toFixed(step >= 1 ? 0 : 2)}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={value}
@@ -33,7 +33,7 @@ function SR({ label, value, min, max, step = 1, onChange }: {
 function Tog({ label, icon, value, onChange }: { label: string; icon: React.ReactNode; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex items-center justify-between p-1">
-      <span className="text-[8px] font-black uppercase tracking-widest text-white/20 flex items-center gap-2">
+      <span className="text-[10px] font-black uppercase tracking-widest text-white/55 flex items-center gap-2">
         {React.cloneElement(icon as React.ReactElement<{ className?: string }>, { className: 'w-3.5 h-3.5' })} {label}
       </span>
       <button onClick={() => onChange(!value)}
@@ -55,7 +55,7 @@ function Sect({ label, icon, active = true, onToggle, children }: {
           <div className={cn("w-5 h-5 flex items-center justify-center rounded-lg bg-white/5", active && "text-accent")}>
             {React.cloneElement(icon as React.ReactElement<{ className?: string }>, { className: 'w-3.5 h-3.5' })}
           </div>
-          <span className="text-[9px] font-black uppercase tracking-[0.15em]">{label}</span>
+          <span className="text-[11px] font-black uppercase tracking-[0.15em]">{label}</span>
         </div>
         {onToggle && (
           <button onClick={() => onToggle(!active)}
@@ -74,8 +74,8 @@ function BtnRow({ options, value, onChange }: { options: string[]; value: number
     <div className="flex gap-1.5">
       {options.map((label, i) => (
         <button key={i} onClick={() => onChange(i)}
-          className={cn("flex-1 py-1.5 rounded-xl text-[8px] font-black uppercase border transition-all",
-            value === i ? "bg-accent/10 border-accent/40 text-accent" : "border-white/5 text-white/20 hover:bg-white/5")}>
+          className={cn("flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase border transition-all",
+            value === i ? "bg-accent/10 border-accent/40 text-accent" : "border-white/5 text-white/55 hover:bg-white/5")}>
           {label}
         </button>
       ))}
@@ -129,10 +129,10 @@ function TabOpt({ s, set }: { s: any; set: any }) {
         <BtnRow options={['Grid', 'Circles']} value={s.patternType} onChange={i => set({ patternType: i })} />
         <SR label="Scale"     value={s.patternScale}     min={10}   max={200} step={1}    onChange={v => set({ patternScale: v })} />
         <SR label="Thickness" value={s.patternThickness} min={0.01} max={0.5} step={0.01} onChange={v => set({ patternThickness: v })} />
-        <p className="text-[8px] font-black uppercase tracking-widest text-white/20 px-0.5">Blend</p>
+        <p className="text-[10px] font-black uppercase tracking-widest text-white/55 px-0.5">Blend</p>
         <BtnRow options={['Mult', 'Screen', 'Overlay', 'Add']} value={s.patternBlendMode} onChange={i => set({ patternBlendMode: i })} />
         <div className="flex items-center gap-3 px-0.5">
-          <span className="text-[8px] font-black uppercase tracking-widest text-white/20">Color</span>
+          <span className="text-[10px] font-black uppercase tracking-widest text-white/55">Color</span>
           <input type="color" value={s.patternColor} onChange={e => set({ patternColor: e.target.value })}
             className="w-8 h-6 rounded-lg border border-white/10 bg-transparent cursor-pointer" />
         </div>
@@ -152,11 +152,11 @@ function TabDot({ s, set }: { s: any; set: any }) {
       </Sect>
 
       <Sect label="Dot Matrix" icon={<Grid3x3 />} active={s.dotMatrixEnabled} onToggle={v => set({ dotMatrixEnabled: v })}>
-        <p className="text-[8px] font-black uppercase tracking-widest text-white/20 px-0.5">Shape</p>
+        <p className="text-[10px] font-black uppercase tracking-widest text-white/55 px-0.5">Shape</p>
         <BtnRow options={['Circle', 'Square']} value={s.dotMatrixShape} onChange={i => set({ dotMatrixShape: i })} />
-        <p className="text-[8px] font-black uppercase tracking-widest text-white/20 px-0.5">Pattern</p>
+        <p className="text-[10px] font-black uppercase tracking-widest text-white/55 px-0.5">Pattern</p>
         <BtnRow options={['Grid', 'Check', 'Vert', 'Horiz']} value={s.dotMatrixPattern} onChange={i => set({ dotMatrixPattern: i })} />
-        <p className="text-[8px] font-black uppercase tracking-widest text-white/20 px-0.5">Motion</p>
+        <p className="text-[10px] font-black uppercase tracking-widest text-white/55 px-0.5">Motion</p>
         <div className="space-y-1.5">
           <BtnRow options={['None', 'Pulse', 'Wave']} value={Math.min(s.dotMatrixMotion, 2)} onChange={i => set({ dotMatrixMotion: i })} />
           <BtnRow options={['Rand', 'Swirl', 'Slide']} value={s.dotMatrixMotion >= 3 ? s.dotMatrixMotion - 3 : -1}
@@ -188,7 +188,7 @@ function TabDot({ s, set }: { s: any; set: any }) {
         <Tog label="Source Color" icon={<Palette />} value={s.chladniUseSourceColor} onChange={v => set({ chladniUseSourceColor: v })} />
         {!s.chladniUseSourceColor && (
           <div className="flex items-center gap-3 px-0.5">
-            <span className="text-[8px] font-black uppercase tracking-widest text-white/20">Color</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-white/55">Color</span>
             <input type="color" value={s.chladniColor} onChange={e => set({ chladniColor: e.target.value })}
               className="w-8 h-6 rounded-lg border border-white/10 bg-transparent cursor-pointer" />
           </div>
@@ -239,8 +239,8 @@ function TabSim({ s, set }: { s: any; set: any }) {
         <div className="flex gap-1.5 mb-1">
           {[{ id: 'auto', icon: <Activity />, label: 'Auto' }, { id: 'manual', icon: <Gauge />, label: 'Manual' }].map(m => (
             <button key={m.id} onClick={() => set({ bpmSource: m.id })}
-              className={cn("flex-1 py-1.5 rounded-xl text-[8px] font-black uppercase border transition-all flex items-center justify-center gap-1.5",
-                s.bpmSource === m.id ? "bg-accent/10 border-accent/40 text-accent" : "border-white/5 text-white/20 hover:bg-white/5")}>
+              className={cn("flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase border transition-all flex items-center justify-center gap-1.5",
+                s.bpmSource === m.id ? "bg-accent/10 border-accent/40 text-accent" : "border-white/5 text-white/55 hover:bg-white/5")}>
               {React.cloneElement(m.icon as React.ReactElement<{ className?: string }>, { className: 'w-3 h-3' })} {m.label}
             </button>
           ))}
@@ -285,7 +285,7 @@ function TabGen({ s, set }: { s: any; set: any }) {
     <div className="space-y-4 p-1">
       <div className="rounded-[20px] border border-accent/20 bg-accent/5 p-4 space-y-1">
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-accent">Vanguard 3D Genesis</p>
-        <p className="text-[8px] text-white/30 font-bold uppercase tracking-widest">SDF Displacement Engine</p>
+        <p className="text-[10px] text-white/60 font-bold uppercase tracking-widest">SDF Displacement Engine</p>
       </div>
 
       <Tog label="3D Genesis Active" icon={<Boxes />} value={s.threeDEnabled} onChange={v => set({ threeDEnabled: v })} />
@@ -296,12 +296,12 @@ function TabGen({ s, set }: { s: any; set: any }) {
 
           {/* Material picker */}
           <div className="space-y-2">
-            <p className="text-[8px] font-black uppercase tracking-widest text-white/20 px-0.5">Material</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-white/55 px-0.5">Material</p>
             <div className="grid grid-cols-4 gap-1.5">
               {MATS.map(m => (
                 <button key={m.id} onClick={() => set({ threeDMaterial: m.id })}
-                  className={cn("py-2 rounded-xl text-[8px] font-black uppercase border transition-all",
-                    s.threeDMaterial === m.id ? "bg-accent/10 border-accent/40 text-accent" : "border-white/5 text-white/20 hover:bg-white/5")}>
+                  className={cn("py-2 rounded-xl text-[10px] font-black uppercase border transition-all",
+                    s.threeDMaterial === m.id ? "bg-accent/10 border-accent/40 text-accent" : "border-white/5 text-white/55 hover:bg-white/5")}>
                   {m.label}
                 </button>
               ))}
@@ -324,10 +324,10 @@ function TabGen({ s, set }: { s: any; set: any }) {
           {/* Precision Rotation Controls */}
           <div className="space-y-3 pt-2 border-t border-white/5">
             <div className="flex items-center justify-between px-0.5">
-              <p className="text-[8px] font-black uppercase tracking-widest text-white/20">Precision Rotation</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-white/55">Precision Rotation</p>
               <button 
                 onClick={() => set({ threeDRotX: 0, threeDRotY: 0, threeDRotZ: 0, threeDDepth: 0.5 })}
-                className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[7px] font-black uppercase tracking-widest text-accent transition-all"
+                className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-black uppercase tracking-widest text-accent transition-all"
               >
                 <RotateCcw className="w-2.5 h-2.5" /> Reset View
               </button>
@@ -341,7 +341,7 @@ function TabGen({ s, set }: { s: any; set: any }) {
 
           {/* Physics & Aesthetics */}
           <div className="space-y-4 pt-3 border-t border-white/5">
-            <p className="text-[8px] font-black uppercase tracking-widest text-white/20 px-0.5">Terminal Dynamics</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-white/55 px-0.5">Terminal Dynamics</p>
             <SR label="Inertia" value={s.threeDInertia} min={0} max={0.99} step={0.01} onChange={v => set({ threeDInertia: v })} />
             
             <div className="flex flex-col gap-2">
@@ -354,10 +354,10 @@ function TabGen({ s, set }: { s: any; set: any }) {
             </div>
 
             <div className="flex flex-col gap-2 pt-2 border-t border-white/5">
-              <p className="text-[8px] font-black uppercase tracking-widest text-white/20 px-0.5">Lighting</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-white/55 px-0.5">Lighting</p>
               <SR label="Intensity" value={s.threeDLightIntensity} min={0} max={10} step={0.1} onChange={v => set({ threeDLightIntensity: v })} />
               <div className="flex items-center gap-3 px-0.5">
-                <span className="text-[8px] font-black uppercase tracking-widest text-white/20">Color</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-white/55">Color</span>
                 <input type="color" value={s.threeDLightColor} onChange={e => set({ threeDLightColor: e.target.value })}
                   className="w-8 h-6 rounded-lg border border-white/10 bg-transparent cursor-pointer" />
               </div>
@@ -376,7 +376,7 @@ function TabGen({ s, set }: { s: any; set: any }) {
 
           {/* Info note */}
           <div className="px-2 py-2 rounded-xl bg-white/[0.03] border border-white/5">
-            <p className="text-[8px] text-white/25 font-bold uppercase tracking-widest text-center">
+            <p className="text-[10px] text-white/55 font-bold uppercase tracking-widest text-center">
               Select an object in Object mode to preview 3D
             </p>
           </div>
@@ -455,14 +455,14 @@ export function LabPanel() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <FlaskConical className="w-5 h-5 text-white/20 group-hover:text-accent transition-colors" />
+              <FlaskConical className="w-5 h-5 text-white/55 group-hover:text-accent transition-colors" />
             </div>
             <div>
-              <p className="text-[11px] font-black uppercase tracking-[0.2em] text-white/40 group-hover:text-white">Professional Lab</p>
-              <p className="text-[8px] text-white/20 font-bold uppercase tracking-widest">Connect Engine</p>
+              <p className="text-[11px] font-black uppercase tracking-[0.2em] text-white/65 group-hover:text-white">Professional Lab</p>
+              <p className="text-[10px] text-white/55 font-bold uppercase tracking-widest">Connect Engine</p>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-white/10 group-hover:translate-x-1 transition-all" />
+          <ChevronRight className="w-4 h-4 text-white/55 group-hover:translate-x-1 transition-all" />
         </div>
       </div>
     )
@@ -480,7 +480,7 @@ export function LabPanel() {
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-accent">Vanguard V7 Active</p>
-              <p className="text-[7px] text-accent/40 font-bold uppercase tracking-widest">Precision Projection</p>
+              <p className="text-[10px] text-accent/40 font-bold uppercase tracking-widest">Precision Projection</p>
             </div>
           </div>
           <FlaskConical className="w-4 h-4 text-accent/20 group-hover:rotate-180 transition-transform duration-700" />
@@ -500,10 +500,10 @@ export function LabPanel() {
                 if (!isDisabled) set({ filterTarget: isArtboard ? 'artboard' : 'object' })
               }}
               className={cn(
-                "flex-1 py-1.5 rounded-xl text-[8px] font-black uppercase border transition-all",
+                "flex-1 py-1.5 rounded-xl text-[10px] font-black uppercase border transition-all",
                 (s.filterTarget === 'object' ? 1 : 0) === i
                   ? "bg-accent/10 border-accent/40 text-accent"
-                  : "border-white/5 text-white/20 hover:bg-white/5",
+                  : "border-white/5 text-white/55 hover:bg-white/5",
                 isDisabled && "opacity-30 cursor-not-allowed hover:bg-transparent"
               )}>
               {label}
@@ -516,8 +516,8 @@ export function LabPanel() {
           s.animated ? "bg-accent/5 border-accent/20" : "border-white/5"
         )}>
           <div className="flex items-center gap-2">
-            <Clock className="w-3 h-3 text-white/30" />
-            <span className="text-[8px] font-black uppercase tracking-widest text-white/30">Live</span>
+            <Clock className="w-3 h-3 text-white/60" />
+            <span className="text-[10px] font-black uppercase tracking-widest text-white/60">Live</span>
           </div>
           <button onClick={() => set({ animated: !s.animated })}
             className={cn("w-7 h-4 rounded-full relative transition-all duration-300 p-0.5", s.animated ? "bg-accent" : "bg-white/10")}>
@@ -537,10 +537,10 @@ export function LabPanel() {
               "flex-1 flex flex-col items-center gap-0.5 py-2 rounded-xl border transition-all duration-200",
               tab === t.id
                 ? "bg-accent/10 border-accent/30 text-accent"
-                : "border-white/5 text-white/20 hover:bg-white/5 hover:text-white/40"
+                : "border-white/5 text-white/55 hover:bg-white/5 hover:text-white/65"
             )}>
             {React.cloneElement(t.icon as React.ReactElement<{ className?: string }>, { className: 'w-3 h-3' })}
-            <span className="text-[6px] font-black uppercase tracking-widest">{t.label}</span>
+            <span className="text-[10px] font-black uppercase tracking-widest">{t.label}</span>
           </button>
         ))}
       </div>

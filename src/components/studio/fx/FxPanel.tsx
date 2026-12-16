@@ -20,6 +20,15 @@ import {
 import { applyFx, applyTextStyle, fxPreviews, lookPreviews, stylePreview, variantEntries, TEXT_REF } from './engine'
 import { TEXT_STYLES } from './text-styles'
 import { onAssetReady } from './gl'
+import { Suggerimento } from '../Suggerimento'
+import { FAMIGLIE_EFFETTI } from '../nomi'
+
+const SCHEDE_FX: Record<Tab, { nome: string; serve: string }> = {
+  stili: { nome: 'Stili', serve: 'Aspetti completi per il testo, pronti da cliccare: neon, cromo, gonfio, timbro…' },
+  filtri: { nome: 'Filtri', serve: 'Filtri fotografici pronti: un clic cambia l’atmosfera dei colori.' },
+  regola: { nome: 'Regola', serve: 'Luce e colore a mano: esposizione, contrasto, calore, saturazione…' },
+  effetti: { nome: 'Effetti', serve: 'Ombre, bagliori, 3D, retino, distorsioni… Si possono sommare uno sopra l’altro.' },
+}
 
 type FxTarget = fabric.FabricObject & { adjust?: Adjust; look?: Look; fx?: FxEntry[] }
 type Tab = 'stili' | 'filtri' | 'regola' | 'effetti'
@@ -53,20 +62,21 @@ export function FxPanel({ fabricRef, selKey, initialTab = 'filtri' }: {
   useEffect(() => { const id = requestAnimationFrame(refresh); return () => cancelAnimationFrame(id) }, [selKey, refresh])
 
   const obj = view.obj
-  if (!obj) return <p className="text-[10px] text-white/30 py-6 text-center">Seleziona un oggetto</p>
+  if (!obj) return <p className="text-[10px] text-white/60 py-6 text-center">Seleziona un oggetto</p>
 
   return (
     <div className="space-y-3">
       <div className="flex p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.06] sticky top-0 z-10 backdrop-blur">
         {((isText(obj) ? ['stili', 'filtri', 'regola', 'effetti'] : ['filtri', 'regola', 'effetti']) as Tab[]).map(t => (
-          <button key={t} onClick={() => setTab(t)}
-            className={cn('flex-1 h-7 rounded-[10px] text-[10px] font-bold capitalize transition-colors',
-              tab === t ? 'bg-white/[0.12] text-white' : 'text-white/40 hover:text-white/70')}>
-            {t}
+          <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t}
+            className={cn('flex-1 h-8 rounded-[10px] text-[12px] font-semibold transition-colors',
+              tab === t ? 'bg-white/[0.12] text-white' : 'text-white/70 hover:text-white')}>
+            {SCHEDE_FX[t].nome}
             {t === 'effetti' && !!obj.fx?.length && <span className="ml-1 text-violet-300">{obj.fx.length}</span>}
           </button>
         ))}
       </div>
+      <p className="text-[12px] leading-snug text-white/65 -mt-1">{SCHEDE_FX[tab].serve}</p>
       {tab === 'stili' && isText(obj) && <TextStyles obj={obj} fabricRef={fabricRef} targets={targets} onDone={refresh} />}
       {tab === 'filtri' && <Looks obj={obj} selKey={selKey} mutate={mutate} />}
       {tab === 'regola' && <Adjustments obj={obj} mutate={mutate} />}
@@ -114,7 +124,7 @@ function TextStyles({ obj, fabricRef, targets, onDone }: { obj: FxTarget; fabric
   const groups = [...new Set(TEXT_STYLES.map(s => s.group))]
   return (
     <div className="space-y-4">
-      <p className="text-[10px] text-white/35 leading-relaxed">Carattere, colore ed effetti già calibrati. Dopo l&apos;applicazione si ritoccano da «Effetti».</p>
+      <p className="text-[10px] text-white/60 leading-relaxed">Carattere, colore ed effetti già calibrati. Dopo l&apos;applicazione si ritoccano da «Effetti».</p>
       {groups.map(g => (
         <div key={g}>
           <SectionTitle>{g}</SectionTitle>
@@ -125,7 +135,7 @@ function TextStyles({ obj, fabricRef, targets, onDone }: { obj: FxTarget; fabric
                 <div className="aspect-[168/100] w-full" style={{ background: st.swatch }}>
                   {thumbs[st.id] && <img src={thumbs[st.id]} alt="" className="w-full h-full object-cover" />}
                 </div>
-                <span className="block px-2 py-1.5 text-[9px] font-bold text-white/60 group-hover:text-white truncate">{st.label}</span>
+                <span className="block px-2 py-1.5 text-[11px] font-bold text-white/60 group-hover:text-white truncate">{st.label}</span>
               </button>
             ))}
           </div>
@@ -233,8 +243,8 @@ function Adjustments({ obj, mutate }: { obj: FxTarget; mutate: Mutate }) {
           <button onClick={() => setOpen(open === sec.id ? '' : sec.id)} className="w-full flex items-center justify-between px-3 h-9 text-[11px] font-semibold text-white/75 hover:bg-white/[0.03]">
             <span className="flex items-center gap-2">{sec.label}{touched(sec.keys) && <span className="w-1.5 h-1.5 rounded-full bg-violet-400" />}</span>
             <span className="flex items-center gap-1">
-              {touched(sec.keys) && <span role="button" title="Ripristina" onClick={e => { e.stopPropagation(); resetKeys(sec.keys) }} className="p-1 rounded hover:bg-white/10 text-white/40"><RotateCcw className="w-3 h-3" /></span>}
-              <ChevronDown className={cn('w-3.5 h-3.5 text-white/30 transition-transform', open === sec.id && 'rotate-180')} />
+              {touched(sec.keys) && <span role="button" title="Ripristina" onClick={e => { e.stopPropagation(); resetKeys(sec.keys) }} className="p-1 rounded hover:bg-white/10 text-white/65"><RotateCcw className="w-3 h-3" /></span>}
+              <ChevronDown className={cn('w-3.5 h-3.5 text-white/60 transition-transform', open === sec.id && 'rotate-180')} />
             </span>
           </button>
           {open === sec.id && <div className="px-3 pb-3 pt-1 space-y-2.5">{sec.body}</div>}
@@ -278,8 +288,8 @@ function Effects({ obj, selKey, mutate }: { obj: FxTarget; selKey: unknown; muta
         return (
           <div key={i} className={cn('rounded-xl border transition-colors', e.on ? 'border-white/10 bg-white/[0.05]' : 'border-white/[0.05]')}>
             <div className="flex items-center gap-0.5 pl-3 pr-1 h-9">
-              <button className={cn('flex-1 text-left text-[11px] font-semibold truncate', e.on ? 'text-white/85' : 'text-white/30')} onClick={() => setOpen(isOpen ? null : i)}>
-                {d.label}{e.variant && <span className="font-normal text-white/35"> · {d.variants.find(v => v.id === e.variant)?.label ?? 'personalizzato'}</span>}
+              <button className={cn('flex-1 text-left text-[11px] font-semibold truncate', e.on ? 'text-white/85' : 'text-white/60')} onClick={() => setOpen(isOpen ? null : i)}>
+                {d.label}{e.variant && <span className="font-normal text-white/60"> · {d.variants.find(v => v.id === e.variant)?.label ?? 'personalizzato'}</span>}
               </button>
               <IconBtn title={e.on ? 'Nascondi' : 'Mostra'} onClick={() => edit(i, x => ({ ...x, on: !x.on }))}>{e.on ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}</IconBtn>
               <IconBtn title="Su (applicato prima)" onClick={() => move(i, -1)} disabled={i === 0}><ChevronUp className="w-3 h-3" /></IconBtn>
@@ -307,10 +317,11 @@ function Effects({ obj, selKey, mutate }: { obj: FxTarget; selKey: unknown; muta
           </div>
           <div className="flex flex-wrap gap-1">
             {FX_CATS.map(c => (
-              <button key={c} onClick={() => setCat(c)}
-                className={cn('h-6 px-2 rounded-md text-[9px] font-bold', cat === c ? 'bg-violet-500/25 text-violet-200' : 'bg-white/[0.04] text-white/45 hover:text-white/75')}>{c}</button>
+              <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c}
+                className={cn('h-7 px-2.5 rounded-md text-[12px] font-medium', cat === c ? 'bg-violet-500/30 text-violet-100' : 'bg-white/[0.05] text-white/75 hover:text-white')}>{FAMIGLIE_EFFETTI[c]?.nome ?? c}</button>
             ))}
           </div>
+          {FAMIGLIE_EFFETTI[cat] && <p className="text-[12px] leading-snug text-white/65">{FAMIGLIE_EFFETTI[cat].serve} Clicca un esempio per provarlo.</p>}
           <Catalog obj={obj} selKey={selKey} cat={cat} onAdd={add} />
         </div>
       ) : (
@@ -355,21 +366,23 @@ function Variants({ obj, selKey, id, current, onPick }: { obj: FxTarget; selKey:
 
 /* ═════════ controlli ═════════ */
 function Thumb({ label, src, active, onClick, title, small, wide }: { label: string; src?: string; active?: boolean; onClick: () => void; title?: string; small?: boolean; wide?: boolean }) {
-  return (
-    <button onClick={onClick} title={title ?? label} className={cn('group flex flex-col items-center gap-1 min-w-0', wide && 'w-1/3')}>
+  const b = (
+    <button onClick={onClick} aria-pressed={!!active} aria-label={label} className={cn('group flex flex-col items-center gap-1 min-w-0', wide && 'w-1/3')}>
       <span className={cn('w-full aspect-square rounded-xl overflow-hidden border-2 flex items-center justify-center transition-all',
         'bg-[repeating-conic-gradient(#1d1d1d_0_25%,#262626_0_50%)] bg-[length:10px_10px]',
         active ? 'border-violet-400' : 'border-transparent group-hover:border-white/20')}>
         {/* eslint-disable-next-line @next/next/no-img-element -- miniature generate al volo (data URL) */}
         {src ? <img src={src} alt="" className="w-full h-full object-contain" /> : <span className="w-3 h-3 rounded-full bg-white/10 animate-pulse" />}
       </span>
-      <span className={cn('font-semibold truncate max-w-full', small ? 'text-[8px]' : 'text-[9px]', active ? 'text-white' : 'text-white/45')}>{label}</span>
+      <span className={cn('font-medium truncate max-w-full', small ? 'text-[11px]' : 'text-[12px]', active ? 'text-white' : 'text-white/75')}>{label}</span>
     </button>
   )
+  // la spiegazione (hint del catalogo) al passaggio del mouse
+  return title && title !== label ? <Suggerimento voce={{ nome: label, serve: title.replace(/^./, c => c.toUpperCase()) + '.' }} lato="sinistra">{b}</Suggerimento> : b
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <p className="text-[9px] font-bold uppercase tracking-widest text-white/30 mb-1.5">{children}</p>
+  return <p className="text-[11px] font-bold uppercase tracking-widest text-white/60 mb-1.5">{children}</p>
 }
 
 function ParamRow({ p, value, onChange }: { p: Param; value: number | string; onChange: (v: number | string) => void }) {
@@ -389,7 +402,7 @@ function Chips({ options, value, onChange }: { options: string[]; value: number;
     <div className="flex flex-wrap gap-1">
       {options.map((o, i) => (
         <button key={o} onClick={() => onChange(i)}
-          className={cn('h-6 px-2 rounded-md text-[9px] font-semibold', value === i ? 'bg-white text-black' : 'bg-white/[0.06] text-white/55 hover:text-white/85')}>{o}</button>
+          className={cn('h-6 px-2 rounded-md text-[11px] font-semibold', value === i ? 'bg-white text-black' : 'bg-white/[0.06] text-white/55 hover:text-white/85')}>{o}</button>
       ))}
     </div>
   )
@@ -399,16 +412,20 @@ function Slider({ label, value, min, max, centered, onChange }: { label: string;
   const pct = ((value - min) / (max - min)) * 100
   const zero = centered ? ((0 - min) / (max - min)) * 100 : 0
   return (
-    <label className="block space-y-1" onDoubleClick={() => onChange(centered ? 0 : min)} title="Doppio clic per azzerare">
-      <span className="flex justify-between text-[10px]">
-        <span className="text-white/55 truncate">{label}</span>
-        <span className="font-mono text-white/35 tabular-nums">{Math.round(value)}</span>
+    <label className="block space-y-1" onDoubleClick={() => onChange(centered ? 0 : min)}>
+      <span className="flex items-center justify-between gap-2 text-[12px]">
+        <span className="text-white/80 truncate">{label}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="tabular-nums text-white/90">{Math.round(value)}</span>
+          <button type="button" onClick={e => { e.preventDefault(); onChange(centered ? 0 : min) }} disabled={value === (centered ? 0 : min)}
+            aria-label={`Ripristina ${label}`} title="Ripristina" className="w-4 text-[13px] leading-none text-white/60 hover:text-white disabled:invisible">↺</button>
+        </span>
       </span>
       <span className="relative block h-4">
         <span className="absolute top-1/2 -translate-y-1/2 inset-x-0 h-1 rounded-full bg-white/10" />
         <span className="absolute top-1/2 -translate-y-1/2 h-1 rounded-full bg-violet-400/80" style={{ left: `${Math.min(zero, pct)}%`, width: `${Math.abs(pct - zero)}%` }} />
         <input type="range" min={min} max={max} value={value} onChange={e => onChange(Number(e.target.value))} className="absolute inset-0 w-full opacity-0 cursor-pointer" aria-label={label} />
-        <span className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white shadow pointer-events-none" style={{ left: `${pct}%` }} />
+        <span className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white shadow pointer-events-none ring-violet-300 [input:focus-visible~&]:ring-2" style={{ left: `${pct}%` }} />
       </span>
     </label>
   )
@@ -441,7 +458,7 @@ function ColorRow({ label, value, onChange }: { label: string; value: string; on
     <label className="flex items-center justify-between text-[10px] text-white/55 cursor-pointer">
       {label}
       <span className="flex items-center gap-2">
-        <span className="font-mono text-white/35">{value}</span>
+        <span className="font-mono text-white/60">{value}</span>
         <span className="relative w-6 h-6 rounded-md border border-white/20 overflow-hidden" style={{ background: value }}>
           <input type="color" value={value} onChange={e => onChange(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" aria-label={label} />
         </span>
@@ -453,7 +470,7 @@ function ColorRow({ label, value, onChange }: { label: string; value: string; on
 function IconBtn({ children, title, onClick, disabled }: { children: React.ReactNode; title: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button title={title} aria-label={title} onClick={onClick} disabled={disabled}
-      className="w-6 h-6 flex items-center justify-center rounded-md text-white/40 hover:text-white hover:bg-white/10 disabled:opacity-20 disabled:hover:bg-transparent">
+      className="w-6 h-6 flex items-center justify-center rounded-md text-white/65 hover:text-white hover:bg-white/10 disabled:opacity-20 disabled:hover:bg-transparent">
       {children}
     </button>
   )

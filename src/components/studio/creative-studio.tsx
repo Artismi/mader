@@ -14,7 +14,7 @@ import {
   Eye, EyeOff, Lock, Unlock, GripVertical, Sliders, X, Palette,
   Search, Cpu, Highlighter, Play, Merge, Ghost, Maximize2, Heart, Droplets,
   Waves, Cloud, Triangle, LayoutList, LayoutGrid, Magnet,
-  Settings2, Laptop, FlaskConical, Plus
+  Settings2, Laptop, FlaskConical, Plus, HelpCircle
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
@@ -30,6 +30,10 @@ import { SpringIntegrator } from '@/lib/motion/spring-physics'
 
 // Libraries
 import { injectGoogleFont } from './libraries/font-library'
+import { aggiungiFoglioCaratteri } from './libraries/font-css'
+import { STRUMENTI, GRUPPI_STRUMENTI, COMANDI, SCHEDE_LIBRERIA, type SchedaLibreria, type StrumentoId, type Voce } from './nomi'
+import { Suggerimento } from './Suggerimento'
+import { EDIZIONE, ASSISTENTE } from './edizione'
 import { FontPicker } from './FontPicker'
 import { ensureFont, fontEntry, refreshTexts, watchCanvasFonts, WEIGHT_NAMES } from './libraries/font-loader'
 import { TEXTURE_LIBRARY, BRICOLAGE_ASSETS } from './libraries/texture-library'
@@ -109,7 +113,15 @@ interface Props {
   imageUrlQueue?: string | null
 }
 
-type Tool = 'select' | 'lasso' | 'text' | 'rect' | 'circle' | 'polygon' | 'star' | 'line' | 'pen' | 'pencil' | 'eraser' | 'image' | 'scissors'
+type Tool = StrumentoId
+
+const ICONE_STRUMENTI: Record<Tool, React.ComponentType<{ className?: string }>> = {
+  select: MousePointer2, lasso: LassoSelect, rect: Square, circle: Circle, polygon: Hexagon, star: Star, line: Minus,
+  pen: PenTool, pencil: Pencil, eraser: Eraser, scissors: Scissors, text: Type, image: ImageIcon,
+}
+const ICONE_LIBRERIA: Record<SchedaLibreria, React.ComponentType<{ className?: string }>> = {
+  modelli: LayoutGrid, bottega: Sparkles, genera: Zap, shapes: Triangle, icons: Heart, fonts: Type, textures: Droplets, bricolage: Scissors, pack: Library,
+}
 
 // ─── FONTS ───────────────────────────────────────────────────────────────────
 
@@ -129,10 +141,7 @@ function loadGoogleFonts() {
     'Syne:wght@400;700;800'
   ]
   const fams = eliteFonts.join('&family=')
-  const l = document.createElement('link')
-  l.rel = 'stylesheet'
-  l.href = `https://fonts.googleapis.com/css2?family=${fams}&display=swap`
-  document.head.appendChild(l)
+  aggiungiFoglioCaratteri('font-elite', `https://fonts.googleapis.com/css2?family=${fams}&display=swap`)
 }
 
 // ─── DROPDOWN PORTAL ─────────────────────────────────────────────────────────
@@ -191,13 +200,13 @@ const GRADIENT_PRESETS = [
 // Libraries moved to external files
 
 const ARTBOARDS: { label: string; w: number; h: number; exportType: ArtboardExportType }[] = [
-  { label: 'Post Social 1:1', w: 1080, h: 1080, exportType: 'social' },
-  { label: 'Story/Reel 9:16', w: 1080, h: 1920, exportType: 'story' },
-  { label: 'Cover 16:9', w: 1920, h: 1080, exportType: 'social' },
+  { label: 'Post quadrato 1:1', w: 1080, h: 1080, exportType: 'social' },
+  { label: 'Storia / Reel 9:16', w: 1080, h: 1920, exportType: 'story' },
+  { label: 'Copertina 16:9', w: 1920, h: 1080, exportType: 'social' },
   { label: 'Newsletter', w: 600, h: 900, exportType: 'newsletter' },
   { label: 'WhatsApp', w: 800, h: 600, exportType: 'whatsapp' },
-  { label: 'A4 Documento', w: 794, h: 1123, exportType: 'document' },
-  { label: 'Business Card', w: 1050, h: 600, exportType: 'print' },
+  { label: 'Foglio A4', w: 794, h: 1123, exportType: 'document' },
+  { label: 'Biglietto da visita', w: 1050, h: 600, exportType: 'print' },
 ]
 
 import { ArrowLine, renderArrow, getEdgePoint, updatePolylineConnections, findSnapPoint, SNAP_R, pointInPoly } from './extensions/arrow-line'
@@ -529,7 +538,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
     getManifest: buildSemanticManifest,
     restoring,
     pushHistory,
-    onNewProject: () => { addArtboard(1080, 1080, 'Social Square', 'social'); fitToArtboards() },
+    onNewProject: () => { addArtboard(1080, 1080, 'Post quadrato', 'social'); fitToArtboards() },
   })
 
   useEffect(() => { activeArtboardIdRef.current = activeArtboardId }, [activeArtboardId])
@@ -1218,7 +1227,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
           })
         } else {
           // Default artboard if totally empty
-          restoring(async () => { addArtboard(1080, 1080, 'Social Square', 'social') })
+          restoring(async () => { addArtboard(1080, 1080, 'Post quadrato', 'social') })
           fitToArtboards()
           pushHistory(true)
         }
@@ -3924,7 +3933,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
         {/* ── Sinistra: identità progetto ── */}
         <div className="flex items-center gap-3">
           {/* App name */}
-          <span className="text-[11px] font-black uppercase tracking-[0.2em] text-white/40 flex-shrink-0">◈</span>
+          <span className="text-[11px] font-black uppercase tracking-[0.2em] text-white/65 flex-shrink-0">◈</span>
 
           <div className="h-5 w-px bg-white/[0.06] flex-shrink-0" />
 
@@ -3932,32 +3941,34 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
           <div className="flex items-center gap-1">
             <button ref={projectBtnRef} onClick={() => setShowProjectList(p => !p)}
               className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg hover:bg-white/[0.05] transition-colors">
-              <span className="text-[10px] font-bold text-white/60 truncate max-w-[140px]">{currentProjectName}</span>
+              <span className="text-[13px] font-semibold text-white/90 truncate max-w-[200px]">{currentProjectName}</span>
               {isDirty && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0" title="Modifiche non salvate" />}
-              <ChevronDown className="w-3 h-3 text-white/20 flex-shrink-0" />
+              <ChevronDown className="w-3 h-3 text-white/55 flex-shrink-0" />
             </button>
-            <button onClick={newProject} title="Nuovo progetto [Ctrl+N]"
-              className="h-7 w-7 flex items-center justify-center rounded-lg hover:bg-white/[0.05] text-white/25 hover:text-white/60 flex-shrink-0 transition-colors">
-              <span className="text-base leading-none">+</span>
+            <Suggerimento voce={COMANDI.nuovo} lato="sotto">
+            <button onClick={newProject}
+              className="h-8 px-2.5 flex items-center gap-1 rounded-lg hover:bg-white/[0.07] text-white/70 hover:text-white flex-shrink-0 transition-colors text-[12px] font-medium">
+              <span className="text-base leading-none">+</span> Nuovo
             </button>
+            </Suggerimento>
           </div>
 
           {showProjectList && typeof document !== 'undefined' && <DropdownPortal triggerRef={projectBtnRef}>
             <div className="bg-[#141414] border border-white/10 rounded-xl shadow-2xl py-1 w-64 max-h-72 overflow-y-auto scrollbar-hide">
               <div className="px-3 py-2 flex items-center justify-between border-b border-white/[0.06]">
-                <span className="text-[8px] font-black uppercase tracking-widest text-white/25">Progetti</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-white/55">Progetti</span>
                 <button onClick={() => { newProject(); setShowProjectList(false) }}
-                  className="text-[9px] font-black uppercase tracking-widest text-accent/80 hover:text-accent">+ Nuovo</button>
+                  className="text-[11px] font-black uppercase tracking-widest text-accent/80 hover:text-accent">+ Nuovo</button>
               </div>
-              {designProjects.length === 0 && <p className="text-center text-[9px] text-white/20 py-4 uppercase tracking-widest">Nessun progetto</p>}
+              {designProjects.length === 0 && <p className="text-center text-[11px] text-white/55 py-4 uppercase tracking-widest">Nessun progetto</p>}
               {designProjects.map(p => (
                 <div key={p.id} className={cn('group flex items-center gap-2 px-3 py-2 hover:bg-white/[0.04] cursor-pointer', p.id === currentProjectId && 'bg-white/[0.06]')}>
                   <button className="flex-1 text-left min-w-0" onClick={() => { loadProject(p); setShowProjectList(false) }}>
                     <p className="text-[10px] font-bold text-white/70 truncate">{p.name}</p>
-                    <p className="text-[8px] text-white/30 truncate">{clients.find(c => c.id === p.client_id)?.name || '—'} · {new Date(p.updated_at).toLocaleDateString('it')}</p>
+                    <p className="text-[10px] text-white/60 truncate">{clients.find(c => c.id === p.client_id)?.name || '—'} · {new Date(p.updated_at).toLocaleDateString('it')}</p>
                   </button>
                   {onDeleteProject && <button onClick={() => onDeleteProject(p.id)}
-                    className="opacity-0 group-hover:opacity-100 text-white/20 hover:text-red-400 flex-shrink-0 transition-opacity">
+                    className="opacity-0 group-hover:opacity-100 text-white/55 hover:text-red-400 flex-shrink-0 transition-opacity">
                     <Trash2 className="w-3 h-3" />
                   </button>}
                 </div>
@@ -3969,52 +3980,68 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
         {/* ── Destra: azioni output ── */}
         <div className="flex items-center gap-2">
           {/* Artboard */}
+          <Suggerimento voce={COMANDI.tavola} lato="sotto">
           <button ref={artboardBtnRef} onClick={() => setShowAB(p => !p)}
-            className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-[9px] font-bold uppercase tracking-widest text-white/35 hover:text-white/60 hover:bg-white/[0.05] transition-colors">
-            <Layers className="w-3 h-3" /> Tavola <ChevronDown className="w-3 h-3 opacity-50" />
+            className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium transition-colors text-white/75 hover:text-white hover:bg-white/[0.07]">
+            <Layers className="w-4 h-4" /> Tavole <ChevronDown className="w-3.5 h-3.5 opacity-60" />
           </button>
+          </Suggerimento>
           {showAB && <DropdownPortal triggerRef={artboardBtnRef} alignRight>
             <div className="bg-[#141414] border border-white/10 rounded-xl shadow-2xl p-2 flex flex-col gap-0.5 min-w-[180px]">
-              <p className="text-[7px] font-black uppercase tracking-widest text-white/20 px-2 py-1">Nuova tavola</p>
+              <p className="text-[12px] font-semibold text-white px-2 py-1">Aggiungi una tavola</p>
               {ARTBOARDS.map(ab => (
                 <button key={ab.label} onClick={() => { addArtboard(ab.w, ab.h, ab.label, ab.exportType); setShowAB(false) }}
                   className="px-2.5 py-1.5 text-left rounded-lg hover:bg-white/[0.06] flex items-center justify-between gap-3 transition-colors">
-                  <span className="text-[9px] font-bold text-white/60">{ab.label}</span>
-                  <span className="text-[8px] text-white/20">{ab.w}×{ab.h}</span>
+                  <span className="text-[12px] font-medium text-white/85">{ab.label}</span>
+                  <span className="text-[11px] text-white/50 tabular-nums">{ab.w}×{ab.h}</span>
                 </button>
               ))}
               <div className="h-px bg-white/[0.06] my-1" />
-              <p className="text-[7px] font-black uppercase tracking-widest text-white/20 px-2 py-1">Layout</p>
+              <p className="text-[12px] font-semibold text-white px-2 py-1">Metti in ordine le tavole</p>
               <button onClick={() => { rearrangeArtboards('strip', 100, 1); setShowAB(false); }}
                 className="px-2.5 py-1.5 text-left rounded-lg hover:bg-white/[0.06] flex items-center gap-3 transition-colors group">
-                <LayoutList className="w-3.5 h-3.5 text-white/40 group-hover:text-white transition-colors" />
-                <span className="text-[9px] font-bold text-white/60">Striscia Verticale</span>
+                <LayoutList className="w-3.5 h-3.5 text-white/65 group-hover:text-white transition-colors" />
+                <span className="text-[12px] font-medium text-white/85">Una sotto l’altra</span>
               </button>
               <button onClick={() => { rearrangeArtboards('grid', 100, 4); setShowAB(false); }}
                 className="px-2.5 py-1.5 text-left rounded-lg hover:bg-white/[0.06] flex items-center gap-3 transition-colors group">
-                <LayoutGrid className="w-3.5 h-3.5 text-white/40 group-hover:text-white transition-colors" />
-                <span className="text-[9px] font-bold text-white/60">Griglia (4 col)</span>
+                <LayoutGrid className="w-3.5 h-3.5 text-white/65 group-hover:text-white transition-colors" />
+                <span className="text-[12px] font-medium text-white/85">In griglia, 4 per riga</span>
               </button>
             </div>
           </DropdownPortal>}
 
           <div className="h-5 w-px bg-white/[0.06]" />
 
-          {/* Save */}
-          <button onClick={triggerSave}
-            className={cn('flex items-center gap-1.5 h-7 px-3 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all',
-              saving ? 'text-emerald-400 bg-emerald-400/10'
-                : isDirty ? 'text-amber-400 bg-amber-400/10 hover:bg-amber-400/15'
-                  : 'text-white/35 hover:text-white/60 hover:bg-white/[0.05]')}>
-            <Save className="w-3 h-3" />
-            {saving ? 'Salvato ✓' : isDirty ? 'Salva*' : 'Salva'}
+          {/* Assistente: in Creative OS l'Art Director, nello Studio la guida (edizione.ts) */}
+          <Suggerimento voce={ASSISTENTE} lato="sotto">
+          <button onClick={() => setShowCervello(!showCervello)} aria-pressed={showCervello}
+            className={cn('flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium transition-colors', showCervello ? 'bg-accent/20 text-accent' : 'text-white/75 hover:text-white hover:bg-white/[0.07]')}>
+            {EDIZIONE === 'studio' ? <HelpCircle className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />} {ASSISTENTE.nome}
           </button>
+          </Suggerimento>
+
+          <div className="h-5 w-px bg-white/[0.08]" />
+
+          {/* Save */}
+          <Suggerimento voce={COMANDI.salva} lato="sotto">
+          <button onClick={triggerSave}
+            className={cn('flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium transition-colors',
+              saving ? 'text-emerald-400 bg-emerald-400/10'
+                : isDirty ? 'text-amber-300 bg-amber-400/10 hover:bg-amber-400/15'
+                  : 'text-white/75 hover:text-white hover:bg-white/[0.07]')}>
+            <Save className="w-4 h-4" />
+            {saving ? 'Salvato ✓' : isDirty ? 'Salva (modifiche da salvare)' : 'Salva'}
+          </button>
+          </Suggerimento>
 
           {/* Export */}
+          <Suggerimento voce={COMANDI.esporta} lato="sotto">
           <button ref={exportBtnRef} onClick={() => setShowExport(p => !p)}
-            className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-[9px] font-bold text-white/35 hover:text-white/60 hover:bg-white/[0.05] transition-colors">
-            <Download className="w-3 h-3" /> Esporta
+            className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium transition-colors text-white/75 hover:text-white hover:bg-white/[0.07]">
+            <Download className="w-4 h-4" /> Esporta
           </button>
+          </Suggerimento>
           {showExport && typeof document !== 'undefined' && (
             <DropdownPortal triggerRef={exportBtnRef} alignRight>
               <ExportMenu canvas={fabricRef.current} onLegacyExport={exportCanvas} onDone={() => setShowExport(false)} />
@@ -4024,137 +4051,46 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
           <div className="h-5 w-px bg-white/[0.06]" />
 
           {/* Launch */}
+          <Suggerimento voce={COMANDI.pubblica} lato="sotto">
           <button onClick={openLaunch}
-            className="flex items-center gap-1.5 h-7 px-3 bg-accent/90 text-black rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-accent hover:scale-[1.03] active:scale-95 transition-all shadow-lg shadow-accent/20">
-            <Zap className="w-3 h-3 fill-black" /> Lancia
+            className="flex items-center gap-1.5 h-8 px-3.5 bg-accent text-black rounded-lg text-[12px] font-semibold hover:brightness-110 active:scale-95 transition-all">
+            <Zap className="w-4 h-4 fill-black" /> Pubblica
           </button>
+          </Suggerimento>
         </div>
 
-        {/* AI Control Center Floating Bar */}
-        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-2 p-1.5 bg-[#0d0d0d]/80 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.35)] animate-in fade-in slide-in-from-top-4 duration-500">
-          <button
-            onClick={() => setShowCervello(!showCervello)}
-            className={cn(
-              "p-2 rounded-xl transition-all group flex items-center gap-2",
-              showCervello ? "bg-accent/20 text-accent border border-accent/20" : "bg-white/5 text-white/40 hover:bg-white/10 border border-transparent"
-            )}
-          >
-            <Sparkles className={cn("w-4 h-4 transition-transform duration-500", showCervello ? "scale-110" : "group-hover:scale-110")} />
-            <span className="text-[10px] font-black uppercase tracking-widest pr-1">Art Director</span>
-          </button>
-          
-          <div className="w-px h-4 bg-white/10 mx-1" />
-          
-          <button
-            onClick={() => setShowLaunchHub(!showLaunchHub)}
-            className={cn(
-              "p-2 rounded-xl transition-all group flex items-center gap-2",
-              showLaunchHub ? "bg-blue-500/20 text-blue-400 border border-blue-500/20" : "bg-white/5 text-white/40 hover:bg-white/10 border border-transparent"
-            )}
-          >
-            <Zap className={cn("w-4 h-4 transition-transform duration-500", showLaunchHub ? "scale-110" : "group-hover:scale-110")} />
-            <span className="text-[10px] font-black uppercase tracking-widest pr-1">Launch Hub</span>
-          </button>
-        </div>
       </div>
 
       {/* ── WORKSPACE ROW — occupa tutto lo spazio residuo ─────────────────────── */}
       <div className="flex flex-1 overflow-hidden">
 
-        {/* ── TOOL BAR ─────────────────────────────────────────────────────────
-            Categoria: Selezione strumento
-            Lista piatta con label sezione. Tutto visibile, niente hover-expand. */}
-        <div className="w-[52px] flex-shrink-0 flex flex-col items-center py-3 gap-0 bg-[#080808]/60 border-r border-white/[0.05] z-[20] overflow-y-auto scrollbar-hide">
-
-          {/* SELEZIONA */}
-          <p className="text-[6px] font-black uppercase tracking-widest text-white/15 mb-1.5 px-1 text-center leading-tight">Sel.</p>
-          <button onClick={() => changeTool('select')} title="Selezione [V]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all mb-0.5',
-              tool === 'select' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <MousePointer2 className="w-4 h-4" />
-          </button>
-          <button onClick={() => changeTool('lasso')} title="Lasso [A]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all',
-              tool === 'lasso' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <LassoSelect className="w-4 h-4" />
-          </button>
-
-          <div className="w-6 h-px bg-white/[0.06] my-2.5" />
-
-          {/* FORMA */}
-          <p className="text-[6px] font-black uppercase tracking-widest text-white/15 mb-1.5 px-1 text-center leading-tight">Forma</p>
-          <button onClick={() => changeTool('rect')} title="Rettangolo [R]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all mb-0.5',
-              tool === 'rect' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <Square className="w-4 h-4" />
-          </button>
-          <button onClick={() => changeTool('circle')} title="Cerchio [C]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all mb-0.5',
-              tool === 'circle' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <Circle className="w-4 h-4" />
-          </button>
-          <button onClick={() => changeTool('polygon')} title="Poligono (lati e angoli dal pannello Vettoriale)"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all mb-0.5',
-              tool === 'polygon' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <Hexagon className="w-4 h-4" />
-          </button>
-          <button onClick={() => changeTool('star')} title="Stella (punte e rientro dal pannello Vettoriale)"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all mb-0.5',
-              tool === 'star' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <Star className="w-4 h-4" />
-          </button>
-          <button onClick={() => changeTool('line')} title="Linea [L]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all',
-              tool === 'line' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <Minus className="w-4 h-4" />
-          </button>
-
-          <div className="w-6 h-px bg-white/[0.06] my-2.5" />
-
-          {/* DISEGNO */}
-          <p className="text-[6px] font-black uppercase tracking-widest text-white/15 mb-1.5 px-1 text-center leading-tight">Dis.</p>
-          <button onClick={() => changeTool('pen')} title="Penna Bezier [F]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all mb-0.5',
-              tool === 'pen' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <PenTool className="w-4 h-4" />
-          </button>
-          <button onClick={() => changeTool('pencil')} title="Matita [P]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all mb-0.5',
-              tool === 'pencil' ? 'bg-accent/20 text-accent shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <Pencil className="w-4 h-4" />
-          </button>
-          <button onClick={() => changeTool('eraser')} title="Gomma [E]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all mb-0.5',
-              tool === 'eraser' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <Eraser className="w-4 h-4" />
-          </button>
-          <button onClick={() => changeTool('scissors')} title="Forbici [X]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all',
-              tool === 'scissors' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <Scissors className="w-4 h-4" />
-          </button>
-
-          <div className="w-6 h-px bg-white/[0.06] my-2.5" />
-
-          {/* CONTENUTO */}
-          <p className="text-[6px] font-black uppercase tracking-widest text-white/15 mb-1.5 px-1 text-center leading-tight">Cont.</p>
-          <button onClick={() => changeTool('text')} title="Testo [T]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all mb-0.5',
-              tool === 'text' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <Type className="w-4 h-4" />
-          </button>
-          <button onClick={() => changeTool('image')} title="Immagine [I]"
-            className={cn('w-9 h-9 flex items-center justify-center rounded-xl transition-all',
-              tool === 'image' ? 'bg-white/10 text-white shadow-inner' : 'text-white/30 hover:text-white/70 hover:bg-white/[0.04]')}>
-            <ImageIcon className="w-4 h-4" />
-          </button>
-
-          <div className="w-6 h-px bg-white/[0.06] my-2.5" />
-
-          {/* INQUADRATURE */}
-          <p className="text-[6px] font-black uppercase tracking-widest text-white/15 mb-1.5 px-1 text-center leading-tight">Cornice</p>
+        {/* ── BARRA STRUMENTI ───────────────────────────────────────────────────
+            Ogni strumento ha l'icona e il nome scritto sotto; i gruppi hanno il nome per intero.
+            Al passaggio del mouse: a cosa serve, come si usa, il tasto (dizionario in nomi.ts). */}
+        <nav aria-label="Strumenti" className="w-[76px] flex-shrink-0 flex flex-col items-center py-2 gap-0 bg-[#0a0a0a] border-r border-white/[0.08] z-[20] overflow-y-auto scrollbar-hide">
+          {GRUPPI_STRUMENTI.map((g, gi) => (
+            <React.Fragment key={g.nome}>
+              {gi > 0 && <div className="w-10 h-px bg-white/[0.08] my-1.5" />}
+              <p className="text-[10px] font-semibold text-white/50 mb-1 text-center">{g.nome}</p>
+              {g.strumenti.map(t => {
+                const Icona = ICONE_STRUMENTI[t]
+                const v = STRUMENTI[t]
+                return (
+                  <Suggerimento key={t} voce={v}>
+                    <button onClick={() => changeTool(t)} aria-pressed={tool === t}
+                      className={cn('w-[64px] h-[46px] flex flex-col items-center justify-center gap-1 rounded-xl transition-all mb-0.5',
+                        tool === t ? 'bg-accent text-black' : 'text-white/70 hover:text-white hover:bg-white/[0.07]')}>
+                      <Icona className="w-[18px] h-[18px]" />
+                      <span className="text-[10px] leading-none font-medium">{v.nome}</span>
+                    </button>
+                  </Suggerimento>
+                )
+              })}
+            </React.Fragment>
+          ))}
+          <div className="w-10 h-px bg-white/[0.08] my-1.5" />
           <ArtboardBtn onAdd={addArtboard} />
-        </div>
+        </nav>
 
         {/* ── CANVAS AREA ──────────────────────────────────────────────────────── */}
         <div ref={canvasContainerRef} className="flex-1 relative overflow-hidden"
@@ -4293,9 +4229,9 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
                 {/* Artboard Icon & ID */}
                 <div className="flex items-center gap-1.5">
                   <div className="w-4 h-4 rounded-full bg-white/5 flex items-center justify-center border border-white/10">
-                    <Layers className="w-2.5 h-2.5 text-white/40 group-hover:text-accent transition-colors" />
+                    <Layers className="w-2.5 h-2.5 text-white/65 group-hover:text-accent transition-colors" />
                   </div>
-                  <span className="text-[9px] font-black uppercase tracking-tighter text-white/60 cursor-default select-none group-hover:text-white transition-colors">
+                  <span className="text-[11px] font-black uppercase tracking-tighter text-white/60 cursor-default select-none group-hover:text-white transition-colors">
                     {badge.id.replace('artboard_', '')}
                   </span>
                 </div>
@@ -4311,7 +4247,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
                     "flex items-center justify-center w-5 h-5 rounded-full transition-all",
                     activeArtboardId === badge.id
                       ? "bg-accent/20 text-accent border border-accent/20"
-                      : "text-white/20 hover:text-white hover:bg-white/10"
+                      : "text-white/55 hover:text-white hover:bg-white/10"
                   )}
                 >
                   <Zap className={cn("w-2.5 h-2.5", activeArtboardId === badge.id && "fill-accent")} />
@@ -4328,6 +4264,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
             Sempre visibile come colonna destra. Sezioni con label + valore compresso.
             Click sulla sezione → espande in-place → click fuori → richiude.        */}
         <PropertiesPanel
+          onChangeTool={changeTool}
           sel={sel}
           insp={insp}
           tool={tool}
@@ -4398,31 +4335,31 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
           Due categorie separate, due pillole.
           Sinistra: Ausili visivi (toggles)
           Centro: Navigazione canvas (zoom + history)                            */}
-      <div className="h-9 flex-shrink-0 flex items-center justify-between px-4 bg-[#080808]/60 border-t border-white/[0.05] z-[20]">
+      <div className="h-11 flex-shrink-0 flex items-center justify-between pl-24 pr-4 bg-[#0a0a0a] border-t border-white/[0.08] z-[20]">
 
         {/* ── Sinistra: View toggles ── */}
         <div className="flex items-center gap-1">
           {([
-            ['Grid', showGrid, () => setShowGrid(p => !p), 'G'],
-            ['Snap', snapGrid, () => setSnapGrid(p => !p), 'S'],
-            ['Ruler', showRulers, () => setShowRulers(p => !p), 'R'],
-            ['Editorial', showEditorialGrid, () => setShowEditorialGrid(p => !p), 'E'],
-            ['Organic', sel.isHandDrawn, () => toggleHandDrawn(), 'O'],
-            ['Gravity', gravityEnabled, () => setGravityEnabled(p => !p), ''],
-          ] as [string, boolean, () => void, string][]).map(([label, active, toggle, key]) => (
-            <button key={label} onClick={toggle} title={key ? `${label} [${key}]` : label}
-              className={cn('h-6 px-2 rounded-md text-[8px] font-black uppercase tracking-widest transition-all',
-                active
-                  ? 'bg-white/[0.08] text-white/80'
-                  : 'text-white/20 hover:text-white/50 hover:bg-white/[0.04]')}>
-              {label}
-              <span className={cn('ml-1 inline-block w-1.5 h-1.5 rounded-full align-middle',
-                active ? 'bg-accent' : 'bg-white/10')} />
+            [COMANDI.griglia, showGrid, () => setShowGrid(p => !p)],
+            [COMANDI.aggancia, snapGrid, () => setSnapGrid(p => !p)],
+            [COMANDI.righelli, showRulers, () => setShowRulers(p => !p)],
+            [COMANDI.colonne, showEditorialGrid, () => setShowEditorialGrid(p => !p)],
+            [COMANDI.organico, sel.isHandDrawn, () => toggleHandDrawn()],
+            [COMANDI.gravita, gravityEnabled, () => setGravityEnabled(p => !p)],
+          ] as [Voce, boolean, () => void][]).map(([voce, active, toggle]) => (
+            <Suggerimento key={voce.nome} voce={voce} lato="sopra">
+            <button onClick={toggle} role="switch" aria-checked={!!active}
+              className={cn('h-7 px-2.5 rounded-md text-[12px] font-medium transition-all flex items-center gap-1.5',
+                active ? 'bg-white/[0.1] text-white' : 'text-white/65 hover:text-white hover:bg-white/[0.06]')}>
+              <span className={cn('inline-block w-2 h-2 rounded-full', active ? 'bg-accent' : 'bg-white/20')} />
+              {voce.nome}
             </button>
+            </Suggerimento>
           ))}
 
           {/* Animation mode toggle */}
-          <div className="w-px h-4 bg-white/[0.06] mx-1" />
+          <div className="w-px h-4 bg-white/[0.08] mx-1" />
+          <Suggerimento voce={COMANDI.animazione} lato="sopra">
           <button
             onClick={() => {
               const newState = !showAnimMode
@@ -4438,46 +4375,55 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
                 })
               }
             }}
+            role="switch" aria-checked={showAnimMode}
             className={cn(
-              'h-6 px-2 rounded-md text-[8px] font-black uppercase tracking-widest transition-all flex items-center gap-1',
+              'h-7 px-2.5 rounded-md text-[12px] font-medium transition-all flex items-center gap-1.5',
               showAnimMode
-                ? 'bg-violet-500/20 text-violet-300'
-                : 'text-white/20 hover:text-white/50 hover:bg-white/[0.04]',
+                ? 'bg-violet-500/20 text-violet-200'
+                : 'text-white/65 hover:text-white hover:bg-white/[0.06]',
             )}
           >
-            <Play className="w-2.5 h-2.5" />
+            <Play className="w-3.5 h-3.5" />
             Animazione
-            <span className={cn('ml-0.5 inline-block w-1.5 h-1.5 rounded-full align-middle',
-              showAnimMode ? 'bg-violet-400' : 'bg-white/10')} />
           </button>
+          </Suggerimento>
         </div>
 
         {/* ── Centro: Navigator (history + zoom) ── */}
         <div className="flex items-center gap-2">
-          <button onClick={undo} title="Annulla [Ctrl+Z]"
-            className="h-6 w-6 flex items-center justify-center rounded-md text-white/30 hover:text-white/70 hover:bg-white/[0.05] transition-colors">
-            <Undo2 className="w-3 h-3" />
+          <Suggerimento voce={COMANDI.annulla} lato="sopra">
+          <button onClick={undo}
+            className="h-7 px-2 flex items-center gap-1.5 rounded-md text-[12px] text-white/75 hover:text-white hover:bg-white/[0.07] transition-colors">
+            <Undo2 className="w-4 h-4" /> Annulla
           </button>
-          <button onClick={redo} title="Ripristina [Ctrl+Y]"
-            className="h-6 w-6 flex items-center justify-center rounded-md text-white/30 hover:text-white/70 hover:bg-white/[0.05] transition-colors">
-            <Redo2 className="w-3 h-3" />
+          </Suggerimento>
+          <Suggerimento voce={COMANDI.ripeti} lato="sopra">
+          <button onClick={redo}
+            className="h-7 px-2 flex items-center gap-1.5 rounded-md text-[12px] text-white/75 hover:text-white hover:bg-white/[0.07] transition-colors">
+            <Redo2 className="w-4 h-4" /> Ripeti
           </button>
+          </Suggerimento>
 
           <div className="w-px h-4 bg-white/[0.06]" />
 
+          <Suggerimento voce={COMANDI.zoomMeno} lato="sopra">
           <button onClick={() => { const c = fabricRef.current; if (!c) return; const z = Math.max(0.05, c.getZoom() * 0.8); c.setZoom(z); setZoom(z) }}
-            className="h-6 w-6 flex items-center justify-center rounded-md text-white/30 hover:text-white/70 hover:bg-white/[0.05] transition-colors">
-            <ZoomOut className="w-3 h-3" />
+            className="h-7 w-7 flex items-center justify-center rounded-md text-white/75 hover:text-white hover:bg-white/[0.07] transition-colors">
+            <ZoomOut className="w-4 h-4" />
           </button>
+          </Suggerimento>
+          <Suggerimento voce={COMANDI.adatta} lato="sopra">
           <button onClick={() => fitToArtboards()}
-            className="h-6 px-2 rounded-md text-[9px] font-black text-white/40 hover:text-white/70 hover:bg-white/[0.05] transition-colors w-14 text-center"
-            title="Fit [Ctrl+0]">
+            className="h-7 px-2 rounded-md text-[12px] font-medium tabular-nums text-white/80 hover:text-white hover:bg-white/[0.07] transition-colors w-16 text-center">
             {Math.round(zoom * 100)}%
           </button>
+          </Suggerimento>
+          <Suggerimento voce={COMANDI.zoomPiu} lato="sopra">
           <button onClick={() => { const c = fabricRef.current; if (!c) return; const z = Math.min(20, c.getZoom() * 1.2); c.setZoom(z); setZoom(z) }}
-            className="h-6 w-6 flex items-center justify-center rounded-md text-white/30 hover:text-white/70 hover:bg-white/[0.05] transition-colors">
-            <ZoomIn className="w-3 h-3" />
+            className="h-7 w-7 flex items-center justify-center rounded-md text-white/75 hover:text-white hover:bg-white/[0.07] transition-colors">
+            <ZoomIn className="w-4 h-4" />
           </button>
+          </Suggerimento>
         </div>
 
         {/* ── Destra: spazio vuoto per bilanciamento ── */}
@@ -4685,7 +4631,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
           onGenerateSubtitles={generateSubtitles}
           renderControls={() => (
             <div className="space-y-3">
-              <p className="text-[9px] text-white/30 italic leading-relaxed">
+              <p className="text-[11px] text-white/60 italic leading-relaxed">
                 Seleziona il video sul canvas e usa il pannello laterale destro per applicare filtri, opacità e trasformazioni.
               </p>
             </div>
@@ -4707,10 +4653,10 @@ function PropSection({ label, summary, children, defaultOpen = false }: {
     <div className="border-b border-white/[0.04]">
       <button onClick={() => setOpen(p => !p)}
         className="w-full flex items-center justify-between px-3 py-2 hover:bg-white/[0.02] transition-colors group">
-        <span className="text-[7px] font-black uppercase tracking-widest text-white/25 group-hover:text-white/40 transition-colors">{label}</span>
+        <span className="text-[10px] font-black uppercase tracking-widest text-white/55 group-hover:text-white/65 transition-colors">{label}</span>
         <div className="flex items-center gap-2 min-w-0">
-          {summary && <span className="text-[9px] font-bold text-white/40 truncate max-w-[110px]">{summary}</span>}
-          <ChevronDown className={cn('w-3 h-3 text-white/15 flex-shrink-0 transition-transform duration-200', open && 'rotate-180')} />
+          {summary && <span className="text-[11px] font-bold text-white/65 truncate max-w-[110px]">{summary}</span>}
+          <ChevronDown className={cn('w-3 h-3 text-white/55 flex-shrink-0 transition-transform duration-200', open && 'rotate-180')} />
         </div>
       </button>
       {open && <div className="px-3 pb-3 pt-0.5">{children}</div>}
@@ -4723,10 +4669,10 @@ function PI({ label, value, onChange, min, max, className }:
   { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; className?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[7px] font-black uppercase tracking-widest text-white/20">{label}</span>
-      <input type="number" value={value} min={min} max={max}
+      <span className="text-[11px] text-white/65">{label}</span>
+      <input type="number" value={value} min={min} max={max} aria-label={label}
         onChange={e => onChange(parseInt(e.target.value) || 0)}
-        className={cn('h-7 px-2 bg-white/[0.04] border border-white/[0.07] rounded-lg text-[11px] font-bold text-white/70 text-center focus:outline-none focus:border-accent/40 transition-colors', className)}
+        className={cn('h-8 px-2 bg-white/[0.05] border border-white/[0.1] rounded-lg text-[12px] font-semibold text-white/90 text-center focus:outline-none focus:border-accent/40 transition-colors', className)}
       />
     </div>
   )
@@ -4801,6 +4747,8 @@ interface PanelProps {
   setShowFP: React.Dispatch<React.SetStateAction<boolean>>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   labSelectedObj: any | null
+  /** scorciatoie dello stato vuoto: scegliere uno strumento */
+  onChangeTool?: (t: Tool) => void
 }
 
 type PanelTab = 'prop' | 'layers' | 'lib' | 'lab'
@@ -4832,8 +4780,8 @@ function PropertiesPanel(props: PanelProps) {
     if (sel.type === 'line') tabs.push({ id: 'line', icon: <Minus className="w-3.5 h-3.5" />, label: 'Linea' })
     if (sel.type === 'image') tabs.push({ id: 'img', icon: <ImageIcon className="w-3.5 h-3.5" />, label: 'Immagine' })
     if (sel.type === 'group') tabs.push({ id: 'group', icon: <Layers className="w-3.5 h-3.5" />, label: 'Gruppo' })
-    if (hasSelection) tabs.push({ id: 'fx', icon: <Sparkles className="w-3.5 h-3.5" />, label: sel.type === 'image' ? 'Modifica foto' : 'Effetti' })
-    tabs.push({ id: 'lab', icon: <FlaskConical className={cn("w-3.5 h-3.5", store.labActive ? "text-accent" : "text-white/20")} />, label: 'Sperimentale' })
+    if (hasSelection) tabs.push({ id: 'fx', icon: <Sparkles className="w-3.5 h-3.5" />, label: sel.type === 'image' ? 'Foto' : 'Effetti' })
+    tabs.push({ id: 'lab', icon: <FlaskConical className={cn("w-3.5 h-3.5", store.labActive ? "text-accent" : "text-white/50")} />, label: 'Laboratorio' })
     return tabs
   }, [sel.type, isPencil, hasSelection])
 
@@ -4868,14 +4816,19 @@ function PropertiesPanel(props: PanelProps) {
     <div className="w-[300px] flex-shrink-0 flex flex-col border-l border-white/[0.05] bg-[#070707]/80 z-[20] overflow-hidden">
 
       {/* Tab bar */}
-      <div className="h-9 flex-shrink-0 flex items-center border-b border-white/[0.05]">
-        {(['prop', 'layers', 'lib'] as PanelTab[]).map(t => (
-          <button key={t} onClick={() => { setTab(t); if (t === 'layers') props.onRefreshLayers() }}
-            className={cn('flex-1 h-full text-[7px] font-black uppercase tracking-widest transition-colors',
-              tab === t ? 'text-white/70 border-b border-white/30 -mb-px' : 'text-white/20 hover:text-white/40')}>
-            {t === 'prop' ? 'Proprietà' : t === 'layers' ? 'Layer' : 'Libreria'}
-          </button>
-        ))}
+      <div role="tablist" className="h-11 flex-shrink-0 flex items-center border-b border-white/[0.08]">
+        {(['prop', 'layers', 'lib'] as PanelTab[]).map(t => {
+          const v = t === 'prop' ? COMANDI.proprieta : t === 'layers' ? COMANDI.livelli : COMANDI.libreria
+          return (
+            <Suggerimento key={t} voce={v} lato="sotto">
+            <button role="tab" aria-selected={tab === t} onClick={() => { setTab(t); if (t === 'layers') props.onRefreshLayers() }}
+              className={cn('flex-1 h-full text-[13px] font-semibold transition-colors border-b-2',
+                tab === t ? 'text-white border-accent' : 'text-white/60 border-transparent hover:text-white')}>
+              {v.nome}
+            </button>
+            </Suggerimento>
+          )
+        })}
       </div>
 
       {/* ── Tab: PROPRIETÀ ── */}
@@ -4884,11 +4837,27 @@ function PropertiesPanel(props: PanelProps) {
 
           {/* Stato vuoto */}
           {!hasSelection && !isPencil && (
-            <div className="flex flex-col items-center justify-center py-12 gap-2">
-              <MousePointer2 className="w-5 h-5 text-white/10" />
-              <span className="text-[8px] font-bold uppercase tracking-widest text-white/15 text-center px-4">
-                Seleziona un oggetto
-              </span>
+            <div className="px-4 py-6 flex flex-col gap-3">
+              <MousePointer2 className="w-6 h-6 text-white/65" />
+              <p className="text-[14px] font-semibold text-white">Niente di selezionato</p>
+              <p className="text-[12px] leading-relaxed text-white/70">Clicca su qualcosa nel foglio per cambiarne colori, misure ed effetti. Oppure comincia da qui:</p>
+              <div className="grid grid-cols-2 gap-2 mt-1">
+                {([
+                  ['text', <Type key="t" className="w-4 h-4" />, 'Scrivi un testo'],
+                  ['rect', <Square key="r" className="w-4 h-4" />, 'Disegna una forma'],
+                  ['image', <ImageIcon key="i" className="w-4 h-4" />, 'Metti una foto'],
+                  ['pencil', <Pencil key="p" className="w-4 h-4" />, 'Disegna a mano'],
+                ] as [Tool, React.ReactNode, string][]).map(([t, ic, l]) => (
+                  <button key={t} onClick={() => props.onChangeTool?.(t)}
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-[12px] text-white/85 text-left transition-colors">
+                    {ic}{l}
+                  </button>
+                ))}
+                <button onClick={() => setTab('lib')}
+                  className="col-span-2 flex items-center gap-2 px-3 py-2.5 rounded-xl bg-accent/20 hover:bg-accent/30 text-[12px] text-violet-100 font-medium text-left transition-colors">
+                  <Library className="w-4 h-4" /> Parti da un modello pronto o da un generatore
+                </button>
+              </div>
             </div>
           )}
 
@@ -4896,32 +4865,30 @@ function PropertiesPanel(props: PanelProps) {
           {insp && (
             <div className="flex-shrink-0 px-3 py-2.5 border-b border-white/[0.04] bg-white/[0.01]">
               <div className="grid grid-cols-2 gap-1.5 mb-1.5">
-                <PI label="X" value={insp.x} onChange={v => inspUpdate('left', v)} />
-                <PI label="Y" value={insp.y} onChange={v => inspUpdate('top', v)} />
-                <PI label="W" value={insp.w} onChange={v => inspUpdate('width', v)} />
-                <PI label="H" value={insp.h} onChange={v => inspUpdate('height', v)} />
+                <PI label="Da sinistra" value={insp.x} onChange={v => inspUpdate('left', v)} />
+                <PI label="Dall’alto" value={insp.y} onChange={v => inspUpdate('top', v)} />
+                <PI label="Larghezza" value={insp.w} onChange={v => inspUpdate('width', v)} />
+                <PI label="Altezza" value={insp.h} onChange={v => inspUpdate('height', v)} />
               </div>
-              <PI label="Rotazione °" value={insp.r} min={-360} max={360} onChange={v => inspUpdate('angle', v)} className="w-full" />
+              <PI label="Rotazione (gradi)" value={insp.r} min={-360} max={360} onChange={v => inspUpdate('angle', v)} className="w-full" />
             </div>
           )}
 
           {/* ── Icon sub-tabs — una sezione alla volta, zero scroll ── */}
           {(hasSelection || isPencil) && availSubTabs.length > 0 && (
-            <div className="flex-shrink-0 flex items-center gap-0.5 px-2 h-9 border-b border-white/[0.04]">
+            <div role="tablist" className="flex-shrink-0 flex items-stretch gap-1 px-2 py-1.5 border-b border-white/[0.08]">
               {availSubTabs.map(st => (
-                <button key={st.id} onClick={() => setPropTab(st.id)} title={st.label}
+                <button key={st.id} role="tab" aria-selected={propTab === st.id} onClick={() => setPropTab(st.id)}
                   className={cn(
-                    'flex items-center justify-center w-8 h-7 rounded-lg transition-all',
+                    'flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-1.5 rounded-lg transition-all',
                     propTab === st.id
-                      ? 'bg-white/10 text-white'
-                      : 'text-white/25 hover:text-white/60 hover:bg-white/[0.05]'
+                      ? 'bg-white/[0.12] text-white'
+                      : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
                   )}>
                   {st.icon}
+                  <span className="text-[10px] leading-none font-medium truncate max-w-full px-0.5">{st.label}</span>
                 </button>
               ))}
-              <span className="ml-auto text-[7px] font-black uppercase tracking-widest text-white/15">
-                {availSubTabs.find(t => t.id === propTab)?.label}
-              </span>
             </div>
           )}
 
@@ -4942,12 +4909,12 @@ function PropertiesPanel(props: PanelProps) {
                     const fillForCP = typeof sel.fillColor === 'string' ? sel.fillColor : '#ffffff'
                     return (
                       <div>
-                        <p className="text-[7px] font-black uppercase tracking-widest text-white/20 mb-2">Riempimento</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-white/55 mb-2">Riempimento</p>
                         <div className="flex items-center gap-2 mb-2">
                           <CP value={fillForCP} onChange={c => props.onApplyShape({ fill: c })} label="" />
-                          <span className="text-[9px] font-mono text-white/40 flex-1 truncate">{fillStr}</span>
+                          <span className="text-[11px] font-mono text-white/65 flex-1 truncate">{fillStr}</span>
                         </div>
-                        <SR label="Opacità" value={sel.opacity} min={0} max={100} onChange={v => props.onApplyShape({ opacity: v / 100 })} />
+                        <SR label="Opacità" value={sel.opacity} min={0} max={100} def={100} unit="%" onChange={v => props.onApplyShape({ opacity: v / 100 })} />
                       </div>
                     )
                   })()}
@@ -4955,12 +4922,12 @@ function PropertiesPanel(props: PanelProps) {
                     const strokeStr = typeof sel.strokeColor === 'string' ? sel.strokeColor : '#ffffff'
                     return (
                       <div>
-                        <p className="text-[7px] font-black uppercase tracking-widest text-white/20 mb-2">Bordo</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-white/55 mb-2">Bordo</p>
                         <div className="flex items-center gap-2 mb-2">
                           <CP value={strokeStr} onChange={c => props.onApplyShape({ stroke: c })} label="" />
-                          <span className="text-[9px] font-mono text-white/40 flex-1 truncate">{strokeStr}</span>
+                          <span className="text-[11px] font-mono text-white/65 flex-1 truncate">{strokeStr}</span>
                         </div>
-                        <SR label="Peso" value={sel.strokeWidth} min={0} max={50} onChange={v => props.onApplyShape({ strokeWidth: v })} />
+                        <SR label="Spessore" value={sel.strokeWidth} min={0} max={50} onChange={v => props.onApplyShape({ strokeWidth: v })} />
                       </div>
                     )
                   })()}
@@ -5002,7 +4969,7 @@ function PropertiesPanel(props: PanelProps) {
 
               {/* Gruppo */}
               {propTab === 'group' && sel.type === 'group' && (
-                <SR label="Opacità" value={sel.opacity} min={0} max={100} onChange={v => props.onApplyShape({ opacity: v / 100 })} />
+                <SR label="Opacità" value={sel.opacity} min={0} max={100} def={100} unit="%" onChange={v => props.onApplyShape({ opacity: v / 100 })} />
               )}
 
               {/* Effetti: filtri pronti, regolazioni, effetti a pila (motore fx, valido per ogni oggetto) */}
@@ -5079,7 +5046,7 @@ function PropertiesPanel(props: PanelProps) {
 // ─── TOOL BUTTON (kept for backward compat) ───────────────────────────────────
 
 function TB({ t, cur, onClick, icon, label }: { t: Tool; cur: Tool; onClick: () => void; icon: React.ReactNode; label: string }) {
-  return <button onClick={onClick} title={label} className={cn('p-2.5 rounded-xl transition-all', t === cur ? 'bg-accent text-black shadow-md' : 'text-white/30 hover:bg-white/8 hover:text-white')}>{icon}</button>
+  return <button onClick={onClick} title={label} className={cn('p-2.5 rounded-xl transition-all', t === cur ? 'bg-accent text-black shadow-md' : 'text-white/60 hover:bg-white/8 hover:text-white')}>{icon}</button>
 }
 
 // ─── TOOL GROUP (hover-expandable) ───────────────────────────────────────────
@@ -5096,7 +5063,7 @@ function ToolGroup({ tools, cur, onChange }: {
   return (
     <div className="relative" onMouseEnter={enter} onMouseLeave={leave}>
       <button onClick={() => onChange(shown.t)} title={shown.label}
-        className={cn('p-2.5 rounded-xl transition-all relative', active ? 'bg-accent text-black shadow-md' : 'text-white/30 hover:bg-white/8 hover:text-white')}>
+        className={cn('p-2.5 rounded-xl transition-all relative', active ? 'bg-accent text-black shadow-md' : 'text-white/60 hover:bg-white/8 hover:text-white')}>
         {shown.icon}
         {!active && <span className="absolute bottom-0.5 right-0.5 w-1 h-1 rounded-full bg-white/25" />}
       </button>
@@ -5120,28 +5087,33 @@ function ToolGroup({ tools, cur, onChange }: {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function ArtboardBtn({ onAdd }: { onAdd: (w: number, h: number, name: string, type: any) => void }) {
   const [open, setOpen] = React.useState(false)
+  const btn = React.useRef<HTMLButtonElement>(null)
   const timer = React.useRef<ReturnType<typeof setTimeout>>()
   const enter = () => { clearTimeout(timer.current); setOpen(true) }
-  const leave = () => { timer.current = setTimeout(() => setOpen(false), 200) }
+  const leave = () => { timer.current = setTimeout(() => setOpen(false), 250) }
+  const r = open ? btn.current?.getBoundingClientRect() : null
   return (
     <div className="relative" onMouseEnter={enter} onMouseLeave={leave}>
-      <button title="Nuova cornice / artboard"
-        className="w-9 h-9 flex items-center justify-center rounded-xl transition-all text-white/30 hover:text-white/70 hover:bg-white/[0.04]">
-        <Layers className="w-4 h-4" />
+      <button ref={btn} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}
+        className={cn('w-[64px] h-[46px] flex flex-col items-center justify-center gap-1 rounded-xl transition-all',
+          open ? 'bg-white/[0.1] text-white' : 'text-white/70 hover:text-white hover:bg-white/[0.07]')}>
+        <Layers className="w-[18px] h-[18px]" />
+        <span className="text-[10px] leading-none font-medium">Tavola</span>
       </button>
-      {open && (
-        <div className="absolute left-full top-0 ml-2 flex flex-col gap-0.5 p-1.5 bg-[#141414]/96 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl z-50 min-w-max"
+      {open && r && typeof document !== 'undefined' && createPortal(
+        <div role="menu" className="fixed flex flex-col gap-0.5 p-1.5 bg-[#161616] border border-white/12 rounded-2xl shadow-2xl z-[600] min-w-max"
+          style={{ left: r.right + 8, bottom: Math.max(8, window.innerHeight - r.bottom - 8) }}
           onMouseEnter={enter} onMouseLeave={leave}>
-          <p className="text-[7px] font-black uppercase tracking-widest text-white/20 px-2 py-1">Nuova Cornice</p>
+          <p className="text-[12px] font-semibold text-white px-2 pt-1">Aggiungi una tavola</p>
+          <p className="text-[11px] text-white/60 px-2 pb-1.5 max-w-[220px] leading-snug">Un foglio nuovo, già della misura giusta.</p>
           {ARTBOARDS.map(ab => (
-            <button key={ab.label} onClick={() => { onAdd(ab.w, ab.h, ab.label, ab.exportType); setOpen(false) }}
+            <button key={ab.label} role="menuitem" onClick={() => { onAdd(ab.w, ab.h, ab.label, ab.exportType); setOpen(false) }}
               className="flex items-center justify-between gap-4 px-3 py-2 rounded-xl transition-all text-left hover:bg-white/[0.07]">
-              <span className="text-[10px] font-bold text-white/60">{ab.label}</span>
-              <span className="text-[8px] text-white/20">{ab.w}×{ab.h}</span>
+              <span className="text-[12px] font-medium text-white/85">{ab.label}</span>
+              <span className="text-[11px] text-white/50 tabular-nums">{ab.w}×{ab.h}</span>
             </button>
           ))}
-        </div>
-      )}
+        </div>, document.body)}
     </div>
   )
 }
@@ -5152,7 +5124,7 @@ function CP({ value, onChange, label }: { value: string; onChange: (v: string) =
   const isNone = value === 'transparent' || !value
   return (
     <div className="flex items-center gap-1.5">
-      {label && <span className="text-[9px] text-white/30 uppercase tracking-widest">{label}</span>}
+      {label && <span className="text-[11px] text-white/60 uppercase tracking-widest">{label}</span>}
       <button
         onClick={() => onChange('transparent')}
         title="Nessun colore"
@@ -5183,7 +5155,7 @@ const BLEND_MODES = [
 function BlendModeDrop({ value, onChange, onClose }: { value: string; onChange: (v: string) => void; onClose: () => void }) {
   return (
     <div className="bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl p-2 w-44 max-h-64 overflow-y-auto scrollbar-hide">
-      <p className="text-[9px] font-black uppercase tracking-widest text-white/20 mb-2 px-2">Metodo Fusione</p>
+      <p className="text-[11px] font-black uppercase tracking-widest text-white/55 mb-2 px-2">Metodo Fusione</p>
       {BLEND_MODES.map(m => (
         <button key={m} onClick={() => { onChange(m); onClose() }}
           className={cn('w-full text-left px-3 py-1.5 rounded-lg text-[10px] uppercase font-bold hover:bg-white/10 tracking-widest transition-colors',
@@ -5212,7 +5184,7 @@ function TextBar({ sel, onApply, onLink, showFP, setShowFP, showFX, setShowFX, o
   const fxBtnRef = React.useRef<HTMLButtonElement | null>(null)
   const paraTimer = React.useRef<ReturnType<typeof setTimeout>>()
   const [showPara, setShowPara] = React.useState(false)
-  const ib = (a: boolean) => cn('w-9 h-9 flex items-center justify-center rounded-lg transition-colors border-2 border-transparent', a ? 'bg-accent text-black' : 'text-white/40 hover:bg-white/10 hover:text-white')
+  const ib = (a: boolean) => cn('w-9 h-9 flex items-center justify-center rounded-lg transition-colors border-2 border-transparent', a ? 'bg-accent text-black' : 'text-white/65 hover:bg-white/10 hover:text-white')
   const PS = [{ l: 'H1', sz: 48, fw: 'bold' as const }, { l: 'H2', sz: 32, fw: 'bold' as const }, { l: 'H3', sz: 24, fw: 'bold' as const }, { l: 'CP', sz: 16, fw: 'normal' as const }, { l: 'C', sz: 12, fw: 'normal' as const }]
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -5252,13 +5224,13 @@ function TextBar({ sel, onApply, onLink, showFP, setShowFP, showFX, setShowFX, o
       <div className="relative flex-shrink-0"
         onMouseEnter={() => { clearTimeout(paraTimer.current); setShowPara(true) }}
         onMouseLeave={() => { paraTimer.current = setTimeout(() => setShowPara(false), 180) }}>
-        <button className="h-8 w-8 flex items-center justify-center rounded-xl border border-white/10 bg-white/5 text-[13px] font-black text-white/40 hover:text-white hover:bg-white/10 select-none" title="Stili paragrafo">¶</button>
+        <button className="h-8 w-8 flex items-center justify-center rounded-xl border border-white/10 bg-white/5 text-[13px] font-black text-white/65 hover:text-white hover:bg-white/10 select-none" title="Stili paragrafo">¶</button>
         {showPara && (
           <div className="absolute top-full left-0 mt-1.5 flex gap-1 p-1.5 bg-[#141414]/96 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl z-50"
             onMouseEnter={() => { clearTimeout(paraTimer.current); setShowPara(true) }}
             onMouseLeave={() => { paraTimer.current = setTimeout(() => setShowPara(false), 180) }}>
             {PS.map(p => <button key={p.l} onClick={() => onApply({ fontSize: p.sz, fontWeight: p.fw })}
-              className="h-7 px-3 rounded-lg text-[10px] font-black border border-white/8 text-white/40 hover:bg-white/10 hover:text-white uppercase tracking-widest whitespace-nowrap">{p.l}</button>)}
+              className="h-7 px-3 rounded-lg text-[10px] font-black border border-white/8 text-white/65 hover:bg-white/10 hover:text-white uppercase tracking-widest whitespace-nowrap">{p.l}</button>)}
           </div>
         )}
       </div>
@@ -5267,14 +5239,14 @@ function TextBar({ sel, onApply, onLink, showFP, setShowFP, showFX, setShowFX, o
       <div className="flex-shrink-0">
         <button ref={fxBtnRef} onClick={() => setShowFX(!showFX)} className={cn('h-8 px-3 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 relative transition-all', showFX || sel.appliedFX?.length ? 'bg-accent/20 text-accent border border-accent/40' : 'bg-accent/10 border border-accent/20 text-accent hover:bg-accent/20')}>
           <Sparkles className="w-3.5 h-3.5" /> Effetti
-          {(sel.appliedFX?.length || 0) > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-accent text-black text-[7px] font-black flex items-center justify-center">{sel.appliedFX.length}</span>}
+          {(sel.appliedFX?.length || 0) > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-accent text-black text-[10px] font-black flex items-center justify-center">{sel.appliedFX.length}</span>}
         </button>
         {showFX && typeof document !== 'undefined' && <DropdownPortal triggerRef={fxBtnRef} alignRight>
           <TextFXPanel sel={sel} onShadow={onShadow} onPreset={onPreset} onUpdate={onUpdate} onClose={() => setShowFX(false)} />
         </DropdownPortal>}
       </div>
       <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-xl border border-white/5 flex-shrink-0">
-        <span className="text-[10px] font-bold text-white/20 uppercase tracking-tighter">Ila</span>
+        <span className="text-[10px] font-bold text-white/55 uppercase tracking-tighter">Ila</span>
         <input type="range" min={0.8} max={3} step={0.1} value={sel.lineHeight} onChange={e => onApply({ lineHeight: parseFloat(e.target.value) })} className="w-20 accent-accent" />
         <span className="text-[10px] font-black text-white/60 w-6">{sel.lineHeight.toFixed(1)}</span>
       </div>
@@ -5300,15 +5272,15 @@ function ShapeBar({ sel, onApply, onShadow, onGrad, onPreset, onUpdate, showFX, 
       <input type="number" min={0} max={50} value={sel.strokeWidth} onChange={e => onApply({ strokeWidth: parseInt(e.target.value) || 0 })} className="w-14 h-8 px-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white/80 text-center focus:outline-none flex-shrink-0" />
       <div className="hidden" />
       <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-xl border border-white/5">
-        <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">Opacità</span>
+        <span className="text-[10px] font-bold text-white/55 uppercase tracking-widest">Opacità</span>
         <input type="range" min={0} max={100} value={sel.opacity} onChange={e => onApply({ opacity: parseInt(e.target.value) / 100 })} className="w-24 accent-accent opacity-70 hover:opacity-100 transition-opacity" />
         <span className="text-[10px] font-black text-white/60 w-8">{sel.opacity}%</span>
       </div>
       <div className="hidden" />
       <div className="flex-shrink-0">
-        <button ref={fxBtnRef} onClick={() => setShowFX(!showFX)} className={cn('h-8 px-3 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all relative', showFX || sel.appliedFX?.length ? 'bg-accent/20 text-accent border border-accent/40' : 'bg-white/5 border border-white/10 text-white/40 hover:bg-white/10')}>
+        <button ref={fxBtnRef} onClick={() => setShowFX(!showFX)} className={cn('h-8 px-3 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all relative', showFX || sel.appliedFX?.length ? 'bg-accent/20 text-accent border border-accent/40' : 'bg-white/5 border border-white/10 text-white/65 hover:bg-white/10')}>
           <Sparkles className="w-3.5 h-3.5" /> Effetti
-          {(sel.appliedFX?.length || 0) > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-accent text-black text-[7px] font-black flex items-center justify-center">{sel.appliedFX.length}</span>}
+          {(sel.appliedFX?.length || 0) > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-accent text-black text-[10px] font-black flex items-center justify-center">{sel.appliedFX.length}</span>}
         </button>
         {showFX && typeof document !== 'undefined' && <DropdownPortal triggerRef={fxBtnRef} alignRight>
           <ShapeFXPanel sel={sel} onShadow={onShadow} onGrad={onGrad} onPreset={onPreset} onUpdate={onUpdate} onClose={() => setShowFX(false)} />
@@ -5318,7 +5290,7 @@ function ShapeBar({ sel, onApply, onShadow, onGrad, onPreset, onUpdate, showFX, 
       <div className="flex-shrink-0 relative">
         <button ref={bmBtnRef} onClick={() => setShowBM(!showBM)}
           className={cn('h-8 px-3 rounded-xl text-[10px] font-black border uppercase tracking-widest flex items-center gap-2 transition-all',
-            sel.blendMode !== 'source-over' ? 'bg-amber-500/10 border-amber-500/40 text-amber-300' : 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10')}>
+            sel.blendMode !== 'source-over' ? 'bg-amber-500/10 border-amber-500/40 text-amber-300' : 'bg-white/5 border-white/10 text-white/65 hover:bg-white/10')}>
           <Merge className="w-3.5 h-3.5" /> {sel.blendMode === 'source-over' ? 'Blend' : sel.blendMode}
         </button>
         {showBM && typeof document !== 'undefined' && (
@@ -5331,10 +5303,10 @@ function ShapeBar({ sel, onApply, onShadow, onGrad, onPreset, onUpdate, showFX, 
       </div>
       <div className="hidden" />
       <div className="flex items-center gap-1">
-        <button onClick={() => onBoolean('union')} title="Unione" className="w-8 h-8 flex items-center justify-center rounded-lg text-white/40 hover:bg-white/10 hover:text-emerald-400"><Merge className="w-4 h-4" /></button>
-        <button onClick={() => onBoolean('subtract')} title="Sottrai" className="w-8 h-8 flex items-center justify-center rounded-lg text-white/40 hover:bg-white/10 hover:text-red-400"><Scissors className="w-4 h-4" /></button>
-        <button onClick={() => onBoolean('intersect')} title="Interseca" className="w-8 h-8 flex items-center justify-center rounded-lg text-white/40 hover:bg-white/10 hover:text-blue-400"><Ghost className="w-4 h-4" /></button>
-        <button onClick={onBindTextToPath} title="Testo su Tracciato" className="w-8 h-8 flex items-center justify-center rounded-lg text-white/40 hover:bg-white/10 hover:text-amber-400"><Type className="w-4 h-4" /></button>
+        <button onClick={() => onBoolean('union')} title="Unione" className="w-8 h-8 flex items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-emerald-400"><Merge className="w-4 h-4" /></button>
+        <button onClick={() => onBoolean('subtract')} title="Sottrai" className="w-8 h-8 flex items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-red-400"><Scissors className="w-4 h-4" /></button>
+        <button onClick={() => onBoolean('intersect')} title="Interseca" className="w-8 h-8 flex items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-blue-400"><Ghost className="w-4 h-4" /></button>
+        <button onClick={onBindTextToPath} title="Testo su Tracciato" className="w-8 h-8 flex items-center justify-center rounded-lg text-white/65 hover:bg-white/10 hover:text-amber-400"><Type className="w-4 h-4" /></button>
       </div>
     </div>
   )
@@ -5343,7 +5315,7 @@ function ShapeBar({ sel, onApply, onShadow, onGrad, onPreset, onUpdate, showFX, 
 // ─── LINE BAR ────────────────────────────────────────────────────────────────
 
 function LineBar({ sel, onApply, onStart, onEnd, onConn }: { sel: SelState; onApply: (p: Partial<fabric.Object>) => void; onStart: () => void; onEnd: () => void; onConn: () => void }) {
-  const ib = (a: boolean) => cn('w-9 h-9 flex items-center justify-center rounded-xl border-2 transition-colors', a ? 'bg-accent text-black border-accent' : 'border-white/10 text-white/40 hover:bg-white/10 hover:text-white')
+  const ib = (a: boolean) => cn('w-9 h-9 flex items-center justify-center rounded-xl border-2 transition-colors', a ? 'bg-accent text-black border-accent' : 'border-white/10 text-white/65 hover:bg-white/10 hover:text-white')
   return (
     <div className="flex flex-wrap items-center gap-2">
       <CP value={sel.strokeColor} onChange={c => onApply({ stroke: c })} label="Linea" />
@@ -5356,7 +5328,7 @@ function LineBar({ sel, onApply, onStart, onEnd, onConn }: { sel: SelState; onAp
       </div>
       <div className="hidden" />
       <button onClick={onConn}
-        className={cn('h-8 px-4 rounded-xl border-2 text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-2', sel.isConnector ? 'bg-accent text-black border-accent' : 'border-white/10 text-white/40 hover:bg-white/10 hover:border-white/20')}>
+        className={cn('h-8 px-4 rounded-xl border-2 text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-2', sel.isConnector ? 'bg-accent text-black border-accent' : 'border-white/10 text-white/65 hover:bg-white/10 hover:border-white/20')}>
         <ArrowLeftRight className="w-3.5 h-3.5" /> Aggancio
       </button>
     </div>
@@ -5372,7 +5344,7 @@ function ImageBar({ sel, onApply, onRemoveBg, loading, showFx, setShowFx, onTrac
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex items-center gap-2 px-3 py-1 bg-white/5 rounded-xl border border-white/5">
-        <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">Opacità</span>
+        <span className="text-[10px] font-bold text-white/55 uppercase tracking-widest">Opacità</span>
         <input type="range" min={0} max={100} value={sel.opacity} onChange={e => onApply({ opacity: parseInt(e.target.value) / 100 })} className="w-24 accent-accent opacity-70 hover:opacity-100 transition-opacity" />
         <span className="text-[10px] font-black text-white/60 w-8">{sel.opacity}%</span>
       </div>
@@ -5390,7 +5362,7 @@ function ImageBar({ sel, onApply, onRemoveBg, loading, showFx, setShowFx, onTrac
         <Zap className="w-3.5 h-3.5" /> Vettorializza
       </button>
       <div className="hidden" />
-      <button onClick={() => onApplyAnimation(sel.animation ? null : 'pulse')} className={cn('h-8 px-3 rounded-xl text-[10px] font-black border uppercase tracking-widest flex items-center gap-2 transition-all', sel.animation ? 'bg-amber-500 text-black border-amber-500' : 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10')}>
+      <button onClick={() => onApplyAnimation(sel.animation ? null : 'pulse')} className={cn('h-8 px-3 rounded-xl text-[10px] font-black border uppercase tracking-widest flex items-center gap-2 transition-all', sel.animation ? 'bg-amber-500 text-black border-amber-500' : 'bg-white/5 border-white/10 text-white/65 hover:bg-white/10')}>
         <Play className={cn('w-3.5 h-3.5', sel.animation && 'animate-spin')} /> Animazione
       </button>
     </div>
@@ -5427,7 +5399,7 @@ function PencilBar({ sel, onApply }: { sel: SelState; onApply: (p: Partial<SelSt
         {brushes.map(b => (
           <button key={b.id} onClick={() => onApply({ brushType: b.id })} title={b.label}
             className={cn('w-9 h-8 flex items-center justify-center rounded-lg transition-all',
-              sel.brushType === b.id ? 'bg-accent text-black shadow-lg' : 'text-white/40 hover:text-white hover:bg-white/5')}>
+              sel.brushType === b.id ? 'bg-accent text-black shadow-lg' : 'text-white/65 hover:text-white hover:bg-white/5')}>
             {b.icon}
           </button>
         ))}
@@ -5436,7 +5408,7 @@ function PencilBar({ sel, onApply }: { sel: SelState; onApply: (p: Partial<SelSt
       <div className="hidden" />
 
       <div className="flex items-center gap-3">
-        <span className="text-[9px] text-white/30 uppercase tracking-widest">Peso</span>
+        <span className="text-[11px] text-white/60 uppercase tracking-widest">Peso</span>
         <input type="range" min={1} max={100} value={sel.brushWidth}
           onChange={e => onApply({ brushWidth: parseInt(e.target.value) })}
           className="w-24 accent-accent" />
@@ -5469,11 +5441,11 @@ const UNIFIED_FX_LIST = [
     sliders: [{ label: 'Danno', prop: 'amount', min: 0, max: 50, def: 10 }]
   },
   {
-    cat: 'Motion', key: 'vhs', label: 'VHS', color: '#c0ff00', animated: true, icon: <span className="text-[8px] font-black">VHS</span>,
+    cat: 'Motion', key: 'vhs', label: 'VHS', color: '#c0ff00', animated: true, icon: <span className="text-[10px] font-black">VHS</span>,
     sliders: [{ label: 'Intensità', prop: 'intensity', min: 0, max: 100, def: 60 }]
   },
   {
-    cat: 'Motion', key: 'matrix', label: 'Matrix', color: '#00ff44', animated: true, icon: <span className="text-[8px] font-black">01</span>,
+    cat: 'Motion', key: 'matrix', label: 'Matrix', color: '#00ff44', animated: true, icon: <span className="text-[10px] font-black">01</span>,
     sliders: [{ label: 'Pioggia', prop: 'intensity', min: 0, max: 100, def: 70 }]
   },
   // ── OPTICAL ─────────────────────────────────────────────────────────────────
@@ -5500,7 +5472,7 @@ const UNIFIED_FX_LIST = [
   },
   // ── TEXTURE ─────────────────────────────────────────────────────────────────
   {
-    cat: 'Texture', key: 'grain', label: 'Grain', color: '#d4c5a9', animated: true, icon: <span className="text-[8px] font-black">▒▒</span>,
+    cat: 'Texture', key: 'grain', label: 'Grain', color: '#d4c5a9', animated: true, icon: <span className="text-[10px] font-black">▒▒</span>,
     sliders: [{ label: 'Intensità', prop: 'intensity', min: 0, max: 100, def: 50 }]
   },
   {
@@ -5517,7 +5489,7 @@ const UNIFIED_FX_LIST = [
     sliders: [{ label: 'Intensità', prop: 'intensity', min: 0, max: 100, def: 100 }, { label: 'Shift', prop: 'shift', min: -50, max: 50, def: 0 }]
   },
   {
-    cat: 'Texture', key: 'ascii', label: 'ASCII', color: '#ffffff', animated: false, icon: <span className="text-[8px] font-black">@#</span>,
+    cat: 'Texture', key: 'ascii', label: 'ASCII', color: '#ffffff', animated: false, icon: <span className="text-[10px] font-black">@#</span>,
     sliders: [{ label: 'Grana', prop: 'size', min: 4, max: 20, def: 8 }, { label: 'Intensità', prop: 'intensity', min: 0, max: 100, def: 100 }]
   },
   // ── STYLE ───────────────────────────────────────────────────────────────────
@@ -5532,7 +5504,7 @@ const UNIFIED_FX_LIST = [
     colors: [{ label: 'Plastica', prop: 'color', def: '' }]
   },
   {
-    cat: 'Style', key: 'glass', label: 'Glass', color: 'rgba(255,255,255,0.85)', animated: false, icon: <span className="text-[8px] font-black">GL</span>,
+    cat: 'Style', key: 'glass', label: 'Glass', color: 'rgba(255,255,255,0.85)', animated: false, icon: <span className="text-[10px] font-black">GL</span>,
     sliders: [{ label: 'Vetro', prop: 'opacity', min: 0, max: 100, def: 10 }, { label: 'Bordo', prop: 'border', min: 0, max: 50, def: 10 }],
     colors: [{ label: 'Vetro', prop: 'color', def: '#ffffff' }]
   },
@@ -5546,11 +5518,11 @@ const UNIFIED_FX_LIST = [
     colors: [{ label: 'Tratto', prop: 'color', def: '#ffffff' }]
   },
   {
-    cat: 'Style', key: 'pixelate', label: 'Pixel', color: '#94a3b8', animated: false, icon: <span className="text-[8px] font-black">◼◼</span>,
+    cat: 'Style', key: 'pixelate', label: 'Pixel', color: '#94a3b8', animated: false, icon: <span className="text-[10px] font-black">◼◼</span>,
     sliders: [{ label: 'Blocchi', prop: 'size', min: 2, max: 40, def: 8 }]
   },
   {
-    cat: 'Style', key: '3d', label: '3D', color: '#6366f1', animated: false, icon: <span className="text-[8px] font-black">3D</span>,
+    cat: 'Style', key: '3d', label: '3D', color: '#6366f1', animated: false, icon: <span className="text-[10px] font-black">3D</span>,
     sliders: [{ label: 'Prof.', prop: 'depth', min: 1, max: 50, def: 10 }, { label: 'Angolo', prop: 'angle', min: 0, max: 360, def: 45 }],
     colors: [{ label: 'Volume', prop: 'color', def: '' }]
   },
@@ -5589,10 +5561,10 @@ function FXRow({ fx, active, fxProps, onToggle, onUpdate }: {
         </div>
         <div className="flex-1 flex items-center gap-1.5">
           <span className={cn('text-[10px] font-black uppercase tracking-[0.15em] transition-all',
-            active ? 'text-white/90' : 'text-white/30')}>
+            active ? 'text-white/90' : 'text-white/60')}>
             {label}
           </span>
-          {animated && <span className="text-[7px] text-white/20 font-bold">✦</span>}
+          {animated && <span className="text-[10px] text-white/55 font-bold">✦</span>}
         </div>
         <div className={cn(
           'w-1.5 h-1.5 rounded-full transition-all shadow-[0_0_8px_rgba(255,255,255,0.5)]',
@@ -5630,10 +5602,10 @@ function UnifiedFXPanel({ sel, onShadow, onGrad, onPreset, onUpdate, onClose }: 
           <Sparkles className="w-3 h-3 text-accent" />
           <span className="text-[10px] font-black uppercase tracking-widest text-white/50">Effetti</span>
           {active.length > 0 && (
-            <span className="w-4 h-4 rounded-full bg-accent text-black text-[7px] font-black flex items-center justify-center">{active.length}</span>
+            <span className="w-4 h-4 rounded-full bg-accent text-black text-[10px] font-black flex items-center justify-center">{active.length}</span>
           )}
         </div>
-        <button onClick={onClose} className="p-1 rounded-lg text-white/30 hover:text-white hover:bg-white/10 transition-colors">
+        <button onClick={onClose} className="p-1 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors">
           <X className="w-3 h-3" />
         </button>
       </div>
@@ -5642,7 +5614,7 @@ function UnifiedFXPanel({ sel, onShadow, onGrad, onPreset, onUpdate, onClose }: 
         const items = UNIFIED_FX_LIST.filter(f => f.cat === cat)
         return (
           <div key={cat} className="mb-3">
-            <p className={cn('text-[8px] font-black uppercase tracking-widest px-1 mb-1.5', catColors[cat])}>{cat}</p>
+            <p className={cn('text-[10px] font-black uppercase tracking-widest px-1 mb-1.5', catColors[cat])}>{cat}</p>
             {items.map(fx => (
               <FXRow key={fx.key} fx={fx} active={active.includes(fx.key)} fxProps={sel.fxProps}
                 onToggle={() => onPreset(fx.key)} onUpdate={onUpdate} />
@@ -5653,7 +5625,7 @@ function UnifiedFXPanel({ sel, onShadow, onGrad, onPreset, onUpdate, onClose }: 
 
       {onGrad && (
         <div className="border-t border-white/8 pt-3 mb-3">
-          <p className="text-[9px] text-white/25 uppercase tracking-widest mb-2 px-1">Gradienti</p>
+          <p className="text-[11px] text-white/55 uppercase tracking-widest mb-2 px-1">Gradienti</p>
           <div className="grid grid-cols-6 gap-1.5 px-1">
             {GRADIENT_PRESETS.map(gp => (
               <button key={gp.name} onClick={() => onGrad(gp.colors, 90)} title={gp.name}
@@ -5689,7 +5661,7 @@ function ShadowSec({ sel, onShadow }: { sel: SelState; onShadow: (u: Partial<Sel
       {sel.shadowEnabled && (
         <div className="space-y-2 pl-2 border-l border-white/10">
           <div className="flex items-center gap-2">
-            <span className="text-[9px] text-white/30 w-14">Colore</span>
+            <span className="text-[11px] text-white/60 w-14">Colore</span>
             <div className="relative w-5 h-5 rounded border border-white/20" style={{ backgroundColor: sel.shadowColor }}>
               <input type="color" value={sel.shadowColor} onChange={e => onShadow({ shadowColor: e.target.value })} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
             </div>
@@ -5718,7 +5690,7 @@ function LibPanel({ onShape, onIcon, onGenerated, onCompose, onFont, onTexture, 
   onClose: () => void;
   inline?: boolean
 }) {
-  const [tab, setTab] = useState<'modelli' | 'bottega' | 'genera' | 'pack' | 'fonts' | 'shapes' | 'icons' | 'textures' | 'bricolage'>('modelli')
+  const [tab, setTab] = useState<SchedaLibreria>('modelli')
   const [search, setSearch] = useState('')
 
   return (
@@ -5728,27 +5700,32 @@ function LibPanel({ onShape, onIcon, onGenerated, onCompose, onFont, onTexture, 
           <Library className="w-4 h-4 text-accent" />
           <span className="text-[11px] font-black uppercase tracking-widest text-white/70">Asset Explorer</span>
         </div>
-        <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/10 text-white/30 hover:text-white transition-colors"><X className="w-4 h-4" /></button>
+        <button onClick={onClose} className="p-1.5 rounded-full hover:bg-white/10 text-white/60 hover:text-white transition-colors"><X className="w-4 h-4" /></button>
       </div>}
 
-      {/* Tabs */}
-      <div className="flex px-2 py-1.5 bg-black/20 gap-1 overflow-x-auto scrollbar-hide">
-        {(['modelli', 'bottega', 'genera', 'pack', 'fonts', 'shapes', 'icons', 'textures', 'bricolage'] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)}
-            className={cn('px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all whitespace-nowrap',
-              tab === t ? 'bg-white/10 text-accent shadow-inner' : 'text-white/30 hover:text-white/60')}>
-            {t}
-          </button>
-        ))}
+      {/* Schede: tutte visibili, su tre righe, con il nome per intero */}
+      <div role="tablist" className="grid grid-cols-3 gap-1 px-2 pt-2 pb-1">
+        {(Object.keys(SCHEDE_LIBRERIA) as SchedaLibreria[]).map(t => {
+          const Icona = ICONE_LIBRERIA[t]
+          return (
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setSearch('') }}
+              className={cn('flex flex-col items-center justify-center gap-1 px-1 h-12 rounded-lg text-[11px] font-medium transition-all',
+                tab === t ? 'bg-white/[0.12] text-white' : 'text-white/70 hover:text-white hover:bg-white/[0.06]')}>
+              <Icona className="w-4 h-4 flex-shrink-0" /><span className="leading-none whitespace-nowrap">{SCHEDE_LIBRERIA[t].nome}</span>
+            </button>
+          )
+        })}
       </div>
+      <p className="px-3 pb-2 text-[12px] leading-snug text-white/65">{SCHEDE_LIBRERIA[tab].serve}</p>
 
-      <div className="p-3 border-b border-white/5">
+      {/* i caratteri hanno la loro ricerca, dentro il selettore */}
+      {tab !== 'fonts' && <div className="px-3 pb-3 border-b border-white/[0.08]">
         <div className="relative">
-          <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder={`Cerca ${tab}...`}
-            className="w-full h-9 pl-9 pr-4 bg-white/5 border border-white/10 rounded-2xl text-xs text-white/70 focus:outline-none focus:border-accent/40 placeholder-white/20" />
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-white/20" />
+          <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder={`Cerca in ${SCHEDE_LIBRERIA[tab].nome}…`} aria-label="Cerca nella libreria"
+            className="w-full h-9 pl-9 pr-4 bg-white/[0.05] border border-white/[0.12] rounded-xl text-[13px] text-white/90 focus:outline-none focus:border-accent/50 placeholder-white/40" />
+          <Search className="absolute left-3 top-2.5 w-4 h-4 text-white/55" />
         </div>
-      </div>
+      </div>}
 
       <div className="flex-1 overflow-y-auto scrollbar-hide p-4">
         {tab === 'modelli' && <ModelliPanel search={search} onCompose={onCompose} />}
@@ -5760,15 +5737,15 @@ function LibPanel({ onShape, onIcon, onGenerated, onCompose, onFont, onTexture, 
           <div className="space-y-6">
             {Object.entries(SHAPE_LIBRARY).map(([cat, items]) => (
               <div key={cat}>
-                <p className="text-[9px] font-black uppercase tracking-widest text-white/20 mb-3 ml-1">{cat}</p>
+                <p className="text-[11px] font-black uppercase tracking-widest text-white/55 mb-3 ml-1">{cat}</p>
                 <div className="grid grid-cols-3 gap-2.5">
                   {items.filter(i => i.name.toLowerCase().includes(search.toLowerCase())).map(sh => {
                     const filled = FILLED_SHAPE_CATEGORIES.has(cat)
                     return (
                     <button key={sh.name} onClick={() => onShape(sh.path, filled)}
                       className="aspect-square flex flex-col items-center justify-center gap-1.5 bg-white/5 border border-white/8 rounded-2xl hover:bg-white/10 hover:border-accent/30 transition-all group">
-                      <svg viewBox="0 0 100 100" className="w-10 h-10 drop-shadow-lg"><path d={sh.path} fill={filled ? 'currentColor' : 'none'} stroke={filled ? 'none' : 'currentColor'} strokeWidth="3" className="text-white/40 group-hover:text-white transition-colors" /></svg>
-                      <span className="text-[7px] font-bold uppercase tracking-widest text-white/20 group-hover:text-white/50">{sh.name}</span>
+                      <svg viewBox="0 0 100 100" className="w-10 h-10 drop-shadow-lg"><path d={sh.path} fill={filled ? 'currentColor' : 'none'} stroke={filled ? 'none' : 'currentColor'} strokeWidth="3" className="text-white/65 group-hover:text-white transition-colors" /></svg>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-white/55 group-hover:text-white">{sh.name}</span>
                     </button>
                   )})}
                 </div>
@@ -5783,9 +5760,9 @@ function LibPanel({ onShape, onIcon, onGenerated, onCompose, onFont, onTexture, 
               <button key={ic.name} onClick={() => onIcon(ic.path, FILLED_ICONS.has(ic.name))}
                 className="aspect-square flex flex-col items-center justify-center gap-1.5 bg-white/5 border border-white/8 rounded-2xl hover:bg-white/10 hover:border-accent/30 transition-all group">
                 <svg viewBox="0 0 24 24" className="w-8 h-8 drop-shadow-lg">{FILLED_ICONS.has(ic.name)
-                  ? <path d={ic.path} fill="currentColor" className="text-white/40 group-hover:text-white transition-colors" />
-                  : <path d={ic.path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-white/40 group-hover:text-white transition-colors" />}</svg>
-                <span className="text-[7px] font-bold uppercase tracking-widest text-white/20 group-hover:text-white/50">{ic.name}</span>
+                  ? <path d={ic.path} fill="currentColor" className="text-white/65 group-hover:text-white transition-colors" />
+                  : <path d={ic.path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-white/65 group-hover:text-white transition-colors" />}</svg>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-white/55 group-hover:text-white">{ic.name}</span>
               </button>
             ))}
           </div>
@@ -5797,14 +5774,14 @@ function LibPanel({ onShape, onIcon, onGenerated, onCompose, onFont, onTexture, 
           <div className="space-y-6">
             {Object.entries(TEXTURE_LIBRARY).map(([cat, items]) => (
               <div key={cat}>
-                <p className="text-[9px] font-black uppercase tracking-widest text-white/20 mb-3 ml-1">{cat}</p>
+                <p className="text-[11px] font-black uppercase tracking-widest text-white/55 mb-3 ml-1">{cat}</p>
                 <div className="grid grid-cols-2 gap-3">
                   {items.map(tex => (
                     <button key={tex.name} onClick={() => onTexture(tex)}
                       className="group relative h-20 rounded-2xl border border-white/10 overflow-hidden hover:scale-105 transition-all">
                       <img src={tex.url} alt={tex.name} className="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                      <span className="absolute bottom-2 left-3 text-[8px] font-black uppercase tracking-widest text-white/90">{tex.name}</span>
+                      <span className="absolute bottom-2 left-3 text-[10px] font-black uppercase tracking-widest text-white/90">{tex.name}</span>
                     </button>
                   ))}
                 </div>
@@ -5821,7 +5798,7 @@ function LibPanel({ onShape, onIcon, onGenerated, onCompose, onFont, onTexture, 
                 <svg viewBox="0 0 100 100" className="w-16 h-16 drop-shadow-2xl">
                   <path d={asset.path} fill={asset.color} stroke={asset.stroke} strokeWidth="1" opacity={asset.opacity} />
                 </svg>
-                <span className="text-[7px] font-bold uppercase tracking-widest text-white/20 group-hover:text-white/50">{asset.name}</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-white/55 group-hover:text-white">{asset.name}</span>
               </button>
             ))}
           </div>
@@ -5837,13 +5814,18 @@ function Tog({ active, onToggle }: { active: boolean; onToggle: () => void }) {
   return <button onClick={onToggle} className={cn('w-8 h-4 rounded-full transition-colors relative flex-shrink-0', active ? 'bg-accent' : 'bg-white/10')}><div className={cn('w-3 h-3 rounded-full bg-white absolute top-0.5 transition-all', active ? 'left-4' : 'left-0.5')} /></button>
 }
 
-function SR({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+/** cursore con nome, valore e (se si conosce il valore di partenza) «Ripristina» */
+function SR({ label, value, min, max, onChange, def, unit }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; def?: number; unit?: string }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-[9px] text-white/30 w-14 flex-shrink-0">{label}</span>
+    <label className="flex items-center gap-2">
+      <span className="text-[12px] text-white/75 w-20 flex-shrink-0">{label}</span>
       <input type="range" min={min} max={max} value={value} onChange={e => onChange(parseInt(e.target.value))} className="flex-1 accent-accent" />
-      <span className="text-[9px] text-white/40 w-6 text-right flex-shrink-0">{value}</span>
-    </div>
+      <span className="text-[12px] tabular-nums text-white/85 w-10 text-right flex-shrink-0">{value}{unit ?? ''}</span>
+      {def !== undefined && (
+        <button type="button" onClick={() => onChange(def)} disabled={value === def} title="Ripristina"
+          className="text-[13px] w-5 text-white/60 hover:text-white disabled:opacity-0 transition-opacity">↺</button>
+      )}
+    </label>
   )
 }
 
@@ -5867,39 +5849,39 @@ function LayerPanel({ layers, onSelect, onToggleVisible, onToggleLock, onMoveUp,
     <div className={inline ? "flex flex-col flex-1 overflow-hidden" : "fixed top-14 right-4 bottom-20 z-[200] w-60 bg-[#1a1a1a]/98 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden"}>
       {!inline && <div className="flex items-center justify-between px-4 py-3 border-b border-white/8 flex-shrink-0">
         <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">Layer</span>
-        <button onClick={onClose} className="text-white/30 hover:text-white"><X className="w-3 h-3" /></button>
+        <button onClick={onClose} className="text-white/60 hover:text-white"><X className="w-3 h-3" /></button>
       </div>}
       <div className="flex-1 overflow-y-auto scrollbar-hide">
         {layers.length === 0 && (
-          <p className="text-center text-[9px] text-white/20 mt-8 uppercase tracking-widest">Nessun oggetto</p>
+          <p className="text-center text-[11px] text-white/55 mt-8 uppercase tracking-widest">Nessun oggetto</p>
         )}
         {layers.map((l, i) => (
           <div key={l.id} className={cn('group flex items-center gap-1.5 px-3 py-2 border-b border-white/[0.04] hover:bg-white/5 cursor-pointer transition-colors', !l.visible && 'opacity-40')}>
-            <button onClick={() => onMoveUp(l.id)} className="opacity-0 group-hover:opacity-100 text-white/30 hover:text-white transition-opacity"><GripVertical className="w-3 h-3 rotate-90" /></button>
+            <button onClick={() => onMoveUp(l.id)} className="opacity-0 group-hover:opacity-100 text-white/60 hover:text-white transition-opacity"><GripVertical className="w-3 h-3 rotate-90" /></button>
             <div onClick={() => onSelect(l.id)} className="flex-1 flex items-center gap-1.5 min-w-0">
               {typeIcon(l.type)}
-              <span className="text-[9px] text-white/60 truncate font-medium">{l.label}</span>
+              <span className="text-[11px] text-white/60 truncate font-medium">{l.label}</span>
             </div>
             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-              <button onClick={() => onMoveUp(l.id)} title="Porta avanti" className="text-white/30 hover:text-white"><ChevronDown className="w-3 h-3 rotate-180" /></button>
-              <button onClick={() => onMoveDown(l.id)} title="Porta indietro" className="text-white/30 hover:text-white"><ChevronDown className="w-3 h-3" /></button>
-              <button onClick={() => onBringToFront(l.id)} title="Primo piano" className="text-white/30 hover:text-white flex items-center justify-center w-3 h-3"><ArrowRight className="w-2.5 h-2.5 -rotate-90" /></button>
-              <button onClick={() => onSendToBack(l.id)} title="Sfondo" className="text-white/30 hover:text-white flex items-center justify-center w-3 h-3"><ArrowRight className="w-2.5 h-2.5 rotate-90" /></button>
+              <button onClick={() => onMoveUp(l.id)} title="Porta avanti" className="text-white/60 hover:text-white"><ChevronDown className="w-3 h-3 rotate-180" /></button>
+              <button onClick={() => onMoveDown(l.id)} title="Porta indietro" className="text-white/60 hover:text-white"><ChevronDown className="w-3 h-3" /></button>
+              <button onClick={() => onBringToFront(l.id)} title="Primo piano" className="text-white/60 hover:text-white flex items-center justify-center w-3 h-3"><ArrowRight className="w-2.5 h-2.5 -rotate-90" /></button>
+              <button onClick={() => onSendToBack(l.id)} title="Sfondo" className="text-white/60 hover:text-white flex items-center justify-center w-3 h-3"><ArrowRight className="w-2.5 h-2.5 rotate-90" /></button>
             </div>
-            <button onClick={() => onToggleVisible(l.id)} className="text-white/30 hover:text-white flex-shrink-0">
+            <button onClick={() => onToggleVisible(l.id)} className="text-white/60 hover:text-white flex-shrink-0">
               {l.visible ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
             </button>
-            <button onClick={() => onToggleLock(l.id)} className="text-white/30 hover:text-white flex-shrink-0">
+            <button onClick={() => onToggleLock(l.id)} className="text-white/60 hover:text-white flex-shrink-0">
               {l.locked ? <Lock className="w-3 h-3 text-amber-400" /> : <Unlock className="w-3 h-3" />}
             </button>
-            <button onClick={() => onDelete(l.id)} className="text-white/20 hover:text-red-400 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+            <button onClick={() => onDelete(l.id)} className="text-white/55 hover:text-red-400 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
               <Trash2 className="w-3 h-3" />
             </button>
           </div>
         ))}
       </div>
       <div className="px-4 py-2 border-t border-white/8 flex-shrink-0">
-        <p className="text-[8px] text-white/20 uppercase tracking-widest">{layers.length} oggett{layers.length === 1 ? 'o' : 'i'} · ordine: alto=davanti</p>
+        <p className="text-[10px] text-white/55 uppercase tracking-widest">{layers.length} oggett{layers.length === 1 ? 'o' : 'i'} · ordine: alto=davanti</p>
       </div>
     </div>
   )
@@ -5979,8 +5961,8 @@ function ImgFxPanel({ onFilter, onPreset, onReset, onClose, activeFX = [], fxPro
           <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/50">Regia Immagine</span>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={handleReset} className="text-[9px] font-black text-white/25 hover:text-white uppercase tracking-widest transition-colors mr-1">Reset</button>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-white/20 hover:text-white hover:bg-white/10 transition-all"><X className="w-3.5 h-3.5" /></button>
+          <button onClick={handleReset} className="text-[11px] font-black text-white/55 hover:text-white uppercase tracking-widest transition-colors mr-1">Reset</button>
+          <button onClick={onClose} className="p-1.5 rounded-lg text-white/55 hover:text-white hover:bg-white/10 transition-all"><X className="w-3.5 h-3.5" /></button>
         </div>
       </div>
 
@@ -5988,7 +5970,7 @@ function ImgFxPanel({ onFilter, onPreset, onReset, onClose, activeFX = [], fxPro
 
         {/* Preset cinematici — toggle */}
         <div className="group/sec">
-          <p className="text-[8px] font-black text-white/20 uppercase tracking-[0.3em] mb-3 group-hover/sec:text-white/40 transition-colors">Cinematics</p>
+          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-3 group-hover/sec:text-white/40 transition-colors">Cinematics</p>
           <div className="grid grid-cols-5 gap-1.5">
             {IMG_PRESETS.map(p => (
               <button key={p.key} onClick={() => handlePreset(p.key)}
@@ -5996,7 +5978,7 @@ function ImgFxPanel({ onFilter, onPreset, onReset, onClose, activeFX = [], fxPro
                   activePreset === p.key ? 'border-white/20 bg-white/10 shadow-lg shadow-black/20 scale-[1.05]' : 'border-white/5 hover:bg-white/5 opacity-50 hover:opacity-100')}>
                 <div className={cn('w-4 h-4 rounded-full transition-all duration-500',
                   activePreset === p.key ? 'ring-4 ring-white/10 scale-110' : 'scale-90')} style={{ backgroundColor: p.color }} />
-                <span className={cn('text-[7px] font-black uppercase tracking-[0.15em]', activePreset === p.key ? 'text-white' : 'text-white/30')}>{p.label}</span>
+                <span className={cn('text-[10px] font-black uppercase tracking-[0.15em]', activePreset === p.key ? 'text-white' : 'text-white/60')}>{p.label}</span>
               </button>
             ))}
           </div>
@@ -6004,7 +5986,7 @@ function ImgFxPanel({ onFilter, onPreset, onReset, onClose, activeFX = [], fxPro
 
         {/* Regolazioni — High Fidelity Sliders */}
         <div className="space-y-4 pt-4 border-t border-white/5 group/sec">
-          <p className="text-[8px] font-black text-white/20 uppercase tracking-[0.3em] group-hover/sec:text-white/40 transition-colors">Adjustments</p>
+          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] group-hover/sec:text-white/40 transition-colors">Adjustments</p>
           <div className="space-y-3 px-1">
             <SR label="Lux" value={brightness} min={-100} max={100} onChange={v => apply('Brightness', v, setBrightness)} />
             <SR label="Chrome" value={contrast} min={-100} max={100} onChange={v => apply('Contrast', v, setContrast)} />
@@ -6015,7 +5997,7 @@ function ImgFxPanel({ onFilter, onPreset, onReset, onClose, activeFX = [], fxPro
 
         {/* Effetti */}
         <div className="space-y-4 pt-4 border-t border-white/5 group/sec">
-          <p className="text-[8px] font-black text-white/20 uppercase tracking-[0.3em] group-hover/sec:text-white/40 transition-colors">Artistic Lab</p>
+          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] group-hover/sec:text-white/40 transition-colors">Artistic Lab</p>
           <div className="space-y-3 px-1">
             <SR label="Focus" value={blur} min={0} max={100} onChange={v => apply('Blur', v, setBlur)} />
             <SR label="Grit" value={noise} min={0} max={100} onChange={v => apply('Noise', v, setNoise)} />
@@ -6025,7 +6007,7 @@ function ImgFxPanel({ onFilter, onPreset, onReset, onClose, activeFX = [], fxPro
 
         {/* Ricerca Artistica */}
         <div className="space-y-4 pt-4 border-t border-white/5 group/sec">
-          <p className="text-[8px] font-black text-accent/30 uppercase tracking-[0.3em] group-hover/sec:text-accent/60 transition-colors">Experimental</p>
+          <p className="text-[10px] font-black text-accent/30 uppercase tracking-[0.3em] group-hover/sec:text-accent/60 transition-colors">Experimental</p>
           <div className="space-y-3 px-1">
             <SR label="Grain" value={grain} min={0} max={100} onChange={v => { setGrain(v); onFilter('Grain', v) }} />
             <SR label="Riso" value={riso} min={0} max={100} onChange={v => { setRiso(v); onFilter('Risograph', v) }} />
@@ -6035,12 +6017,12 @@ function ImgFxPanel({ onFilter, onPreset, onReset, onClose, activeFX = [], fxPro
 
         {/* Tono — toggle */}
         <div className="pt-4 border-t border-white/5 group/sec">
-          <p className="text-[8px] font-black text-white/20 uppercase tracking-[0.3em] mb-3 group-hover/sec:text-white/40 transition-colors">Color Mapping</p>
+          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-3 group-hover/sec:text-white/40 transition-colors">Color Mapping</p>
           <div className="grid grid-cols-3 gap-1.5">
             {TONES.map(f => (
               <button key={f.type} onClick={() => handleTone(f.type)}
-                className={cn('py-2.5 rounded-xl border text-[8px] font-black uppercase tracking-[0.2em] transition-all duration-300',
-                  activeFX.includes(f.type) ? 'bg-accent/10 border-accent/30 text-accent shadow-lg shadow-accent/5' : 'border-white/5 text-white/20 hover:bg-white/5 hover:text-white/50')}>
+                className={cn('py-2.5 rounded-xl border text-[10px] font-black uppercase tracking-[0.2em] transition-all duration-300',
+                  activeFX.includes(f.type) ? 'bg-accent/10 border-accent/30 text-accent shadow-lg shadow-accent/5' : 'border-white/5 text-white/55 hover:bg-white/5 hover:text-white')}>
                 {f.label}
               </button>
             ))}
@@ -6050,7 +6032,7 @@ function ImgFxPanel({ onFilter, onPreset, onReset, onClose, activeFX = [], fxPro
 
       {/* Footer hint */}
       <div className="px-4 py-2 border-t border-white/5 bg-white/[0.02]">
-        <p className="text-[7px] text-white/15 uppercase tracking-[0.2em] text-center italic">Professional Grade Rendering Engine v2</p>
+        <p className="text-[10px] text-white/55 uppercase tracking-[0.2em] text-center italic">Professional Grade Rendering Engine v2</p>
       </div>
     </div>
   )
@@ -6085,7 +6067,7 @@ function SaveDialog({
         <h3 className="text-[11px] font-black uppercase tracking-widest text-white/70 mb-5">Salva Progetto</h3>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <div>
-            <label className="text-[9px] font-black uppercase tracking-widest text-white/30 block mb-1.5">Nome</label>
+            <label className="text-[11px] font-black uppercase tracking-widest text-white/60 block mb-1.5">Nome</label>
             <input
               autoFocus
               type="text"
@@ -6098,7 +6080,7 @@ function SaveDialog({
           {/* senza clienti (Creative OS Studio, l'app autonoma) cliente e descrizione per l'IA non servono */}
           {clients.length > 0 && <>
           <div>
-            <label className="text-[9px] font-black uppercase tracking-widest text-white/30 block mb-1.5">Cliente (opzionale)</label>
+            <label className="text-[11px] font-black uppercase tracking-widest text-white/60 block mb-1.5">Cliente (opzionale)</label>
             <select
               value={clientId}
               onChange={e => setClientId(e.target.value)}
@@ -6109,9 +6091,9 @@ function SaveDialog({
             </select>
           </div>
           <div>
-            <label className="text-[9px] font-black uppercase tracking-widest text-white/30 block mb-1.5 flex items-center justify-between">
+            <label className="text-[11px] font-black uppercase tracking-widest text-white/60 block mb-1.5 flex items-center justify-between">
                 <span>Descrizione per l&apos;IA</span>
-                <span className="text-[7px] bg-violet-500/10 text-violet-400 px-1 rounded">Semantic Brain</span>
+                <span className="text-[10px] bg-violet-500/10 text-violet-400 px-1 rounded">Semantic Brain</span>
             </label>
             <textarea
               value={userDescription}
@@ -6123,7 +6105,7 @@ function SaveDialog({
           </>}
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={onClose}
-              className="flex-1 h-9 rounded-xl border border-white/10 text-[10px] font-black uppercase tracking-widest text-white/40 hover:bg-white/5 transition-colors">
+              className="flex-1 h-9 rounded-xl border border-white/10 text-[10px] font-black uppercase tracking-widest text-white/65 hover:bg-white/5 transition-colors">
               Annulla
             </button>
             <button type="submit"
@@ -6167,7 +6149,7 @@ function ContextMenu({ x, y, onDuplicate, onDelete, onBringForward, onSendBackwa
               className={cn('w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest hover:bg-white/8 transition-colors',
                 danger ? 'text-red-400 hover:text-red-300' : 'text-white/60 hover:text-white')}>
               <span>{label}</span>
-              <span className="text-[9px] text-white/20">{shortcut}</span>
+              <span className="text-[11px] text-white/55">{shortcut}</span>
             </button>
         ))}
       </div>
@@ -6188,7 +6170,7 @@ function Rulers({ zoom, canvas }: { zoom: number; canvas: fabric.Canvas | null }
   return (
     <>
       <div className="absolute top-12 left-5 right-0 z-[18] pointer-events-none overflow-hidden" style={{ height: SIZE }}>
-        <svg width="100%" height={SIZE} className="text-white/20">
+        <svg width="100%" height={SIZE} className="text-white/55">
           <rect width="100%" height={SIZE} fill="#0d0d0d" />
           {ticks.map(t => (
             <g key={t} transform={`translate(${t * zoom},0)`}>
@@ -6199,7 +6181,7 @@ function Rulers({ zoom, canvas }: { zoom: number; canvas: fabric.Canvas | null }
         </svg>
       </div>
       <div className="absolute left-0 top-[calc(3rem+20px)] bottom-0 z-[18] pointer-events-none overflow-hidden" style={{ width: SIZE }}>
-        <svg width={SIZE} height="100%" className="text-white/20">
+        <svg width={SIZE} height="100%" className="text-white/55">
           <rect width={SIZE} height="100%" fill="#0d0d0d" />
           {vticks.map(t => (
             <g key={t} transform={`translate(0,${t * zoom})`}>
@@ -6365,7 +6347,7 @@ function BzEditorOverlay({ anchors, zoom, canvas, onAnchorMove, onHandleMove, on
       {/* Control overlay label */}
       <foreignObject x={8} y={8} width={120} height={32}>
         <button onClick={onDone}
-          className="px-3 py-1.5 bg-accent text-black text-[9px] font-black uppercase tracking-widest rounded-lg shadow-xl hover:scale-105 transition-transform">
+          className="px-3 py-1.5 bg-accent text-black text-[11px] font-black uppercase tracking-widest rounded-lg shadow-xl hover:scale-105 transition-transform">
           Fine [Enter]
         </button>
       </foreignObject>

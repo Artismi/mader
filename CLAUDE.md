@@ -111,11 +111,7 @@ La sezione canvas è composta da:
 - Tool attivo: state `tool` (tipo `Tool`), cambia con `changeTool()`
 - Selezione oggetto corrente: state `sel` (tipo `SelState`) con tutte le properties dell'oggetto selezionato
 - History undo/redo: stack manuale via `pushHistory()`
-- **Tool Sidebar** (sinistra): 5 slot con `ToolGroup` (hover-expandable) + `TB` per tool singoli
-  - Selezione group: `select` + `lasso`
-  - Forme group: `rect` + `circle` + `line`
-  - Disegno group: `pen` + `pencil` + `eraser` + `scissors`
-  - Standalone: `text`, `image`
+- **Barra strumenti** (sinistra): gruppi Seleziona · Forme · Disegna · Aggiungi (`GRUPPI_STRUMENTI` in `nomi.ts`), ogni strumento con icona e nome, più «Tavola»
 - **Top Bar** (contestuale): `TextBar`, `ShapeBar`, `LineBar`, `ImageBar`, `PencilBar` — appaiono in base al tipo di oggetto selezionato
 - **Bottom Bar**: undo/redo, zoom, grid, snap, rulers, editorial grid, organic mode, save, export
 - `DropdownPortal` — tutti i dropdown vengono portati nel body per evitare clipping dentro container overflow-hidden
@@ -133,6 +129,15 @@ Non duplica il codice: `apps/studio/scripts/sync.mjs` copia da `src/` la chiusur
 dei pannelli `src/components/studio/bottega/` (Bottega: gli strumenti di `studio-agent/hands` per l'utente;
 Modelli: modelli procedurali sul motore di composizione), sostituendo i moduli della città con quelli di
 `apps/studio/senza-citta/`. Modifiche all'editor o ai pannelli si fanno in `src/`, mai nelle copie.
+
+Regole dell'interfaccia dell'editor (valgono anche in Creative OS):
+- **Nomi**: strumenti, comandi, schede della Libreria e famiglie di effetti hanno nome, «a cosa serve», «come si usa» e
+  tasto in `src/components/studio/nomi.ts`. Un nome nuovo va lì, in italiano semplice; un tasto si scrive solo se funziona.
+- **Suggerimenti**: `Suggerimento.tsx` (riquadro al passaggio del mouse) al posto dell'attributo `title`.
+- **Leggibilità**: testo non sotto 10 px (12 px per testi di lettura), grigi non sotto `text-white/55` sul fondo scuro.
+- **Edizione**: `edizione.ts` dice se gira Creative OS o lo Studio (lo Studio lo sostituisce da `senza-citta/`).
+- **Caratteri**: ogni foglio CSS di Google Fonts/Fontshare passa da `libraries/font-css.ts` (`aggiungiFoglioCaratteri`):
+  nello Studio si costruisce con i file locali, in Creative OS arriva dalla rete.
 
 ### Connettori esterni
 

@@ -94,7 +94,7 @@ function KeyframeDiamond({
       )} style={{ borderColor: selected ? '#fff' : track.color }} />
       {selected && (
         <button
-          className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] text-red-400 hover:text-red-300 opacity-0 group-hover:opacity-100 transition-opacity"
+          className="absolute -top-5 left-1/2 -translate-x-1/2 text-[11px] text-red-400 hover:text-red-300 opacity-0 group-hover:opacity-100 transition-opacity"
           onClick={e => { e.stopPropagation(); onDelete() }}
         >
           <X className="w-2.5 h-2.5" />
@@ -182,7 +182,7 @@ export function AnimationTimeline({
         <button
           onClick={() => isPlaying ? onStop() : onPlay()}
           className={cn(
-            'flex items-center gap-1.5 h-7 px-3 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all',
+            'flex items-center gap-1.5 h-7 px-3 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all',
             isPlaying
               ? 'bg-red-500/20 border border-red-500/40 text-red-300 hover:bg-red-500/30'
               : 'bg-accent/20 border border-accent/40 text-accent hover:bg-accent/30',
@@ -197,10 +197,10 @@ export function AnimationTimeline({
         <button
           onClick={() => onRecord(!isRecording)}
           className={cn(
-            'flex items-center gap-1.5 h-7 px-3 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all border',
+            'flex items-center gap-1.5 h-7 px-3 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all border',
             isRecording
               ? 'bg-red-600/30 border-red-500/60 text-red-300 animate-pulse'
-              : 'bg-white/5 border-white/10 text-white/30 hover:text-white/60 hover:bg-white/[0.08]',
+              : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/[0.08]',
           )}
         >
           <Circle className={cn('w-2.5 h-2.5', isRecording && 'fill-red-400 text-red-400')} />
@@ -213,10 +213,10 @@ export function AnimationTimeline({
         <button
           onClick={() => setShowPresets(p => !p)}
           className={cn(
-            'flex items-center gap-1.5 h-7 px-3 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all',
+            'flex items-center gap-1.5 h-7 px-3 rounded-lg text-[11px] font-black uppercase tracking-widest border transition-all',
             showPresets
               ? 'bg-violet-500/20 border-violet-500/40 text-violet-300'
-              : 'bg-white/5 border-white/10 text-white/30 hover:text-white/60',
+              : 'bg-white/5 border-white/10 text-white/60 hover:text-white',
           )}
         >
           <Sparkles className="w-3 h-3" /> Preset
@@ -225,37 +225,37 @@ export function AnimationTimeline({
         <div className="w-px h-5 bg-white/[0.06] mx-1" />
 
         {/* Timecode */}
-        <span className="text-[10px] font-mono text-white/40 tabular-nums w-14">
+        <span className="text-[10px] font-mono text-white/65 tabular-nums w-14">
           {fmt(Math.floor(currentTime))}
         </span>
-        <span className="text-[8px] text-white/20">/ {fmt(duration)}</span>
+        <span className="text-[10px] text-white/55">/ {fmt(duration)}</span>
 
         <div className="flex-1" />
 
         {/* Duration */}
         <div className="flex items-center gap-1">
-          <span className="text-[8px] text-white/20 uppercase tracking-widest">Dur.</span>
+          <span className="text-[10px] text-white/55 uppercase tracking-widest">Dur.</span>
           <input
             type="number" min={1} max={300} step={1} value={duration}
             onChange={e => onSetDuration(Math.max(1, parseInt(e.target.value) || 10))}
             className="w-14 h-6 px-1.5 text-center bg-white/[0.04] border border-white/[0.08] rounded-lg text-[10px] font-bold text-white/60 focus:outline-none focus:border-accent/40"
           />
-          <span className="text-[8px] text-white/20">s</span>
+          <span className="text-[10px] text-white/55">s</span>
         </div>
 
         {/* Zoom */}
         <div className="flex items-center gap-0.5 ml-2">
-          <button onClick={() => setZoom(z => Math.max(20, z - 20))} className="w-6 h-6 flex items-center justify-center text-white/20 hover:text-white/60 rounded-lg hover:bg-white/[0.05]">
+          <button onClick={() => setZoom(z => Math.max(20, z - 20))} className="w-6 h-6 flex items-center justify-center text-white/55 hover:text-white/60 rounded-lg hover:bg-white/[0.05]">
             <ZoomOut className="w-3 h-3" />
           </button>
-          <button onClick={() => setZoom(z => Math.min(200, z + 20))} className="w-6 h-6 flex items-center justify-center text-white/20 hover:text-white/60 rounded-lg hover:bg-white/[0.05]">
+          <button onClick={() => setZoom(z => Math.min(200, z + 20))} className="w-6 h-6 flex items-center justify-center text-white/55 hover:text-white/60 rounded-lg hover:bg-white/[0.05]">
             <ZoomIn className="w-3 h-3" />
           </button>
         </div>
 
         {/* Clear */}
         {tracks.length > 0 && (
-          <button onClick={onClear} className="w-6 h-6 flex items-center justify-center text-white/20 hover:text-red-400 rounded-lg hover:bg-white/[0.05] ml-1" title="Cancella tutto">
+          <button onClick={onClear} className="w-6 h-6 flex items-center justify-center text-white/55 hover:text-red-400 rounded-lg hover:bg-white/[0.05] ml-1" title="Cancella tutto">
             <Trash2 className="w-3 h-3" />
           </button>
         )}
@@ -266,24 +266,24 @@ export function AnimationTimeline({
         <div className="flex-shrink-0 border-b border-white/[0.05] bg-[#0a0a0a] px-4 py-3 flex gap-6">
           {/* Preset at time */}
           <div className="flex items-center gap-2 mr-2">
-            <span className="text-[7px] font-black uppercase tracking-widest text-white/20">A t=</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-white/55">A t=</span>
             <input
               type="number" min={0} max={duration} step={0.1} value={presetAt.toFixed(1)}
               onChange={e => setPresetAt(parseFloat(e.target.value) || 0)}
               className="w-14 h-6 px-1.5 text-center bg-white/[0.04] border border-white/[0.08] rounded-lg text-[10px] font-bold text-white/60 focus:outline-none"
             />
-            <span className="text-[7px] text-white/20">s</span>
+            <span className="text-[10px] text-white/55">s</span>
           </div>
 
           {PRESET_GROUPS.map(group => (
             <div key={group.label} className="flex flex-col gap-1.5">
-              <p className="text-[7px] font-black uppercase tracking-widest text-white/20">{group.label}</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-white/55">{group.label}</p>
               <div className="flex flex-wrap gap-1">
                 {group.items.map(item => (
                   <button
                     key={item.id}
                     onClick={() => { onPreset(item.id, presetAt); setShowPresets(false) }}
-                    className="h-6 px-2.5 rounded-lg text-[9px] font-bold text-white/50 bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.09] hover:text-white/80 transition-all"
+                    className="h-6 px-2.5 rounded-lg text-[11px] font-bold text-white/50 bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.09] hover:text-white/80 transition-all"
                   >
                     {item.label}
                   </button>
@@ -307,11 +307,11 @@ export function AnimationTimeline({
               <div key={track.objectId}
                 className="h-9 flex items-center gap-2 px-3 border-b border-white/[0.03] group">
                 <div className="w-2 h-2 rounded-sm flex-shrink-0" style={{ background: track.color }} />
-                <span className="text-[9px] font-bold text-white/40 truncate flex-1 group-hover:text-white/70">
+                <span className="text-[11px] font-bold text-white/65 truncate flex-1 group-hover:text-white/70">
                   {track.objectName}
                 </span>
                 <button onClick={() => onDeleteTrack(track.objectId)}
-                  className="opacity-0 group-hover:opacity-100 text-white/20 hover:text-red-400 transition-all flex-shrink-0">
+                  className="opacity-0 group-hover:opacity-100 text-white/55 hover:text-red-400 transition-all flex-shrink-0">
                   <X className="w-3 h-3" />
                 </button>
               </div>
@@ -336,7 +336,7 @@ export function AnimationTimeline({
                   style={{ left: t * pxPerSec }}>
                   <div className={cn('w-px bg-white/10', t % 5 === 0 ? 'h-3' : 'h-1.5')} />
                   {t % 5 === 0 && (
-                    <span className="text-[7px] font-mono text-white/20 mt-0.5 whitespace-nowrap">{fmt(t)}</span>
+                    <span className="text-[10px] font-mono text-white/55 mt-0.5 whitespace-nowrap">{fmt(t)}</span>
                   )}
                 </div>
               ))}
@@ -378,9 +378,9 @@ export function AnimationTimeline({
 
             {/* Empty state */}
             {tracks.length === 0 && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/10">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/55">
                 <Mic className="w-5 h-5" />
-                <span className="text-[9px] font-black uppercase tracking-widest">
+                <span className="text-[11px] font-black uppercase tracking-widest">
                   Attiva REC e muovi oggetti, o scegli un Preset
                 </span>
               </div>

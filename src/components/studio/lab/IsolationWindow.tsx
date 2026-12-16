@@ -461,7 +461,7 @@ export function IsolationWindow({ fabricObject, fabricCanvas, onClose, onApply }
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/8 shrink-0">
           <div>
             <p className="text-[11px] font-black uppercase tracking-[0.2em] text-white">Lab Isolato</p>
-            <p className="text-[8px] text-white/30 font-bold uppercase tracking-widest mt-0.5">
+            <p className="text-[10px] text-white/60 font-bold uppercase tracking-widest mt-0.5">
               {fabricObject?.type ?? 'oggetto'} — Vanguard V8
             </p>
           </div>
@@ -471,10 +471,10 @@ export function IsolationWindow({ fabricObject, fabricCanvas, onClose, onApply }
               onClick={() => setLab({ animated: !animated })}
               title={animated ? 'Passa a Statico' : 'Passa ad Animato'}
               className={cn(
-                'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[8px] font-black uppercase tracking-widest transition-all',
+                'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-widest transition-all',
                 animated
                   ? 'bg-accent/10 border-accent/30 text-accent'
-                  : 'bg-white/5 border-white/10 text-white/40 hover:text-white/70'
+                  : 'bg-white/5 border-white/10 text-white/65 hover:text-white/70'
               )}
             >
               {animated ? <Play className="w-3 h-3 fill-current" /> : <Pause className="w-3 h-3" />}
@@ -482,7 +482,7 @@ export function IsolationWindow({ fabricObject, fabricCanvas, onClose, onApply }
             </button>
             <button onClick={onClose}
               className="w-7 h-7 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors">
-              <X className="w-3.5 h-3.5 text-white/40" />
+              <X className="w-3.5 h-3.5 text-white/65" />
             </button>
           </div>
         </div>
@@ -504,9 +504,9 @@ export function IsolationWindow({ fabricObject, fabricCanvas, onClose, onApply }
               <strong>[Lab Engine Error]</strong><br />{engineError}
             </div>
           ) : !ready ? (
-            <div className="flex items-center gap-2 text-white/20 py-8">
+            <div className="flex items-center gap-2 text-white/55 py-8">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span className="text-[9px] font-black uppercase tracking-widest">Caricamento…</span>
+              <span className="text-[11px] font-black uppercase tracking-widest">Caricamento…</span>
             </div>
           ) : (
             /* canvas pixel dimensions set by renderer.setSize(w, h)
@@ -547,31 +547,31 @@ export function IsolationWindow({ fabricObject, fabricCanvas, onClose, onApply }
         <div className="flex items-center gap-2 px-5 py-3 border-t border-white/6 shrink-0">
           <button onClick={() => setZoom(z => Math.max(0.25, +(z - 0.25).toFixed(2)))}
             className="w-6 h-6 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors">
-            <ZoomOut className="w-3 h-3 text-white/40" />
+            <ZoomOut className="w-3 h-3 text-white/65" />
           </button>
-          <span className="text-[8px] font-black text-white/20 uppercase tracking-widest w-10 text-center">
+          <span className="text-[10px] font-black text-white/55 uppercase tracking-widest w-10 text-center">
             {Math.round(zoom * 100)}%
           </span>
           <button onClick={() => setZoom(z => Math.min(4, +(z + 0.25).toFixed(2)))}
             className="w-6 h-6 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors">
-            <ZoomIn className="w-3 h-3 text-white/40" />
+            <ZoomIn className="w-3 h-3 text-white/65" />
           </button>
           <button onClick={() => setZoom(1)}
             className="w-6 h-6 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center ml-1 transition-colors">
-            <RotateCcw className="w-3 h-3 text-white/40" />
+            <RotateCcw className="w-3 h-3 text-white/65" />
           </button>
 
           <div className="flex-1" />
 
           <button onClick={onClose}
-            className="px-4 py-1.5 rounded-xl border border-white/10 text-[8px] font-black uppercase tracking-widest text-white/30 hover:bg-white/5 transition-all">
+            className="px-4 py-1.5 rounded-xl border border-white/10 text-[10px] font-black uppercase tracking-widest text-white/60 hover:bg-white/5 transition-all">
             Annulla
           </button>
           <button
             onClick={handleApply}
             disabled={exporting || !ready || !!engineError}
             className={cn(
-              'flex items-center gap-2 px-5 py-1.5 rounded-xl text-[8px] font-black uppercase tracking-widest transition-all',
+              'flex items-center gap-2 px-5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
               exporting || !ready || !!engineError
                 ? 'bg-accent/30 text-accent/50 cursor-not-allowed'
                 : 'bg-accent text-black hover:bg-accent/80'

@@ -179,17 +179,17 @@ export function AudioTimeline({
           disabled={!selectedId}
           title="Taglia clip al playhead (C)"
           className={cn(
-            'flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all',
+            'flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all',
             selectedId
               ? 'bg-orange-500/20 border border-orange-500/40 text-orange-300 hover:bg-orange-500/30'
-              : 'bg-white/[0.03] border border-white/10 text-white/20 cursor-not-allowed'
+              : 'bg-white/[0.03] border border-white/10 text-white/55 cursor-not-allowed'
           )}>
           <Scissors className="w-3 h-3" /> Taglia
         </button>
 
         {/* Add audio track */}
         <button onClick={onAddTrack}
-          className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-accent/10 border border-accent/20 text-accent text-[9px] font-black uppercase tracking-widest hover:bg-accent/20 transition-all">
+          className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-accent/10 border border-accent/20 text-accent text-[11px] font-black uppercase tracking-widest hover:bg-accent/20 transition-all">
           <Music className="w-3 h-3" /> Traccia Audio
         </button>
 
@@ -197,7 +197,7 @@ export function AudioTimeline({
 
         {/* Subtitles */}
         <button onClick={onGenerateSubtitles}
-          className="flex items-center gap-1.5 h-7 px-3 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-violet-500/30 transition-all">
+          className="flex items-center gap-1.5 h-7 px-3 bg-violet-600/20 border border-violet-500/30 text-violet-300 rounded-lg text-[11px] font-black uppercase tracking-widest hover:bg-violet-500/30 transition-all">
           <Mic className="w-3 h-3" /> AI Sottotitoli
         </button>
 
@@ -205,12 +205,12 @@ export function AudioTimeline({
 
         {/* Zoom */}
         <button onClick={() => setZoom(z => Math.max(10, z - 20))}
-          className="p-1.5 rounded-md bg-white/[0.03] border border-white/10 text-white/30 hover:text-white hover:bg-white/10 transition-all">
+          className="p-1.5 rounded-md bg-white/[0.03] border border-white/10 text-white/60 hover:text-white hover:bg-white/10 transition-all">
           <ZoomOut className="w-3 h-3" />
         </button>
-        <span className="text-[8px] font-black text-white/20 w-8 text-center tabular-nums">{zoom}px</span>
+        <span className="text-[10px] font-black text-white/55 w-8 text-center tabular-nums">{zoom}px</span>
         <button onClick={() => setZoom(z => Math.min(300, z + 20))}
-          className="p-1.5 rounded-md bg-white/[0.03] border border-white/10 text-white/30 hover:text-white hover:bg-white/10 transition-all">
+          className="p-1.5 rounded-md bg-white/[0.03] border border-white/10 text-white/60 hover:text-white hover:bg-white/10 transition-all">
           <ZoomIn className="w-3 h-3" />
         </button>
       </div>
@@ -230,7 +230,7 @@ export function AudioTimeline({
             <div className="flex-1 relative h-full overflow-hidden">
               {ticks().map(t => (
                 <div key={t} className="absolute bottom-0 flex flex-col items-start" style={{ left: t * zoom }}>
-                  <span className="text-[7px] font-mono text-white/20 leading-none mb-px pl-0.5">{fmt(t)}</span>
+                  <span className="text-[10px] font-mono text-white/55 leading-none mb-px pl-0.5">{fmt(t)}</span>
                   <div className="w-px h-2 bg-white/10" />
                 </div>
               ))}
@@ -249,8 +249,8 @@ export function AudioTimeline({
           {tracks.length === 0 && (
             <div className="flex-1 flex items-center justify-center pt-12">
               <div className="text-center space-y-2">
-                <p className="text-[10px] text-white/20 uppercase tracking-widest font-black">Nessuna traccia</p>
-                <p className="text-[8px] text-white/10">Aggiungi un video o una traccia audio per iniziare</p>
+                <p className="text-[10px] text-white/55 uppercase tracking-widest font-black">Nessuna traccia</p>
+                <p className="text-[10px] text-white/55">Aggiungi un video o una traccia audio per iniziare</p>
               </div>
             </div>
           )}
@@ -275,19 +275,19 @@ export function AudioTimeline({
                   <div className={cn('w-1.5 h-6 rounded-full flex-shrink-0',
                     isVideo ? 'bg-emerald-500/60' : 'bg-blue-500/60')} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-[9px] font-bold text-white/60 truncate">{track.name}</p>
-                    <p className="text-[7px] font-black uppercase text-white/20 tracking-wider">
+                    <p className="text-[11px] font-bold text-white/60 truncate">{track.name}</p>
+                    <p className="text-[10px] font-black uppercase text-white/55 tracking-wider">
                       {isVideo ? 'VIDEO' : 'AUDIO'} · {fmt(track.duration - trimStart - trimEnd)}
                     </p>
                   </div>
                   {/* Track controls */}
                   <div className="flex flex-col gap-0.5 opacity-0 group-hover/row:opacity-100 transition-opacity">
                     <button onClick={e => { e.stopPropagation(); onUpdateTrack(track.id, { isMuted: !track.isMuted }) }}
-                      className={cn('p-0.5 rounded', track.isMuted ? 'text-red-400' : 'text-white/30 hover:text-white')}>
+                      className={cn('p-0.5 rounded', track.isMuted ? 'text-red-400' : 'text-white/60 hover:text-white')}>
                       {track.isMuted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
                     </button>
                     <button onClick={e => { e.stopPropagation(); onDeleteTrack(track.id) }}
-                      className="p-0.5 rounded text-white/20 hover:text-red-400 transition-colors">
+                      className="p-0.5 rounded text-white/55 hover:text-red-400 transition-colors">
                       <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
@@ -320,7 +320,7 @@ export function AudioTimeline({
                     </div>
 
                     {/* Label */}
-                    <span className={cn('relative z-10 px-2 text-[8px] font-black uppercase truncate pointer-events-none',
+                    <span className={cn('relative z-10 px-2 text-[10px] font-black uppercase truncate pointer-events-none',
                       isVideo ? 'text-emerald-200' : 'text-blue-200')}>
                       {track.name}
                     </span>
@@ -351,22 +351,22 @@ export function AudioTimeline({
       {/* ── Selection inspector ─────────────────────────────────────────────── */}
       {selectedTrack && (
         <div className="h-9 flex-shrink-0 flex items-center gap-4 px-4 border-t border-white/[0.06] bg-black/40">
-          <span className="text-[8px] font-black uppercase text-white/30 tracking-widest truncate max-w-[120px]">
+          <span className="text-[10px] font-black uppercase text-white/60 tracking-widest truncate max-w-[120px]">
             {selectedTrack.name}
           </span>
           <label className="flex items-center gap-1.5">
-            <span className="text-[8px] text-white/20 font-black uppercase">Vol</span>
+            <span className="text-[10px] text-white/55 font-black uppercase">Vol</span>
             <input type="range" min={0} max={100} value={selectedTrack.volume}
               onChange={e => onUpdateTrack(selectedTrack.id, { volume: parseInt(e.target.value) })}
               className="w-20 accent-accent h-1" />
-            <span className="text-[8px] font-mono text-white/30 w-7 tabular-nums">{selectedTrack.volume}%</span>
+            <span className="text-[10px] font-mono text-white/60 w-7 tabular-nums">{selectedTrack.volume}%</span>
           </label>
-          <span className="text-[8px] text-white/20">
+          <span className="text-[10px] text-white/55">
             In: {(selectedTrack.trimStart ?? 0).toFixed(2)}s &nbsp;
             Out: {(selectedTrack.duration - (selectedTrack.trimEnd ?? 0)).toFixed(2)}s
           </span>
           <button onClick={() => { onCutTrack(selectedTrack.id, currentTime) }}
-            className="ml-auto flex items-center gap-1 h-6 px-2 rounded-md bg-orange-500/20 border border-orange-500/30 text-orange-300 text-[8px] font-black uppercase hover:bg-orange-500/30 transition-all">
+            className="ml-auto flex items-center gap-1 h-6 px-2 rounded-md bg-orange-500/20 border border-orange-500/30 text-orange-300 text-[10px] font-black uppercase hover:bg-orange-500/30 transition-all">
             <Scissors className="w-2.5 h-2.5" /> Taglia qui
           </button>
         </div>

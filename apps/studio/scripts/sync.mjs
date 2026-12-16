@@ -92,6 +92,12 @@ for (const d of ['stateyour', 'forme']) risorsa(join(repo, 'apps', 'artista', 'p
 risorsa(join(repo, 'apps', 'artista', 'public', 'fonts'), 'fonts')
 // il lessico che gli strumenti usano per le parole (generi, concetti, inglese)
 for (const f of ['lessico.json', 'inglese.json', 'generi.json', 'LICENZA-Wikipedia.txt']) risorsa(join(repo, 'public', 'lessico', f), `lessico/${f}`)
+// i pack della libreria (scheda «Pack»): si copiano se ci sono, altrimenti un elenco vuoto (niente 404)
+risorsa(join(repo, 'public', 'library'), 'library')
+if (!existsSync(join(pub, 'library', 'manifest.json'))) {
+  mkdirSync(join(pub, 'library'), { recursive: true })
+  writeFileSync(join(pub, 'library', 'manifest.json'), JSON.stringify({ cats: [], packs: [], items: [] }))
+}
 const vendor = (from, to) => {
   const a = join(app, 'node_modules', from), b = join(pub, to)
   if (!existsSync(a)) return

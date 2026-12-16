@@ -29,9 +29,9 @@ const TOOLS: { id: RetouchTool; icon: React.ElementType; label: string; hint: st
 function Row({ label, value, min, max, onChange, suffix = '' }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; suffix?: string }) {
   return (
     <label className="flex items-center gap-2">
-      <span className="text-[9px] text-white/40 w-16 flex-shrink-0">{label}</span>
+      <span className="text-[11px] text-white/65 w-16 flex-shrink-0">{label}</span>
       <input type="range" min={min} max={max} value={value} onChange={e => onChange(Number(e.target.value))} className="flex-1 accent-accent" />
-      <span className="text-[9px] font-bold text-white/60 w-10 text-right">{value}{suffix}</span>
+      <span className="text-[11px] font-bold text-white/60 w-10 text-right">{value}{suffix}</span>
     </label>
   )
 }
@@ -39,7 +39,7 @@ function Row({ label, value, min, max, onChange, suffix = '' }: { label: string;
 function SmallBtn({ onClick, children, title, disabled }: { onClick: () => void; children: React.ReactNode; title?: string; disabled?: boolean }) {
   return (
     <button onClick={onClick} title={title} disabled={disabled}
-      className="h-6 px-2 rounded-md text-[8px] font-bold uppercase tracking-wider bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors disabled:opacity-25 disabled:pointer-events-none">
+      className="h-6 px-2 rounded-md text-[10px] font-bold uppercase tracking-wider bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors disabled:opacity-25 disabled:pointer-events-none">
       {children}
     </button>
   )
@@ -85,7 +85,7 @@ export function RetouchPanel({ canvas, onClose }: { canvas: fabric.Canvas; onClo
   }, [session])
 
   if (!session) return (
-    <div className="bg-[#141414]/95 border border-white/10 rounded-xl p-3 w-[300px] text-[10px] text-white/40">Seleziona un’immagine per ritoccarla.</div>
+    <div className="bg-[#141414]/95 border border-white/10 rounded-xl p-3 w-[300px] text-[10px] text-white/65">Seleziona un’immagine per ritoccarla.</div>
   )
   const def = TOOLS.find(t => t.id === tool)!
   const set = (patch: Partial<typeof opts>) => setOpts(o => ({ ...o, ...patch }))
@@ -94,7 +94,7 @@ export function RetouchPanel({ canvas, onClose }: { canvas: fabric.Canvas; onClo
     <div className="bg-[#141414]/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl p-3 flex flex-col gap-3 w-[300px] max-h-[60vh] overflow-y-auto"
       onMouseDown={e => { const t = (e.target as HTMLElement).tagName; if (t !== 'INPUT' && t !== 'SELECT') e.preventDefault() }}>
       <div className="flex items-center justify-between">
-        <p className="text-[7px] text-white/25 uppercase tracking-widest">Ritocco</p>
+        <p className="text-[10px] text-white/55 uppercase tracking-widest">Ritocco</p>
         <SmallBtn onClick={onClose} title="Fine ritocco · Esc">Fine</SmallBtn>
       </div>
       <div className="grid grid-cols-5 gap-1">
@@ -107,7 +107,7 @@ export function RetouchPanel({ canvas, onClose }: { canvas: fabric.Canvas; onClo
           </button>
         ))}
       </div>
-      <p className="text-[9px] text-white/45 leading-snug">{def.hint}</p>
+      <p className="text-[11px] text-white/45 leading-snug">{def.hint}</p>
 
       {tool !== 'wand' ? <>
         <Row label="Dimensione" value={opts.size} min={2} max={600} suffix="px" onChange={v => set({ size: v })} />
@@ -117,20 +117,20 @@ export function RetouchPanel({ canvas, onClose }: { canvas: fabric.Canvas; onClo
           <div className="flex gap-1">
             {([['shadows', 'Ombre'], ['mids', 'Mezzitoni'], ['highlights', 'Luci']] as [ToneRange, string][]).map(([r, l]) => (
               <button key={r} onClick={() => set({ range: r })}
-                className={cn('flex-1 h-6 rounded-md text-[8px] font-bold uppercase tracking-wider', opts.range === r ? 'bg-white/15 text-white' : 'bg-white/5 text-white/40')}>{l}</button>
+                className={cn('flex-1 h-6 rounded-md text-[10px] font-bold uppercase tracking-wider', opts.range === r ? 'bg-white/15 text-white' : 'bg-white/5 text-white/65')}>{l}</button>
             ))}
           </div>
         )}
       </> : <>
         <Row label="Tolleranza" value={opts.tolerance} min={0} max={255} onChange={v => set({ tolerance: v })} />
-        <label className="flex items-center gap-2 text-[9px] text-white/50">
+        <label className="flex items-center gap-2 text-[11px] text-white/50">
           <input type="checkbox" checked={opts.contiguous} onChange={e => set({ contiguous: e.target.checked })} className="accent-accent" />
           Solo zone contigue
         </label>
       </>}
 
       <div className="flex flex-col gap-1.5 pt-1 border-t border-white/5">
-        <p className="text-[7px] text-white/25 uppercase tracking-widest">Selezione {session.hasSelection ? '· limita i pennelli' : ''}</p>
+        <p className="text-[10px] text-white/55 uppercase tracking-widest">Selezione {session.hasSelection ? '· limita i pennelli' : ''}</p>
         <div className="flex flex-wrap gap-1">
           <SmallBtn onClick={() => session.selectAll()}>Tutto</SmallBtn>
           <SmallBtn onClick={() => session.invertSelection()} disabled={!session.hasSelection}>Inverti</SmallBtn>
@@ -142,7 +142,7 @@ export function RetouchPanel({ canvas, onClose }: { canvas: fabric.Canvas; onClo
       </div>
       {session.hasMask && (
         <div className="flex flex-col gap-1.5 pt-1 border-t border-white/5">
-          <p className="text-[7px] text-white/25 uppercase tracking-widest">Maschera</p>
+          <p className="text-[10px] text-white/55 uppercase tracking-widest">Maschera</p>
           <div className="flex gap-1">
             <SmallBtn onClick={() => session.applyMask()} title="I pixel nascosti diventano trasparenti">Applica</SmallBtn>
             <SmallBtn onClick={() => session.removeMask()} title="Torna visibile tutta l'immagine">Elimina maschera</SmallBtn>

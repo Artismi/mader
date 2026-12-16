@@ -484,21 +484,21 @@ export function Vanguard3DEngine({ fabricObject, onFrameUpdate, onAspectChange, 
         <div className="flex justify-between items-start">
           <div className="space-y-2 bg-black/60 backdrop-blur-xl p-3 rounded-lg border border-white/10 shadow-2xl">
             <div className="flex justify-between gap-6">
-              <span className="text-white/40">AXIS_X</span>
+              <span className="text-white/65">AXIS_X</span>
               <span className="text-accent font-bold">{(s.threeDRotX || 0).toFixed(1)}°</span>
             </div>
             <div className="flex justify-between gap-6">
-              <span className="text-white/40">AXIS_Y</span>
+              <span className="text-white/65">AXIS_Y</span>
               <span className="text-accent font-bold">{(s.threeDRotY || 0).toFixed(1)}°</span>
             </div>
             <div className="pt-1 mt-1 border-t border-white/5 flex justify-between gap-6">
-              <span className="text-white/20">DEPTH</span>
+              <span className="text-white/55">DEPTH</span>
               <span className="text-white/60">{(s.threeDDepth || 0).toFixed(2)}</span>
             </div>
           </div>
           <div className="bg-black/60 backdrop-blur-xl p-3 rounded-lg border border-white/10 text-right shadow-2xl">
              <div className="text-accent font-black text-xs mb-0.5 tracking-tighter">VANGUARD_V9.0</div>
-             <div className="text-white/30 text-[8px]">ULTRA_SDF_CORE</div>
+             <div className="text-white/60 text-[10px]">ULTRA_SDF_CORE</div>
              <div className="flex gap-1 justify-end mt-2">
                 <div className="w-1 h-1 rounded-full bg-accent animate-ping" />
                 <div className="w-1 h-1 rounded-full bg-accent/40" />
@@ -519,13 +519,13 @@ export function Vanguard3DEngine({ fabricObject, onFrameUpdate, onAspectChange, 
                 </svg>
               </div>
               <div className="flex flex-col">
-                <span className="text-[7px] text-white/30 leading-none">ORIENTATION</span>
+                <span className="text-[10px] text-white/60 leading-none">ORIENTATION</span>
                 <span className="text-accent font-bold">STABLE</span>
               </div>
            </div>
            <div className="flex flex-col items-end gap-1">
-              <div className="text-accent/60 animate-pulse text-[8px] font-bold">LIVE_RECONSTRUCTION</div>
-              <div className="text-white/20 text-[6px]">SAMPLES: 256_PER_AXIS</div>
+              <div className="text-accent/60 animate-pulse text-[10px] font-bold">LIVE_RECONSTRUCTION</div>
+              <div className="text-white/55 text-[10px]">SAMPLES: 256_PER_AXIS</div>
            </div>
         </div>
       </div>

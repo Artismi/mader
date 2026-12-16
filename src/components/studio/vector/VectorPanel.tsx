@@ -37,9 +37,9 @@ function useLatest() {
 function Row({ label, value, min, max, step = 1, onChange, suffix = '' }: { label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void; suffix?: string }) {
   return (
     <label className="flex items-center gap-2">
-      <span className="text-[9px] text-white/40 w-20 flex-shrink-0">{label}</span>
+      <span className="text-[11px] text-white/65 w-20 flex-shrink-0">{label}</span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} className="flex-1 accent-accent" />
-      <span className="text-[9px] font-bold text-white/60 w-10 text-right">{value}{suffix}</span>
+      <span className="text-[11px] font-bold text-white/60 w-10 text-right">{value}{suffix}</span>
     </label>
   )
 }
@@ -47,7 +47,7 @@ function Row({ label, value, min, max, step = 1, onChange, suffix = '' }: { labe
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[7px] text-white/25 uppercase tracking-widest">{title}</p>
+      <p className="text-[10px] text-white/55 uppercase tracking-widest">{title}</p>
       {children}
     </div>
   )
@@ -56,7 +56,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Btn({ onClick, children, title, active }: { onClick: () => void; children: React.ReactNode; title?: string; active?: boolean }) {
   return (
     <button onClick={onClick} title={title}
-      className={cn('h-7 px-2.5 rounded-lg text-[9px] font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1',
+      className={cn('h-7 px-2.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1',
         active ? 'bg-accent text-black' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white')}>{children}</button>
   )
 }
@@ -153,7 +153,7 @@ export function VectorPanel({ canvas }: { canvas: fabric.Canvas }) {
               <button key={p.op} onClick={() => report(runPathOp(canvas, p.op))} title={p.hint}
                 className="flex flex-col items-center gap-0.5 py-1.5 rounded-lg bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors">
                 <span className="text-base leading-none">{p.icon}</span>
-                <span className="text-[7px] font-bold uppercase tracking-wider">{p.label}</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider">{p.label}</span>
               </button>
             ))}
           </div>
@@ -186,7 +186,7 @@ export function VectorPanel({ canvas }: { canvas: fabric.Canvas }) {
         </Section>
       )}
 
-      {!objs.length && <p className="text-[10px] text-white/40">Seleziona una o più forme.</p>}
+      {!objs.length && <p className="text-[10px] text-white/65">Seleziona una o più forme.</p>}
       {msg && <p className="text-[10px] text-amber-300/90 leading-snug">{msg}</p>}
     </div>
   )

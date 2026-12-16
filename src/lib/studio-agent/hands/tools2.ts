@@ -219,19 +219,23 @@ const grafico: Tool = {
 }
 
 /** quanto una sagoma è piena: pixel opachi sul rettangolo che li contiene */
-const corpi = new WeakMap<HTMLCanvasElement, number>()
-function corpo(cv: HTMLCanvasElement) {
+const corpi = new WeakMap<HTMLCanvasElement, [number, number]>()
+function misura(cv: HTMLCanvasElement): [number, number] {
   const v = corpi.get(cv); if (v !== undefined) return v
   const t = newCanvas(48, 48), g = t.getContext('2d')!; g.drawImage(cv, 0, 0, 48, 48)
   const d = g.getImageData(0, 0, 48, 48).data; let n = 0, x0 = 48, y0 = 48, x1 = -1, y1 = -1
   for (let i = 0; i < 48 * 48; i++) if (d[i * 4 + 3] > 60) { n++; const x = i % 48, y = (i / 48) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
-  const r = n ? n / ((x1 - x0 + 1) * (y1 - y0 + 1)) : 0; corpi.set(cv, r); return r
+  const area = n ? (x1 - x0 + 1) * (y1 - y0 + 1) : 0
+  const r: [number, number] = [n ? n / area : 0, area / (48 * 48)]; corpi.set(cv, r); return r
 }
+const corpo = (cv: HTMLCanvasElement) => misura(cv)[0]
+/** una sagoma da estrudere: piena, e che non sia un fondo che copre tutto il foglio (in qualunque formato) */
+const sagoma = (l: Layer) => corpo(l.canvas) > 0.18 && (l.scale < 1.2 || misura(l.canvas)[1] < 0.85)
 const ombra: Tool = {
   id: 'ombra', label: 'Ombra / estrusione', nature: 'struttura', pushes: { contrasto: 0.1, superfici: 0.1 },
   // l'estrusione ha senso su una sagoma piena; su un disegno a linee sottili fa solo poltiglia
-  available: s => liberi(s).some(l => l.scale < 1.2 && corpo(l.canvas) > 0.18),
-  propose: (s, c) => ({ layer: pick(c.r, liberi(s).filter(l => l.scale < 1.2 && corpo(l.canvas) > 0.18).length ? liberi(s).filter(l => l.scale < 1.2 && corpo(l.canvas) > 0.18) : liberi(s)).id, passi: Math.round(range(c.r, 1, 8)), dx: range(c.r, -0.01, 0.01), dy: range(c.r, 0.003, 0.012), colore: pick(c.r, [c.tone.ink, '#000000', ...colori(c)]) }),
+  available: s => liberi(s).some(sagoma),
+  propose: (s, c) => ({ layer: pick(c.r, liberi(s).filter(sagoma).length ? liberi(s).filter(sagoma) : liberi(s)).id, passi: Math.round(range(c.r, 1, 8)), dx: range(c.r, -0.01, 0.01), dy: range(c.r, 0.003, 0.012), colore: pick(c.r, [c.tone.ink, '#000000', ...colori(c)]) }),
   apply: async (s, p) => {
     const i = s.layers.findIndex(x => x.id === p.layer)
     if (i < 0) return s

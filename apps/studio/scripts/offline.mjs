@@ -14,8 +14,9 @@ const pub = join(app, 'public', 'offline')
 const CAR = join(pub, 'caratteri'), FILES = join(CAR, 'file')
 mkdirSync(FILES, { recursive: true })
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
-const SUBSET = new Set(['latin']) // copre l'italiano e le lingue dell'Europa occidentale (latin-ext raddoppierebbe il peso)
+const SUBSET = new Set(['latin', 'fallback']) // copre l'italiano e le lingue dell'Europa occidentale (latin-ext raddoppierebbe il peso)
 
+const problemi = []
 async function prendi(url, tipo = 'text', tentativi = 4) {
   for (let i = 0; i < tentativi; i++) {
     try {
@@ -90,13 +91,29 @@ async function scaricaFacce(xs) {
 async function caratteri() {
   const famiglie = { ...indicePrima.famiglie }
   const M = await metadati()
-  const google = M ? M.filter(f => citate.has(f.family)) : []
+  // senza l'elenco di Google (sito irraggiungibile) si prova ogni nome del catalogo e degli indirizzi: un nome che non è
+  // una famiglia risponde 400 e si scarta
+  if (!M) console.warn('[offline] elenco di Google Fonts non raggiungibile: provo i nomi del catalogo uno per uno')
+  const google = M ? M.filter(f => citate.has(f.family))
+    : [...new Set([...pesiCatalogo.keys(), ...[...sorgente.matchAll(/family=([A-Za-z0-9+]+)/g)].map(m => m[1].replace(/\+/g, ' ')),
+        ...[...citate].filter(c => /^[A-Z][a-z]+( [A-Z0-9][A-Za-z0-9]*)*$/.test(c) && c.length < 30)])].map(family => ({ family, fonts: null }))
   const mancanti = google.filter(f => !famiglie[f.family])
   console.log(`[offline] caratteri Google nominati: ${google.length} (da scaricare: ${mancanti.length}); Fontshare: ${fontshare.length}`)
   await aPassi(mancanti, 6, async f => {
     // i pesi: quelli del catalogo (che il selettore offre), altrimenti 400 e 700; il corsivo dove c'è
-    const varianti = new Set(Object.keys(f.fonts)) // '400', '700i', …
     const voluti = pesiCatalogo.get(f.family) ?? [400, 700]
+    const fam = encodeURIComponent(f.family).replace(/%20/g, '+')
+    if (!f.fonts) {
+      // senza metadati: tutti i pesi voluti con il corsivo, poi solo diritti, poi il peso predefinito
+      let css = null
+      for (const q of [`:ital,wght@${[0, 1].flatMap(i => voluti.map(w => `${i},${w}`)).join(';')}`, `:wght@${voluti.join(';')}`, ''])
+        if ((css = await prendi(`https://fonts.googleapis.com/css2?family=${fam}${q}&display=swap`, 'text', 2))) break
+      if (!css) return
+      const xs = await scaricaFacce(facce(css, 'google'))
+      if (xs.length) famiglie[f.family] = { fonte: 'google', facce: xs }
+      return
+    }
+    const varianti = new Set(Object.keys(f.fonts)) // '400', '700i', …
     let pesi = voluti.flatMap(w => [[0, w], [1, w]]).filter(([i, w]) => varianti.has(`${w}${i ? 'i' : ''}`))
     if (!pesi.some(([i]) => i === 0)) pesi = [...varianti].filter(v => !v.endsWith('i')).slice(0, 2).map(v => [0, parseInt(v)])
     if (!pesi.length) pesi = [...varianti].slice(0, 1).map(v => [v.endsWith('i') ? 1 : 0, parseInt(v)])
@@ -110,12 +127,13 @@ async function caratteri() {
   await aPassi(fontshare.filter(f => !famiglie[f.family]), 4, async f => {
     const slug = f.family.toLowerCase().replace(/\s+/g, '-')
     const css = await prendi(`https://api.fontshare.com/v2/css?f[]=${slug}@${f.weights.join(',')}&display=swap`)
-    if (!css) return
+    if (!css) { problemi.push(`carattere Fontshare: ${f.family}`); return }
     const xs = await scaricaFacce(facce(css, 'fontshare'))
     if (xs.length) famiglie[f.family] = { fonte: 'fontshare', slug, facce: xs }
   })
   writeFileSync(join(CAR, 'indice.json'), JSON.stringify({ creato: new Date().toISOString(), famiglie }))
   const n = Object.values(famiglie).reduce((s, f) => s + f.facce.length, 0)
+  for (const fam of pesiCatalogo.keys()) if (!famiglie[fam]) problemi.push(`carattere Google del catalogo: ${fam}`)
   console.log(`[offline] caratteri pronti: ${Object.keys(famiglie).length} famiglie, ${n} facce`)
 }
 
@@ -129,7 +147,7 @@ async function whisper() {
   await aPassi(files, 3, async f => {
     const dove = join(dir, f)
     if (existsSync(dove)) return
-    const b = await prendi(base + f, 'bin'); if (!b) return
+    const b = await prendi(base + f, 'bin'); if (!b) { problemi.push(`whisper: ${f}`); return }
     mkdirSync(dirname(dove), { recursive: true }); writeFileSync(dove, b)
   })
   // il runtime ONNX che transformers.js carica (i suoi file, della sua versione)
@@ -137,8 +155,13 @@ async function whisper() {
   const a = join(app, 'public', 'vendor', 'ort-transformers')
   mkdirSync(a, { recursive: true })
   for (const f of readdirSync(da)) if (/^ort-wasm.*\.(wasm|mjs)$/.test(f) && !existsSync(join(a, f))) cpSync(join(da, f), join(a, f))
-  console.log('[offline] whisper e runtime pronti')
+  if (!problemi.some(p => p.startsWith('whisper'))) console.log('[offline] whisper e runtime pronti')
 }
 
 await caratteri()
 await whisper()
+if (problemi.length) {
+  console.warn(`[offline] MANCANO ${problemi.length} file: senza rete queste parti non funzioneranno.\n  ` + problemi.slice(0, 30).join('\n  '))
+  // nella costruzione degli installer un pacchetto incompleto non deve uscire
+  if (process.env.STUDIO_OFFLINE_RIGOROSO) process.exit(1)
+}

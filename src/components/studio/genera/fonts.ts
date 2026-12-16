@@ -2,6 +2,7 @@
  * Caratteri del laboratorio: pochi, scelti, con i corsivi veri (il caricatore
  * generale del catalogo scarica solo i tondi). Un solo foglio Google Fonts.
  */
+import { aggiungiFoglioCaratteri } from '../libraries/font-css'
 import type { Face } from './raster'
 
 export const FACES = {
@@ -84,12 +85,7 @@ export function loadLabFonts(): Promise<void> {
       ['Jacquard 24', 'jacquard-24-latin-400-normal', 400, 'normal'],
     ]
     await Promise.all(LOCALI.map(async ([fam, file, w, st]) => { try { const f = new FontFace(fam, `url(/fonts/${file}.woff2)`, { weight: String(w), style: st }); await f.load(); document.fonts.add(f) } catch { /* resta Google */ } }))
-    if (!document.getElementById('genera-fonts')) {
-      const l = document.createElement('link')
-      l.id = 'genera-fonts'; l.rel = 'stylesheet'; l.href = HREF
-      document.head.appendChild(l)
-      await new Promise<void>(res => { l.addEventListener('load', () => res(), { once: true }); l.addEventListener('error', () => res(), { once: true }); setTimeout(res, 8000) })
-    }
+    await aggiungiFoglioCaratteri('genera-fonts', HREF)
     await Promise.all(Object.values(FACES).map(f =>
       document.fonts.load(`${'italic' in f && f.italic ? 'italic ' : ''}${f.weight} 48px "${f.family}"`).catch(() => [])))
   })()
