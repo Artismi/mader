@@ -94,8 +94,12 @@ async function caratteri() {
   // senza l'elenco di Google (sito irraggiungibile) si prova ogni nome del catalogo e degli indirizzi: un nome che non è
   // una famiglia risponde 400 e si scarta
   if (!M) console.warn('[offline] elenco di Google Fonts non raggiungibile: provo i nomi del catalogo uno per uno')
-  const google = M ? M.filter(f => citate.has(f.family))
-    : [...new Set([...pesiCatalogo.keys(), ...[...sorgente.matchAll(/family=([A-Za-z0-9+]+)/g)].map(m => m[1].replace(/\+/g, ' ')),
+  // con l'elenco: le famiglie citate che ci sono, più quelle del catalogo che l'elenco non ha più (Google le ha
+  // rinominate, es. «Big Shoulders Display» → «Big Shoulders», ma il vecchio nome si scarica ancora): si provano a nome
+  const conElenco = M ? M.filter(f => citate.has(f.family)) : []
+  const google = M ? [...conElenco,
+      ...[...pesiCatalogo.keys()].filter(fam => !conElenco.some(f => f.family === fam)).map(family => ({ family, fonts: null }))]
+    :[...new Set([...pesiCatalogo.keys(), ...[...sorgente.matchAll(/family=([A-Za-z0-9+]+)/g)].map(m => m[1].replace(/\+/g, ' ')),
         ...[...citate].filter(c => /^[A-Z][a-z]+( [A-Z0-9][A-Za-z0-9]*)*$/.test(c) && c.length < 30)])].map(family => ({ family, fonts: null }))
   const mancanti = google.filter(f => !famiglie[f.family])
   console.log(`[offline] caratteri Google nominati: ${google.length} (da scaricare: ${mancanti.length}); Fontshare: ${fontshare.length}`)
