@@ -88,6 +88,8 @@ const risorsa = (from, to) => { if (existsSync(from)) cpSync(from, join(pub, to)
 for (const d of ['assets', 'fonts']) risorsa(join(repo, 'public', d), d)
 // il simulatore di stateyour (cosmo, atomi, rocce) e le forme del disegno: stanno nell'app dell'artista
 for (const d of ['stateyour', 'forme']) risorsa(join(repo, 'apps', 'artista', 'public', d), d)
+// i caratteri delle ricette del laboratorio (genera/fonts.ts li cerca in /fonts)
+risorsa(join(repo, 'apps', 'artista', 'public', 'fonts'), 'fonts')
 // il lessico che gli strumenti usano per le parole (generi, concetti, inglese)
 for (const f of ['lessico.json', 'inglese.json', 'generi.json', 'LICENZA-Wikipedia.txt']) risorsa(join(repo, 'public', 'lessico', f), `lessico/${f}`)
 const vendor = (from, to) => {

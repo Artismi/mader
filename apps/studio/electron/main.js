@@ -8,6 +8,12 @@ const { pathToFileURL } = require('url')
 
 const SCHEMA = 'studio'
 const RADICE = path.join(__dirname, '..', 'out')
+// senza rete: i fogli dei caratteri (Google Fonts, Fontshare) si costruiscono con i file locali
+const CaratteriOffline = require(path.join(RADICE, 'caratteri-offline.js'))
+let indiceCaratteri = null
+const caratteri = () => indiceCaratteri ?? (indiceCaratteri = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(RADICE, 'offline', 'caratteri', 'indice.json'), 'utf8')) } catch { return { famiglie: {} } }
+})())
 
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEMA, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -69,6 +75,12 @@ else {
       const f = fileDi(req.url)
       if (!f) return new Response('non trovato', { status: 404 })
       return net.fetch(pathToFileURL(f).toString())
+    })
+    // tutto quello che andrebbe fuori: i caratteri dai file dell'app, il resto alla rete se c'è (e se non c'è, fallisce
+    // subito invece di far aspettare)
+    protocol.handle('https', req => {
+      if (CaratteriOffline.eCaratteri(req.url)) return new Response(CaratteriOffline.css(req.url, caratteri()), { headers: { 'content-type': 'text/css; charset=utf-8' } })
+      return net.fetch(req, { bypassCustomProtocolHandlers: true })
     })
     menu()
     apri()

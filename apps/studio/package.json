@@ -7,9 +7,9 @@
   "main": "electron/main.js",
   "scripts": {
     "sync": "node scripts/sync.mjs",
-    "predev": "node scripts/sync.mjs",
+    "predev": "node scripts/sync.mjs && node scripts/offline.mjs",
     "dev": "next dev --hostname 127.0.0.1 --port 3210",
-    "prebuild": "node scripts/sync.mjs",
+    "prebuild": "node scripts/sync.mjs && node scripts/offline.mjs",
     "build": "next build",
     "start": "npx serve out -l 3210",
     "typecheck": "tsc --noEmit",
@@ -17,7 +17,9 @@
     "dist": "npm run build && electron-builder",
     "dist:linux": "npm run build && electron-builder --linux",
     "dist:win": "npm run build && electron-builder --win",
-    "dist:mac": "npm run build && electron-builder --mac"
+    "dist:mac": "npm run build && electron-builder --mac",
+    "postbuild": "node scripts/precache.mjs",
+    "offline": "node scripts/offline.mjs"
   },
   "dependencies": {},
   "devDependencies": {

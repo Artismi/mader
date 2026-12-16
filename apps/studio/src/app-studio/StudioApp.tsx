@@ -31,6 +31,11 @@ function Studio() {
   const { aiCommand, aiCommands, clearAiCommands, setCanvasSnapshot } = useSidebar()
 
   useEffect(() => { progetti().then(setLista).catch(() => setLista([])) }, [])
+  // sul web, il service worker tiene in cache app, caratteri e modelli: dalla seconda apertura funziona senza rete
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  }, [])
 
   const onSave = useCallback(async (d: { id: string | null; name: string; clientId: string | null; canvasState: string; thumbnail?: string | null }) => {
     const p = await salva(d)

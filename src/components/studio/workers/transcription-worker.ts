@@ -1,8 +1,15 @@
 import { pipeline, env } from '@huggingface/transformers';
 
 // Configuration for browser-side execution
-env.allowLocalModels = false;
+// Il modello si cerca prima tra i file dell'app (/models/onnx-community/whisper-tiny, presente in Creative OS Studio
+// che funziona senza rete), poi su Hugging Face.
+env.allowLocalModels = true;
+env.localModelPath = '/models/';
 env.useBrowserCache = true;
+// anche il runtime ONNX, se l'app lo serve (altrimenti transformers.js lo prende dalla CDN)
+const ortLocale = fetch('/vendor/ort-transformers/ort-wasm-simd-threaded.jsep.wasm', { method: 'HEAD' })
+    .then(r => { if (r.ok && env.backends?.onnx?.wasm) env.backends.onnx.wasm.wasmPaths = '/vendor/ort-transformers/'; })
+    .catch(() => {});
 
 /**
  * Singleton pattern to ensure the pipeline is only loaded once.
@@ -14,6 +21,7 @@ class TranscriptionPipeline {
 
     static async getInstance(progress_callback = null) {
         if (this.instance === null) {
+            await ortLocale;
             this.instance = pipeline(this.task, this.model, { 
                 progress_callback,
                 // WebGPU support in Transformers.js v3
