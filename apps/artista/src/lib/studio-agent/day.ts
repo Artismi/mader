@@ -705,6 +705,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   // window.__regia2 = { pianta: false } (e tutto torna come prima: sfoltire, occhio, testi per ultimi)
   const R2 = { pianta: true, ...((st as AgentState & { regia2?: Record<string, boolean> }).regia2 ?? {}), ...((typeof window !== 'undefined' && (window as unknown as { __regia2?: Record<string, boolean> }).__regia2) || {}) }
   const schemiSeq: import('./hands/pianta').Schema[] = []
+  let motivoSerie: HTMLCanvasElement | undefined
   const attacco = (t: string) => t.toLowerCase().replace(/[«»"'’.,:;!?]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 4).join(' ')
   for (let i = 0; i < plan.schede.length; i++) {
     passiForza = null; gestiCur = []
@@ -924,6 +925,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     // da qui in poi si lavora l'immagine: i testi della scheda escono dalla tavola e tornano per ultimi (più sotto), così
     // la seduta e lo sfoltire non rimpiccioliscono le figure per far posto a testi che poi si rimettono comunque
     let riservaT: { x0: number; y0: number; x1: number; y1: number }[] = []
+    let sedutiCur: { id: string; nome: string }[] = []
     { const RT0 = (sheet as Sheet & { testiRicetta?: import('./mind/episodio').RicettaTesti }).testiRicetta
       if (RT0 && !motoreSeq) { const loro = new Set(RT0.ids), base = new Set(RT0.base)
         // il posto dei testi resta riservato: dove stavano (le loro scatole, non le pagine intere) o la zona del linguaggio
@@ -942,6 +944,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         ...RS.filter(R => R.chi !== saL.chi.id && (R.tema === mio?.tema || R.tema === (sc.a ?? intention.word)) && VS.ab[R.chi]?.corpo).slice(0, 2).map(R => R.chi)]
       const seduti = [...new Set(ids)].map(id => ({ id, nome: nomeDi(st, id), geni: (VS.ab[id]?.corpo ? manoGeni(VS.ab[id].corpo!) : {}) as Record<string, number>, tema: RS.find(R => R.chi === id)?.tema }))
       const carica = (src: string) => new Promise<HTMLCanvasElement | null>(ok => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d')!.drawImage(i, 0, 0); ok(c) }; i.onerror = () => ok(null); i.src = src })
+      sedutiCur = seduti.map(p => ({ id: p.id, nome: p.nome }))
       const pezzi: import('./hands/seduta').Pezzo[] = []
       for (const p of seduti) { const R = RS.find(x => x.chi === p.id), q = R?.parti?.filter(x => x.img && !['testo', 'deduzione'].includes(x.idee?.[x.idee.length - 1]?.mezzo ?? '')).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]; if (!R || !q?.img) continue
         const cv = await carica(q.img); if (cv) pezzi.push({ id: `${R.chi}:${R.tema}:${q.nome}`, chi: R.chi, tema: R.tema, parte: q.nome, cv, perche: `porto ${q.nome} della mia ricerca su «${R.tema}», fatto ${q.idee?.[q.idee.length - 1]?.mezzo === 'shader' ? 'con uno shader' : q.idee?.[q.idee.length - 1]?.mezzo === 'disegno' ? 'a mano' : 'a parole'}${R.desiderio ? `, perché ${R.desiderio.replace(/^./, x => x.toLowerCase())}` : ''}.` }) }
@@ -968,14 +971,17 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const RTp = (sheet as Sheet & { testiRicetta?: import('./mind/episodio').RicettaTesti }).testiRicetta
       const P2 = await import('./hands/pianta'), tP = ((tctxCur as { tone?: typeof tone }).tone ?? tone)
       const OS = st as AgentState & { ossessioni?: Record<string, import('./hands/pianta').Ossessione> }
-      const oss = saL ? (OS.ossessioni ??= {})[saL.chi.id] ??= P2.ossessioneDi(saL.chi.id, saL.chi.mano.gusto as Record<string, number>) : undefined
+      OS.ossessioni ??= {}
+      const oss = saL ? OS.ossessioni[saL.chi.id] ??= P2.ossessioneDi(saL.chi.id, saL.chi.mano.gusto as Record<string, number>) : undefined
       const testiP = RTp ? RTp.testi : { titolo: scL.titolo, corpo: scL.corpo }
       const stileP = RTp ? RTp.stile : { face: faceCur, lettura: faceCur, colori: coloriCur, bg: tP.bg, maiuscolo: Lcur.tipo.maiuscolo, scala: Lcur.tipo.scala }
       const loro = new Set(RTp?.ids ?? [])
       const base: Sheet = { ...sheet, layers: sheet.layers.filter(l => !loro.has(l.id)) }
-      const E = await P2.componiPianta({ sheet: base, testi: testiP, stile: stileP, lay: Lcur.lay, linguaggio: Lcur.id, tono: tP, colori: coloriCur, r, recenti: schemiSeq, ossessione: oss, figure: dirCur.figure, maiuscolo: Lcur.tipo.maiuscolo })
+      const voci = sedutiCur.filter(p => p.id !== saL?.chi.id).map(p => { const ab = (Vs as unknown as { ab: Record<string, { corpo?: Parameters<typeof manoGeni>[0] }> } | null)?.ab[p.id]; const g = ab?.corpo ? manoGeni(ab.corpo) as unknown as Record<string, number> : {}; return { nome: p.nome, o: (OS.ossessioni![p.id] ??= P2.ossessioneDi(p.id, g)) } })
+      if (voci.length) log(`Al tavolo della pianta (${i + 1}): ${voci.map(v => `${v.nome} spinge per «${v.o.schema}»`).join(', ')}.`)
+      const E = await P2.componiPianta({ voci: voci.map(v => v.o), sheet: base, testi: testiP, stile: stileP, lay: Lcur.lay, linguaggio: Lcur.id, tono: tP, colori: coloriCur, r, recenti: schemiSeq, ossessione: oss, figure: dirCur.figure, maiuscolo: Lcur.tipo.maiuscolo, posto: { i, N: plan.schede.length }, motivo: motivoSerie })
       if (E) {
-        sheet = Object.assign(E.sheet, RTp ? { testiRicetta: { ...RTp, ids: E.testi } } : {}); pianificata = true; schemiSeq.push(E.schema)
+        sheet = Object.assign(E.sheet, RTp ? { testiRicetta: { ...RTp, ids: E.testi } } : {}); pianificata = true; schemiSeq.push(E.schema); motivoSerie ??= E.protagonista
         gestiCur.push({ tool: `pianta:${E.schema}`, params: { voto: +E.voto.toFixed(3), provate: E.provate.map(p => `${p.schema} ${p.voto}`).join(', ') }, kept: true, delta: 0 })
         log(`${saL?.chi.nome ?? 'Chi la fa'} disegna la pianta della tavola (${i + 1}): prova ${E.provate.length} piante (${E.provate.map(p => `${p.schema} ${Math.round(p.voto * 100)}`).join(', ')}); tiene «${E.schema}»${oss?.schema === E.schema ? ', la sua ossessione' : ''}: ${E.perche}.`)
       } else log(`La pianta (${i + 1}): nessun materiale da comporre, resta la tavola com'è.`)
