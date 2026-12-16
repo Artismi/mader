@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+dist
+next-env.d.ts
+*.tsbuildinfo
+# copiati da ../../src e ../../public con scripts/sync.mjs (si rifanno a ogni dev e build)
+/src/components
+/src/lib
+/public/assets
+/public/fonts
+/public/vendor
+/public/models
+/public/stateyour
+/public/forme
+/public/lessico

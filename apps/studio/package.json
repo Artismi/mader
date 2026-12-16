@@ -1,0 +1,102 @@
+{
+  "name": "creative-os-studio",
+  "productName": "Creative OS Studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Il software di grafica di Creative OS: editor, filtri, effetti, generatori procedurali, pattern e modelli, offline.",
+  "main": "electron/main.js",
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "predev": "node scripts/sync.mjs",
+    "dev": "next dev --hostname 127.0.0.1 --port 3210",
+    "prebuild": "node scripts/sync.mjs",
+    "build": "next build",
+    "start": "npx serve out -l 3210",
+    "typecheck": "tsc --noEmit",
+    "desktop": "npm run build && electron .",
+    "dist": "npm run build && electron-builder",
+    "dist:linux": "npm run build && electron-builder --linux",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:mac": "npm run build && electron-builder --mac"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@huggingface/transformers": "^3.0.0-alpha.5",
+    "@lume/kiwi": "^0.4.4",
+    "@rmbg/model-u2netp": "^0.0.1",
+    "@tailwindcss/postcss": "^4",
+    "@types/culori": "^4.0.1",
+    "@types/d3-delaunay": "^6.0.4",
+    "@types/matter-js": "^0.20.2",
+    "@types/node": "^22.19.15",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "^0.184.1",
+    "blobs": "^2.3.0-beta.2",
+    "clsx": "^2.1.1",
+    "culori": "^4.0.2",
+    "d3-delaunay": "^6.0.4",
+    "electron": "^32.3.3",
+    "electron-builder": "^25.1.8",
+    "fabric": "^7.2.0",
+    "imagetracerjs": "^1.2.6",
+    "lucide-react": "^0.577.0",
+    "matter-js": "^0.20.0",
+    "next": "16.1.6",
+    "onnxruntime-web": "^1.30.0",
+    "pdf-lib": "^1.17.1",
+    "perfect-freehand": "^1.2.3",
+    "polygon-clipping": "^0.15.7",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "roughjs": "^4.6.6",
+    "simplex-noise": "^4.0.3",
+    "tailwind-merge": "^3.5.0",
+    "tailwindcss": "^4",
+    "three": "^0.184.0",
+    "typescript": "^5",
+    "zod": "^3.25.76",
+    "zustand": "^5.0.12"
+  },
+  "author": {
+    "name": "Creative OS"
+  },
+  "build": {
+    "appId": "com.creativeos.studio",
+    "productName": "Creative OS Studio",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "out/**",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.graphics-design"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Graphics"
+    },
+    "publish": null
+  }
+}

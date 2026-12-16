@@ -126,6 +126,14 @@ La sezione canvas è composta da:
 
 Componente custom in `creative-studio.tsx` che implementa il pattern: icona singola → hover → flyout a destra con le opzioni → si richiude dopo 180ms dall'uscita del cursore. La stessa logica è usata nel `TextBar` per i preset paragrafo (¶).
 
+### Creative OS Studio (`apps/studio/`)
+
+Il software di grafica impacchettato da solo (web statico + app desktop Electron, offline, senza account).
+Non duplica il codice: `apps/studio/scripts/sync.mjs` copia da `src/` la chiusura degli import dell'editor e
+dei pannelli `src/components/studio/bottega/` (Bottega: gli strumenti di `studio-agent/hands` per l'utente;
+Modelli: modelli procedurali sul motore di composizione), sostituendo i moduli della città con quelli di
+`apps/studio/senza-citta/`. Modifiche all'editor o ai pannelli si fanno in `src/`, mai nelle copie.
+
 ### Connettori esterni
 
 Integrati tramite MCP in produzione, ma le chiamate avvengono via API route server-side:

@@ -36,6 +36,8 @@ import { TEXTURE_LIBRARY, BRICOLAGE_ASSETS } from './libraries/texture-library'
 import { SHAPE_LIBRARY, ICONS_LIBRARY, FILLED_SHAPE_CATEGORIES, FILLED_ICONS } from './libraries/shape-library'
 import { PRO_ASSETS } from './libraries/pro-assets'
 import { GeneratePanel } from './GeneratePanel'
+import { BottegaPanel } from './bottega/BottegaPanel'
+import { ModelliPanel } from './bottega/ModelliPanel'
 import { PackPanel, type PackItem, type PackInfo } from './PackPanel'
 import {
   BRUSH_TYPES, createCrayonBrush, createSprayBrush,
@@ -4355,6 +4357,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
           onAddShape={addLibShape}
           onAddIcon={addLibIcon}
           onAddGenerated={addGeneratedImage}
+          onCompose={boards => handleAICommand({ toolName: 'composeDesign', args: { boards } })}
           onAddBricolage={addBricolage}
           onAddPackAsset={addPackAsset}
           onLayerSelect={layerSelect}
@@ -4774,6 +4777,8 @@ interface PanelProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onAddIcon: (s: any, filled?: boolean) => void
   onAddGenerated: (url: string, name: string) => void
+  /** impagina tavole dal motore di composizione (modelli procedurali) */
+  onCompose: (boards: ComposeBoard[]) => Promise<void> | void
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onAddBricolage: (s: any) => void
   onAddPackAsset: (item: PackItem, pack: PackInfo) => void
@@ -5055,6 +5060,7 @@ function PropertiesPanel(props: PanelProps) {
             onShape={props.onAddShape}
             onIcon={props.onAddIcon}
             onGenerated={props.onAddGenerated}
+            onCompose={props.onCompose}
             onFont={props.onApplyFont}
             onTexture={props.onApplyTexture}
             onBricolage={props.onAddBricolage}
@@ -5699,10 +5705,11 @@ function ShadowSec({ sel, onShadow }: { sel: SelState; onShadow: (u: Partial<Sel
 
 // ─── LIBRARY PANEL (Advanced Asset Explorer) ─────────────────────────────────
 
-function LibPanel({ onShape, onIcon, onGenerated, onFont, onTexture, onBricolage, onPack, onGrad, onClose, inline = false }: {
+function LibPanel({ onShape, onIcon, onGenerated, onCompose, onFont, onTexture, onBricolage, onPack, onGrad, onClose, inline = false }: {
   onShape: (p: string, filled?: boolean) => void;
   onIcon: (svgPath: string, filled?: boolean) => void;
   onGenerated: (url: string, name: string) => void;
+  onCompose: (boards: ComposeBoard[]) => Promise<void> | void;
   onFont: (f: string) => void;
   onTexture: (tex: any) => void;
   onBricolage: (asset: any) => void;
@@ -5711,7 +5718,7 @@ function LibPanel({ onShape, onIcon, onGenerated, onFont, onTexture, onBricolage
   onClose: () => void;
   inline?: boolean
 }) {
-  const [tab, setTab] = useState<'genera' | 'pack' | 'fonts' | 'shapes' | 'icons' | 'textures' | 'bricolage'>('genera')
+  const [tab, setTab] = useState<'modelli' | 'bottega' | 'genera' | 'pack' | 'fonts' | 'shapes' | 'icons' | 'textures' | 'bricolage'>('modelli')
   const [search, setSearch] = useState('')
 
   return (
@@ -5726,7 +5733,7 @@ function LibPanel({ onShape, onIcon, onGenerated, onFont, onTexture, onBricolage
 
       {/* Tabs */}
       <div className="flex px-2 py-1.5 bg-black/20 gap-1 overflow-x-auto scrollbar-hide">
-        {(['genera', 'pack', 'fonts', 'shapes', 'icons', 'textures', 'bricolage'] as const).map(t => (
+        {(['modelli', 'bottega', 'genera', 'pack', 'fonts', 'shapes', 'icons', 'textures', 'bricolage'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={cn('px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all whitespace-nowrap',
               tab === t ? 'bg-white/10 text-accent shadow-inner' : 'text-white/30 hover:text-white/60')}>
@@ -5744,6 +5751,8 @@ function LibPanel({ onShape, onIcon, onGenerated, onFont, onTexture, onBricolage
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-hide p-4">
+        {tab === 'modelli' && <ModelliPanel search={search} onCompose={onCompose} />}
+        {tab === 'bottega' && <BottegaPanel search={search} onInsert={onGenerated} />}
         {tab === 'genera' && <GeneratePanel search={search} onInsert={onGenerated} />}
         {tab === 'pack' && <PackPanel search={search} onInsert={onPack} onFill={it => onTexture({ name: it.name, type: 'overlay', url: it.src })} />}
 
@@ -6086,6 +6095,8 @@ function SaveDialog({
               className="w-full h-9 px-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white/80 focus:outline-none focus:border-accent/40 placeholder-white/20"
             />
           </div>
+          {/* senza clienti (Creative OS Studio, l'app autonoma) cliente e descrizione per l'IA non servono */}
+          {clients.length > 0 && <>
           <div>
             <label className="text-[9px] font-black uppercase tracking-widest text-white/30 block mb-1.5">Cliente (opzionale)</label>
             <select
@@ -6109,6 +6120,7 @@ function SaveDialog({
               className="w-full h-20 px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-[11px] text-white/60 focus:outline-none focus:border-violet-500/40 placeholder-white/10 resize-none font-medium"
             />
           </div>
+          </>}
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={onClose}
               className="flex-1 h-9 rounded-xl border border-white/10 text-[10px] font-black uppercase tracking-widest text-white/40 hover:bg-white/5 transition-colors">

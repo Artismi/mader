@@ -1,0 +1,42 @@
+# Creative OS Studio: costruisce l'app desktop per Windows, macOS e Linux.
+# Parte a mano (Actions → Creative OS Studio → Run workflow) o con un tag studio-v* (es. studio-v1.0.0).
+# Gli installatori si scaricano dagli artefatti del giro.
+name: Creative OS Studio
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['studio-v*']
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: apps/studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/studio/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder --publish never
+        env:
+          # senza certificati l'app non è firmata: macOS chiede di aprirla con clic destro → Apri
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: creative-os-studio-${{ matrix.os }}
+          path: |
+            apps/studio/dist/*.exe
+            apps/studio/dist/*.dmg
+            apps/studio/dist/*.AppImage
+            apps/studio/dist/*.tar.gz
+          if-no-files-found: ignore

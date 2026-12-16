@@ -115,6 +115,22 @@ const PILA: AlLavoro[] = []
 /** chi sta lavorando adesso (per gli strumenti che scrivono codice: tengono quello che hanno scritto nella sua mano) */
 export const alLavoro = (): AlLavoro | null => PILA[PILA.length - 1] ?? null
 
+/** i tratti del gusto che chi usa il software regola dalla Bottega (0..1) */
+export const TRATTI = [
+  ['densita', 'Densità'], ['vuoto', 'Vuoto'], ['contrasto', 'Contrasto'], ['saturazione', 'Saturazione'],
+  ['complessita', 'Complessità'], ['simmetria', 'Simmetria'], ['diagonali', 'Diagonali'], ['curve', 'Curve'],
+  ['linee', 'Linee'], ['punti', 'Punti'], ['ripetizione', 'Ripetizione'], ['rumore', 'Grana'],
+  ['orizzontali', 'Orizzontali'], ['superfici', 'Superfici'],
+] as const
+/** la Bottega dell'utente: per la durata di una proposta lavora la mano di chi usa il software, con il suo gusto
+ *  (gli strumenti comandati propongono secondo quel gusto). Senza gusto, il caso come prima */
+export function conGusto<T>(gusto: Features | null, fn: () => T): T {
+  if (!gusto) return fn()
+  const mano: Mano = { firma: { face: '', tone: '', margine: 0.06, griglia: 4, angolo: 'bl', maxTesti: 2, forza: 0.4, regole: [], storia: [] }, gusto, tools: {}, metodi: {}, sa: { codice: 0 }, opere: [], g0: 0 }
+  PILA.push({ id: 'utente', nome: 'tu', mano })
+  try { return fn() } finally { PILA.pop() }
+}
+
 export function indossa(st: AgentState, chi: AlLavoro, umore: Mood, temperatura: number): () => void {
   const S = st as Scuolabile, g = (v: number) => v
   const prima = { mood: st.mood, temperature: st.temperature, wundtPeak: st.wundtPeak, tools: st.tools, firma: S.scuola?.firma }
