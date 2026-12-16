@@ -17,7 +17,7 @@ export const SERIAL_PROPS = [
   // video / sottotitoli
   'isVideo', 'isSubtitle', 'startTime', 'endTime',
   // effetti (motore fx) e Lab
-  'fx', 'adjust', 'look', 'labParams', 'fxRef',
+  'fx', 'adjust', 'look', 'labParams', 'fxRef', 'isFxLayer', 'fxBoard', 'fxNascosto',
   // blocchi del livello
   'selectable', 'evented', 'hasControls',
   'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation',

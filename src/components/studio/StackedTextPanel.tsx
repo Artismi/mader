@@ -99,9 +99,9 @@ const FONT_OPTIONS = [
 ]
 
 const MODE_LABELS: { value: LayoutMode; label: string }[] = [
-  { value: 'fill',    label: 'Fill' },
-  { value: 'pyramid', label: 'Pyramid' },
-  { value: 'cascade', label: 'Cascade' },
+  { value: 'fill',    label: 'Riempi la tavola' },
+  { value: 'pyramid', label: 'A piramide' },
+  { value: 'cascade', label: 'A scalini' },
 ]
 
 export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGenerate }: {
@@ -166,7 +166,7 @@ export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGene
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/8 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <Layers className="w-3.5 h-3.5 text-accent/70" />
-            <span className="text-[10px] font-black uppercase tracking-[0.25em] text-white/50">Stacked Text</span>
+            <span className="text-[12px] font-semibold text-white/90">Testo a blocchi</span>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-white/55 hover:text-white hover:bg-white/10 transition-all">
             <X className="w-3.5 h-3.5" />
@@ -177,7 +177,7 @@ export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGene
 
           {/* Text input */}
           <div>
-            <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2">Testo — una riga per linea</p>
+            <p className="text-[12px] font-semibold text-white/80 mb-2">Le parole: una riga per blocco</p>
             <textarea
               value={rawText}
               onChange={e => setRawText(e.target.value)}
@@ -189,12 +189,12 @@ export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGene
 
           {/* Layout mode */}
           <div>
-            <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2">Layout</p>
+            <p className="text-[12px] font-semibold text-white/80 mb-2">Disposizione</p>
             <div className="grid grid-cols-3 gap-1.5">
               {MODE_LABELS.map(m => (
                 <button key={m.value} onClick={() => setMode(m.value)}
                   className={cn(
-                    'py-2.5 rounded-xl border text-[10px] font-black uppercase tracking-[0.2em] transition-all',
+                    'py-2.5 rounded-xl border text-[12px] font-semibold text-white/80 transition-all',
                     mode === m.value
                       ? 'bg-accent/10 border-accent/30 text-accent'
                       : 'border-white/5 text-white/55 hover:bg-white/5 hover:text-white'
@@ -207,7 +207,7 @@ export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGene
           {/* Font + Weight */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2">Font</p>
+              <p className="text-[12px] font-semibold text-white/80 mb-2">Carattere</p>
               <select
                 value={fontFamily}
                 onChange={e => setFont(e.target.value)}
@@ -219,15 +219,15 @@ export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGene
               </select>
             </div>
             <div>
-              <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2">Stile</p>
+              <p className="text-[12px] font-semibold text-white/80 mb-2">Spessore</p>
               <div className="grid grid-cols-2 gap-1">
                 {(['bold', 'normal'] as const).map(w => (
                   <button key={w} onClick={() => setWeight(w)}
                     className={cn(
-                      'py-2 rounded-xl border text-[10px] font-black uppercase tracking-[0.15em] transition-all',
+                      'py-2 rounded-xl border text-[12px] font-semibold text-white/80 transition-all',
                       fontWeight === w ? 'bg-white/10 border-white/20 text-white' : 'border-white/5 text-white/55 hover:bg-white/5'
                     )}
-                  >{w === 'bold' ? 'Bold' : 'Regular'}</button>
+                  >{w === 'bold' ? 'Grassetto' : 'Normale'}</button>
                 ))}
               </div>
             </div>
@@ -236,12 +236,12 @@ export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGene
           {/* Alignment + Color */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2">Allineamento</p>
+              <p className="text-[12px] font-semibold text-white/80 mb-2">Allineamento</p>
               <div className="grid grid-cols-3 gap-1">
                 {(['left', 'center', 'right'] as const).map(a => (
                   <button key={a} onClick={() => setAlign(a)}
                     className={cn(
-                      'py-2 rounded-xl border text-[10px] font-black uppercase tracking-[0.1em] transition-all',
+                      'py-2 rounded-xl border text-[12px] font-semibold text-white/80 transition-all',
                       align === a ? 'bg-white/10 border-white/20 text-white' : 'border-white/5 text-white/55 hover:bg-white/5'
                     )}
                   >{a === 'left' ? '←' : a === 'center' ? '↔' : '→'}</button>
@@ -249,7 +249,7 @@ export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGene
               </div>
             </div>
             <div>
-              <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2">Colore</p>
+              <p className="text-[12px] font-semibold text-white/80 mb-2">Colore</p>
               <div className="flex items-center gap-2">
                 <input type="color" value={color} onChange={e => setColor(e.target.value)}
                   className="w-8 h-8 rounded-lg border border-white/10 bg-transparent cursor-pointer" />
@@ -260,7 +260,7 @@ export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGene
 
           {/* Spacing slider */}
           <div>
-            <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2">Spaziatura verticale</p>
+            <p className="text-[12px] font-semibold text-white/80 mb-2">Spazio fra le righe</p>
             <div className="flex items-center gap-2">
               <input type="range" min={0} max={60} step={1} value={spacing}
                 onChange={e => setSpacing(parseInt(e.target.value))}
@@ -274,11 +274,11 @@ export function StackedTextPanel({ fabricCanvas, activeArtboard, onClose, onGene
         {/* Footer */}
         <div className="px-5 py-4 border-t border-white/8 flex items-center gap-3">
           <button onClick={handleGenerate} disabled={generating}
-            className="flex-1 py-2.5 rounded-xl bg-accent/20 border border-accent/30 text-accent text-[11px] font-black uppercase tracking-[0.25em] hover:bg-accent/30 transition-all disabled:opacity-50">
-            {generating ? '...' : 'Genera'}
+            className="flex-1 py-2.5 rounded-xl bg-accent/20 border border-accent/30 text-accent text-[13px] font-semibold hover:bg-accent/30 transition-all disabled:opacity-50">
+            {generating ? 'Preparo…' : 'Metti sulla tavola'}
           </button>
           <button onClick={onClose}
-            className="py-2.5 px-4 rounded-xl border border-white/8 text-white/55 text-[11px] font-black uppercase tracking-[0.2em] hover:bg-white/5 hover:text-white transition-all">
+            className="py-2.5 px-4 rounded-xl border border-white/8 text-white/55 text-[13px] font-semibold hover:bg-white/5 hover:text-white transition-all">
             Chiudi
           </button>
         </div>

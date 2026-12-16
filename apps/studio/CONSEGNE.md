@@ -1,7 +1,7 @@
 # Creative OS Studio — passaggio di consegne
 
 Ramo: `claude/eager-volta-uvv0hz` (repo `Artismi/mader`; prima `claude/trusting-bardeen-01d03o`). Cartella: `apps/studio/`.
-Stato al 16/12/2026 (aggiornato dopo i blocchi A e B).
+Stato al 16/12/2026 (aggiornato dopo i blocchi A, B, C, D e gli effetti sulla tavola).
 
 ---
 
@@ -72,8 +72,8 @@ Collaudo a rete bloccata (web, prima apertura): unica richiesta esterna rimasta 
 
 ## 3. Progetto completo di quello che resta
 
-A e B sono fatti (sotto, lo stato). Ordine consigliato per il resto: menù (C),
-elementi mancanti (D), anteprime e gerarchie (E), personalizzazione (F), rilascio (G).
+A, B, C e D sono fatti, più gli effetti sulla tavola intera (sotto, lo stato). Ordine consigliato per il resto:
+anteprime e gerarchie (E), personalizzazione (F), rilascio (G).
 
 ### A. Offline e collaudo (richiesta 2) — FATTO
 
@@ -139,45 +139,71 @@ Da fare dentro B, rimasto per i blocchi successivi: raggruppare Base / Avanzate 
 mini‑anteprima nei suggerimenti (E), salvataggio automatico e progetto d'esempio al primo avvio, intestazioni
 ancora in maiuscoletto nella Bottega e nel dialogo «Salva progetto».
 
-### C. Barra dei menù con sottomenù (richiesta 2)
+### C. Barra dei menù con sottomenù (richiesta 2) — FATTO
 
-Menù in alto, uguale nel web e (via `Menu` nativo che invia comandi alla pagina) in Electron, ogni voce collegata a
-una funzione vera di `creative-studio.tsx`, con scorciatoia e voci disattivate quando non si possono usare:
+- **Barra dei menù** sopra la barra del progetto: File · Modifica · Oggetto · Testo · Immagine · Effetti · Genera ·
+  Vista · Finestra · Aiuto (`src/components/studio/menu/`). Uguale nel web, in Electron e in Creative OS.
+  - `BarraMenu.tsx`: tendine e sottomenù (portale nel body), mouse e tastiera (frecce, Invio, Esc). In fondo a
+    ogni tendina una riga dice **a cosa serve** la voce sotto il mouse, o **perché è spenta**
+    («Seleziona almeno due elementi…»).
+  - `costruisci.ts`: che cosa c'è nei menù; ogni voce chiama una funzione vera dell'editor (oggetto `fa` in
+    `creative-studio.tsx`) e si spegne quando non si può usare. Nomi e frasi in `VOCI_MENU` di `nomi.ts`.
+  - `azioni.ts`: copia/taglia/incolla/duplica/elimina, seleziona, sopra e sotto, capovolgi, ruota, blocca,
+    nascondi, zoom, scelta file.
+  - `eventi.ts`: i menù aprono schede di altri pannelli (Modifica ▸ Effetti, Libreria ▸ Generatori…) con un
+    evento della finestra; chi si apre subito dopo riceve comunque l'ultimo comando.
+- **Cerca un comando** (Ctrl+K o il pulsante in alto a destra): trova ogni voce per nome o per «a cosa serve».
+- **Tasti utili** (Aiuto): tutti i tasti che funzionano davvero, in un foglio.
+- Lo Studio passa le sue voci al menù File (`vociFile`): «Apri un progetto da file…», «Salva il progetto come
+  file…». Il vecchio pulsante «File» in basso a sinistra è tolto.
+- Electron: su Windows e Linux niente menù nativo (era un doppione inglese e le sue scorciatoie potevano
+  togliere Ctrl+Z, Ctrl+C… al foglio); sul Mac resta il minimo di sistema (app, Modifica, Finestra).
+- Corretti strada facendo:
+  - «Porta dietro a tutto» (Ctrl+[) e «indietro di uno» non scendono più sotto la tavola (l'oggetto spariva);
+  - la cronologia registra il foglio iniziale (il primo disegno ora si annulla);
+  - Ctrl+Z subito dopo una modifica non salta più un passo (la modifica in attesa si registra prima);
+  - il Pennello disegna scuro (bianco sulla tavola bianca non si vedeva).
 
-- **File**: Nuovo · Apri… · Recenti ▸ · Salva · Salva come… · Importa immagine/SVG/progetto ▸ · Esporta ▸
-  (PNG, JPG, SVG, PDF, Video, Progetto `.cosproj`) · Impostazioni documento
-- **Modifica**: Annulla · Ripeti · Taglia · Copia · Incolla · Duplica · Elimina · Seleziona tutto · Deseleziona ·
-  Preferenze
-- **Oggetto**: Disponi ▸ (porta avanti/indietro) · Allinea ▸ · Distribuisci ▸ · Raggruppa / Separa · Blocca ·
-  Nascondi · Capovolgi ▸ · Trasforma ▸ · Tracciato ▸ (unisci, sottrai, interseca, semplifica, rilassa)
-- **Testo**: Carattere… · Stili di paragrafo ▸ · Testo impilato · Testo su tracciato · Converti in forme
-- **Immagine**: Ritaglia · Scontorna (rimuovi sfondo) · Regolazioni ▸ (luminosità, contrasto, colore…) ·
-  Ritocco ▸ · Vettorializza
-- **Effetti**: per famiglia ▸ (Sfocature, Distorsioni, Colore, Stilizzati, Grana e texture, Luce, Shader), ognuna con
-  anteprima; «Ultimo effetto» e «Ripeti con altre impostazioni»
-- **Genera**: Modelli ▸ · Pattern ▸ · Arte generativa ▸ · Forme ▸ · Testo generativo ▸ · Sorprendimi
-- **Vista**: Zoom ▸ · Adatta · Righelli · Griglia · Griglia editoriale · Guide · Aggancio · Modalità organica ·
-  Schermo intero
-- **Finestra**: pannelli (Livelli, Proprietà, Libreria, Bottega, Modelli, Colori, Timeline) mostra/nascondi ·
-  Ripristina disposizione
-- **Aiuto**: Guida · Scorciatoie da tastiera · Cerca un comando (palette ⌘K che trova qualsiasi voce per nome
-  o per «a cosa serve») · Informazioni
+Non fatto (scelta): «Recenti», «Salva come…», «Impostazioni documento», «Preferenze», «Ripristina disposizione»,
+«Converti testo in forme»: non esiste ancora la funzione dietro, e un menù non deve promettere voci finte.
 
-### D. Elementi mancanti da collegare (richiesta 2)
+### D. Elementi mancanti da collegare (richiesta 2) — FATTO
 
-Componenti presenti in `src/components/studio/` ma non raggiungibili dall'interfaccia (da verificare uno per uno):
+- Testo ▸ **Testo a blocchi…** (`StackedTextPanel`, tradotto e reso leggibile).
+- Oggetto ▸ Forme e linee ▸ **Ammorbidisci la linea…** (`PathRelaxPanel`, tradotto e reso leggibile).
+- Oggetto ▸ Forme e linee ▸ Unisci / Sottrai / Tieni solo l'incrocio; Testo ▸ Scrivi lungo una linea.
+- Immagine ▸ **Ritaglia la foto**, Togli lo sfondo, Trasforma in disegno, **Importa un video…**,
+  **Modifica il video…**, Sottotitoli automatici (prima: solo doppio clic o drag and drop).
+- File ▸ **Esporta un video…** (apre Pubblica, dove c'è la registrazione delle tavole animate),
+  **Esporta subito** in PNG/JPG/SVG/PDF, **Importa un'immagine…**, Aggiungi una tavola, Metti in ordine le tavole.
+- Verificato e già a posto: `celestial-library` è già nelle Forme; i Generatori espongono tutti gli strumenti
+  registrati in `hands/tools.ts` tranne i tre della città (`ricetta`, `codice`, `fotocosmo`): gli altri moduli di
+  `hands/` sono aiutanti, non strumenti; `creative-studio.tsx.broken` era già stato eliminato.
 
-- `PathRelaxPanel.tsx` — non importato da nessuna parte → Oggetto ▸ Tracciato ▸ Rilassa
-- `StackedTextPanel.tsx` — non importato → Testo ▸ Testo impilato
-- `color/`, `vector/`, `image/` (ColorPanel, VectorPanel, RetouchPanel) — raggiungibili solo da `ArrangeBar`;
-  vanno anche nei menù Immagine/Oggetto e in Finestra
-- `libraries/celestial-library` — usata solo da `shape-library`; esporla in Libreria ▸ Forme con una categoria
-- `procedural-generators.ts`, `brush-library.ts`, `Orbit3D`, `animation-timeline`, `audio-timeline`,
-  `video-mode-modal` — collegati all'editor ma da rendere trovabili (Genera, Finestra ▸ Timeline, File ▸ Esporta
-  video)
-- `src/lib/studio-agent/hands/` ha 86 moduli; la Bottega ne espone 39. Fare l'elenco di quelli non esposti,
-  scartare quelli legati alla città (ricetta, codice, fotocosmo) e aggiungere gli altri con nome e spiegazione
-- `creative-studio.tsx.broken` — file morto: eliminarlo
+### Effetti e filtri sulla tavola intera (richiesta di questo giro) — FATTO
+
+«Gli effetti e i filtri devono potersi applicare alla tavola come livello o al singolo elemento.»
+
+- Nel pannello Effetti, in cima: **Dove metterli · Solo questo elemento / Tutta la tavola**. Con una tavola
+  selezionata vale solo «Tutta la tavola». Dal menù: Effetti ▸ Effetti su tutta la tavola, Filtri pronti ▸ Su
+  tutta la tavola, Luce e colore ▸ Su tutta la tavola.
+- Come funziona (`fx/livello.ts`): un livello **«Effetti della tavola»**, grande quanto la tavola, mostra dal
+  vivo tutto quello che sta *sotto* di lui; filtri, regolazioni ed effetti (gli stessi dell'elemento, motore fx)
+  vanno su quel livello. Quello che sta sopra resta pulito: lo si sposta in Livelli.
+  - si rifà da solo a ogni modifica della tavola; mentre si trascina o si scrive si nasconde, così si vede il
+    disegno vero; non prende i clic (passano agli oggetti sotto);
+  - pulsanti «Nascondi effetti» e «Togli dalla tavola»; Effetti ▸ Togli gli effetti dalla tavola;
+  - nel progetto salvato non c'è l'immagine (si rifà all'apertura, all'annulla e al ripeti), solo gli effetti
+    (`isFxLayer`, `fxBoard`, `fxNascosto` in `canvas-serial.ts`);
+  - risoluzione doppia (massimo 4096 px di lato), così l'esportazione a 2× resta nitida.
+- Limiti: gli effetti *animati* degli oggetti sotto il livello si vedono fermi dentro il livello; una tavola ruotata
+  non è gestita (il livello resta dritto).
+
+Collaudo di questo giro (rete bloccata, browser ed Electron): menù e sottomenù, voci spente con il motivo, Ctrl+K,
+tasti, raggruppa/separa, ruota, duplica/elimina, sopra e sotto, testo a blocchi, ammorbidisci, importa immagine,
+ritaglia, esporta subito, livello della tavola (filtro, aggiornamento, annulla/ripeti); effetti e filtri 86/86,
+modelli 20/20, esportazioni PNG/JPG/SVG/PDF, salvataggio: tutto OK, zero richieste esterne, zero errori.
+Da provare su un Mac vero: Cmd+C / Cmd+V sul foglio con il menù di sistema (sul Mac restano le voci Taglia/Copia/Incolla).
 
 ### E. Anteprime e gerarchie (richiesta 3)
 

@@ -128,11 +128,11 @@ interface RelaxParams {
 const DEFAULTS: RelaxParams = { subdivideN: 1, avgIter: 3, avgStr: 40, relaxIter: 2, relaxStr: 20, catmull: true }
 
 const PRESETS: { name: string; color: string; p: RelaxParams }[] = [
-  { name: 'Gentle Bloom',   color: '#a8ff78', p: { subdivideN: 1, avgIter: 3, avgStr: 40, relaxIter: 2, relaxStr: 20, catmull: true } },
-  { name: 'Organic Spread', color: '#f9ca24', p: { subdivideN: 2, avgIter: 5, avgStr: 55, relaxIter: 3, relaxStr: 30, catmull: true } },
-  { name: 'Sharp Burst',    color: '#ff6b6b', p: { subdivideN: 3, avgIter: 2, avgStr: 25, relaxIter: 4, relaxStr: 50, catmull: false } },
-  { name: 'Wave Flow',      color: '#74b9ff', p: { subdivideN: 2, avgIter: 4, avgStr: 50, relaxIter: 3, relaxStr: 35, catmull: true } },
-  { name: 'Tight Creep',    color: '#dfe6e9', p: { subdivideN: 1, avgIter: 2, avgStr: 20, relaxIter: 2, relaxStr: 15, catmull: false } },
+  { name: 'Morbida',   color: '#a8ff78', p: { subdivideN: 1, avgIter: 3, avgStr: 40, relaxIter: 2, relaxStr: 20, catmull: true } },
+  { name: 'Organica', color: '#f9ca24', p: { subdivideN: 2, avgIter: 5, avgStr: 55, relaxIter: 3, relaxStr: 30, catmull: true } },
+  { name: 'A scatti',    color: '#ff6b6b', p: { subdivideN: 3, avgIter: 2, avgStr: 25, relaxIter: 4, relaxStr: 50, catmull: false } },
+  { name: 'Ondeggiante',      color: '#74b9ff', p: { subdivideN: 2, avgIter: 4, avgStr: 50, relaxIter: 3, relaxStr: 35, catmull: true } },
+  { name: 'Appena ritoccata',    color: '#dfe6e9', p: { subdivideN: 1, avgIter: 2, avgStr: 20, relaxIter: 2, relaxStr: 15, catmull: false } },
 ]
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -191,16 +191,16 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
   }
 
   return (
-    <div className="fixed top-14 left-[72px] bottom-20 z-[200] w-72 bg-[#141414]/98 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-left-4 duration-500">
+    <div className="fixed top-[100px] left-[84px] bottom-20 z-[200] w-72 bg-[#141414]/98 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-left-4 duration-500">
 
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/8 flex-shrink-0">
         <div className="flex items-center gap-2">
           <div className="w-1.5 h-1.5 rounded-full bg-violet-400 animate-pulse shadow-[0_0_8px_rgba(167,139,250,0.5)]" />
-          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-white/50">Path Relax</span>
+          <span className="text-[12px] font-semibold text-white/90">Ammorbidisci la linea</span>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={handleReset} className="text-[11px] font-black text-white/55 hover:text-white uppercase tracking-widest transition-colors">Reset</button>
+          <button onClick={handleReset} className="text-[12px] font-medium text-white/70 hover:text-white transition-colors">Ricomincia</button>
           <button onClick={handleClose} className="p-1.5 rounded-lg text-white/55 hover:text-white hover:bg-white/10 transition-all">
             <X className="w-3.5 h-3.5" />
           </button>
@@ -211,14 +211,14 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
 
         {/* Presets */}
         <div>
-          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2.5">Presets</p>
+          <p className="text-[12px] font-semibold text-white/80 mb-2.5">Pronti</p>
           <div className="flex flex-col gap-1">
             {PRESETS.map(pre => (
               <button key={pre.name} onClick={() => handlePreset(pre.p)}
                 className="flex items-center gap-3 px-3 py-2 rounded-xl border border-white/5 hover:bg-white/5 hover:border-white/10 transition-all text-left group">
                 <div className="w-2 h-2 rounded-full flex-shrink-0 transition-all group-hover:scale-125"
                   style={{ backgroundColor: pre.color, boxShadow: `0 0 5px ${pre.color}50` }} />
-                <span className="text-[11px] font-black uppercase tracking-[0.12em] text-white/60 group-hover:text-white/65 transition-colors">{pre.name}</span>
+                <span className="text-[13px] font-semibold text-white/60 group-hover:text-white/65 transition-colors">{pre.name}</span>
               </button>
             ))}
           </div>
@@ -226,15 +226,15 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
 
         {/* Subdivide */}
         <div className="space-y-3 pt-4 border-t border-white/5">
-          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em]">Subdivide</p>
-          <SRow label="Iter." value={params.subdivideN} min={0} max={4} step={1}
+          <p className="text-[12px] font-semibold text-white/80">Più punti</p>
+          <SRow label="Volte" value={params.subdivideN} min={0} max={4} step={1}
             onChange={v => set('subdivideN', v)} />
         </div>
 
         {/* Path Average */}
         <div className="space-y-3 pt-4 border-t border-white/5">
-          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em]">Path Average</p>
-          <SRow label="Iter."  value={params.avgIter} min={0} max={12} step={1}
+          <p className="text-[12px] font-semibold text-white/80">Media dei punti</p>
+          <SRow label="Volte"  value={params.avgIter} min={0} max={12} step={1}
             onChange={v => set('avgIter', v)} />
           <SRow label="Forza"  value={params.avgStr}  min={0} max={100} step={1}
             onChange={v => set('avgStr', v)} suffix="%" />
@@ -242,8 +242,8 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
 
         {/* Path Relax */}
         <div className="space-y-3 pt-4 border-t border-white/5">
-          <p className="text-[10px] font-black text-violet-400/50 uppercase tracking-[0.3em]">Path Relax</p>
-          <SRow label="Iter."  value={params.relaxIter} min={0} max={12} step={1}
+          <p className="text-[12px] font-semibold text-white/80">Distendi</p>
+          <SRow label="Volte"  value={params.relaxIter} min={0} max={12} step={1}
             onChange={v => set('relaxIter', v)} />
           <SRow label="Forza"  value={params.relaxStr}  min={0} max={100} step={1}
             onChange={v => set('relaxStr', v)} suffix="%" />
@@ -251,7 +251,7 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
 
         {/* Catmull-Rom */}
         <div className="pt-4 border-t border-white/5">
-          <p className="text-[10px] font-black text-white/55 uppercase tracking-[0.3em] mb-2.5">Render</p>
+          <p className="text-[12px] font-semibold text-white/80 mb-2.5">Disegno</p>
           <button
             onClick={() => set('catmull', !params.catmull)}
             className={cn(
@@ -261,7 +261,7 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
                 : 'border-white/5 text-white/60 hover:bg-white/5 hover:border-white/10'
             )}
           >
-            <span className="text-[11px] font-black uppercase tracking-[0.12em]">Catmull-Rom Smooth</span>
+            <span className="text-[13px] font-semibold">Curve morbide fra i punti</span>
             <div className={cn('w-2 h-2 rounded-full transition-all', params.catmull ? 'bg-violet-400 shadow-[0_0_6px_rgba(167,139,250,0.6)]' : 'bg-white/10')} />
           </button>
         </div>
@@ -271,11 +271,11 @@ export function PathRelaxPanel({ fabricObject, fabricCanvas, onClose, onApply }:
       {/* Footer — Apply */}
       <div className="px-4 py-3 border-t border-white/8 flex-shrink-0 flex items-center gap-2">
         <button onClick={handleApply}
-          className="flex-1 py-2 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-[11px] font-black uppercase tracking-[0.2em] hover:bg-violet-500/30 transition-all">
+          className="flex-1 py-2 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-[13px] font-semibold hover:bg-violet-500/30 transition-all">
           Applica
         </button>
         <button onClick={handleClose}
-          className="py-2 px-3 rounded-xl border border-white/8 text-white/55 text-[11px] font-black uppercase tracking-[0.2em] hover:bg-white/5 hover:text-white transition-all">
+          className="py-2 px-3 rounded-xl border border-white/8 text-white/55 text-[13px] font-semibold hover:bg-white/5 hover:text-white transition-all">
           Annulla
         </button>
       </div>
@@ -289,7 +289,7 @@ function SRow({ label, value, min, max, step, onChange, suffix = '' }: {
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[11px] text-white/60 w-10 flex-shrink-0">{label}</span>
+      <span className="text-[12px] text-white/75 w-12 flex-shrink-0">{label}</span>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(step < 1 ? parseFloat(e.target.value) : parseInt(e.target.value))}
         className="flex-1 accent-violet-400 cursor-pointer" />

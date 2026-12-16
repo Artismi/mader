@@ -136,6 +136,11 @@ Regole dell'interfaccia dell'editor (valgono anche in Creative OS):
 - **Suggerimenti**: `Suggerimento.tsx` (riquadro al passaggio del mouse) al posto dell'attributo `title`.
 - **Leggibilità**: testo non sotto 10 px (12 px per testi di lettura), grigi non sotto `text-white/55` sul fondo scuro.
 - **Edizione**: `edizione.ts` dice se gira Creative OS o lo Studio (lo Studio lo sostituisce da `senza-citta/`).
+- **Menù**: la barra File · Modifica · … · Aiuto è in `src/components/studio/menu/` (`costruisci.ts` la compone, i nomi
+  stanno in `VOCI_MENU` di `nomi.ts`). Ogni comando nuovo va anche lì, collegato a una funzione vera, spento con il
+  motivo quando non si può usare; mai voci finte.
+- **Effetti sulla tavola**: `fx/livello.ts` (livello «Effetti della tavola»); gli effetti di un elemento restano dati
+  sull'oggetto (`fx`, `look`, `adjust`).
 - **Caratteri**: ogni foglio CSS di Google Fonts/Fontshare passa da `libraries/font-css.ts` (`aggiungiFoglioCaratteri`):
   nello Studio si costruisce con i file locali, in Creative OS arriva dalla rete.
 

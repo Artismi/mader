@@ -14,7 +14,7 @@ const PAGINE: { titolo: string; testo: string; dove: string }[] = [
   { titolo: 'A destra: Modifica, Livelli, Libreria', dove: 'Il pannello a destra',
     testo: '«Modifica» cambia colori, misure ed effetti di quello che hai selezionato. «Livelli» mostra tutto quello che c’è sul foglio. In «Libreria» trovi modelli pronti e generatori che creano immagini da soli.' },
   { titolo: 'Non puoi rompere niente', dove: 'Annulla in basso · Salva in alto',
-    testo: '«Annulla» (Ctrl+Z) torna sempre indietro. «Salva» (Ctrl+S) tiene il lavoro nel computer. La «Guida» in alto spiega tutto di nuovo quando vuoi.' },
+    testo: '«Annulla» (Ctrl+Z) torna sempre indietro. «Salva» (Ctrl+S) tiene il lavoro nel computer. Tutti i comandi sono nei menù in alto; se non trovi qualcosa premi Ctrl+K e scrivi cosa vuoi fare.' },
 ]
 
 export function Benvenuto() {

@@ -22,6 +22,9 @@ import { TEXT_STYLES } from './text-styles'
 import { onAssetReady } from './gl'
 import { Suggerimento } from '../Suggerimento'
 import { FAMIGLIE_EFFETTI } from '../nomi'
+import { boardOf } from '../arrange/artboards'
+import { ascolta, recente } from '../menu/eventi'
+import { creaLivello, isLivello, livelloDi, mostraLivello, togliLivello, NOME_LIVELLO } from './livello'
 
 const SCHEDE_FX: Record<Tab, { nome: string; serve: string }> = {
   stili: { nome: 'Stili', serve: 'Aspetti completi per il testo, pronti da cliccare: neon, cromo, gonfio, timbro…' },
@@ -40,13 +43,25 @@ export function FxPanel({ fabricRef, selKey, initialTab = 'filtri' }: {
   selKey: unknown
   initialTab?: Tab
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab)
+  const [tab, setTab] = useState<Tab>(() => recente()?.effetti ?? initialTab)
   const [view, setView] = useState<{ obj?: FxTarget; v: number }>({ v: 0 })
+  /** dove vanno gli effetti: sull'elemento selezionato o su tutta la sua tavola (livello a parte) */
+  const [dove, setDove] = useState<'elemento' | 'tavola'>('elemento')
+
+  /** la tavola di riferimento: quella selezionata, o quella che contiene la selezione */
+  const tavola = useCallback((): fabric.FabricObject | undefined => {
+    const c = fabricRef.current; const a = c?.getActiveObject(); if (!c || !a) return undefined
+    if ((a as { isArtboard?: boolean }).isArtboard) return a
+    return boardOf(c, a)
+  }, [fabricRef])
+  const soloTavola = () => !!(fabricRef.current?.getActiveObject() as { isArtboard?: boolean } | undefined)?.isArtboard
+  const modo = soloTavola() ? 'tavola' : dove
 
   const targets = useCallback((): FxTarget[] => {
     const c = fabricRef.current; if (!c) return []
-    return c.getActiveObjects().filter(o => !(o as { isArtboard?: boolean }).isArtboard) as FxTarget[]
-  }, [fabricRef])
+    if (modo === 'tavola') { const ab = tavola(); const l = ab && livelloDi(c, ab); return l ? [l as FxTarget] : [] }
+    return c.getActiveObjects().filter(o => !(o as { isArtboard?: boolean }).isArtboard && !isLivello(o)) as FxTarget[]
+  }, [fabricRef, modo, tavola])
   const refresh = useCallback(() => setView(s => ({ obj: targets()[0], v: s.v + 1 })), [targets])
 
   /** modifica i dati su tutti gli oggetti selezionati e lascia un passo di cronologia */
@@ -61,29 +76,89 @@ export function FxPanel({ fabricRef, selKey, initialTab = 'filtri' }: {
 
   useEffect(() => { const id = requestAnimationFrame(refresh); return () => cancelAnimationFrame(id) }, [selKey, refresh])
 
+  /** passa a tutta la tavola: il livello si crea subito (le anteprime lo usano) */
+  const scegli = (d: 'elemento' | 'tavola') => {
+    const c = fabricRef.current; const ab = tavola()
+    if (d === 'tavola' && c && ab && !livelloDi(c, ab)) { creaLivello(c, ab); c.fire('object:modified', { target: ab }) }
+    if (d === 'elemento' && c && ab) { const l = livelloDi(c, ab); if (l && !hasEffetti(l as FxTarget)) togliLivello(c, l) }
+    setDove(d)
+  }
+  useEffect(() => { refresh() }, [dove, refresh])
+  // dai menù: «Effetti ▸ …» sceglie la scheda e dove applicarli
+  useEffect(() => ascolta(d => { if (d.effetti) setTab(d.effetti); if (d.dove) setTimeout(() => scegli(d.dove!), 0) }), []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ab = tavola()
   const obj = view.obj
-  if (!obj) return <p className="text-[10px] text-white/60 py-6 text-center">Seleziona un oggetto</p>
+  const schede = (obj && isText(obj) ? ['stili', 'filtri', 'regola', 'effetti'] : ['filtri', 'regola', 'effetti']) as Tab[]
+  const scheda = schede.includes(tab) ? tab : 'filtri'
+
+  const Dove = (
+    <div className="space-y-1.5">
+      <p className="text-[12px] font-semibold text-white/80">Dove metterli</p>
+      <div className="flex p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.06]" role="radiogroup" aria-label="Dove mettere gli effetti">
+        {([['elemento', 'Solo questo elemento'], ['tavola', 'Tutta la tavola']] as const).map(([id, nome]) => (
+          <button key={id} role="radio" aria-checked={modo === id} disabled={(id === 'elemento' && soloTavola()) || (id === 'tavola' && !ab)}
+            onClick={() => scegli(id)}
+            className={cn('flex-1 h-8 rounded-[10px] text-[12px] font-semibold transition-colors disabled:opacity-35',
+              modo === id ? 'bg-violet-500/30 text-white' : 'text-white/70 hover:text-white')}>{nome}</button>
+        ))}
+      </div>
+      {modo === 'tavola' && (
+        <p className="text-[12px] leading-snug text-white/65">
+          Valgono per tutto quello che sta sotto il livello «{NOME_LIVELLO}» (lo trovi in Livelli). Quello che metti sopra resta pulito.
+        </p>
+      )}
+      {modo === 'tavola' && obj && (
+        <div className="flex gap-1.5">
+          <button onClick={() => { const c = fabricRef.current; if (c) mostraLivello(c, obj, !!(obj as { fxNascosto?: boolean }).fxNascosto); refresh() }}
+            className="flex-1 h-8 rounded-lg bg-white/[0.05] text-[12px] text-white/80 hover:bg-white/10 flex items-center justify-center gap-1.5">
+            {(obj as { fxNascosto?: boolean }).fxNascosto ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}{(obj as { fxNascosto?: boolean }).fxNascosto ? 'Mostra effetti' : 'Nascondi effetti'}
+          </button>
+          <button onClick={() => { const c = fabricRef.current; if (c) togliLivello(c, obj); setDove('elemento'); refresh() }}
+            className="flex-1 h-8 rounded-lg bg-white/[0.05] text-[12px] text-white/80 hover:bg-white/10 flex items-center justify-center gap-1.5">
+            <Trash2 className="w-3.5 h-3.5" />Togli dalla tavola
+          </button>
+        </div>
+      )}
+    </div>
+  )
+
+  if (!obj) return (
+    <div className="space-y-3">
+      {ab && Dove}
+      {modo === 'tavola' && ab ? (
+        <div className="rounded-xl border border-violet-400/25 bg-violet-500/[0.07] p-3 space-y-2">
+          <p className="text-[12px] leading-snug text-white/75">Questa tavola non ha ancora effetti. Aggiungi il livello: poi scegli filtri, luce e colore o effetti, e valgono per tutta la tavola.</p>
+          <button onClick={() => { const c = fabricRef.current; if (c && ab) { creaLivello(c, ab); c.fire('object:modified', { target: ab }) } refresh() }}
+            className="w-full h-9 rounded-lg bg-violet-500/30 hover:bg-violet-500/45 text-[13px] font-semibold text-white">Aggiungi gli effetti a questa tavola</button>
+        </div>
+      ) : <p className="text-[12px] text-white/60 py-6 text-center">Seleziona un elemento o una tavola</p>}
+    </div>
+  )
 
   return (
     <div className="space-y-3">
+      {ab && Dove}
       <div className="flex p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.06] sticky top-0 z-10 backdrop-blur">
-        {((isText(obj) ? ['stili', 'filtri', 'regola', 'effetti'] : ['filtri', 'regola', 'effetti']) as Tab[]).map(t => (
-          <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t}
+        {schede.map(t => (
+          <button key={t} onClick={() => setTab(t)} aria-pressed={scheda === t}
             className={cn('flex-1 h-8 rounded-[10px] text-[12px] font-semibold transition-colors',
-              tab === t ? 'bg-white/[0.12] text-white' : 'text-white/70 hover:text-white')}>
+              scheda === t ? 'bg-white/[0.12] text-white' : 'text-white/70 hover:text-white')}>
             {SCHEDE_FX[t].nome}
             {t === 'effetti' && !!obj.fx?.length && <span className="ml-1 text-violet-300">{obj.fx.length}</span>}
           </button>
         ))}
       </div>
-      <p className="text-[12px] leading-snug text-white/65 -mt-1">{SCHEDE_FX[tab].serve}</p>
-      {tab === 'stili' && isText(obj) && <TextStyles obj={obj} fabricRef={fabricRef} targets={targets} onDone={refresh} />}
-      {tab === 'filtri' && <Looks obj={obj} selKey={selKey} mutate={mutate} />}
-      {tab === 'regola' && <Adjustments obj={obj} mutate={mutate} />}
-      {tab === 'effetti' && <Effects obj={obj} selKey={selKey} mutate={mutate} />}
+      <p className="text-[12px] leading-snug text-white/65 -mt-1">{SCHEDE_FX[scheda].serve}</p>
+      {scheda === 'stili' && isText(obj) && <TextStyles obj={obj} fabricRef={fabricRef} targets={targets} onDone={refresh} />}
+      {scheda === 'filtri' && <Looks obj={obj} selKey={selKey} mutate={mutate} />}
+      {scheda === 'regola' && <Adjustments obj={obj} mutate={mutate} />}
+      {scheda === 'effetti' && <Effects obj={obj} selKey={selKey} mutate={mutate} />}
     </div>
   )
 }
+
+const hasEffetti = (o: FxTarget) => !!(o.fx?.length || o.look || (o.adjust && Object.values(o.adjust).some(x => x)))
 
 const isText = (o: fabric.FabricObject) => o.type === 'textbox' || o.type === 'i-text' || o.type === 'text'
 

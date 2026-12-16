@@ -61,13 +61,14 @@ function apri() {
 }
 
 function menu() {
-  const mac = process.platform === 'darwin'
+  // Windows e Linux: i menù sono nella pagina (File · Modifica · … · Aiuto), con i tasti dell'editor;
+  // una seconda barra nativa sarebbe un doppione e le sue scorciatoie toglierebbero Ctrl+Z, Ctrl+C… al foglio.
+  if (process.platform !== 'darwin') { Menu.setApplicationMenu(null); return }
+  // Mac: il minimo di sistema (Esci, Nascondi; copia e incolla nei campi di testo)
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    ...(mac ? [{ role: 'appMenu' }] : []),
-    { label: 'File', submenu: [mac ? { role: 'close', label: 'Chiudi finestra' } : { role: 'quit', label: 'Esci' }] },
-    { label: 'Modifica', submenu: [{ role: 'undo', label: 'Annulla' }, { role: 'redo', label: 'Ripeti' }, { type: 'separator' }, { role: 'cut', label: 'Taglia' }, { role: 'copy', label: 'Copia' }, { role: 'paste', label: 'Incolla' }, { role: 'selectAll', label: 'Seleziona tutto' }] },
-    { label: 'Vista', submenu: [{ role: 'reload', label: 'Ricarica' }, { role: 'togglefullscreen', label: 'Schermo intero' }, { type: 'separator' }, { role: 'toggleDevTools', label: 'Strumenti per sviluppatori' }] },
-    { label: 'Aiuto', submenu: [{ label: 'Creative OS Studio ' + app.getVersion(), enabled: false }] },
+    { role: 'appMenu' },
+    { label: 'Modifica', submenu: [{ role: 'cut', label: 'Taglia' }, { role: 'copy', label: 'Copia' }, { role: 'paste', label: 'Incolla' }, { role: 'selectAll', label: 'Seleziona tutto' }] },
+    { label: 'Finestra', submenu: [{ role: 'minimize', label: 'Riduci' }, { role: 'togglefullscreen', label: 'Schermo intero' }, { role: 'close', label: 'Chiudi finestra' }] },
   ]))
 }
 

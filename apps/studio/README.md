@@ -13,7 +13,9 @@ in Creative OS arriva nello Studio alla build successiva.
 - **Editor** (`creative-studio.tsx`): tavole, livelli, testo, forme vive, penna e Bézier, booleane, offset,
   fusioni, ripetizioni, testo su tracciato, vettorializzazione, ritaglio e scontorno, griglie, righelli,
   animazione, audio, esportazione PNG / JPG / SVG / PDF e video.
-- **Filtri ed effetti**: filtri fotografici, regolazioni, effetti WebGL, stili di testo, Lab WebGPU (bloom,
+- **Menù** in alto (File · Modifica · Oggetto · Testo · Immagine · Effetti · Genera · Vista · Finestra · Aiuto),
+  con la spiegazione di ogni voce; **Ctrl+K** cerca un comando scrivendo cosa si vuole fare.
+- **Filtri ed effetti** (su un elemento o su tutta la tavola, in un livello a parte): filtri fotografici, regolazioni, effetti WebGL, stili di testo, Lab WebGPU (bloom,
   Chladni, CRT, dither, nebbia, glitch, retino, liquido, rumore, pattern, soglia, VHS).
 - **Libreria → Modelli** — *modelli procedurali*: un modello è una regola (stile, impaginazione, formato,
   arte generativa). Si scrive il proprio contenuto e ogni «Crea» impagina tavole nuove con palette,

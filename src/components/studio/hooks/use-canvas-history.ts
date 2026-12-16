@@ -46,51 +46,47 @@ export function useCanvasHistory(
   }
 
   /** Append the current canvas state to the history stack. */
+  /** fotografa il canvas e lo mette in cima alla cronologia (se è cambiato) */
+  function registra() {
+    const canvas = fabricRef.current; if (!canvas || restoringRef.current) return
+    const json = serializeCanvas(canvas)
+    // tornati indietro e poi cambiato qualcosa: il «futuro» si scarta
+    if (histIdxRef.current < historyRef.current.length - 1) {
+      historyRef.current = historyRef.current.slice(0, histIdxRef.current + 1)
+    }
+    if (historyRef.current.length > 0 && historyRef.current[historyRef.current.length - 1] === json) return
+    historyRef.current.push(json)
+    histIdxRef.current = historyRef.current.length - 1
+    // al massimo 50 passi
+    if (historyRef.current.length > 50) {
+      historyRef.current.shift()
+      histIdxRef.current--
+    }
+  }
+  const idleRef = useRef<number | null>(null)
+  /** una modifica in attesa di essere registrata va registrata adesso (prima di annullare o ripetere) */
+  function inSospeso() {
+    let cera = false
+    if (debounceTimerRef.current) { clearTimeout(debounceTimerRef.current); debounceTimerRef.current = null; cera = true }
+    if (idleRef.current !== null) { (window as any).cancelIdleCallback?.(idleRef.current); idleRef.current = null; cera = true }
+    if (cera) registra()
+  }
+
   function pushHistory(immediate = false) {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current)
       debounceTimerRef.current = null
     }
-
     if (restoringRef.current) return
     const performPush = () => {
-      const canvas = fabricRef.current; if (!canvas) return
-      
-      // Optimization: use requestIdleCallback if available to avoid blocking the main thread
-      const runSerialization = () => {
-        if (restoringRef.current) return
-        const json = serializeCanvas(canvas)
-
-        // If we moved back and then made a new change, discard the "future" history
-        if (histIdxRef.current < historyRef.current.length - 1) {
-          historyRef.current = historyRef.current.slice(0, histIdxRef.current + 1)
-        }
-
-        // Only push if the state actually changed (optional optimization, but stringify is the bottleneck)
-        if (historyRef.current.length > 0 && historyRef.current[historyRef.current.length - 1] === json) return
-
-        historyRef.current.push(json)
-        histIdxRef.current = historyRef.current.length - 1
-        
-        // Limit history size to 50 steps to prevent memory bloat
-        if (historyRef.current.length > 50) {
-          historyRef.current.shift()
-          histIdxRef.current--
-        }
-      }
-
+      debounceTimerRef.current = null
+      // a riposo, per non bloccare il disegno (la serializzazione è la parte lenta)
       if (typeof window !== 'undefined' && (window as any).requestIdleCallback) {
-        (window as any).requestIdleCallback(runSerialization)
-      } else {
-        runSerialization()
-      }
+        idleRef.current = (window as any).requestIdleCallback(() => { idleRef.current = null; registra() })
+      } else registra()
     }
-
-    if (immediate) {
-      performPush()
-    } else {
-      debounceTimerRef.current = setTimeout(performPush, 500)
-    }
+    if (immediate) performPush()
+    else debounceTimerRef.current = setTimeout(performPush, 500)
   }
 
   /**
@@ -138,6 +134,7 @@ export function useCanvasHistory(
 
   function undo() {
     const canvas = fabricRef.current
+    inSospeso()
     if (!canvas || histIdxRef.current <= 0) return
     histIdxRef.current--
     load(canvas, historyRef.current[histIdxRef.current])
@@ -145,6 +142,7 @@ export function useCanvasHistory(
 
   function redo() {
     const canvas = fabricRef.current
+    inSospeso()
     if (!canvas || histIdxRef.current >= historyRef.current.length - 1) return
     histIdxRef.current++
     load(canvas, historyRef.current[histIdxRef.current])

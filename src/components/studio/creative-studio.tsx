@@ -31,7 +31,7 @@ import { SpringIntegrator } from '@/lib/motion/spring-physics'
 // Libraries
 import { injectGoogleFont } from './libraries/font-library'
 import { aggiungiFoglioCaratteri } from './libraries/font-css'
-import { STRUMENTI, GRUPPI_STRUMENTI, COMANDI, SCHEDE_LIBRERIA, type SchedaLibreria, type StrumentoId, type Voce } from './nomi'
+import { STRUMENTI, GRUPPI_STRUMENTI, COMANDI, SCHEDE_LIBRERIA, VOCI_MENU, type SchedaLibreria, type StrumentoId, type Voce } from './nomi'
 import { Suggerimento } from './Suggerimento'
 import { EDIZIONE, ASSISTENTE } from './edizione'
 import { FontPicker } from './FontPicker'
@@ -110,6 +110,8 @@ interface Props {
   aiCommands?: any[]
   onClearAICommands?: () => void
   onCanvasSnapshot?: (snapshot: string | null) => void
+  /** voci in più nel menù File (lo Studio: apri e salva un progetto come file) */
+  vociFile?: VoceMenu[]
   imageUrlQueue?: string | null
 }
 
@@ -226,6 +228,16 @@ import { type SelState, D } from './extensions/canvas-types'
 import { attachFx, applyFx } from './fx/engine'
 import { fxDef, newFx, type FxId } from './fx/catalog'
 import { FxPanel } from './fx/FxPanel'
+import { installLivelli } from './fx/livello'
+import { ascolta, apri } from './menu/eventi'
+import { BarraMenu, CercaComando, ElencoTasti, type Voce as VoceMenu } from './menu/BarraMenu'
+import { costruisciMenu } from './menu/costruisci'
+import * as az from './menu/azioni'
+import { livelloDi, togliLivello } from './fx/livello'
+import { alignObjects, distributeObjects, makeClipMask, releaseClipMask } from './arrange/align'
+import { exportBoards } from './arrange/export'
+import { PathRelaxPanel } from './PathRelaxPanel'
+import { StackedTextPanel } from './StackedTextPanel'
 import { Orbit3D } from './fx/Orbit3D'
 
 // ─── Colori e posizioni di default ────────────────────────────────────────────
@@ -323,7 +335,7 @@ import type { ComposeBoard } from '@/lib/design/compose-spec'
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
-export function CreativeStudio({ clients = [], designProjects = [], onSaveProject, onDeleteProject, onClientChange, onAICommand, aiCommands = [], onClearAICommands, onCanvasSnapshot, imageUrlQueue }: Props) {
+export function CreativeStudio({ clients = [], designProjects = [], onSaveProject, onDeleteProject, onClientChange, onAICommand, aiCommands = [], onClearAICommands, onCanvasSnapshot, imageUrlQueue, vociFile = [] }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasContainerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -411,6 +423,10 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
   const [guides, setGuides] = useState<{ x?: number; y?: number }[]>([])
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; objId: string } | null>(null)
   const [showExport, setShowExport] = useState(false)
+  const [cercaAperta, setCercaAperta] = useState(false)
+  const [tastiAperti, setTastiAperti] = useState(false)
+  const [rilassaObj, setRilassaObj] = useState<fabric.FabricObject | null>(null)
+  const [showImpilato, setShowImpilato] = useState(false)
   const [showAnimMode, setShowAnimMode] = useState(false)
   // Inspector (position/size/rotation of selected object)
   const [insp, setInsp] = useState<{ x: number; y: number; w: number; h: number; r: number } | null>(null)
@@ -701,6 +717,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
     const detachFx = attachFx(canvas)   // effetti su qualsiasi oggetto, ricostruiti da JSON/annulla
     const detachFonts = watchCanvasFonts(canvas)   // ogni testo carica il suo carattere
     const detachBoards = installArtboards(canvas)   // le tavole tagliano il contenuto e lo portano con sé
+    const detachLivelli = installLivelli(canvas)   // livelli «Effetti della tavola»: si rifanno a ogni modifica
     ;(canvas as any)._springIntegrator = springIntegratorRef.current
     ;(canvasRef.current as any)._fabric = canvas
 
@@ -1134,6 +1151,8 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
         undo(); return // Ctrl+Z as Undo
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'y') { redo(); return }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCercaAperta(true); return }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'x') { e.preventDefault(); az.taglia(canvas); return }
       if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); triggerSave(); return }
       // Ctrl+A — select all
       if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
@@ -1180,14 +1199,16 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
         if (toolRef.current === 'pen') { finalizePenPath(); return }
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        const objs = canvas.getActiveObjects()
-        if (objs.length) { objs.forEach(o => canvas.remove(o)); canvas.discardActiveObject(); canvas.requestRenderAll() }
+        const a = canvas.getActiveObject()
+        if (a && (a as any).isArtboard) { canvas.remove(a); canvas.discardActiveObject(); canvas.requestRenderAll() }
+        else az.elimina(canvas)
         return
       }
-      if (e.key === '[' && (e.ctrlKey || e.metaKey)) { layerSendToBack(); e.preventDefault(); return }
-      if (e.key === ']' && (e.ctrlKey || e.metaKey)) { layerBringToFront(); e.preventDefault(); return }
-      if (e.key === '[') { layerMoveDown(); e.preventDefault(); return }
-      if (e.key === ']') { layerMoveUp(); e.preventDefault(); return }
+      // sopra e sotto: mai sotto la propria tavola (sparirebbe dietro il fondo)
+      if (e.key === '[' && (e.ctrlKey || e.metaKey)) { az.ordina(canvas, 'fondo'); refreshLayers(); e.preventDefault(); return }
+      if (e.key === ']' && (e.ctrlKey || e.metaKey)) { az.ordina(canvas, 'primo'); refreshLayers(); e.preventDefault(); return }
+      if (e.key === '[') { az.ordina(canvas, 'indietro'); refreshLayers(); e.preventDefault(); return }
+      if (e.key === ']') { az.ordina(canvas, 'avanti'); refreshLayers(); e.preventDefault(); return }
       if (e.key === 'Escape') {
         if (activePoly.current) { canvas.remove(activePoly.current); activePoly.current = null; penPointsAbs.current = [] }
         canvas.discardActiveObject(); canvas.requestRenderAll(); return
@@ -1227,9 +1248,12 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
           })
         } else {
           // Default artboard if totally empty
-          restoring(async () => { addArtboard(1080, 1080, 'Post quadrato', 'social') })
-          fitToArtboards()
-          pushHistory(true)
+          // il foglio di partenza è il primo passo della cronologia (registrato a caricamento finito,
+          // altrimenti verrebbe ignorato e il primo disegno non si potrebbe annullare)
+          restoring(async () => { addArtboard(1080, 1080, 'Post quadrato', 'social') }).then(() => {
+            fitToArtboards()
+            pushHistory(true)
+          })
         }
       } else {
         cleanupOrphanedLabels(canvas)
@@ -1358,7 +1382,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
       clearTimeout(initTimer)
       detachFx()
       detachFonts()
-      detachBoards()
+      detachBoards(); detachLivelli()
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKeyUp)
       resizeObserver.disconnect()
@@ -1520,7 +1544,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
       }
 
       brush.width = sel.brushWidth || 3
-      brush.color = sel.brushColor || '#ffffff'
+      brush.color = sel.brushColor || '#1a1a1a'
       canvas.freeDrawingBrush = brush
 
       // Iniezione Pro Brush Dynamics (normalizzate 0.0 - 1.0)
@@ -3897,6 +3921,80 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
   // ── Client canvas load ────────────────────────────────────────────────────
   // loadClient removed — replaced by loadProject/newProject
 
+  // ── Menù: ogni voce chiama una funzione vera (menu/costruisci.ts) ─────────
+  function toggleAnimazione() {
+    const newState = !showAnimMode
+    setShowAnimMode(newState)
+    store.set({ springEnabled: newState })
+    // si azzerano i bersagli, così gli oggetti non saltano al primo fotogramma
+    const canvas = fabricRef.current
+    if (canvas && newState) canvas.getObjects().forEach((obj: any) => { obj._targetLeft = obj.left; obj._targetTop = obj.top })
+  }
+  const conCanvas = (fn: (c: fabric.Canvas) => unknown) => () => { const c = fabricRef.current; if (c) { fn(c); refreshLayers() } }
+  const tavolaPer = (c: fabric.Canvas) => {
+    const a = c.getActiveObject()
+    if (a && (a as any).isArtboard) return a
+    return (a && boardOf(c, a)) || c.getObjects().find(o => (o as any).isArtboard)
+  }
+  const fa: Parameters<typeof costruisciMenu>[1] = {
+    nuovo: newProject, progetti: () => setShowProjectList(true), salva: triggerSave,
+    importaImmagine: async () => { const f = await az.scegliFile('image/*,.svg'); if (f) addGeneratedImage(await az.leggiComeUrl(f), f.name) },
+    tavola: i => { const ab = ARTBOARDS[i]; if (ab) addArtboard(ab.w, ab.h, ab.label, ab.exportType) },
+    ordinaTavole: m => (m === 'fila' ? rearrangeArtboards('strip', 100, 1) : rearrangeArtboards('grid', 100, 4)),
+    esporta: () => setShowExport(true),
+    esportaSubito: f => { const c = fabricRef.current; if (c) exportBoards(c, { format: f, multiplier: f === 'svg' ? 1 : 2 }).catch(e => alert('Esportazione non riuscita: ' + (e as Error).message)) },
+    pubblica: openLaunch,
+    annulla: undo, ripeti: redo,
+    taglia: conCanvas(c => az.taglia(c)), copia: conCanvas(c => az.copia(c)), incolla: conCanvas(c => az.incolla(c)),
+    duplica: conCanvas(c => az.duplica(c)), elimina: conCanvas(az.elimina),
+    selezionaTutto: conCanvas(az.selezionaTutto), deseleziona: conCanvas(az.deseleziona),
+    ordina: d => conCanvas(c => az.ordina(c, d))(),
+    allinea: m => conCanvas(c => alignObjects(c, m))(), distribuisci: a => conCanvas(c => distributeObjects(c, a))(),
+    raggruppa: conCanvas(groupSelection), separa: conCanvas(ungroupSelection),
+    maschera: conCanvas(c => makeClipMask(c)), togliMaschera: conCanvas(c => releaseClipMask(c)),
+    capovolgi: a => conCanvas(c => az.capovolgi(c, a))(), ruota: g => conCanvas(c => az.ruota(c, g))(),
+    blocca: si => conCanvas(c => az.blocca(c, si))(), nascondi: conCanvas(az.nascondi), mostraTutto: conCanvas(az.mostraTutto),
+    booleana: doBoolean,
+    rilassa: () => { const c = fabricRef.current; const o = c && az.scelti(c)[0]; if (o) setRilassaObj(o) },
+    aMano: () => toggleHandDrawn(),
+    strumentoTesto: () => changeTool('text'), impilato: () => setShowImpilato(true), suLinea: bindTextToPath,
+    togliSfondo: removeBg, vettoriale: traceImage, sottotitoli: generateSubtitles,
+    ritaglia: () => { const c = fabricRef.current; const o = c && az.scelti(c)[0]; if (c && o && o.type === 'image') startCrop(c, o as any) },
+    importaVideo: async () => { const f = await az.scegliFile('video/*'); if (f) addVideoToCanvas(f, f.name) },
+    modificaVideo: () => { const c = fabricRef.current; const o = c && az.scelti(c)[0]; if (o && (o as any).isVideo) { setEditingVideoObj(o); setVideoMode(true) } },
+    effetti: (scheda, dove) => {
+      const c = fabricRef.current; if (!c) return
+      // per tutta la tavola senza niente di scelto: si sceglie la tavola
+      if (dove === 'tavola' && !c.getActiveObject()) { const ab = tavolaPer(c); if (ab) { c.setActiveObject(ab); c.requestRenderAll() } }
+      apri({ scheda: 'prop', modifica: 'fx', effetti: scheda, dove })
+    },
+    togliFxTavola: () => { const c = fabricRef.current; const ab = c && tavolaPer(c); const l = c && ab && livelloDi(c, ab); if (c && l) { togliLivello(c, l); refreshLayers() } },
+    laboratorio: () => apri({ scheda: 'prop', modifica: 'lab' }),
+    modificaTesto: () => apri({ scheda: 'prop', modifica: 'text' }),
+    libreria: sc => apri({ scheda: 'lib', libreria: sc }),
+    zoom: f => {
+      const c = fabricRef.current; if (!c) return
+      if (f === 'adatta') { fitToArtboards(); return }
+      setZoom(az.zoomA(c, f === 'reale' ? 1 : c.getZoom() * f)); updateArtboardBadges()
+    },
+    schermoIntero: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}) },
+    griglia: () => setShowGrid(p => !p), calamita: () => setSnapGrid(p => !p), righelli: () => setShowRulers(p => !p),
+    colonne: () => setShowEditorialGrid(p => !p), gravita: () => setGravityEnabled(p => !p), animazione: toggleAnimazione,
+    pannello: p => apri({ scheda: p }),
+    guida: () => setShowCervello(true), benvenuto: () => window.dispatchEvent(new Event('cos-studio:benvenuto')),
+    tasti: () => setTastiAperti(true), cerca: () => setCercaAperta(true),
+  }
+  const menu = costruisciMenu({
+    c: fabricRef.current, griglia: showGrid, calamita: snapGrid, righelli: showRulers, colonne: showEditorialGrid,
+    aMano: !!sel.isHandDrawn, gravita: gravityEnabled, animazione: showAnimMode, audio: audioTracks.length > 0,
+    studio: EDIZIONE === 'studio', formati: ARTBOARDS,
+  }, fa, vociFile)
+  const gruppiTasti = [
+    { nome: 'Strumenti', voci: Object.values(STRUMENTI).filter(v => v.tasto).map(v => ({ nome: v.nome, tasto: v.tasto! })) },
+    { nome: 'Comandi', voci: Object.values(VOCI_MENU).filter(v => 'tasto' in v && v.tasto).map(v => ({ nome: v.nome, tasto: (v as { tasto: string }).tasto })) },
+    { nome: 'Vista', voci: [{ nome: 'Griglia', tasto: 'G' }, { nome: 'Sposta la vista', tasto: 'Spazio + trascina' }, { nome: 'Sposta la vista a scatti', tasto: 'Frecce' }] },
+  ]
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -3924,6 +4022,23 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
 
       {/* Noise texture */}
       <div className="fixed inset-0 pointer-events-none z-0 opacity-[0.025]" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
+
+      {/* ── BARRA DEI MENÙ ────────────────────────────────────────────────────
+          File · Modifica · Oggetto · Testo · Immagine · Effetti · Genera · Vista · Finestra · Aiuto (menu/) */}
+      <div className="h-9 flex-shrink-0 flex items-center justify-between px-2 bg-[#050505] border-b border-white/[0.06] z-[101] relative">
+        <BarraMenu menu={menu} />
+        <button onClick={() => setCercaAperta(true)}
+          className="h-7 px-3 rounded-md flex items-center gap-2 text-[12px] text-white/65 hover:text-white hover:bg-white/[0.06] border border-white/[0.08]">
+          <Search className="w-3.5 h-3.5" /> Cerca un comando <kbd className="text-[11px] text-white/50">Ctrl+K</kbd>
+        </button>
+      </div>
+      <CercaComando menu={menu} aperto={cercaAperta} chiudi={() => setCercaAperta(false)} />
+      <ElencoTasti aperto={tastiAperti} chiudi={() => setTastiAperti(false)} gruppi={gruppiTasti} />
+      {rilassaObj && <PathRelaxPanel fabricObject={rilassaObj} fabricCanvas={fabricRef.current}
+        onClose={() => setRilassaObj(null)} onApply={() => { pushHistory(); setRilassaObj(null) }} />}
+      {showImpilato && <StackedTextPanel fabricCanvas={fabricRef.current}
+        activeArtboard={(() => { const c = fabricRef.current; return c ? (c.getObjects().find(o => (o as any).isArtboard && o.get('name') === activeArtboardId) ?? c.getObjects().find(o => (o as any).isArtboard) ?? null) : null })()}
+        onClose={() => setShowImpilato(false)} onGenerate={() => pushHistory()} />}
 
       {/* ── APP BAR ────────────────────────────────────────────────────────────
           Categoria: Identità progetto + Azioni output
@@ -4361,20 +4476,7 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
           <div className="w-px h-4 bg-white/[0.08] mx-1" />
           <Suggerimento voce={COMANDI.animazione} lato="sopra">
           <button
-            onClick={() => {
-              const newState = !showAnimMode
-              setShowAnimMode(newState)
-              store.set({ springEnabled: newState })
-              
-              // Reset targets for all objects to prevent initial jumps
-              const canvas = fabricRef.current
-              if (canvas && newState) {
-                canvas.getObjects().forEach((obj: any) => {
-                  obj._targetLeft = obj.left
-                  obj._targetTop = obj.top
-                })
-              }
-            }}
+            onClick={toggleAnimazione}
             role="switch" aria-checked={showAnimMode}
             className={cn(
               'h-7 px-2.5 rounded-md text-[12px] font-medium transition-all flex items-center gap-1.5',
@@ -4764,6 +4866,13 @@ function PropertiesPanel(props: PanelProps) {
   const [propTab, setPropTab] = React.useState<PropSubTab>('fill')
   const hasSelection = sel.type !== 'none'
   const isPencil = tool === 'pencil'
+
+  // i menù aprono schede e sottoschede (menu/eventi.ts)
+  React.useEffect(() => ascolta(d => {
+    if (d.scheda) setTab(d.scheda)
+    if (d.modifica) setTimeout(() => setPropTab(d.modifica as PropSubTab), 0)
+    if (d.scheda === 'layers') props.onRefreshLayers()
+  }), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-switch to prop tab when something is selected
   React.useEffect(() => {
@@ -5417,7 +5526,7 @@ function PencilBar({ sel, onApply }: { sel: SelState; onApply: (p: Partial<SelSt
 
       <div className="hidden" />
 
-      <CP value={sel.brushColor || '#ffffff'} onChange={c => onApply({ brushColor: c })} label="TRATTO" />
+      <CP value={sel.brushColor || '#1a1a1a'} onChange={c => onApply({ brushColor: c })} label="TRATTO" />
     </div>
   )
 }
@@ -5691,6 +5800,7 @@ function LibPanel({ onShape, onIcon, onGenerated, onCompose, onFont, onTexture, 
   inline?: boolean
 }) {
   const [tab, setTab] = useState<SchedaLibreria>('modelli')
+  useEffect(() => ascolta(d => { if (d.libreria) setTab(d.libreria) }), [])
   const [search, setSearch] = useState('')
 
   return (
@@ -5846,7 +5956,7 @@ function LayerPanel({ layers, onSelect, onToggleVisible, onToggleLock, onMoveUp,
     return <Square className="w-3 h-3 text-amber-400" />
   }
   return (
-    <div className={inline ? "flex flex-col flex-1 overflow-hidden" : "fixed top-14 right-4 bottom-20 z-[200] w-60 bg-[#1a1a1a]/98 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden"}>
+    <div className={inline ? "flex flex-col flex-1 overflow-hidden" : "fixed top-[100px] right-4 bottom-20 z-[200] w-60 bg-[#1a1a1a]/98 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden"}>
       {!inline && <div className="flex items-center justify-between px-4 py-3 border-b border-white/8 flex-shrink-0">
         <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">Layer</span>
         <button onClick={onClose} className="text-white/60 hover:text-white"><X className="w-3 h-3" /></button>
@@ -5954,7 +6064,7 @@ function ImgFxPanel({ onFilter, onPreset, onReset, onClose, activeFX = [], fxPro
     onReset()
   }
   return (
-    <div className="fixed top-14 left-[72px] bottom-20 z-[200] w-72 bg-[#141414]/98 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-left-4 duration-500">
+    <div className="fixed top-[100px] left-[84px] bottom-20 z-[200] w-72 bg-[#141414]/98 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-left-4 duration-500">
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/8 flex-shrink-0">
         <div className="flex items-center gap-2">
           <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse shadow-[0_0_8px_rgba(0,255,162,0.5)]" />

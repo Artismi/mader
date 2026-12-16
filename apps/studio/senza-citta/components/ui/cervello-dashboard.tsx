@@ -17,13 +17,15 @@ const DOVE: [string, string, string][] = [
   ['Modelli pronti', 'Libreria → Modelli', 'Scrivi il tuo testo, scegli uno stile e premi «Crea»: lo Studio impagina tavole nuove ogni volta. «Serie coerente» fa un carosello numerato, «Sorprendimi» inventa un modello.'],
   ['Generatori', 'Libreria → Generatori', 'Più di cinquanta generatori: pattern, flussi, caleidoscopi, cristalli, cosmo, rocce, alberi, retini, vetro, acqua… Si mettono uno dopo l’altro come passi di una ricetta. Ogni passo si rifà, si regola o si toglie. La ricetta si salva e dà varianti infinite.'],
   ['Effetti speciali', 'Libreria → Effetti speciali', 'Sigilli, scritte gotiche, cromo, inchiostri, distorsioni e decori, in alta risoluzione.'],
-  ['Filtri ed effetti', 'Seleziona un oggetto → Modifica → Effetti (o Foto)', 'Filtri fotografici pronti, regolazioni di luce e colore, ombre, bagliori, retino, neon, 3D, glitch e molto altro. Ogni effetto ha esempi pronti da cliccare.'],
+  ['Menù e ricerca', 'In alto: File · Modifica · Oggetto · … · Aiuto', 'Ogni comando dello Studio è in un menù. In fondo a ogni menù leggi a cosa serve la voce sotto il mouse. Non trovi qualcosa? Premi Ctrl+K e scrivi cosa vuoi fare.'],
+  ['Filtri ed effetti', 'Menù Effetti, oppure Modifica → Effetti', 'Filtri fotografici pronti, regolazioni di luce e colore, ombre, bagliori, retino, neon, 3D, glitch e molto altro. Ogni effetto ha esempi pronti da cliccare.'],
+  ['Effetti su tutta la tavola', 'Effetti → Effetti su tutta la tavola', 'Gli stessi filtri ed effetti, ma su tutta la tavola insieme: stanno in un livello a parte, «Effetti della tavola». Quello che metti sopra il livello resta pulito; lo togli quando vuoi.'],
   ['Laboratorio', 'Seleziona un oggetto → Modifica → Laboratorio', 'Effetti sperimentali dal vivo (scheda grafica): bagliore, onde, vecchio televisore, liquido, rumore.'],
   ['Forme, icone, caratteri, texture', 'Libreria', 'Raccolte da mettere sul foglio con un clic.'],
-  ['Tavole', 'In alto: Tavole', 'Più fogli nello stesso progetto, ognuno della misura giusta (post, storia, A4…).'],
+  ['Tavole', 'In alto: Tavole · File → Aggiungi una tavola', 'Più fogli nello stesso progetto, ognuno della misura giusta (post, storia, A4…).'],
   ['Pubblicare', 'In alto: Pubblica', 'Prepara le tavole per social, newsletter e video, con i testi pronti da copiare.'],
   ['Animazione', 'In basso: Animazione', 'La linea del tempo per far muovere gli oggetti, con movimenti pronti.'],
-  ['Progetti', 'In alto: nome del progetto · in basso: File', 'Ctrl+S salva nel computer. «File» porta un progetto su un altro computer come file .cosproj.'],
+  ['Progetti', 'Menù File · in alto: nome del progetto', 'Ctrl+S salva nel computer. «File → Salva il progetto come file…» lo porta su un altro computer (file .cosproj); «Apri un progetto da file…» lo riapre.'],
 ]
 
 export function CervelloDashboard({ onClose }: { onClose: () => void }) {

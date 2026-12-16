@@ -142,7 +142,7 @@ export const D: SelState = {
   strokeTextWidth: 1,
   brushType: 'pencil',
   brushWidth: 3,
-  brushColor: '#ffffff',
+  brushColor: '#1a1a1a',   // la tavola nuova è bianca: un tratto bianco non si vedrebbe
   brushThinning: 0,
   brushSmoothing: 30,
   brushStreamline: 50,
