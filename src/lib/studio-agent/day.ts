@@ -701,6 +701,10 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   let passiForza: number | null = null, gestiCur: Gesture[] = []
   // la memoria della sequenza: i pezzi già messi dentro, le frasi già dette, come sono venute le tavole (per non rifarle)
   const usatiSeq = new Set<string>(), detti: string[] = [], featSeq: { f: Record<string, number>; nome: string }[] = []
+  // la regia nuova (PROGETTO-INTERVENTI): la pianta della tavola, scelta dall'occhio vero. Accesa; si spegne da st.regia2 o
+  // window.__regia2 = { pianta: false } (e tutto torna come prima: sfoltire, occhio, testi per ultimi)
+  const R2 = { pianta: true, ...((st as AgentState & { regia2?: Record<string, boolean> }).regia2 ?? {}), ...((typeof window !== 'undefined' && (window as unknown as { __regia2?: Record<string, boolean> }).__regia2) || {}) }
+  const schemiSeq: import('./hands/pianta').Schema[] = []
   const attacco = (t: string) => t.toLowerCase().replace(/[«»"'’.,:;!?]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 4).join(' ')
   for (let i = 0; i < plan.schede.length; i++) {
     passiForza = null; gestiCur = []
@@ -957,11 +961,30 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const I = intona(sheet, coloriCur, { tolleranza: redazioneSerie?.tolleranza, carta: tC.bg, inchiostro: tC.ink })
       if (I.note.length) { sheet = I.s; log(`Intonata dopo la seduta: ${I.note.join('; ')}.`) }
     } catch { /* resta com'è */ }
+    // la pianta: chi fa la tavola ne disegna l'intero con i materiali che ci sono, prova più piante (schemi del suo linguaggio,
+    // le sue ossessioni, qualche rottura) e l'occhio vero sceglie quella più vicina alle tavole di riferimento (hands/pianta)
+    let pianificata = false
+    if (R2.pianta && !motoreSeq) try {
+      const RTp = (sheet as Sheet & { testiRicetta?: import('./mind/episodio').RicettaTesti }).testiRicetta
+      const P2 = await import('./hands/pianta'), tP = ((tctxCur as { tone?: typeof tone }).tone ?? tone)
+      const OS = st as AgentState & { ossessioni?: Record<string, import('./hands/pianta').Ossessione> }
+      const oss = saL ? (OS.ossessioni ??= {})[saL.chi.id] ??= P2.ossessioneDi(saL.chi.id, saL.chi.mano.gusto as Record<string, number>) : undefined
+      const testiP = RTp ? RTp.testi : { titolo: scL.titolo, corpo: scL.corpo }
+      const stileP = RTp ? RTp.stile : { face: faceCur, lettura: faceCur, colori: coloriCur, bg: tP.bg, maiuscolo: Lcur.tipo.maiuscolo, scala: Lcur.tipo.scala }
+      const loro = new Set(RTp?.ids ?? [])
+      const base: Sheet = { ...sheet, layers: sheet.layers.filter(l => !loro.has(l.id)) }
+      const E = await P2.componiPianta({ sheet: base, testi: testiP, stile: stileP, lay: Lcur.lay, linguaggio: Lcur.id, tono: tP, colori: coloriCur, r, recenti: schemiSeq, ossessione: oss, figure: dirCur.figure, maiuscolo: Lcur.tipo.maiuscolo })
+      if (E) {
+        sheet = Object.assign(E.sheet, RTp ? { testiRicetta: { ...RTp, ids: E.testi } } : {}); pianificata = true; schemiSeq.push(E.schema)
+        gestiCur.push({ tool: `pianta:${E.schema}`, params: { voto: +E.voto.toFixed(3), provate: E.provate.map(p => `${p.schema} ${p.voto}`).join(', ') }, kept: true, delta: 0 })
+        log(`${saL?.chi.nome ?? 'Chi la fa'} disegna la pianta della tavola (${i + 1}): prova ${E.provate.length} piante (${E.provate.map(p => `${p.schema} ${Math.round(p.voto * 100)}`).join(', ')}); tiene «${E.schema}»${oss?.schema === E.schema ? ', la sua ossessione' : ''}: ${E.perche}.`)
+      } else log(`La pianta (${i + 1}): nessun materiale da comporre, resta la tavola com'è.`)
+    } catch (e) { log(`La pianta (${i + 1}): ${e instanceof Error ? e.message : e}`) }
     // sfoltire: ogni passo ha messo le sue cose; prima di impaginare la tavola torna una sola immagine (hands/sfoltisci):
     // un fondo, una trama, una pelle, le figure che il linguaggio regge, nessuna sopra i testi, i testi sopra a tutto
     // le figure ritagliate in un riquadro (un generatore col suo fondo, un'immagine col suo foglio) si staccano dal
     // riquadro: sulla tavola entra il segno, non il rettangolo. Restano i ritagli voluti (foto, cornici, collage)
-    try { const { scontorna } = await import('./hands/sagoma'), staccate: string[] = []
+    if (!pianificata) try { const { scontorna } = await import('./hands/sagoma'), staccate: string[] = []
       sheet = { ...sheet, layers: sheet.layers.map(l => {
         if (!!l.meta?.text || /testo|tipografia|etichette|firma|piastra|fascia|foto|ritaglio|cornice|collage/.test(l.kind) || l.kind === 'fondo' || ePagina(sheet!, l)) return l
         const c = l.canvas, w = Math.min(64, c.width), h = Math.min(64, c.height), t = newCanvas(w, h), g = t.getContext('2d', { willReadFrequently: true })!; g.drawImage(c, 0, 0, w, h)
@@ -973,7 +996,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         staccate.push(l.kind); return { ...l, canvas: cv, scale: l.scale * Math.max(cv.width, cv.height) / Math.max(c.width, c.height) }
       }) }
       if (staccate.length) log(`Staccate dal riquadro (${i + 1}): ${staccate.join(', ')}.`) } catch { /* restano come sono */ }
-    try { const { sfoltisci } = await import('./hands/sfoltisci'), SF = sfoltisci(sheet, { figure: dirS.figure, riserva: riservaT })
+    if (!pianificata) try { const { sfoltisci } = await import('./hands/sfoltisci'), SF = sfoltisci(sheet, { figure: dirS.figure, riserva: riservaT })
       if (SF.note.length) { sheet = SF.s; log(`${saL?.chi.nome ?? 'Chi la fa'} sfoltisce la tavola (${i + 1}): ${[...new Set(SF.note)].join('; ')}.`) } } catch { /* resta com'è */ }
     // il mestiere: a volte la tavola la impagina il motore del software (stile e impaginazione dal linguaggio), con dentro la sua arte
     let impaginata = false
@@ -1000,8 +1023,8 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     // ha sistemato le figure; ora i testi della scheda si rimettono una volta sola, con la stessa idea tipografica e lo
     // stesso stile del libro (il linguaggio, i caratteri del brief, la gabbia), guardando la tavola com'è davvero
     const RT = (sheet as Sheet & { testiRicetta?: import('./mind/episodio').RicettaTesti }).testiRicetta
-    if (!impaginata) { const oc = occhio(sheet, { soloFigure: !!RT }); sheet = oc.sheet; if (oc.note.length) log(`Occhio (${i + 1}): ${[...new Set(oc.note)].join('; ')}.`) }
-    if (!impaginata && RT) try {
+    if (!impaginata && !pianificata) { const oc = occhio(sheet, { soloFigure: !!RT }); sheet = oc.sheet; if (oc.note.length) log(`Occhio (${i + 1}): ${[...new Set(oc.note)].join('; ')}.`) }
+    if (!impaginata && !pianificata && RT) try {
       const base = new Set(RT.base), loro = new Set(RT.ids)
       const nudo = { ...sheet, layers: sheet.layers.filter(l => !(loro.has(l.id) || (!base.has(l.id) && /piastra|fascia/.test(l.kind)))) }
       const { impaginaTesti } = await import('./hands/tipo')
@@ -1050,6 +1073,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       if (ok.si) { sheet = rp.sheet; redS = r2 } } }
     log(`Il redattore (${i + 1}): qualità ${redS.qualita.toFixed(2)}${redS.duri.length ? `; non passa: ${redS.duri.slice(0, 2).join('; ')}` : ''}${redS.difetti.length ? `; ${redS.difetti.slice(0, 2).join('; ')}` : ''}.`)
     const final = flatten(sheet, 1)
+    { const PV = typeof window !== 'undefined' ? (window as unknown as { __prove?: { nome: string; u: string }[] }).__prove : undefined; if (Array.isArray(PV)) PV.push({ nome: `${st.day}-${i + 1}`, u: final.toDataURL('image/jpeg', 0.88) }) }
     const R = rasterize(final)
     const f = measure(R)
     featSeq.push({ f: f as unknown as Record<string, number>, nome: (schedaAperta as Turno | null)?.chi.nome ?? 'Copibolo' }); if (scL.titolo) detti.push(attacco(scL.titolo))

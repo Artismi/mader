@@ -54,6 +54,7 @@ export function redattore(s: Sheet, f?: Features, o: { margine?: number; safe?: 
   // 2. i margini: nessun testo fuori dalla gabbia (e nei reel nemmeno nelle fasce coperte dall'interfaccia)
   const mg = o.margine ?? 0.035
   for (const l of testi) { const b = scatolaDi(s, l)
+    if (l.voluto) continue
     if (b.x0 < mg * 0.5 || b.x1 > 1 - mg * 0.5 || b.y0 < mg * 0.5 || b.y1 > 1 - mg * 0.5) duro('margini', `«${l.meta!.text.slice(0, 24)}» esce dai margini`, b.x0 < -0.01 || b.x1 > 1.01 || b.y0 < -0.01 || b.y1 > 1.01)
     else if (o.safe && (b.y0 < o.safe.alto || b.y1 > 1 - o.safe.basso)) difetto('interfaccia', `«${l.meta!.text.slice(0, 24)}» sta dove l'interfaccia la copre`, 0.1) }
   // 3. i testi non si pestano
@@ -106,7 +107,7 @@ export function ripara(s: Sheet, red: Redazione, mg = 0.035): { sheet: Sheet; fa
   // (i livelli in più non si tolgono: l'accumulo non è un difetto da riparare)
   // 2. i testi dentro i margini
   layers = layers.map(l => {
-    if (!l.meta?.text) return l
+    if (!l.meta?.text || l.voluto) return l
     const b = scatolaDi(s, l); let dx = 0, dy = 0
     if (b.w < 1 - 2 * mg) { if (b.x0 < mg) dx = mg - b.x0; else if (b.x1 > 1 - mg) dx = 1 - mg - b.x1 }
     if (b.h < 1 - 2 * mg) { if (b.y0 < mg) dy = mg - b.y0; else if (b.y1 > 1 - mg) dy = 1 - mg - b.y1 }

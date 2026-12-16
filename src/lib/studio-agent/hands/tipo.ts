@@ -36,9 +36,9 @@ function mediaSotto(s: Sheet, r: Rett): string {
   return hx(R / n, G / n, B / n)
 }
 
-interface Righe { cv: HTMLCanvasElement; w: number; h: number }
+export interface Righe { cv: HTMLCanvasElement; w: number; h: number }
 /** compone un testo in un canvas: righe, interlinea, contorno, alone, evidenziatore */
-function righe(text: string, F: Face, sizePx: number, maxPx: number, color: string, o: { lead?: number; stroke?: string; alone?: string; evid?: string; align?: CanvasTextAlign; impila?: boolean } = {}): Righe {
+export function righe(text: string, F: Face, sizePx: number, maxPx: number, color: string, o: { lead?: number; stroke?: string; alone?: string; evid?: string; align?: CanvasTextAlign; impila?: boolean } = {}): Righe {
   sizePx = corpoInScala(sizePx) // i corpi stanno sulla scala della serie
   const T = perCarattere(F.upper && text.length <= 40 ? text.toUpperCase() : text, F.family)
   const probe = newCanvas(4, 4).getContext('2d')!

@@ -26,6 +26,8 @@ export interface Layer {
   moto?: Moto
   /** già scontornato (una tela viva, rifatta a ogni fotogramma): non si riscontorna */
   nudo?: boolean
+  /** messo così apposta dalla pianta della tavola (un titolo tagliato al vivo, una figura che esce): il redattore non lo riporta dentro */
+  voluto?: boolean
   /** come nasce sulla tavola (la tavola animata, il reel): lo decide chi lo posa, con le regole della tavola.
    *  appare = c'è da subito (la carta, il fondo); stende = si stende da un punto (da, in frazioni del foglio, anche fuori);
    *  traccia = cresce lungo il suo inchiostro; scrive = si scrive riga per riga. gruppo: gli strati dello stesso gruppo
