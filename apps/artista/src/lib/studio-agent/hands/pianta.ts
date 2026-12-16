@@ -9,6 +9,7 @@ import { titoloDAutore } from '../mind/titolista'
 import type { Layer, Sheet } from './sheet'
 import { flatten, newCanvas } from './sheet'
 import { righe } from './tipo'
+import { stampa, stampaPer, type Stampa } from './stampa'
 import { carattereDi } from './stile'
 import { scontorna, ePagina } from './sagoma'
 import { FACES, loadLabFonts, type FaceId } from '@/components/studio/genera/fonts'
@@ -140,6 +141,16 @@ function riquadroDentro(cv: HTMLCanvasElement): HTMLCanvasElement | null {
   return c
 }
 
+/** la figura stampata: passa per la stampa della serie (bicromia, retino, sovrastampa, carta) sul fondo della tavola,
+ *  poi riprende la sua sagoma. È la materia che le tavole d'artista hanno e il generatore no */
+function stampata(cv: HTMLCanvasElement, modo: Stampa, col: { bg: string; ink: string; accent: string }, seme: number): HTMLCanvasElement {
+  if (modo === 'nessuna') return cv
+  const base = newCanvas(cv.width, cv.height), gb = base.getContext('2d')!; gb.fillStyle = col.bg; gb.fillRect(0, 0, base.width, base.height); gb.drawImage(cv, 0, 0)
+  const st = stampa(base, modo, col, seme), out = newCanvas(cv.width, cv.height), go = out.getContext('2d')!
+  go.drawImage(st, 0, 0); go.globalCompositeOperation = 'destination-in'; go.drawImage(cv, 0, 0); return out
+}
+let materiaSerie: Stampa | null = null
+
 let TAV: Promise<{ fondi: string[]; tavolozze: string[][] } | null> | null = null
 /** i fondi e le tavolozze delle tavole storiche (public/corpus/tavolozze.json) */
 function tavolozze(): Promise<{ fondi: string[]; tavolozze: string[][] } | null> { return TAV ??= fetch('/corpus/tavolozze.json').then(r => r.ok ? r.json() : null).catch(() => null) }
@@ -246,7 +257,7 @@ export async function componiPianta(o: {
   sheet: Sheet; testi: Testi; stile: StileT; lay: string[]; linguaggio: string; tono: Tono; colori: string[]; r: Rnd
   n?: number; recenti?: Schema[]; ossessione?: Ossessione; figure?: number; maiuscolo?: boolean
   /** il posto nella serie (l'arco: apertura, sviluppo, chiusa) e il motivo che la serie porta con sé */
-  posto?: { i: number; N: number }; motivo?: HTMLCanvasElement; titolista?: boolean; velatura?: boolean
+  posto?: { i: number; N: number }; motivo?: HTMLCanvasElement; titolista?: boolean; velatura?: boolean; materia?: boolean
   /** le ossessioni di chi siede al tavolo: ognuno spinge per il suo schema */
   voci?: Ossessione[]
 }): Promise<Esito | null> {
@@ -279,6 +290,13 @@ export async function componiPianta(o: {
   // senza figure, la figura si cava dalla trama: un dettaglio (il generatore come materia, non come dimostrazione)
   if (!figure.length && (struttura ?? altre[0])) { const src = (struttura ?? altre[0]).canvas; for (let k = 0; k < 2; k++) { const cv = accendi(dettaglio(src, r), tono.bg, [...o.colori, tono.ink, tono.acc]); figure.push({ l: { ...(struttura ?? altre[0]), id: pid(), kind: 'dettaglio', canvas: cv, scale: 0.6, x: 0.5, y: 0.5, rot: 0, alpha: 1, blend: 'source-over' }, cv, vivo: vivezza(cv), peso: vivezza(cv) }) } }
   if (!figure.length) return null
+  // la materia della serie: una stampa per tutte le tavole del giro (la sceglie il linguaggio la prima volta)
+  if (o.materia !== false) {
+    materiaSerie ??= (() => { const m = stampaPer(o.lay[0] ?? o.linguaggio, r); return m === 'nessuna' || (m === 'bicromia' && r() < 0.6) ? (r() < 0.6 ? 'retino' : 'sovrastampa') : m })()
+    const col = { bg: tono.bg, ink: tono.ink, accent: tono.acc }
+    for (const f of figure) if (!/disegno/.test(f.l.kind) || r() < 0.5) { try { f.cv = stampata(f.cv, materiaSerie, col, 7 + figure.indexOf(f)) } catch { /* resta com'è */ } }
+    diario.push(`stampa ${materiaSerie}`)
+  }
   figure.sort((a, b) => b.peso - a.peso)
   let tramaAccesa: HTMLCanvasElement | undefined
   const P = figure[0], comp = figure.slice(1, 4)
@@ -309,9 +327,10 @@ export async function componiPianta(o: {
   for (let k = 0; k < N * 3 && scelte.length < N; k++) { const x = tira(); if (scelte.filter(y => y === x).length < 2) scelte.push(x) }
 
   const figLayer = (f: Fig, x: number, y: number, scale0: number, extra: Partial<Layer> = {}): Layer => { const scale = Math.min(scale0, Math.max(f.cv.width, f.cv.height) * 1.8 / M); return { ...f.l, id: pid(), canvas: f.cv, x, y, scale, rot: 0, alpha: Math.max(0.85, f.l.alpha), blend: f.l.blend === 'difference' || f.l.blend === 'exclusion' ? f.l.blend : tono.dark ? (/multiply|darken|color-burn/.test(f.l.blend) ? 'source-over' : f.l.blend) : (/screen|lighten|color-dodge|plus/.test(f.l.blend) ? 'source-over' : f.l.blend), nudo: true, ...extra } }
+  let cartaFoglio: HTMLCanvasElement | undefined
   const prova = async (schema: Schema): Promise<{ sheet: Sheet; voto: number; perche: string; testi: string[] } | null> => {
     const L: Layer[] = [...fondo.map(l => ({ ...l }))], davantiL: Layer[] = []
-    const usaTrama = struttura && (schema === 'monumento' || schema === 'sovrapposti' || schema === 'costellazione' ? r() < 0.75 : r() < 0.45)
+    const usaTrama = struttura && (schema === 'monumento' || schema === 'sovrapposti' || schema === 'costellazione' ? r() < 0.9 : r() < 0.7)
     if (usaTrama) L.push({ ...struttura!, canvas: tramaAccesa ??= (() => { const t = accendi(struttura!.canvas, tono.bg, [...o.colori, tono.ink, tono.acc]); return !intera(struttura!) && riquadroPieno(t) ? inSagoma(t, r) : t })(), alpha: struttura!.alpha * (schema === 'vuoto' || schema === 'parola' ? 0.35 : 0.85) })
     const vivo = (o.ossessione?.taglio ?? (r() < 0.6 ? 'vivo' : 'dentro')) === 'vivo'
     let tit: { size: number; x0: number; y0: number; maxW: number; rot?: number; sopra: boolean; parola?: boolean; align?: CanvasTextAlign } = { size: 0.07, x0: 0.07, y0: 0.78, maxW: 0.86, sopra: true }
@@ -381,8 +400,9 @@ export async function componiPianta(o: {
         const reg = newCanvas(P.cv.width, P.cv.height), gr = reg.getContext('2d')!; gr.drawImage(P.cv, 0, 0); gr.globalCompositeOperation = 'source-in'; gr.fillStyle = c2; gr.fillRect(0, 0, reg.width, reg.height)
         const dx = (r() < 0.5 ? -1 : 1) * (0.004 + r() * 0.006), dy = (r() < 0.5 ? -1 : 1) * (0.003 + r() * 0.005)
         L.splice(L.indexOf(pL), 0, { ...pL, id: pid(), kind: 'registro', canvas: reg, x: pL.x + dx, y: pL.y + dy, alpha: 0.75, blend: tono.dark ? 'screen' : 'multiply' }) }
-      if (!pelle) L.push({ id: pid(), kind: 'carta', canvas: carta(W, H, tono.dark, r), x: 0.5, y: 0.5, scale: Math.max(W, H) / M, rot: 0, alpha: tono.dark ? 0.1 : 0.16, blend: tono.dark ? 'screen' : 'multiply' })
     }
+    // la carta: ogni tavola ha la sua fibra (una pagina liscia è uno schermo, non un foglio)
+    if (o.materia !== false || STAMPA.has(o.linguaggio)) L.push({ id: pid(), kind: 'carta', canvas: cartaFoglio ??= carta(W, H, tono.dark, r), x: 0.5, y: 0.5, scale: Math.max(W, H) / M, rot: 0, alpha: (tono.dark ? 0.12 : 0.2) * (pelle ? 0.6 : 1), blend: tono.dark ? 'screen' : 'multiply' })
     // ── il titolo: grande o piccolo come lo vuole la pianta, nel colore che si legge su quello che c'è sotto ──
     const testiL: Layer[] = [], dette: string[] = []
     const immagine: Sheet = { ...s0, layers: L.slice() }
@@ -473,8 +493,8 @@ export async function componiPianta(o: {
         const dist = (x: string) => { const q = hsv(x), dh = Math.min(Math.abs(q.h - bg.h), 360 - Math.abs(q.h - bg.h)) / 180; return dh * 1.4 + Math.abs(q.v - bg.v) + Math.max(0, q.s - 0.6) }
         const vicini = TV.fondi.filter((f: string) => hsv(f).s > 0.12).sort((x, y) => dist(x) - dist(y))
         const cand = [...new Set([vicini[0], vicini[1], TV.fondi.filter((f: string) => hsv(f).v < 0.15)[0], TV.fondi.filter((f: string) => hsv(f).s < 0.12 && hsv(f).v > 0.7)[0]].filter(Boolean))] as string[]
-        const sopra = (sh: Sheet) => { let k = 0; while (k < sh.layers.length && !TXT(sh.layers[k]) && (sh.layers[k].kind === 'fondo' || sh.layers[k].kind === 'carta' || intera(sh.layers[k]) || ePagina(sh, sh.layers[k]))) k++; return k }
-        for (const col of cand) for (const [blend, alpha] of [['color', 0.6], ['source-over', hsv(col).s < 0.12 ? 0.82 : 0.55]] as const) {
+        const sopra = (sh: Sheet) => { let k = 0; while (k < sh.layers.length && !TXT(sh.layers[k]) && sh.layers[k].kind === 'fondo') k++; return k }
+        for (const col of cand) for (const [blend, alpha] of [['color', 0.6], ['source-over', 0.5]] as const) {
           const v = newCanvas(W, H), gv = v.getContext('2d')!; gv.fillStyle = col; gv.fillRect(0, 0, W, H)
           const k = sopra(best.sheet), sh: Sheet = { ...best.sheet, layers: [...best.sheet.layers.slice(0, k), { id: pid(), kind: 'velatura', canvas: v, x: 0.5, y: 0.5, scale: Math.max(W, H) / M, rot: 0, alpha, blend: blend as Layer['blend'], nudo: true }, ...best.sheet.layers.slice(k)] }
           const fl = flatten(sh, 0.25), g = giudica(misuraCanvas(fl), C)
