@@ -206,6 +206,14 @@ export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: 
   const spinta = (t: number) => { let s = 0; for (const c of cassa) { if (c > t) break; const d = t - c; if (d < beat) s += 0.35 * beat * (1 - Math.exp(-d / (beat * 0.25))); else s += 0.35 * beat } return s }
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H
   const g = cv.getContext('2d')!
+  // la tavola finita non sta ferma come un fermo-immagine: la camera le si avvicina piano per tutta la sua durata (un respiro,
+  // non uno zoom), e a ogni colpo di cassa, quando è fatta, le dà una spinta di un niente
+  const out = document.createElement('canvas'); out.width = W; out.height = H; const go = out.getContext('2d')!
+  const respiro = (t: number, i: number) => { const D = Math.max(0.5, fini[i] - inizi[i]), u = Math.min(1, Math.max(0, (t - inizi[i]) / D))
+    let k = 1 + 0.032 * (u * u * (3 - 2 * u)); const fatta = (t - inizi[i]) > Math.min(3.4, D * 0.55) + 0.4
+    if (fatta) { let ul = -1; for (const c of cassa) { if (c > t) break; ul = c } if (ul >= inizi[i]) k += 0.005 * Math.exp(-(t - ul) / (beat * 0.3)) }
+    return k }
+  const posa = (t: number, i: number) => { const k = respiro(t, i); go.fillStyle = '#000'; go.fillRect(0, 0, W, H); go.imageSmoothingQuality = 'high'; go.drawImage(cv, (W - W * k) / 2, (H - H * k) / 2, W * k, H * k); return out }
   const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; const gt = tmp.getContext('2d')!
   const w = Math.ceil(W / Q), h = Math.ceil(H / Q), mk = document.createElement('canvas'); mk.width = w; mk.height = h; const gk = mk.getContext('2d')!, img = gk.createImageData(w, h)
   const provini = o.provini ? new Set(o.provini.map(t => Math.round(t * FPS))) : null, raccolti: HTMLCanvasElement[] = []
@@ -247,8 +255,9 @@ export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: 
       gt.globalCompositeOperation = 'copy'; gt.drawImage(s.cv, 0, 0); gt.globalCompositeOperation = 'destination-in'; gt.imageSmoothingEnabled = true; gt.drawImage(mk, 0, 0, W, H)
       g.save(); g.globalAlpha = s.alpha; g.globalCompositeOperation = s.blend; g.drawImage(tmp, 0, 0); g.restore()
     }
-    if (provini) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d')!.drawImage(cv, 0, 0); raccolti.push(c); continue }
-    const fr = new VideoFrame(cv, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) })
+    const quadro = posa(t, i)
+    if (provini) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d')!.drawImage(quadro, 0, 0); raccolti.push(c); continue }
+    const fr = new VideoFrame(quadro, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) })
     ve!.encode(fr, { keyFrame: f % (FPS * 2) === 0 }); fr.close()
     if (ve!.encodeQueueSize > 6) await new Promise(res => setTimeout(res, 3))
     if (errore) throw errore

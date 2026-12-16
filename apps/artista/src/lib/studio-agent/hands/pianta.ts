@@ -5,6 +5,7 @@
 // l'occhio vero (eyes/occhioVero) la confronta con le tavole del 25 novembre – 10 dicembre e sceglie. Il titolo nasce
 // dentro la pianta: grande quando la pianta lo vuole grande, sopra la figura o dietro, tagliato al bordo se serve.
 // Niente qui è a coordinate fisse: ogni schema ha le sue regole e le sue rotture, e chi la fa ci mette le sue ossessioni.
+import { titoloDAutore } from '../mind/titolista'
 import type { Layer, Sheet } from './sheet'
 import { flatten, newCanvas } from './sheet'
 import { righe } from './tipo'
@@ -139,6 +140,10 @@ function riquadroDentro(cv: HTMLCanvasElement): HTMLCanvasElement | null {
   return c
 }
 
+let TAV: Promise<{ fondi: string[]; tavolozze: string[][] } | null> | null = null
+/** i fondi e le tavolozze delle tavole storiche (public/corpus/tavolozze.json) */
+function tavolozze(): Promise<{ fondi: string[]; tavolozze: string[][] } | null> { return TAV ??= fetch('/corpus/tavolozze.json').then(r => r.ok ? r.json() : null).catch(() => null) }
+
 /** luce media (alfa pesata) di una figura, come colore */
 function coloreDi(cv: HTMLCanvasElement): string {
   const S = 32, t = newCanvas(S, S), g = t.getContext('2d', { willReadFrequently: true })!; g.drawImage(cv, 0, 0, S, S)
@@ -241,11 +246,14 @@ export async function componiPianta(o: {
   sheet: Sheet; testi: Testi; stile: StileT; lay: string[]; linguaggio: string; tono: Tono; colori: string[]; r: Rnd
   n?: number; recenti?: Schema[]; ossessione?: Ossessione; figure?: number; maiuscolo?: boolean
   /** il posto nella serie (l'arco: apertura, sviluppo, chiusa) e il motivo che la serie porta con sé */
-  posto?: { i: number; N: number }; motivo?: HTMLCanvasElement
+  posto?: { i: number; N: number }; motivo?: HTMLCanvasElement; titolista?: boolean; velatura?: boolean
   /** le ossessioni di chi siede al tavolo: ognuno spinge per il suo schema */
   voci?: Ossessione[]
 }): Promise<Esito | null> {
   const { sheet: s0, r, tono } = o, W = s0.W, H = s0.H, M = Math.min(W, H), asp = H / W
+  // il titolo a stampo (la cronaca della città) diventa un titolo d'autore; la cronaca scende nel corpo
+  let titolato = ''
+  if (o.titolista !== false && o.testi.titolo) { const T = titoloDAutore(o.testi.titolo, o.testi.corpo, o.r); if (T) { titolato = ` Titolo: «${T.titolo}» (dalla cronaca: ${T.come}).`; o = { ...o, testi: { ...o.testi, titolo: T.titolo, corpo: T.corpo } } } }
   if (o.testi.titolo) { const tb = titoloBreve(o.testi.titolo); o = { ...o, testi: { ...o.testi, titolo: tb.titolo, corpo: o.testi.corpo || tb.resto } } }
   await loadLabFonts()
   const C: Corpus | null = await corpus()
@@ -392,9 +400,12 @@ export async function componiPianta(o: {
       let size = tit.size, maxW = tit.maxW, pv = righe(T, FT, size * M, maxW * W, '#000', { lead: 0.92 })
       // un titolo lungo non diventa un muro: si stringe finché sta in un terzo della pagina (la parola no: lei è l'immagine)
       while (!tit.parola && (pv.h / H > 0.34 || pv.w / W > maxW + 0.01) && size > 0.028) { size *= 0.9; pv = righe(T, FT, size * M, maxW * W, '#000', { lead: 0.92 }) }
+      // la parola che esce dal foglio ne perde al più un pezzo di lettera per lato: deve leggersi
+      while (tit.parola && pv.w / W > 1.1 && size > 0.06) { size *= 0.93; pv = righe(T, FT, size * M, maxW * W, '#000', { lead: 0.9 }) }
       while (tit.parola && pv.h / H > 0.4 && size > 0.06) { size *= 0.9; pv = righe(T, FT, size * M, maxW * W, '#000', { lead: 0.9 }) }
       let x0 = tit.x0, y0 = cl(tit.y0, 0.04, 0.96 - pv.h / H)
       if (!tit.parola) x0 = cl(x0, 0.05, 0.95 - pv.w / W)
+      else x0 = pv.w / W > 0.92 ? cl(x0, Math.min(0.04, 1.06 - pv.w / W), Math.max(-0.05, 0.96 - pv.w / W)) : cl(x0, -0.04, 1.04 - pv.w / W)
       const R0 = { x0, y0, x1: x0 + pv.w / W, y1: y0 + pv.h / H }
       const v = voce(mini, R0, colori, true, tono.acc, o.ossessione?.tic)
       const fin = righe(T, FT, size * M, maxW * W, v.color, { lead: tit.parola ? 0.88 : 0.92, evid: v.evid, alone: v.alone })
@@ -448,6 +459,33 @@ export async function componiPianta(o: {
   for (const sc of scelte) { try { const p = await prova(sc); if (p) provate.push({ schema: sc, ...p }) } catch { /* una pianta che non regge */ } }
   if (!provate.length) return null
   provate.sort((a, b) => b.voto - a.voto)
-  const best = provate[0]
-  return { materiali: `pagina ${pagina.map(l => l.kind).join('+') || '—'}; figure ${figure.map(f => f.l.kind).join(', ')} [${diario.join('; ')}]`, protagonista: P.cv, sheet: best.sheet, schema: best.schema, voto: best.voto, perche: best.perche, provate: provate.map(p => ({ schema: p.schema, voto: +p.voto.toFixed(3) })), testi: best.testi }
+  let best = provate[0], velato = ''
+  // la velatura: il fondo acceso si tempera verso un fondo delle tavole storiche (quello più vicino di tinta, o il nero
+  // e la carta che là sono la regola). Una velatura di colore sopra il fondo e sotto le figure: le figure restano loro.
+  // Si tiene solo se l'occhio la preferisce e il titolo si legge ancora
+  if (C && o.velatura !== false) { try {
+    const TV = await tavolozze()
+    if (TV?.fondi.length) {
+      const hsv = (h: string) => { const [R, G, B] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn
+        const hu = d === 0 ? 0 : mx === R ? ((G - B) / d + 6) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4; return { h: hu * 60, s: mx ? d / mx : 0, v: mx } }
+      const bg = hsv(best.sheet.bg ?? tono.bg)
+      if (bg.s > 0.35) {
+        const dist = (x: string) => { const q = hsv(x), dh = Math.min(Math.abs(q.h - bg.h), 360 - Math.abs(q.h - bg.h)) / 180; return dh * 1.4 + Math.abs(q.v - bg.v) + Math.max(0, q.s - 0.6) }
+        const vicini = TV.fondi.filter((f: string) => hsv(f).s > 0.12).sort((x, y) => dist(x) - dist(y))
+        const cand = [...new Set([vicini[0], vicini[1], TV.fondi.filter((f: string) => hsv(f).v < 0.15)[0], TV.fondi.filter((f: string) => hsv(f).s < 0.12 && hsv(f).v > 0.7)[0]].filter(Boolean))] as string[]
+        const sopra = (sh: Sheet) => { let k = 0; while (k < sh.layers.length && !TXT(sh.layers[k]) && (sh.layers[k].kind === 'fondo' || sh.layers[k].kind === 'carta' || intera(sh.layers[k]) || ePagina(sh, sh.layers[k]))) k++; return k }
+        for (const col of cand) for (const [blend, alpha] of [['color', 0.6], ['source-over', hsv(col).s < 0.12 ? 0.82 : 0.55]] as const) {
+          const v = newCanvas(W, H), gv = v.getContext('2d')!; gv.fillStyle = col; gv.fillRect(0, 0, W, H)
+          const k = sopra(best.sheet), sh: Sheet = { ...best.sheet, layers: [...best.sheet.layers.slice(0, k), { id: pid(), kind: 'velatura', canvas: v, x: 0.5, y: 0.5, scale: Math.max(W, H) / M, rot: 0, alpha, blend: blend as Layer['blend'], nudo: true }, ...best.sheet.layers.slice(k)] }
+          const fl = flatten(sh, 0.25), g = giudica(misuraCanvas(fl), C)
+          // il titolo si legge ancora?
+          const tl = sh.layers.find(l => l.meta?.ruolo === 'titolo'); let legge = true
+          if (tl && !/evid/.test(JSON.stringify(tl.meta))) { const mini = flatten({ ...sh, layers: sh.layers.filter(l => !TXT(l)) }, 0.2), bx = { x0: tl.x - tl.canvas.width / W / 2, y0: tl.y - tl.canvas.height / H / 2, x1: tl.x + tl.canvas.width / W / 2, y1: tl.y + tl.canvas.height / H / 2 }; legge = ratio(tl.meta!.color, sotto(mini, bx).col) >= 2.6 }
+          const voto = g.voto * (best.voto / Math.max(1e-6, giudica(misuraCanvas(flatten(best.sheet, 0.25)), C).voto))
+          if (legge && voto > best.voto + 0.012) { best = { ...best, sheet: sh, voto, perche: percheOcchio(g) }; velato = ` Velatura ${blend === 'color' ? 'di tinta' : 'piena'} verso ${col} (dal corpus).` }
+        }
+      }
+    }
+  } catch { /* la velatura è un di più */ } }
+  return { materiali: `pagina ${pagina.map(l => l.kind).join('+') || '—'}; figure ${figure.map(f => f.l.kind).join(', ')} [${diario.join('; ')}].${titolato}${velato}`, protagonista: P.cv, sheet: best.sheet, schema: best.schema, voto: best.voto, perche: best.perche, provate: provate.map(p => ({ schema: p.schema, voto: +p.voto.toFixed(3) })), testi: best.testi }
 }
