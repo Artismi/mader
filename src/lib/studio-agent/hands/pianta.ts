@@ -185,10 +185,16 @@ function voce(mini: HTMLCanvasElement, R: Rett, colori: string[], grande: boolea
 }
 
 /** la parola che fa da immagine: la più piena del titolo (o il titolo se è corto) */
+// le parole che non reggono una tavola da sole: verbi di servizio, avverbi, connettivi
+const VUOTE = new Set('passando potrebbe potrebbero servire serve fare fatto essere stato stata sono siamo hanno avere abbiamo dove come quando quanto perché perche anche ancora sempre tutto tutti tutte questa questo quella quello sulla sullo nella nello dalla dallo degli delle della dello alla allo ogni altro altra altri molto poco senza dentro fuori sopra sotto mentre invece forse proprio davvero cosa cose chi pensa pensare dice dicono detto mi ha dato buca'.split(' '))
 function parolaDi(t: string): string {
+  const q = t.match(/«([^»]{3,22})»/)?.[1]
+  if (q) return q
   const w = t.replace(/[«»"“”().,;:!?]/g, ' ').split(/\s+/).filter(Boolean)
   if (w.length <= 2 && t.length <= 18) return t.replace(/[.,;:]$/, '')
-  return w.filter(x => x.length >= 4).sort((a, b) => b.length - a.length)[0] ?? w[0] ?? t
+  const piene = w.filter(x => x.length >= 4 && !VUOTE.has(x.toLowerCase()))
+  // la parola piena: la più lunga fra quelle che portano senso (un nome, una cosa), non un verbo di passaggio
+  return piene.sort((a, b) => b.length - a.length)[0] ?? w.filter(x => x.length >= 4).sort((a, b) => b.length - a.length)[0] ?? w[0] ?? t
 }
 
 const STAMPA = new Set(['riso', 'collage', 'costruttivista', 'brutalista', 'glitch', 'concettuale'])
@@ -237,6 +243,7 @@ export async function componiPianta(o: {
   if (!figure.length && (struttura ?? altre[0])) { const src = (struttura ?? altre[0]).canvas; for (let k = 0; k < 2; k++) { const cv = accendi(dettaglio(src, r), tono.bg, [...o.colori, tono.ink, tono.acc]); figure.push({ l: { ...(struttura ?? altre[0]), id: pid(), kind: 'dettaglio', canvas: cv, scale: 0.6, x: 0.5, y: 0.5, rot: 0, alpha: 1, blend: 'source-over' }, cv, vivo: vivezza(cv), peso: vivezza(cv) }) } }
   if (!figure.length) return null
   figure.sort((a, b) => b.peso - a.peso)
+  let tramaAccesa: HTMLCanvasElement | undefined
   const P = figure[0], comp = figure.slice(1, 4)
   // il motivo della serie (il protagonista della prima tavola) torna: come eco, come compagno, come frammento
   if (o.motivo && o.motivo !== P.cv && r() < 0.6) comp.unshift({ l: { ...P.l, id: pid(), kind: 'motivo-serie' }, cv: o.motivo, vivo: 0.5, peso: 0.5 })
@@ -268,7 +275,7 @@ export async function componiPianta(o: {
   const prova = async (schema: Schema): Promise<{ sheet: Sheet; voto: number; perche: string; testi: string[] } | null> => {
     const L: Layer[] = [...fondo.map(l => ({ ...l }))], davantiL: Layer[] = []
     const usaTrama = struttura && (schema === 'monumento' || schema === 'sovrapposti' || schema === 'costellazione' ? r() < 0.75 : r() < 0.45)
-    if (usaTrama) L.push({ ...struttura!, alpha: struttura!.alpha * (schema === 'vuoto' || schema === 'parola' ? 0.35 : 0.85) })
+    if (usaTrama) L.push({ ...struttura!, canvas: tramaAccesa ??= accendi(struttura!.canvas, tono.bg, [...o.colori, tono.ink, tono.acc]), alpha: struttura!.alpha * (schema === 'vuoto' || schema === 'parola' ? 0.35 : 0.85) })
     const vivo = (o.ossessione?.taglio ?? (r() < 0.6 ? 'vivo' : 'dentro')) === 'vivo'
     let tit: { size: number; x0: number; y0: number; maxW: number; rot?: number; sopra: boolean; parola?: boolean; align?: CanvasTextAlign } = { size: 0.07, x0: 0.07, y0: 0.78, maxW: 0.86, sopra: true }
     const aP = P.cv.width / P.cv.height // larghezza / altezza

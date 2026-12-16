@@ -158,8 +158,11 @@ export async function corpus(): Promise<Corpus | null> {
   try {
     const idx = await (await fetch('/corpus/indice.json')).json() as { buone: string[]; cattive?: string[] }
     const carica = async (u: string) => { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d')!.drawImage(im, 0, 0); return misuraCanvas(c) }
-    const buone = await Promise.all(idx.buone.map(u => carica(`/corpus/${u}`).catch(() => null)))
-    const cattive = idx.cattive ? await Promise.all(idx.cattive.map(u => carica(`/corpus/${u}`).catch(() => null))) : []
+    // i giudizi di Andrea (memoria/giudizi.json, portati dal giro come immagini): le approvate contano tre volte
+    const GZ = typeof window !== 'undefined' ? (window as unknown as { __giudizi?: { buone?: string[]; cattive?: string[] } }).__giudizi : undefined
+    const sue = await Promise.all((GZ?.buone ?? []).map(u => carica(u).catch(() => null))), sueNo = await Promise.all((GZ?.cattive ?? []).map(u => carica(u).catch(() => null)))
+    const buone = [...await Promise.all(idx.buone.map(u => carica(`/corpus/${u}`).catch(() => null))), ...sue, ...sue, ...sue]
+    const cattive = [...(idx.cattive ? await Promise.all(idx.cattive.map(u => carica(`/corpus/${u}`).catch(() => null))) : []), ...sueNo, ...sueNo]
     const B = buone.filter(Boolean) as Misure[], Cc = cattive.filter(Boolean) as Misure[]
     if (B.length < 10) return null
     CORPUS = { ...statistiche(B), ...(Cc.length >= 6 ? { neg: statistiche(Cc) } : {}) }
