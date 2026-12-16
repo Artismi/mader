@@ -175,6 +175,7 @@ function superficie(tipo: Superficie, W: number, H: number, col: string, col2: s
 }
 let superficiSerie: Superficie[] | null = null
 let corsivoSerie: boolean | null = null
+let caratteriSerie: string[] | null = null
 
 /** la figura stampata: passa per la stampa della serie (bicromia, retino, sovrastampa, carta) sul fondo della tavola,
  *  poi riprende la sua sagoma. È la materia che le tavole d'artista hanno e il generatore no */
@@ -341,7 +342,11 @@ export async function componiPianta(o: {
   // il motivo della serie (il protagonista della prima tavola) torna: come eco, come compagno, come frammento
   if (o.motivo && o.motivo !== P.cv && nitidezza(o.motivo) > 0.45 && r() < 0.35) comp.unshift({ l: { ...P.l, id: pid(), kind: 'motivo-serie' }, cv: o.motivo, vivo: 0.5, peso: 0.5 })
   // i caratteri: quelli dello stile della serie
-  const FT: Face = (FACES as Record<string, Face>)[carattereDi(o.stile.face, true)] ?? (FACES as Record<string, Face>).grotesk
+  const FT0: Face = (FACES as Record<string, Face>)[carattereDi(o.stile.face, true)] ?? (FACES as Record<string, Face>).grotesk
+  // il titolo: il carattere del linguaggio, o uno dei due «secondi» caratteri della serie (come nei fogli storici: il gotico,
+  // il bodoni corsivo, il grottesco nero, il condensato, il corsivo), scelti una volta per il giro
+  caratteriSerie ??= (() => { const pool = ['gotico', 'bodoni', 'grotesk', 'condensato', 'corsivo', 'grenze', 'espanso', 'kalnia', 'schibsted', 'newsreader'].filter(k => (FACES as Record<string, Face>)[k]); const a = pool[Math.floor(r() * pool.length)]; let b = pool[Math.floor(r() * pool.length)]; if (b === a) b = pool[(pool.indexOf(a) + 3) % pool.length]; return [a, b] })()
+  const FT: Face = r() < 0.4 ? FT0 : (FACES as Record<string, Face>)[caratteriSerie[r() < 0.6 ? 0 : 1]] ?? FT0
   const FL: Face = (FACES as Record<string, Face>)[carattereDi(o.stile.lettura, false)] ?? FT
   const FM: Face = (FACES as Record<string, Face>).mono ?? FL
   const colori = [...new Set([...o.colori, tono.ink, tono.acc, tono.bg].filter(Boolean))]
@@ -357,6 +362,11 @@ export async function componiPianta(o: {
     if (q === 0) { pesi.monumento *= 1.8; pesi.parola *= 1.6; pesi.vuoto *= 0.6 }
     else if (q >= 0.99) { pesi.vuoto *= 2; pesi.parola *= 1.2; pesi.griglia *= 0.6; pesi.costellazione *= 0.6 }
     else { pesi.costellazione *= 1.4; pesi.griglia *= 1.3; pesi.sovrapposti *= 1.3; pesi.diviso *= 1.2 } }
+  // l'equilibrio: la ripetizione (griglia, costellazione) è una figura retorica, non il modo di stare di ogni tavola.
+  // Una griglia per serie al massimo; diviso, sovrapposti e diagonale (le piante del montaggio) entrano più spesso
+  pesi.griglia *= 0.45; pesi.costellazione *= 0.6; pesi.diviso *= 1.6; pesi.sovrapposti *= 1.6; pesi.diagonale *= 1.5
+  if (o.recenti?.includes('griglia')) pesi.griglia *= 0.15
+  if ((o.recenti?.filter(k => k === 'costellazione').length ?? 0) >= 1) pesi.costellazione *= 0.4
   for (const k of o.recenti?.slice(-2) ?? []) pesi[k] *= 0.45 // la serie non ripete lo schema delle ultime tavole
   if (!o.testi.titolo) pesi.parola = 0
   if (!comp.length) { pesi.sovrapposti *= 0.3 }
@@ -529,6 +539,10 @@ export async function componiPianta(o: {
     const tl = testiL.find(l => l.meta?.ruolo === 'titolo')
     if (tl) { const b = { x0: tl.x - tl.canvas.width / W / 2, y0: tl.y - tl.canvas.height / H / 2, x1: tl.x + tl.canvas.width / W / 2, y1: tl.y + tl.canvas.height / H / 2 }; const sx = sotto(mini, b); if (ratio(tl.meta!.color, sx.col) < 2.2 && !/evid/.test(JSON.stringify(tl.meta))) voto *= 0.85 }
     if (o.recenti?.slice(-2).includes(schema)) voto *= 0.9
+    // l'occhio premia la pagina piena: la ripetizione la riempie per forza. La serie chiede varietà
+    if (schema === 'griglia') voto *= o.recenti?.includes('griglia') ? 0.7 : 0.88
+    if (schema === 'costellazione') voto *= 0.93
+    if (!o.recenti?.includes(schema)) voto *= 1.06
     if (o.ossessione?.schema === schema) voto *= 1.06
     void asp
     return { sheet, voto, perche: why, testi: testiL.map(l => l.id) }
