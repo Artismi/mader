@@ -234,7 +234,7 @@ export async function componiPianta(o: {
   const figure: Fig[] = []
   for (const l of s0.layers) { if (TXT(l) || pagina.includes(l) || l.alpha < 0.08) continue
     let cv = l.nudo ? l.canvas : stacca(l.canvas, tono.bg)
-    if (!l.nudo && riquadroPieno(cv)) cv = inSagoma(cv, r) // il riquadro che resta (una trama, una foto) prende una sagoma
+    if (riquadroPieno(cv)) cv = inSagoma(cv, r) // il riquadro che resta (una trama, una foto) prende una sagoma
     cv = accendi(cv, tono.bg, [...o.colori, tono.ink, tono.acc])
     const v = vivezza(cv)
     if (v < 0.04) continue
