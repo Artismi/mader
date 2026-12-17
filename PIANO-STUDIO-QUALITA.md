@@ -241,8 +241,8 @@ Le schede da 10 diventano 4:
 
 Niente si toglie senza l'ok dell'utente.
 
-Prima si fa un **censimento automatico**: lo script `scripts/censimento.mjs` elenca ogni strumento, effetto,
-preset e regolazione, con il file in cui sta, il posto da cui si raggiunge e i doppioni. Per ognuno scrive anche se
+Prima si fa un **censimento automatico**: gli script in `apps/studio/scripts/censimento/` elencano ogni strumento, effetto,
+preset e regolazione, con il file in cui sta, il posto da cui si raggiunge e i doppioni. Per ognuno scrivono anche se
 **funziona** (prova automatica: si usa, la tavola cambia, l'annulla e il salvataggio tengono).
 
 Ne esce una tabella in cui l'utente segna, per ogni voce:
@@ -272,6 +272,7 @@ collaudo dell'elenco delle capacità lo verifica.
 | Fase | Cosa | Pronto quando |
 |---|---|---|
 | **0. Censimento** | Script del censimento con la prova «funziona?», `capacita.json` (il contratto di cosa si può fare), collaudo automatico che lo ripassa, tabella Tieni · Unisci · Rinomina · Ripara, fogli di prova di tutti gli effetti e pennelli di oggi | L'utente ha segnato la tabella; l'elenco delle voci rotte è scritto |
+| ↳ *stato* | *Fatto: script (`statico`, `dal-vivo`, `libreria`, `rapporto`), `capacita.json`, `CENSIMENTO.md` con la tabella e i difetti verificati a mano. Restano: i fogli di prova di effetti e pennelli, il collaudo che ripassa `capacita.json` a ogni build, il Laboratorio da provare su un computer con scheda video, la tabella segnata dall'utente.* | |
 | **1. Motore dei pennelli** | `pennelli/`: timbro, setole, dinamiche, colore, supporto, rilievo, worker. Strumento di import delle punte. Prime famiglie (pennelli, pittura a olio, matite, marker) | Fogli di prova approvati, tratto fluido a 4K, collaudo a rete bloccata |
 | **2. Punte vere** | Raccolta delle scansioni (dell'utente o con licenza), import, tutte le famiglie della §2.2, «Nuovo pennello da immagine» | Tutte le famiglie approvate sul foglio di prova |
 | **3. Effetti in un catalogo** | Doppioni confrontati e scelti, nodi del Laboratorio nel catalogo, catena unica per elemento e tavola, ritocco sulle stesse regole, 3D come elemento, via la scheda Laboratorio | Nessun effetto in due posti, preset dell'utente convertiti |

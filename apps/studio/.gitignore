@@ -17,3 +17,6 @@ next-env.d.ts
 /public/lessico
 /public/offline
 /public/library
+scripts/censimento/.statico.cjs
+censimento-*.json
+censimento-*.jsonl

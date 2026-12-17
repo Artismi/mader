@@ -1,0 +1,140 @@
+[
+ {
+  "dove": "Barre Forma e Testo › pulsante «Effetti»",
+  "cosa": "22 effetti della vecchia finestra (Liquid, Wave, Glitch, VHS, Matrix, Neon, Chrome, Holo, Prism, Bloom, Grain, Halftone, Riso, Heat, ASCII, Glass, Oil, Outline, Pixel, 3D, Retro, Skew) e i Gradienti",
+  "difetto": "La finestra non si apre più: il pulsante porta alla scheda Effetti nuova. Il codice c'è ancora e gli oggetti salvati con questi effetti li mostrano, ma non si possono più mettere né regolare.",
+  "tipo": "non raggiungibile"
+ },
+ {
+  "dove": "Laboratorio",
+  "cosa": "Tutto il Laboratorio (6 sottoschede)",
+  "difetto": "Disegna con WebGPU: nel browser di prova la tavola diventa nera e non si vede l'effetto, quindi non si è potuto verificare. Da provare su un computer con scheda video. Se la scheda video non risponde, la tavola resta nascosta: va mostrato un avviso e lasciata visibile.",
+  "tipo": "da provare"
+ },
+ {
+  "dove": "Pennelli (barra matita)",
+  "cosa": "Callig.",
+  "difetto": "Non disegna: errore «this._getfreeDrawingPathData is not a function».",
+  "tipo": "rotto"
+ },
+ {
+  "dove": "Libreria › Texture",
+  "cosa": "Crushed Paper",
+  "difetto": "L'anteprima è rotta: l'immagine SVG dentro il codice è guasta.",
+  "tipo": "rotto"
+ },
+ {
+  "dove": "Libreria › Texture",
+  "cosa": "Plastic Wrap, Distortion Layer",
+  "difetto": "Anteprime rotte.",
+  "tipo": "rotto"
+ },
+ {
+  "dove": "Libreria › Texture",
+  "cosa": "Grana e Fibra (gruppo «Materic»)",
+  "difetto": "Su forme, testi e linee non fanno niente: usano filtri che valgono solo per le immagini.",
+  "tipo": "rotto"
+ },
+ {
+  "dove": "Oggetto › Unisci forme, Testo su tracciato",
+  "cosa": "Unione, Sottrai, Interseca, Testo su tracciato",
+  "difetto": "Accesi anche con un solo elemento scelto, ma servono due elementi: dovrebbero essere spenti con il motivo.",
+  "tipo": "spento male"
+ },
+ {
+  "dove": "Ispettore › Colore",
+  "cosa": "Campioni di colore e cursori dell'opacità",
+  "difetto": "Senza nome: chi usa lettore di schermo o suggerimenti non sa cosa sono.",
+  "tipo": "senza nome"
+ },
+ {
+  "dove": "Libreria › Texture",
+  "cosa": "Nomi delle texture e dei gruppi",
+  "difetto": "In inglese («MATERIC (ORGANIC/FLUID)», «Crushed Paper», …).",
+  "tipo": "nome"
+ },
+ {
+  "dove": "Laboratorio",
+  "cosa": "Tutte le voci",
+  "difetto": "In inglese («PROFESSIONAL LAB CONNECT ENGINE», …).",
+  "tipo": "nome"
+ },
+ {
+  "dove": "extensions/filters",
+  "cosa": "AdvancedCRT, Duotone, Posterize, Vignette, Grain, Fiber, ASCII, Dithering",
+  "difetto": "Otto filtri scritti ma non raggiungibili da nessun pulsante.",
+  "tipo": "non raggiungibile"
+ },
+ {
+  "dove": "Oggetto › Sopra e sotto",
+  "cosa": "Porta davanti a tutto, Porta avanti di uno",
+  "difetto": "Funzionano: nel giro automatico l'elemento era già davanti a tutto. Nessun difetto.",
+  "tipo": "ok"
+ },
+ {
+  "dove": "Ispettore › Immagine",
+  "cosa": "Vettorializza",
+  "difetto": "Su un'immagine già scontornata (o con effetti applicati) non fa niente: cerca il file dell'immagine, che a quel punto non c'è più (errore 404). Su un'immagine appena messa va provato su un computer vero.",
+  "tipo": "rotto"
+ },
+ {
+  "dove": "Ispettore › Testo",
+  "cosa": "Circa 19 pulsanti a icona (allineamento, stile, maiuscole…)",
+  "difetto": "Senza nome: né suggerimento né etichetta.",
+  "tipo": "senza nome"
+ },
+ {
+  "dove": "Selettore colore (ovunque)",
+  "cosa": "Nessun colore",
+  "difetto": "Funziona. Usa ancora l'attributo title invece del Suggerimento.",
+  "tipo": "ok"
+ },
+ {
+  "dove": "Ispettore › Immagine",
+  "cosa": "Rimuovi BG",
+  "difetto": "Funziona (ci mette qualche secondo: nel giro automatico l'attesa era troppo corta).",
+  "tipo": "ok"
+ },
+ {
+  "dove": "Effetti › Ombre e bordi",
+  "cosa": "Cursore «Intensità»",
+  "difetto": "Non c'è in Ombra, Ombra interna, Bagliore, Bagliore interno, Rilievo, Contorno, Raso, Colore, Sfumatura, Texture: è voluto (si regola con l'opacità).",
+  "tipo": "ok"
+ },
+ {
+  "dove": "Libreria",
+  "cosa": "Modelli, Generatori, Effetti speciali, Forme, Icone, Caratteri, Ritagli",
+  "difetto": "Funzionano (provati i primi sei riquadri di ogni scheda).",
+  "tipo": "ok"
+ },
+ {
+  "dove": "Effetti › Luce",
+  "cosa": "Colatura",
+  "difetto": "Funziona (nel giro il riquadro era fuori vista).",
+  "tipo": "ok"
+ },
+ {
+  "dove": "Effetti › Ombre e bordi",
+  "cosa": "Pieno, Tinta, Velo",
+  "difetto": "L'effetto «Colore» e le sue varianti funzionano. Nel giro il clic è finito sulla scheda «Colore» dell'ispettore.",
+  "tipo": "ok"
+ },
+ {
+  "dove": "Ovunque",
+  "cosa": "Il nome «Colore»",
+  "difetto": "Lo stesso nome indica quattro cose diverse: la scheda dell'ispettore, il pulsante della barra sulla selezione, la famiglia di effetti e l'effetto dentro Ombre e bordi.",
+  "tipo": "nome doppio"
+ },
+ {
+  "dove": "Ispettore › Effetti",
+  "cosa": "Solo questo elemento",
+  "difetto": "È la scelta già attiva: cliccarla non cambia niente, ed è giusto.",
+  "tipo": "ok"
+ },
+ {
+  "dove": "Generatori › Trasforma un disegno (altri)",
+  "cosa": "Deformazione, Disposizione",
+  "difetto": "Nel browser di prova l'anteprima non ha finito in 90 secondi. Da provare su un computer vero: se ci mettono tanto anche lì, serve almeno un segno che stanno lavorando.",
+  "tipo": "da provare"
+ }
+]
