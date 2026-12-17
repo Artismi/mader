@@ -15,7 +15,8 @@ const INIZIO: [string, string][] = [
 
 const DOVE: [string, string, string][] = [
   ['Modelli pronti', 'Libreria → Modelli', 'Scrivi il tuo testo, scegli uno stile e premi «Crea»: lo Studio impagina tavole nuove ogni volta. «Serie coerente» fa un carosello numerato, «Sorprendimi» inventa un modello.'],
-  ['Generatori', 'Libreria → Generatori', 'Più di cinquanta generatori: pattern, flussi, caleidoscopi, cristalli, cosmo, rocce, alberi, retini, vetro, acqua… Si mettono uno dopo l’altro come passi di una ricetta. Ogni passo si rifà, si regola o si toglie. La ricetta si salva e dà varianti infinite.'],
+  ['Generatori', 'Libreria → Generatori', 'Un generatore per scheda, con l’anteprima: muffa, albero, cristallo, pattern, caleidoscopio, cosmo… e pattern già composti. Aprine uno, scegli i colori e premi «Metti sulla tavola». «Un’altra versione» ne fa uno nuovo. Per mettere più generatori uno sopra l’altro c’è «Combina più generatori».'],
+  ['Tavole di Copibolo', 'Libreria → Generatori, in cima', 'Copibolo è l’artista che ha imparato a usare questi generatori in migliaia di tavole. Scrivi un titolo e premi «Fai la tavola»: sceglie lui da dove partire, gli strumenti e i caratteri, e impagina il testo, che poi modifichi come vuoi.'],
   ['Effetti speciali', 'Libreria → Effetti speciali', 'Sigilli, scritte gotiche, cromo, inchiostri, distorsioni e decori, in alta risoluzione.'],
   ['Menù e ricerca', 'In alto: File · Modifica · Oggetto · … · Aiuto', 'Ogni comando dello Studio è in un menù. In fondo a ogni menù leggi a cosa serve la voce sotto il mouse. Non trovi qualcosa? Premi Ctrl+K e scrivi cosa vuoi fare.'],
   ['Filtri ed effetti', 'Menù Effetti, oppure Modifica → Effetti', 'Filtri fotografici pronti, regolazioni di luce e colore, ombre, bagliori, retino, neon, 3D, glitch e molto altro. Ogni effetto ha esempi pronti da cliccare.'],

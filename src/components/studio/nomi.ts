@@ -89,7 +89,7 @@ export const FAMIGLIE_EFFETTI: Record<string, Voce> = {
 export type SchedaLibreria = 'modelli' | 'bottega' | 'genera' | 'shapes' | 'icons' | 'fonts' | 'textures' | 'bricolage' | 'pack'
 export const SCHEDE_LIBRERIA: Record<SchedaLibreria, Voce> = {
   modelli: { nome: 'Modelli', serve: 'Tavole già impaginate: scrivi il tuo testo e premi «Crea».' },
-  bottega: { nome: 'Generatori', serve: 'Immagini che si creano da sole: pattern, cosmo, cristalli, flussi… Mettile una dopo l’altra come una ricetta.' },
+  bottega: { nome: 'Generatori', serve: 'Immagini che si creano da sole: muffa, alberi, pattern, cristalli, cosmo… Apri una scheda, scegli i colori e mettila sulla tavola. In cima, Copibolo fa una tavola intera da un titolo.' },
   genera: { nome: 'Effetti speciali', serve: 'Sigilli, scritte gotiche, cromo, inchiostri e decori in alta risoluzione.' },
   shapes: { nome: 'Forme', serve: 'Frecce, stelle, fumetti, cornici e altre forme pronte.' },
   icons: { nome: 'Icone', serve: 'Piccoli disegni semplici: cuori, case, telefoni, frecce…' },
@@ -185,7 +185,7 @@ export const VOCI_MENU = {
   laboratorio: { nome: 'Laboratorio (shader)…', serve: 'Effetti sperimentali in tempo reale con la scheda grafica.' },
   // Genera (Libreria)
   genModelli: { nome: 'Modelli pronti…', serve: 'Scegli uno stile e il tuo testo: le tavole si impaginano da sole.' },
-  genGeneratori: { nome: 'Generatori…', serve: 'Pattern, ornati, universi, rocce, fiori… passo dopo passo.' },
+  genGeneratori: { nome: 'Generatori…', serve: 'Muffa, alberi, pattern, cristalli, cosmo e pattern già composti, con l’anteprima.' },
   genSpeciali: { nome: 'Effetti speciali…', serve: 'Ricette pronte: scritte, fondi e decorazioni generate.' },
   genForme: { nome: 'Forme…', serve: 'Forme geometriche, frecce, stelle e decorazioni.' },
   genIcone: { nome: 'Icone…', serve: 'Simboli semplici per spiegare al volo.' },

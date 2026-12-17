@@ -7,10 +7,9 @@
  * da rigenerare in varianti infinite.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Dices, Download, Loader2, Plus, Save, Shuffle, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, Dices, Download, Loader2, Plus, Save, Shuffle, Trash2, Upload, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Sheet } from '@/lib/studio-agent/hands/sheet'
-import { TRATTI } from '@/lib/studio-agent/mind/mani'
 import {
   FORMATI, IMPOSTAZIONI_BASE, TONES, catalogo, cosaServe, disponibili, esegui, esportaRicetta, immagine, importaRicetta, nomeStrumento,
   nuovoSeme, proponi, ricetteMie, salvaRicetta, salvaShader, togliRicetta, variante,
@@ -25,15 +24,20 @@ function anteprima(s: Sheet, lato = 360) {
   return immagine(s, sc).toDataURL('image/jpeg', 0.82)
 }
 
-export function BottegaPanel({ search = '', onInsert }: { search?: string; onInsert: (url: string, name: string) => void }) {
+export function BottegaPanel({ search = '', onInsert, iniziale, onIndietro }: {
+  search?: string; onInsert: (url: string, name: string) => void
+  /** si apre con questi passi già messi (un generatore scelto dalle schede) */
+  iniziale?: { catena: Catena; imp?: Partial<Impostazioni> }
+  /** torna alle schede dei generatori */
+  onIndietro?: () => void
+}) {
   const [imp, setImp] = useState<Impostazioni>(IMPOSTAZIONI_BASE)
-  const [catena, setCatena] = useState<Catena>({ passi: [] })
+  const [catena, setCatena] = useState<Catena>(iniziale?.catena ?? { passi: [] })
   const [fogli, setFogli] = useState<Sheet[]>([])
   const [vista, setVista] = useState<string>('')
   const [lavoro, setLavoro] = useState(false)
   const [scelto, setScelto] = useState<number | null>(null)
   const [aperto, setAperto] = useState<string | null>('segno')
-  const [mostraGusto, setMostraGusto] = useState(false)
   const [mostraShader, setMostraShader] = useState(false)
   const [ricette, setRicette] = useState<RicettaMia[]>([])
   const [varianti, setVarianti] = useState<{ catena: Catena; fogli: Sheet[]; url: string }[]>([])
@@ -41,7 +45,8 @@ export function BottegaPanel({ search = '', onInsert }: { search?: string; onIns
   const q = search.trim().toLowerCase()
 
   useEffect(() => {
-    try { const x = JSON.parse(localStorage.getItem(IMP_KEY) || 'null'); if (x) setImp({ ...IMPOSTAZIONI_BASE, ...x }) } catch { /* niente */ }
+    // (il gusto degli abitanti non c'è più: le impostazioni salvate prima lo lasciano da parte)
+    try { const x = JSON.parse(localStorage.getItem(IMP_KEY) || 'null'); if (x || iniziale?.imp) setImp({ ...IMPOSTAZIONI_BASE, ...(x ?? {}), ...(iniziale?.imp ?? {}), gusto: null }) } catch { /* niente */ }
     setRicette(ricetteMie())
   }, [])
   useEffect(() => { try { localStorage.setItem(IMP_KEY, JSON.stringify(imp)) } catch { /* pieno */ } }, [imp])
@@ -143,6 +148,13 @@ export function BottegaPanel({ search = '', onInsert }: { search?: string; onIns
 
   return (
     <div className="space-y-4 text-white/80">
+      {onIndietro && (
+        <div className="space-y-1">
+          <button onClick={onIndietro} className="flex items-center gap-1.5 text-[12px] text-white/70 hover:text-white"><ArrowLeft className="w-3.5 h-3.5" /> Tutti i generatori</button>
+          <h3 className="text-[14px] font-semibold text-white">Combina più generatori</h3>
+          <p className="text-[12px] text-white/65 leading-snug">Metti i generatori uno sopra l’altro, come i passi di una ricetta. Ogni passo si può rilanciare, regolare, spostare o togliere.</p>
+        </div>
+      )}
       {/* impostazioni */}
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
@@ -185,30 +197,6 @@ export function BottegaPanel({ search = '', onInsert }: { search?: string; onIns
         <textarea value={imp.parole} onChange={e => setImp({ ...imp, parole: e.target.value })} rows={2}
           className="w-full bg-white/5 border border-white/10 rounded-xl px-2 py-1.5 text-[11px] focus:outline-none resize-none" />
       </label>
-
-      {/* il gusto */}
-      <div className="rounded-2xl border border-white/8 bg-white/[0.02]">
-        <button onClick={() => setMostraGusto(!mostraGusto)} className="w-full flex items-center justify-between px-3 py-2 text-[10px] font-black uppercase tracking-widest text-white/65">
-          <span className="flex items-center gap-1.5"><SlidersHorizontal className="w-3 h-3" /> Il tuo gusto {imp.gusto ? '· attivo' : '· al caso'}</span>
-          {mostraGusto ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-        </button>
-        {mostraGusto && (
-          <div className="px-3 pb-3 space-y-1.5">
-            <p className="text-[10px] text-white/60 leading-snug">Gli strumenti di pattern, cristalli, retini, mosaici e ricette propongono secondo questi tratti. Spento, decide il caso.</p>
-            <label className="flex items-center gap-2 text-[11px]">
-              <input type="checkbox" checked={!!imp.gusto} onChange={e => setImp({ ...imp, gusto: e.target.checked ? Object.fromEntries(TRATTI.map(([k]) => [k, 0.5])) : null })} /> Usa il mio gusto
-            </label>
-            {imp.gusto && TRATTI.map(([k, label]) => (
-              <label key={k} className="flex items-center gap-2 text-[10px]">
-                <span className="w-20 text-white/50">{label}</span>
-                <input type="range" min={0} max={1} step={0.01} value={imp.gusto?.[k] ?? 0.5}
-                  onChange={e => setImp({ ...imp, gusto: { ...imp.gusto, [k]: Number(e.target.value) } })} className="flex-1 accent-[var(--color-accent)]" />
-                <span className="w-7 text-right text-white/65">{Math.round((imp.gusto?.[k] ?? 0.5) * 100)}</span>
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
 
       {/* l'opera */}
       <div className="relative rounded-2xl overflow-hidden border border-white/10" style={{ background: CHECKER }}>

@@ -33,7 +33,7 @@ LAVORA DA ART DIRECTOR, NON FARE IL MINIMO
 - decor: aggiungi interventi coerenti oltre a quelli dello stile (es. ghost, vertical, sticker, scribble, starburst, shape3d, halftoneDisc, arrow, barcode, registration, offset).
 - Più formati: per una richiesta generica consegna la tavola principale e il suo adattamento storia 9:16 nello stesso stile (con impaginazione adatta), salvo che l'utente chieda un solo formato.
 - Caroselli e presentazioni: 5-7 tavole con ritmo (apertura gigante o copertina → contenuti con elenco/numeri/citazione → chiusura con cta), stesso stile e palette.
-- Immagini: se il soggetto si può fotografare o illustrare, metti content.image.prompt (in inglese, dettagliato: soggetto, luce, obiettivo, mood, palette coerente con lo stile) e usa diviso, copertina o galleria almeno in una tavola.
+- Immagini: l'arte delle tavole la fa Copibolo, l'artista dello Studio, con i generatori, i pattern e i filtri del sistema e con quello che ha imparato (parte dalle sue tavole migliori, sceglie strumenti e regolazioni dal suo quaderno, rifinisce): basta usare diviso, copertina o galleria almeno in una tavola, con content.image.alt che dice il soggetto. Metti content.image.query (parole in inglese per cercare una foto vera libera da diritti) SOLO se l'utente chiede una foto di qualcosa di reale (un prodotto, un luogo, una persona).
 
 TESTI
 - Titoli brevi e forti: 2-7 parole (per "gigante" 1-4 parole). Mai frasi lunghe nel titolo.
@@ -48,7 +48,7 @@ ${styles}
 IMPAGINAZIONI (layout):
 ${layouts}
 
-IMMAGINI: content.image.url (da generateAIImage) oppure content.image.prompt (prompt fotografico in inglese, generata in automatico). Senza immagine non usare diviso/copertina/galleria.
+IMMAGINI: content.image.url se l'utente ne ha data una; content.image.query solo per una foto vera chiesta dall'utente; altrimenti niente: l'arte la fa Copibolo con gli strumenti del sistema per ogni tavola diviso/copertina/galleria/cover/collage/drop.
 
 STILI TESTO COMPLETI (titleEffect "stile-testo:id", il titolo prende gli effetti calibrati dello stile; conviene usare anche displayFont dello stile): ${TEXT_STYLES.map(t => `${t.id} (${t.label}, carattere ${t.family})`).join('; ')}
 

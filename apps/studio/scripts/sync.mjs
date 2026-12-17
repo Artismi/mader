@@ -92,6 +92,8 @@ for (const d of ['stateyour', 'forme']) risorsa(join(repo, 'apps', 'artista', 'p
 risorsa(join(repo, 'apps', 'artista', 'public', 'fonts'), 'fonts')
 // il lessico che gli strumenti usano per le parole (generi, concetti, inglese)
 for (const f of ['lessico.json', 'inglese.json', 'generi.json', 'LICENZA-Wikipedia.txt']) risorsa(join(repo, 'public', 'lessico', f), `lessico/${f}`)
+// il sapere di Copibolo (scripts/sapere-copibolo.mjs): sempre l'ultimo, anche se ce n'è già uno
+if (existsSync(join(repo, 'public', 'copibolo'))) cpSync(join(repo, 'public', 'copibolo'), join(pub, 'copibolo'), { recursive: true, force: true })
 // i pack della libreria (scheda «Pack»): si copiano se ci sono, altrimenti un elenco vuoto (niente 404)
 risorsa(join(repo, 'public', 'library'), 'library')
 if (!existsSync(join(pub, 'library', 'manifest.json'))) {

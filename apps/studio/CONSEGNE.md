@@ -205,9 +205,50 @@ ritaglia, esporta subito, livello della tavola (filtro, aggiornamento, annulla/r
 modelli 20/20, esportazioni PNG/JPG/SVG/PDF, salvataggio: tutto OK, zero richieste esterne, zero errori.
 Da provare su un Mac vero: Cmd+C / Cmd+V sul foglio con il menù di sistema (sul Mac restano le voci Taglia/Copia/Incolla).
 
+### Generatori chiari e tavole fatte da Copibolo (richiesta di questo giro) — FATTO
+
+«La sezione dei generatori è una confusione totale […] dovrebbe vedere tutti i vari singoli generatori, quello della
+muffa, quello dei pattern, quello delle combinazioni di pattern già disposti […]. E quando gli chiedi di creare una
+tavola, tutto quello che ha imparato l'Artista Osservatore con Copibolo deve essere trasmesso alle operazioni del
+sistema, che adesso genera un'immagine con l'AI, ci mette sopra un testo e basta.»
+
+- **Pannello Generatori** (`bottega/GeneratoriPanel.tsx`, catalogo in `bottega/generatori.ts`): schede singole con
+  anteprima, nome e «a cosa serve», in gruppi: Natura che cresce (Muffa, Albero, Cristallo, Roccia e neve, Bolle) ·
+  Linee e movimento · Pattern · **Pattern già composti** (Carta da parati, Tessuto a retino, Caleidoscopio di
+  correnti, Cristalli in fila, Pattern a due colori, Muro antico, Albero fotografico) · Spazio e luce · Forme e
+  parole · **Le tavole migliori di Copibolo** (le 23 del suo archivio degli stili, rifatte con i tuoi colori).
+  - Un clic apre la scheda: anteprima grande, «Metti sulla tavola», «Un'altra versione», colori, formato,
+    «Scarica», «Cambialo a passi» (apre l'editor a passi con quel generatore).
+  - Le anteprime si fanno una alla volta quando la scheda entra in vista e restano in `localStorage`
+    (`cos-studio:anteprima-gen:v5:*`); se un risultato viene vuoto si riprova con un altro caso.
+  - L'editor a passi di prima (`BottegaPanel.tsx`) resta come «Combina più generatori», **senza il gusto degli
+    abitanti** (via `TRATTI`/mani) e con «Ricetta a sorpresa» al posto di «Ricetta del laboratorio».
+  - Il «Fondo» ora usa i colori scelti (prima tirava un tono a caso: anteprime nere e colori dell'utente ignorati).
+- **Il sapere di Copibolo** (`public/copibolo/sapere.json`, 1 MB, 220 KB compresso; lo Studio lo copia e lo tiene
+  offline): `node scripts/sapere-copibolo.mjs <archivio.json.gz>` lo estrae dalla memoria dell'Artista Osservatore
+  (`git -C ../artista-osservatore show origin/memoria:archivio.json.gz > archivio.json.gz`). Contiene gli strumenti
+  (effetto e resa), il quaderno (ultime 120 prove per strumento), gusto, criteri, voci, vocabolario visivo, manopole
+  della palestra, bandito (caratteri, accenti…), ultimo brief, firma, tavole migliori e repertorio. Niente città.
+  Da rigenerare quando Copibolo ha imparato altro.
+- **Copibolo al lavoro** (`src/lib/studio-agent/copibolo.ts`): `arteDiCopibolo` parte da una sua tavola migliore
+  (rifatta con i colori chiesti e variata, `replay`), ci lavora con lo studio (`runStudio`: strumento e regolazioni
+  dal quaderno, tiene solo i gesti che migliorano la tavola secondo il suo occhio), rifinisce con `occhio`;
+  `scelteDiCopibolo` sceglie i caratteri dal bandito. `bottega/tavolaCopibolo.ts` ne fa una tavola intera con il
+  motore di composizione (testi veri e modificabili).
+  - In cima ai Generatori: «Fai una tavola con Copibolo» (titolo, riga sotto, formato, colori) con l'avanzamento
+    gesto per gesto e «Come ci è arrivato».
+  - **L'assistente** (`composeDesign` in `creative-studio.tsx`): le tavole che chiedono un'immagine ricevono
+    l'arte di Copibolo (`arteNelleTavole`), non più la foto generata da pollinations; le foto vere solo se l'utente
+    le dà (`image.url`) o le chiede (`image.query`). Il prompt (`lib/design/compose-prompt.ts`) lo dice al modello.
+- Collaudo (rete bloccata): pannello, schede e anteprime, Muffa → Metti sulla tavola, sei tavole di Copibolo
+  (3–35 s ciascuna, titolo e sottotitolo come testo modificabile), tavole migliori; zero richieste esterne, zero
+  errori. Non provato: il giro dell'assistente in Creative OS con un modello vero (stesso codice, non eseguito qui).
+- Limiti: il lavoro di Copibolo gira nel thread della pagina (il pannello resta reattivo fra un gesto e l'altro, ma
+  un gesto lungo blocca per un attimo); le sue tavole tendono al bianco e nero perché è il suo gusto.
+
 ### E. Anteprime e gerarchie (richiesta 3)
 
-1. Ogni effetto/filtro/generatore mostrato come **scheda con miniatura** generata sull'immagine selezionata
+1. (Generatori: fatto, vedi sopra.) Ogni effetto/filtro mostrato come **scheda con miniatura** generata sull'immagine selezionata
    (o su un campione fisso se non c'è selezione); miniature in cache.
 2. Gerarchia unica a tre livelli: **Famiglia → Strumento → Regolazioni**. Stesso ordine nei menù, nei pannelli
    e nella palette comandi.

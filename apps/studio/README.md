@@ -21,14 +21,17 @@ in Creative OS arriva nello Studio alla build successiva.
   arte generativa). Si scrive il proprio contenuto e ogni «Crea» impagina tavole nuove con palette,
   ornamenti, fondi e arte tirati a sorte entro lo stile; «Serie coerente» fa un carosello numerato;
   «Sorprendimi» inventa un modello. I modelli si salvano («I miei modelli»).
-- **Libreria → Generatori** — gli strumenti che gli abitanti della città usavano sulle loro tavole, ora in mano
-  all'utente: più di cinquanta generatori e trasformazioni (pattern, ornati, caleidoscopi, universi infiniti,
-  cristalli, camera a bolle, campi di flusso, cerchi di Fourier, alberi, muffe, rocce, atomi, cosmo, retini,
-  duotoni, dither, mosaici, vetro, acqua, sciami, shader GLSL…). Si costruisce un'immagine passo dopo
-  passo; ogni passo si rilancia, si regola, si sposta o si toglie. La catena si salva come **ricetta**
-  (anche su file) e rigenera varianti infinite; le ricette possono fare da arte dei modelli. **Il tuo gusto**
-  (densità, contrasto, simmetria, curve…) guida le proposte degli strumenti come prima faceva la mano di chi
-  lavorava in città.
+- **Libreria → Generatori** — un generatore per scheda, con l'anteprima e una riga che dice a cosa serve:
+  Muffa, Albero, Cristallo, Roccia e neve, Bolle, Campo di flusso, Cerchi che disegnano, Pennellate, Pattern,
+  Pattern infinito, Ornato, Caleidoscopio, Tasselli, Cosmo, Atomi, Colore che si muove, Forma geometrica, Parola
+  come immagine; poi i **pattern già composti** (carta da parati, tessuto a retino, caleidoscopio di correnti…) e
+  **le tavole migliori di Copibolo**. Un clic apre la scheda: colori, formato, «Un'altra versione», «Metti sulla
+  tavola». «Combina più generatori» apre l'editor a passi (più di cinquanta strumenti uno sopra l'altro, ricette
+  salvabili e su file, shader GLSL dell'utente).
+- **Fai una tavola con Copibolo** — in cima ai Generatori: si scrive un titolo e Copibolo, l'artista che ha
+  imparato questi strumenti in migliaia di tavole (l'Artista Osservatore), fa la tavola intera con il suo sapere
+  (`public/copibolo/sapere.json`): parte da una delle sue tavole migliori, sceglie strumenti e regolazioni dal suo
+  quaderno, tiene solo i gesti che la migliorano, sceglie i caratteri e impagina il testo, che resta modificabile.
 - **Libreria → Effetti speciali, Pack, Caratteri, Forme, Icone, Texture, Ritagli**: le ricette del laboratorio e le librerie.
 
 ## Senza città

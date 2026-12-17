@@ -512,8 +512,11 @@ const fondo: Tool = {
   id: 'fondo', label: 'Fondo', nature: 'luce',
   pushes: { luminosita: 0.2 },
   available: () => true,
-  propose: (_s, c) => ({ tone: pick(c.r, TONES).id, use: pick(c.r, ['bg', 'bg', 'ink', 'acc']) }),
-  apply: async (s, p) => {
+  // con una tavolozza data (i colori scelti da chi usa il software, o quelli della serie) il fondo è uno di quei colori;
+  // senza, un tono a caso
+  propose: (_s, c) => (c.colori?.length ? { use: pick(c.r, ['bg', 'bg', 'bg', 'ink', 'acc']) } : { tone: pick(c.r, TONES).id, use: pick(c.r, ['bg', 'bg', 'ink', 'acc']) }),
+  apply: async (s, p, c) => {
+    if (!p.tone && c.colori?.length) { const [bg, ink, acc] = c.colori; return { ...s, bg: p.use === 'ink' ? (ink ?? bg) : p.use === 'acc' ? (acc ?? bg) : bg } }
     const t = TONES.find(x => x.id === p.tone) ?? TONES[0]
     return { ...s, bg: p.use === 'ink' ? t.ink : p.use === 'acc' ? t.acc : t.bg }
   },

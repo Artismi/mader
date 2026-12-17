@@ -1,6 +1,6 @@
 /**
- * La bottega per chi usa il software: gli strumenti che gli abitanti della città usavano sulle loro
- * tavole (generatori, pattern, materie, luci, trasformazioni) messi in mano all'utente.
+ * La bottega per chi usa il software: gli strumenti con cui l'Artista Osservatore fa le sue tavole
+ * (generatori, pattern, materie, luci, trasformazioni) messi in mano all'utente.
  *
  * Una creazione è una catena di passi: ogni passo è uno strumento, i suoi parametri e il seme del suo
  * caso. La catena si rifà da capo a ogni modifica, quindi cambiare un passo, rilanciarne il seme o
@@ -43,7 +43,7 @@ const ORDINE_NATURE: Tool['nature'][] = ['segno', 'ripetizione', 'struttura', 'm
 
 /** nomi più chiari per chi non ha vissuto in città */
 const NOMI: Record<string, string> = {
-  semina: 'Ricetta del laboratorio', materia: 'Effetto', luce: 'Look fotografico', scrivi: 'Testo', shader: 'Shader (GLSL)',
+  semina: 'Ricetta a sorpresa', materia: 'Effetto', luce: 'Look fotografico', scrivi: 'Testo', shader: 'Shader (GLSL)',
   schiaccia: 'Unisci i livelli', ricetta: 'Ricetta della città', codice: 'Codice vivo', fotocosmo: 'Fotografia del cosmo',
   atomi: 'Atomi', cosmo: 'Cosmo', roccia: 'Roccia', ondine: 'Righe d\'onda', epicicli: 'Cerchi di Fourier', stiro: 'Pixel stretch',
 }
@@ -106,6 +106,8 @@ export interface Impostazioni {
   /** colori propri (sostituiscono la tavolozza del tono) */
   colori?: string[]
   qualita: number
+  /** una misura propria al posto di quella del formato (le anteprime piccole dei generatori) */
+  misura?: { W: number; H: number }
 }
 export const IMPOSTAZIONI_BASE: Impostazioni = { formato: '4:5', tono: 'carta', parole: 'Creative OS', gusto: null, qualita: 0.5 }
 
@@ -138,13 +140,15 @@ export interface Passo {
   p: Params
   /** gli id dei livelli che c'erano quando il passo è stato proposto: i parametri che li nominano si rimappano */
   prima?: string[]
+  /** regolazioni fisse: restano queste a ogni variante (il resto lo propone lo strumento) */
+  forza?: Params
 }
 export interface Catena { passi: Passo[] }
 
 export const nuovoSeme = () => Math.floor(Math.random() * 1e9)
 
 export function foglioVuoto(imp: Impostazioni): Sheet {
-  const f = formato(imp.formato), t = tonoDi(imp.tono)
+  const f = imp.misura ?? formato(imp.formato), t = tonoDi(imp.tono)
   return { W: f.W, H: f.H, bg: imp.colori?.[0] ?? t.bg, layers: [] }
 }
 
@@ -201,7 +205,8 @@ export async function variante(c: Catena, imp: Impostazioni, seme = nuovoSeme())
   for (const p0 of c.passi) {
     await new Promise(res => setTimeout(res, 0))
     const fisso = (p0 as Passo & { fisso?: boolean }).fisso
-    const p = fisso ? { ...p0, prima: s.layers.map(l => l.id) } : proponi(p0.tool, s, imp, Math.floor(r() * 1e9)) ?? p0
+    const p0p = fisso ? { ...p0, prima: s.layers.map(l => l.id) } : proponi(p0.tool, s, imp, Math.floor(r() * 1e9)) ?? p0
+    const p = p0.forza ? { ...p0p, forza: p0.forza, p: { ...p0p.p, ...p0.forza } } : p0p
     passi.push(p)
     s = await eseguiPasso(s, p, imp)
     fogli.push(s)

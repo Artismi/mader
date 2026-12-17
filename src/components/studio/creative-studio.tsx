@@ -40,7 +40,8 @@ import { TEXTURE_LIBRARY, BRICOLAGE_ASSETS } from './libraries/texture-library'
 import { SHAPE_LIBRARY, ICONS_LIBRARY, FILLED_SHAPE_CATEGORIES, FILLED_ICONS } from './libraries/shape-library'
 import { PRO_ASSETS } from './libraries/pro-assets'
 import { GeneratePanel } from './GeneratePanel'
-import { BottegaPanel } from './bottega/BottegaPanel'
+import { GeneratoriPanel } from './bottega/GeneratoriPanel'
+import { arteNelleTavole } from './bottega/tavolaCopibolo'
 import { ModelliPanel } from './bottega/ModelliPanel'
 import { PackPanel, type PackItem, type PackInfo } from './PackPanel'
 import {
@@ -2468,8 +2469,10 @@ export function CreativeStudio({ clients = [], designProjects = [], onSaveProjec
       // pilota automatico: nomi scritti male, foto mancanti e layout neutri sistemati qui, per qualsiasi modello
       const boards: ComposeBoard[] = normalizeBoards(payload)
       if (!boards.length) return
-      // foto vere libere da diritti prima di quelle generate
-      await Promise.all(boards.map(b => resolvePhoto(b)))
+      // le foto vere solo dove l'utente le ha chieste (image.query); per il resto l'arte la fa Copibolo con gli strumenti
+      // del sistema (le sue tavole migliori, lo studio con il quaderno, l'occhio), non un generatore di immagini esterno
+      await Promise.all(boards.filter(b => b.content?.image?.query && !b.content.image.url).map(b => resolvePhoto(b)))
+      await arteNelleTavole(boards).catch(e => console.warn('[copibolo] arte', e))
       let x = canvas.getObjects().filter(o => (o as any).isArtboard).reduce((m, o) => { const r = o.getBoundingRect(); return Math.max(m, r.left + r.width) }, -Infinity)
       x = Number.isFinite(x) ? x + 160 : 100
       for (let i = 0; i < boards.length; i++) {
@@ -5839,7 +5842,7 @@ function LibPanel({ onShape, onIcon, onGenerated, onCompose, onFont, onTexture, 
 
       <div className="flex-1 overflow-y-auto scrollbar-hide p-4">
         {tab === 'modelli' && <ModelliPanel search={search} onCompose={onCompose} />}
-        {tab === 'bottega' && <BottegaPanel search={search} onInsert={onGenerated} />}
+        {tab === 'bottega' && <GeneratoriPanel search={search} onInsert={onGenerated} onCompose={onCompose} />}
         {tab === 'genera' && <GeneratePanel search={search} onInsert={onGenerated} />}
         {tab === 'pack' && <PackPanel search={search} onInsert={onPack} onFill={it => onTexture({ name: it.name, type: 'overlay', url: it.src })} />}
 
