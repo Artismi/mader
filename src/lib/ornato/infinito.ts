@@ -3,14 +3,16 @@
  * corolle ad anelli, angoli, lati, contenitore) con i tratti continui del motore (catene con volute e rami,
  * petali, gocce, archi, stelle, perline). Sei famiglie, ognuna con le sue regole di composizione:
  *   rosone      anelli concentrici: centro, perline, petali a lira o a spatola, volute, intrecci, doppi fili
- *   palmetta    un ventaglio di petali su una base a doppia voluta, con calice, viticci e arco a lira
- *   girale      uno stelo che ondeggia da cella a cella e a ogni onda apre volute, foglie e bottoni
+ *   palmetta    un ventaglio di petali che nasce da un cuore pieno, su una base a doppia voluta
+ *   girale      uno stelo che ondeggia da cella a cella e a ogni onda apre un viticcio e i suoi riccioli
  *   candelabra  uno stelo che sale, a ogni nodo due rami a ricciolo; vaso in basso e bocciolo in cima
  *   stella      geometria moresca e bizantina: stelle {n/k} annidate, poligoni, intrecci, riempitivi agli angoli
  *   frusta      volute a colpo di frusta che girano attorno al centro (liberty)
  *   medaglione  un rosone chiuso in una cornice, con le volute negli angoli
  *   arabesco    volute specchiate in due o in quattro, con i petali dove si incontrano
  * `dettaglio` (1–5) dice quanti strati: più anelli, più rami, più riempitivi, più perline.
+ * Regola: ogni pezzo nasce da un altro (uno stelo, un anello, il cuore, la cornice) o è un anello chiuso; niente
+ * segni sospesi nel vuoto. Ogni voluta ha il raggio dato, così la linea non scappa via.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -47,6 +49,17 @@ function volutaS(r: R, L: number, dettaglio: number, specchio = true, verso = 'd
 function base(r: R, L: number): any {
   return { tratto: 'catena', parametri: { punti: [[0, 0], [L * 0.3, -L * 0.28], [L * 0.75, -L * 0.25], [L * 0.85, -L * 0.55]], tangenti: [[1, -tra(r, 0.2, 0.7)]],
     voluta: { R: L * tra(r, 0.14, 0.2), giri: tra(r, 1.7, 2.4), rMin: 0.6, verso: 'destra' }, spessore: Math.max(1.6, L * 0.08), rastremazione: 0.6 }, simmetria: D1 }
+}
+/**
+ * Un ricciolo che nasce in A: parte nella direzione u, piega da un lato (σ = +1 a sinistra, −1 a destra) e si
+ * avvolge da quel lato. L'ultimo tratto piega già verso il ricciolo e la voluta ha il raggio dato: la linea non
+ * scappa mai via e non ha tratti dritti con un ricciolino in punta.
+ */
+function ricciolo(r: R, A: number[], u: number[], l: number, s: number, quota = 0.2): any {
+  const n = Math.hypot(u[0], u[1]) || 1, ux = u[0] / n, uy = u[1] / n, nx = -uy * s, ny = ux * s
+  const P = (a: number, b: number) => [A[0] + ux * l * a + nx * l * b, A[1] + uy * l * a + ny * l * b]
+  return { quota, catena: { punti: [P(0.45, 0.06), P(0.82, 0.26)], tangenti: [[ux, uy]],
+    voluta: { R: l * tra(r, 0.2, 0.27), giri: tra(r, 1.4, 2), rMin: 0.45, verso: s > 0 ? 'sinistra' : 'destra' } } }
 }
 const petaloDi = (r: R, tipo: string, L: number, dettaglio: number): any =>
   tipo === 'lira' ? lira(r, L) : tipo === 'spatola' ? spatola(r, L) : tipo === 'goccia' ? goccia(r, L) : tipo === 'arco' ? archetto(r, L) : volutaS(r, L, dettaglio - 1)
@@ -93,16 +106,13 @@ function rosone(r: R, d: number): any {
 function palmetta(r: R, d: number): any {
   const L = 220, n = uno(r, [5, 7, 7, 9, 9, 11, 13]), ap = tra(r, 120, 170), lung = tra(r, 58, 80)
   const tipo = uno(r, ['lira', 'lira', 'spatola', 'voluta'])
-  const prof = Array.from({ length: n }, (_, k) => 0.55 + 0.45 * Math.sin(Math.PI * (k + 0.5) / n) ** tra(r, 0.6, 1.4))
-  const corolla: any[] = [{ n, da: 90 - ap / 2, a: 90 + ap / 2, raggio: tra(r, 0, 8), orienta: -90, simmetrica: true, centro: [0, -12], tinta: 0, motivo: petaloDi(r, tipo, lung, d), scala: prof }]
+  const quanti = tipo === 'spatola' ? n : Math.min(n, 7)
+  const prof = Array.from({ length: quanti }, (_, k) => 0.55 + 0.45 * Math.sin(Math.PI * (k + 0.5) / quanti) ** tra(r, 0.6, 1.4))
+  // i petali nascono da un piccolo arco sopra la base, non tutti dallo stesso punto (lì farebbero una macchia)
+  const corolla: any[] = [{ n: quanti, da: 90 - ap / 2, a: 90 + ap / 2, raggio: 3, orienta: -90, simmetrica: true, centro: [0, -14], tinta: 0, motivo: petaloDi(r, tipo, lung, 1), scala: prof }]
   const c: any = { lato: L, centro: { ...base(r, tra(r, 42, 58)), spostamento: [0, -14], tinta: 1 }, corolla }
-  if (r() < 0.7) c.contenuto = [{ tratto: 'goccia', parametri: { r: tra(r, 7, 11), e: 0.6 }, spostamento: [0, -16], tinta: 1 }]
-  // il calice: piccoli petali rovesciati sotto il ventaglio
-  if (d >= 2 && r() < 0.7) corolla.push({ n: uno(r, [3, 5]), da: 230, a: 310, raggio: 4, orienta: -90, simmetrica: true, centro: [0, -16], tinta: 1, motivo: spatola(r, tra(r, 16, 24)) })
-  // l'arco a lira che abbraccia la palmetta
-  if (d >= 3 && r() < 0.75) corolla.push({ n: 1, raggio: 0, tinta: 1, motivo: { ...volutaS(r, tra(r, 90, 110), d - 1), spostamento: [0, -40], scala: 1 } })
-  // le perline sotto
-  if (d >= 4) corolla.push({ n: 7, da: 250, a: 290, raggio: tra(r, 36, 46), centro: [0, -14], tinta: 0, motivo: { tratto: 'disco', parametri: { d: 3.4 } } })
+  // il cuore: dove petali e base si incontrano, un bottone pieno che li tiene insieme
+  c.contenuto = [{ tratto: 'disco', parametri: { d: tra(r, 12, 16) }, spostamento: [0, -14], tinta: 1 }]
   return c
 }
 
@@ -112,20 +122,17 @@ function girale(r: R, d: number): any {
   for (let i = 0; i <= m; i++) { const x = -L / 2 + L * i / m; punti.push([x, A * Math.sin(2 * Math.PI * i / m)]); tangenti.push(i === 0 || i === m ? [1, A * 2 * Math.PI / L] : null) }
   const rami: any[] = []
   // il viticcio grande: nasce sulla cresta, corre avanti sopra l'onda e si avvolge nel vuoto accanto (il girale vero)
-  const avanti = tra(r, 0.6, 1), alto = tra(r, 0.8, 1.2), giri = tra(r, 1.8, 2.8), Rv = tra(r, 18, 26)
+  const avanti = tra(r, 0.6, 1), alto = tra(r, 0.8, 1.2), giri = tra(r, 1.8, 2.8), Rv = tra(r, 18, 26), lv2 = tra(r, 20, 30)
   const viticcio = (da: number, s: number) => {
     const p = punti[da]
-    const sotto: any[] = []
-    if (d >= 2) sotto.push({ da: 1, quota: 0.25, catena: { punti: [[p[0] + 22 * avanti, p[1] + s * 44 * alto]], tangenti: [[0.2, s]], voluta: { R: tra(r, 3.5, 6), giri: 1.3, rMin: 0.35, verso: s > 0 ? 'sinistra' : 'destra' } } })
-    if (d >= 4) sotto.push({ da: 0, quota: 0.15, catena: { punti: [[p[0] + 8, p[1] + s * 22 * alto]], tangenti: [[-0.6, s]], voluta: { R: 3.5, giri: 1.2, rMin: 0.35, verso: s > 0 ? 'sinistra' : 'destra' } } })
     rami.push({ da, quota: 0.5, catena: { punti: [[p[0] + 22 * avanti, p[1] + s * 22 * alto], [p[0] + 52 * avanti, p[1] + s * 30 * alto]], tangenti: [[0.9, s * 0.8]],
-      voluta: { R: Rv, giri, rMin: 0.6, verso: s > 0 ? 'destra' : 'sinistra', ...(d >= 3 && r() < 0.5 ? { occhio: tra(r, 3, 5) } : {}) }, rami: sotto } })
+      voluta: { R: Rv, giri, rMin: 0.6, verso: s > 0 ? 'destra' : 'sinistra', ...(d >= 3 && r() < 0.5 ? { occhio: tra(r, 3, 5) } : {}) } } })
+    // un ricciolo che torna indietro sopra lo stelo, uno che scende in avanti, uno piccolo dopo la cresta
+    if (d >= 2) rami.push({ da: da - 1, ...ricciolo(r, punti[da - 1], [-0.35, s], lv2, s > 0 ? 1 : -1) })
+    if (d >= 3) rami.push({ da: da + 1, ...ricciolo(r, punti[da + 1], [0.45, -s], lv2 * 0.85, s > 0 ? 1 : -1, 0.15) })
+    if (d >= 4) rami.push({ da: da + 1, ...ricciolo(r, punti[da + 1], [0.2, s], lv2 * 0.55, s > 0 ? 1 : -1, 0.1) })
   }
   viticcio(2, 1); viticcio(6, -1)
-  if (d >= 3) { // le foglie: piccole volute che nascono tra un'onda e l'altra
-    rami.push({ da: 4, quota: 0.15, catena: { punti: [[tra(r, 6, 12), -tra(r, 18, 28)]], tangenti: [[0.4, -1]], voluta: { R: tra(r, 4, 6), giri: 1.2, rMin: 0.5, verso: 'sinistra' } } })
-    rami.push({ da: 0, quota: 0.15, catena: { punti: [[-L / 2 + tra(r, 6, 12), tra(r, 18, 28)]], tangenti: [[0.4, 1]], voluta: { R: tra(r, 4, 6), giri: 1.2, rMin: 0.5, verso: 'destra' } } })
-  }
   const c: any = { lato: L, centro: { tratto: 'catena', parametri: { punti, tangenti, spessore: tra(r, 3, 4.6), cedeSpessore: false, rami }, tinta: 0 } }
   return c
 }
@@ -151,7 +158,7 @@ function candelabra(r: R, d: number): any {
   }
   if (d >= 2) for (let i = 1; i < nodi; i += 2) extra.push({ n: 2, da: 60, a: 120, raggio: 0, orienta: -90, simmetrica: true, centro: [0, punti[i][1]], tinta: 1, motivo: lira(r, tra(r, 12, 20)) })
   // il bocciolo in cima e il vaso in basso
-  c.corolla = [{ n: uno(r, [3, 5, 7]), da: 40, a: 140, raggio: 0, orienta: -90, simmetrica: true, centro: [0, y1 + 4], tinta: 1, motivo: lira(r, tra(r, 18, 28)) }]
+  c.corolla = [{ n: uno(r, [3, 5, 7]), da: 40, a: 140, raggio: 0, orienta: -90, simmetrica: true, centro: [0, y1 - 1], tinta: 1, motivo: lira(r, tra(r, 18, 28)) }]
   c.corolla.push({ n: 1, raggio: 0, tinta: 1, motivo: { ...base(r, tra(r, 34, 46)), spostamento: [0, y0 + 4] } }, ...extra)
   if (d >= 3) c.contenuto = [{ tratto: 'goccia', parametri: { r: tra(r, 5, 8), e: 0.6 }, spostamento: [0, y0 - 2], tinta: 1 }]
   return c
@@ -164,7 +171,7 @@ function stellare(r: R, d: number): any {
   const cor: any[] = []
   if (d >= 2) cor.push({ n: 1, raggio: 0, tinta: 1, motivo: { ...stella(n, Math.max(2, k - 1), R0 * tra(r, 0.42, 0.6)), rotazione: 180 / n } })
   if (d >= 3) cor.push({ n, raggio: R0 * tra(r, 0.2, 0.32), orienta: -90, tinta: 0, motivo: uno(r, [goccia(r, R0 * 0.3), archetto(r, R0 * 0.3), spatola(r, R0 * 0.3)]) })
-  if (d >= 3 && r() < 0.6) cor.push(intreccio(R0 * 1.02, n, 1))
+  if (d >= 3 && r() < 0.6) cor.push(anello(Math.min(R0 * 1.06, h * 0.95), 1))
   if (d >= 4) cor.push(perline(R0 * tra(r, 0.7, 0.85), 2.2, 1))
   c.corolla = cor
   c.contenitore = uno(r, [
@@ -186,11 +193,13 @@ function stellare(r: R, d: number): any {
 
 function frusta(r: R, d: number): any {
   const L = 240, n = uno(r, [3, 4, 5, 6, 7]), lv = tra(r, 70, 100)
-  const c: any = { lato: L, centro: { tratto: 'disco', parametri: { d: tra(r, 6, 12) }, tinta: 1 } }
   const v = volutaS(r, lv, d, false, r() < 0.5 ? 'destra' : 'sinistra')
-  c.corolla = [{ n, raggio: tra(r, 6, 14), orienta: -90 + tra(r, -35, 35), tinta: 0, motivo: v }]
-  if (d >= 2) c.corolla.push({ n, raggio: tra(r, 4, 10), orienta: -90, fase: 180 / n, tinta: 1, motivo: lira(r, lv * tra(r, 0.35, 0.55)) })
-  if (d >= 3) c.corolla.push(anello(tra(r, 14, 22), 1))
+  // le braccia nascono da sotto il bottone centrale: il bottone copre gli attacchi
+  const rb = Math.max(7, v.parametri.spessore * 1.9)
+  const c: any = { lato: L, centro: { tratto: 'disco', parametri: { d: rb * 2 }, tinta: 1 } }
+  c.corolla = [{ n, raggio: rb * 0.45, orienta: -90 + tra(r, -35, 35), tinta: 0, motivo: v }]
+  if (d >= 2) c.corolla.push({ n, raggio: rb * 0.55, orienta: -90, fase: 180 / n, tinta: 1, motivo: lira(r, lv * tra(r, 0.35, 0.55)) })
+  if (d >= 3) c.corolla.push(anello(rb + 1.5, 0))
   if (d >= 4) c.corolla.push(perline(lv * tra(r, 1.0, 1.15), 2.8, 1))
   return c
 }
@@ -200,9 +209,11 @@ function medaglione(r: R, d: number): any {
   const c = rosone(r, Math.max(1, d - 1)), L = c.lato, h = L / 2
   c.corolla = c.corolla.map((co: any) => ({ ...co, raggio: co.raggio * 0.78, scala: (co.scala ?? 1) * 0.78, motivo: co.motivo?.tratto === 'cerchio' ? { ...co.motivo, parametri: { r: co.motivo.parametri.r * 0.78 } } : co.motivo }))
   c.centro = { ...c.centro, scala: (c.centro.scala ?? 1) * 0.78 }
-  c.contenitore = { ...uno(r, [{ tratto: 'quadrato', parametri: { l: L * 0.96 } }, { tratto: 'poligono', parametri: { n: 8, r: h * 0.98 / Math.cos(Math.PI / 8), fase: 22.5 } }, { tratto: 'rombo', parametri: { l: L * 0.96 } }]), tinta: 0 }
-  c.angoli = { ...volutaS(r, h * tra(r, 0.32, 0.42), d), tinta: 1 }
-  if (d >= 3) c.lati = { ...uno(r, [lira(r, h * 0.18), goccia(r, h * 0.2), spatola(r, h * 0.2)]), tinta: 1 }
+  // la cornice quadrata; dagli angoli nascono le volute verso il centro (attaccate alla cornice, mai sospese)
+  c.contenitore = { tratto: 'quadrato', parametri: { l: L * 0.96 }, tinta: 0 }
+  if (d >= 2) c.angoli = { ...lira(r, h * tra(r, 0.4, 0.55)), simmetria: { tipo: 'D', n: 1, fase: 45 }, versoCentro: false, rotazione: 135, spostamento: [-L * 0.02, -L * 0.02], tinta: 1 }
+  c.angoliDentro = true
+  if (d >= 4) c.corolla.push({ ...anello(h * 0.9, 0) })
   return c
 }
 
@@ -211,11 +222,12 @@ function arabesco(r: R, d: number): any {
   const L = 200, h = L / 2
   const v = volutaS(r, h * tra(r, 0.7, 0.95), d, false, r() < 0.5 ? 'destra' : 'sinistra')
   const c: any = { lato: L, centro: { ...v, simmetria: { tipo: 'D', n: uno(r, [2, 2, 4]), fase: uno(r, [0, 45]) }, rotazione: tra(r, 0, 40), tinta: 0 } }
+  // tutto nasce dal centro: le volute, i petali fra una voluta e l'altra, il bottone che copre gli attacchi
   const cor: any[] = []
-  if (d >= 2) cor.push({ n: 4, raggio: h * tra(r, 0.3, 0.5), orienta: -90, fase: 45, tinta: 1, motivo: uno(r, [lira(r, h * 0.3), spatola(r, h * 0.28), goccia(r, h * 0.3)]) })
-  if (d >= 3) cor.push({ n: uno(r, [8, 12]), raggio: h * 0.08, orienta: -90, tinta: 1, motivo: spatola(r, h * 0.16) })
+  const rb = Math.max(5, v.parametri.spessore * 1.6)
+  if (d >= 3) cor.push({ n: 4, raggio: rb * 0.5, orienta: -90, fase: 45, tinta: 1, motivo: lira(r, h * 0.42, 0.7) })
   c.corolla = cor
-  if (d >= 4) c.angoli = { ...lira(r, h * 0.3), tinta: 1 }
+  c.contenuto = [{ tratto: 'disco', parametri: { d: rb * 2 }, tinta: 1 }]
   return c
 }
 

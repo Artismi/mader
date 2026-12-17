@@ -320,6 +320,25 @@ belli e raffinati, rosoni […] così come quelli li avevamo rifatti».
   ornamento» e «Quanto dettaglio», e «Altre versioni»: sei miniature dei semi che seguono, «Altre sei», un clic
   sceglie quella.
 
+### Ornamenti senza pezzi staccati — FATTO
+
+«Ci sono ancora molti artefatti e imperfezioni, le decorazioni si interrompono», «punti scollegati, collegati male
+che rendono evidente la discontinuità, linee in più a caso».
+
+- **Pennello** (`tratteggia` in `lib/ornato/index.ts`): la linea si traccia a pezzi di spessore costante con le
+  estremità tonde (non più il contorno che si ripiega nei riccioli stretti e fa tacche).
+- **Traiettorie che scappano**: una linea che esce dalla piastrella (oltre 0,9 del lato) si scarta.
+- **Regola delle famiglie** (`infinito.ts`): ogni pezzo nasce da un altro (stelo, anello, cuore, cornice) o è un
+  anello chiuso. I riccioli secondari si fanno con `ricciolo()` (l'ultimo tratto piega già verso la voluta, raggio
+  dato); il girale non ha più i rami dritti che uscivano dal foglio; le braccia della frusta e dell'arabesco nascono
+  sotto il bottone centrale; la palmetta nasce da un cuore pieno (via il calice e l'arco a lira che la
+  attraversava); il bocciolo della candelabra sta sullo stelo; nel medaglione le lire nascono dagli angoli della
+  cornice, specchiate sulla diagonale (la simmetria agisce nel riferimento di chi contiene il motivo: per questo
+  prima metà lira finiva fuori); le stelle non hanno più i cerchi intrecciati che uscivano dalla cornice.
+- **Da soli** (`disposizione: 'solo'`) i riempitivi degli angoli e dei lati non si disegnano (resterebbero sospesi),
+  salvo nelle piastrelle con `angoliDentro` (il medaglione).
+- Tolte le piastrelle fatte solo di segni sparsi: Ventagli e Corolle che girano.
+
 ### E. Anteprime e gerarchie (richiesta 3)
 
 1. (Generatori: fatto, vedi sopra.) Ogni effetto/filtro mostrato come **scheda con miniatura** generata sull'immagine selezionata

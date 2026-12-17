@@ -26,7 +26,7 @@ in Creative OS arriva nello Studio alla build successiva.
   girale, candelabra, stelle geometriche, volute a colpo di frusta, medaglione in cornice, arabesco), con
   «Quanto dettaglio» da 1 a 5 e sei «Altre versioni» da sfogliare sotto l'anteprima. Poi **Ornamenti e rosoni**: le piastrelle ricostruite dalle tavole degli ornamenti (Rosone dal seme,
   Palmetta, Foglia d'acanto, Candelabro, Spirali greche, Palmetta greca, Girale, Nuvole, Stelle ed esagoni
-  bizantini, Cerchi intrecciati, Greca, Corolle, Riquadri a ritmo, Ventagli, Rombi, Quattro spicchi, Fregio a
+  bizantini, Cerchi intrecciati, Greca, Riquadri a ritmo, Rombi, Quattro spicchi, Fregio a
   onde), a tratto continuo; ognuna si dispone (sola, a griglia, a mattoni, a nido d'ape, in fascia, in cornice)
   con il gruppo di simmetria che si vuole, si gira, si colora (un colore, per parti, a righe, a colonne, a
   scacchi), si disegna piena, a doppio filo o a filo, e si combina con le parti di un'altra; il seme fa il rosone

@@ -10,7 +10,27 @@
  */
 import { CELLE } from './celle'
 import { GRUPPI, GRUPPI_ESAGONALI, T, istanzeCella, tratto } from './grammatica'
-import { pennella } from './pennello'
+
+/**
+ * Il tratto a spessore variabile, pulito anche nei riccioli più stretti: invece di un contorno (che si ripiega su sé
+ * stesso dove la curva è più stretta del tratto e lascia tacche e punte) la linea si traccia a pezzi di spessore
+ * costante, con le estremità tonde che si sovrappongono: l'unione è una linea sola, continua.
+ */
+function tratteggia(g: CanvasRenderingContext2D, punti: Punto[], colore: string, piu = 0) {
+  if (punti.length < 2) return
+  g.strokeStyle = colore; g.lineCap = 'round'; g.lineJoin = 'round'
+  const q = (w: number) => Math.max(0.6, Math.round((w + piu) * 4) / 4)
+  let i = 0
+  while (i < punti.length - 1) {
+    const w = q(punti[i][2] ?? 0)
+    g.beginPath(); g.moveTo(punti[i][0], punti[i][1])
+    let j = i + 1
+    while (j < punti.length) { g.lineTo(punti[j][0], punti[j][1]); if (q(punti[j][2] ?? 0) !== w) break; j++ }
+    g.lineWidth = w; g.stroke()
+    i = Math.min(j, punti.length - 1)
+    if (j >= punti.length) break
+  }
+}
 import { ornamentoInfinito } from './infinito'
 export { FAMIGLIE } from './infinito'
 
@@ -80,9 +100,7 @@ export const PIASTRELLE: { id: string; nome: string; serve: string; disposizione
   { id: 'bizantino_esagoni', nome: 'Esagoni bizantini', serve: 'Esagoni con la stella a sei punte, uno sì e uno no col cerchio.', disposizione: 'esagoni', perRiga: 6 },
   { id: 'bizantino_intreccio', nome: 'Cerchi intrecciati', serve: 'Cerchi che si sovrappongono, come un guilloche.', disposizione: 'griglia', perRiga: 6 },
   { id: 'cinese_greca', nome: 'Greca', serve: 'La greca: una linea sola che si piega ad angolo retto.', disposizione: 'fregio', perRiga: 12 },
-  { id: 'corolla_ciclica', nome: 'Corolle che girano', serve: 'Corolle di uncini che girano, ruotate a quattro a quattro.', disposizione: 'griglia', perRiga: 5 },
   { id: 'contenitore_ritmo', nome: 'Riquadri a ritmo', serve: 'Lo stesso riquadro, con dentro un motivo che cambia a ritmo.', disposizione: 'griglia', perRiga: 5 },
-  { id: 'ventagli_sfalsati', nome: 'Ventagli', serve: 'Ventagli a tre a tre, su file sfalsate.', disposizione: 'mattoni', perRiga: 6 },
   { id: 'rombi_p2', nome: 'Rombi', serve: 'Rombi con dentro motivi che si alternano in diagonale.', disposizione: 'griglia', perRiga: 5 },
   { id: 'spicchi', nome: 'Quattro spicchi', serve: 'Un arco solo, ripetuto in quattro spicchi dentro il quadrato.', disposizione: 'griglia', perRiga: 5 },
   { id: 'fregio_onda', nome: 'Fregio a onde', serve: 'Onde specchiate a colonne alterne, con le gocce ai lati.', disposizione: 'fregio', perRiga: 9 },
@@ -212,7 +230,9 @@ function lineeDi(c: any, k: number, M: M6, ruolo?: string): { ruolo: string; tin
     tinta: p.tinta,
     linee: p.istanze.flatMap((ist: any) => {
       const MM = T.comp(M, ist.M), s = Math.sqrt(Math.abs(MM[0] * MM[3] - MM[1] * MM[2]))
-      return (tratto(ist.tratto, ist.parametri) as Linea[]).map(l => l.map(q => { const a = T.applica(MM, q); return [a[0], a[1], (q[2] ?? 0) * s] }))
+      // una traiettoria che scappa lontano dalla piastrella è un difetto del calcolo, non un segno: la si scarta
+      const lim = (c.lato ?? 120) * 0.9
+      return (tratto(ist.tratto, ist.parametri) as Linea[]).filter(l => l.every(q => { const a = T.applica(ist.M, q); return Math.hypot(a[0], a[1]) < lim })).map(l => l.map(q => { const a = T.applica(MM, q); return [a[0], a[1], (q[2] ?? 0) * s] }))
     }),
   }))
 }
@@ -303,6 +323,8 @@ export function piastrella(o: OpzioniOrnato, seme: number): { c: any; r: any } {
     if (a) c = unisci(c, a, o.parti)
   }
   if (o.variazione > 0) c = varia(c, rnd, o.variazione)
+  // da sola, senza cornice, i riempitivi degli angoli e dei lati resterebbero sospesi nel vuoto
+  if (o.disposizione === 'solo' && !c.angoliDentro && (c.angoli || c.lati)) c = { ...c, angoli: undefined, lati: undefined }
   r = { ...r, cella: c }
   return { c, r }
 }
@@ -345,14 +367,13 @@ export function disegnaOrnamento(ctx: CanvasRenderingContext2D, W: number, H: nu
   }
   const pennellaVoci = (g: CanvasRenderingContext2D, voci: { punti: Linea; colore: string }[]) => {
     g.lineJoin = 'round'; g.lineCap = 'round'
-    const id = (v: number) => v
     if (o.tratto === 'contorno') {
       // il doppio filo: il corpo un po' più largo, poi lo si buca (resta il fondo, o il trasparente)
-      for (const v of voci) pennella(g, v.punti.map(q => [q[0], q[1], q[2] + contorno * 2]), id, id, 1, 'pieno', v.colore, 0)
+      for (const v of voci) tratteggia(g, v.punti, v.colore, contorno * 2)
       g.globalCompositeOperation = 'destination-out'
-      for (const v of voci) pennella(g, v.punti, id, id, 1, 'pieno', '#000', 0)
+      for (const v of voci) tratteggia(g, v.punti, '#000')
       g.globalCompositeOperation = 'source-over'
-    } else for (const v of voci) pennella(g, v.punti, id, id, 1, 'pieno', v.colore, 0)
+    } else for (const v of voci) tratteggia(g, v.punti, v.colore)
   }
   const lv = document.createElement('canvas'); lv.width = W; lv.height = H
   const g = lv.getContext('2d')!
