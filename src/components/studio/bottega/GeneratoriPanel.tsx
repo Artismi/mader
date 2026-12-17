@@ -213,6 +213,47 @@ function diverse(prima: Params, dopo: Params): Params {
   return Object.fromEntries(Object.entries(dopo).filter(([k, v]) => JSON.stringify(prima[k]) !== JSON.stringify(v)))
 }
 
+/** sotto l'anteprima: altre sei versioni (i semi che seguono), da sfogliare all'infinito; un clic sceglie quella */
+function AltreVersioni({ scelte, imp, seme, solo, onScegli }: { scelte: Partial<OpzioniOrnato>; imp: Impostazioni; seme: number; solo: boolean; onScegli: (n: number) => void }) {
+  const [da, setDa] = useState(1)
+  const [viste, setViste] = useState<Record<number, string>>({})
+  const chiave = JSON.stringify([scelte, imp.tono, imp.colori, imp.formato, solo, seme, da])
+  useEffect(() => {
+    let vivo = true
+    setViste({})
+    const m = imp.misura ?? formato(imp.formato), k = 260 / Math.max(m.W, m.H)
+    ;(async () => {
+      for (let i = 0; i < 6 && vivo; i++) {
+        await new Promise(res => setTimeout(res, 20))
+        const n = seme + da + i
+        const f = await faiOrnamento(scelte, { ...imp, misura: { W: Math.round(m.W * k), H: Math.round(m.H * k) } }, n, solo).catch(() => null)
+        if (vivo && f) setViste(v => ({ ...v, [n]: f.url }))
+      }
+    })()
+    return () => { vivo = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chiave])
+  const ink = imp.colori?.[1] ?? (TONES.find(x => x.id === imp.tono) ?? TONES[0]).ink
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold text-white/75">Altre versioni</span>
+        <button onClick={() => setDa(d => d + 6)} className="text-[12px] text-white/70 hover:text-white flex items-center gap-1"><Shuffle className="w-3 h-3" /> Altre sei</button>
+      </div>
+      <div className="grid grid-cols-3 gap-1.5">
+        {Array.from({ length: 6 }, (_, i) => seme + da + i).map(n => (
+          <button key={n} onClick={() => onScegli(n)} aria-label={`Scegli la versione con il seme ${n}`}
+            className="rounded-lg overflow-hidden border border-white/10 hover:border-accent aspect-square flex items-center justify-center"
+            style={{ background: solo ? (chiaro(ink) ? CHECKER_SCURO : CHECKER) : 'rgba(255,255,255,0.03)' }}>
+            {viste[n] ? <img src={viste[n]} alt="" className="max-w-full max-h-full object-contain" /> : <Loader2 className="w-3.5 h-3.5 animate-spin text-white/40" />}
+          </button>
+        ))}
+      </div>
+      <p className="text-[12px] text-white/60 leading-snug">Sono i semi che vengono dopo questo: scegline una e continua da lì.</p>
+    </div>
+  )
+}
+
 /** le regolazioni di un ornamento, a gruppi: la piastrella, come sono disposte, tratto e colore, combina */
 function RegolazioniOrnato({ o, base, onChange, onRimetti, toccato }: {
   o: OpzioniOrnato; base: OpzioniOrnato; onChange: (k: keyof OpzioniOrnato, v: unknown) => void; onRimetti: () => void; toccato: boolean
@@ -334,6 +375,7 @@ function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
         <button onClick={() => setSeme(nuovoSeme())} disabled={lavoro} className="h-10 rounded-xl bg-white/10 text-[13px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40"><Shuffle className="w-4 h-4" /> Un’altra versione</button>
       </div>
 
+      {s.gen?.ornato && (['infinito', 'rosone'].includes(scheda.gen!.ornato!.cella ?? '') || (scheda.gen!.ornato!.variazione ?? 0) > 0) && <AltreVersioni scelte={scheda.gen!.ornato!} imp={imp} seme={seme} solo={solo} onScegli={setSeme} />}
       {s.gen && (
         <div role="radiogroup" aria-label="Che cosa fare" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5">
           {([[true, 'Solo l’elemento', 'senza fondo, da mettere dentro'], [false, 'Con il fondo', 'un’immagine intera']] as const).map(([v, nome, sotto]) => (
@@ -347,7 +389,7 @@ function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
       <div className="space-y-1">
         <span className="text-[12px] font-semibold text-white/75">Seme</span>
         <Seme valore={seme} onChange={setSeme} etichetta="Seme" />
-        <p className="text-[12px] text-white/60 leading-snug">Lo stesso seme rifà sempre lo stesso disegno: annotalo per ritrovarlo. {s.gen ? 'Le regolazioni che cambi a mano restano anche quando cambi il seme.' : ''}{s.gen?.ornato ? ' Il seme cambia il rosone, e le altre piastrelle quando «Quanto la cambia il seme» è sopra zero.' : ''}</p>
+        <p className="text-[12px] text-white/60 leading-snug">Lo stesso seme rifà sempre lo stesso disegno: annotalo per ritrovarlo. {s.gen ? 'Le regolazioni che cambi a mano restano anche quando cambi il seme.' : ''}{s.gen?.ornato ? ' Negli ornamenti infiniti e nel rosone ogni seme è un disegno nuovo; le altre piastrelle cambiano quando «Quanto la cambia il seme» è sopra zero.' : ''}</p>
       </div>
       <Colori imp={imp} setImp={setImp} />
       <label className="block">

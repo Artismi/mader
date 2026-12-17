@@ -125,7 +125,7 @@ export function motivo(m) { return lineeIstanze(istanzeMotivo(m)); }
 export function istanzeCella(c, indiceContenuto = 0) {
   const L = c.lato ?? 120, h = L / 2;
   const posti = [];
-  const metti = (ruolo, m, M) => { if (m) posti.push({ ruolo, istanze: istanzeMotivo(m, M) }); };
+  const metti = (ruolo, m, M) => { if (m) posti.push({ ruolo, tinta: m.tinta, istanze: istanzeMotivo(m, M) }); };
 
   metti('centro', c.centro, T.id());
   metti('contenitore', c.contenitore, T.id());
@@ -166,7 +166,7 @@ export function istanzeCella(c, indiceContenuto = 0) {
       const specchio = co.alterna && k % 2 ? T.specchioY() : co.simmetrica && frazione > 0.5 + 1e-9 ? T.specchioX() : T.id();
       // `centro` sposta tutta la corolla: la palmetta sopra le spirali, non al centro della cella
       const M = catena(T.trasla(...(co.centro || [0, 0])), T.ruota(ang), T.trasla(r, 0), T.ruota(co.orienta ?? 0), T.scala(sc), specchio);
-      metti('corolla', co.motivo, M);
+      metti('corolla', co.tinta != null ? { ...co.motivo, tinta: co.tinta } : co.motivo, M);
     }
   }
   if (c.fusto) {

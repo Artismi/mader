@@ -22,7 +22,9 @@ in Creative OS arriva nello Studio alla build successiva.
   ornamenti, fondi e arte tirati a sorte entro lo stile; «Serie coerente» fa un carosello numerato;
   «Sorprendimi» inventa un modello. I modelli si salvano («I miei modelli»).
 - **Libreria → Generatori** — un generatore per scheda, con l'anteprima e una riga che dice a cosa serve.
-  In cima **Ornamenti e rosoni**: le piastrelle ricostruite dalle tavole degli ornamenti (Rosone dal seme,
+  In cima **Ornamenti infiniti**: ogni seme compone un ornamento nuovo (rosone ad anelli, palmetta composta,
+  girale, candelabra, stelle geometriche, volute a colpo di frusta, medaglione in cornice, arabesco), con
+  «Quanto dettaglio» da 1 a 5 e sei «Altre versioni» da sfogliare sotto l'anteprima. Poi **Ornamenti e rosoni**: le piastrelle ricostruite dalle tavole degli ornamenti (Rosone dal seme,
   Palmetta, Foglia d'acanto, Candelabro, Spirali greche, Palmetta greca, Girale, Nuvole, Stelle ed esagoni
   bizantini, Cerchi intrecciati, Greca, Corolle, Riquadri a ritmo, Ventagli, Rombi, Quattro spicchi, Fregio a
   onde), a tratto continuo; ognuna si dispone (sola, a griglia, a mattoni, a nido d'ape, in fascia, in cornice)

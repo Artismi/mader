@@ -145,7 +145,8 @@ Regole dell'interfaccia dell'editor (valgono anche in Creative OS):
   è un elemento da mettere dentro); nomi e scelte delle regolazioni in `bottega/regolazioni.ts`; ogni scheda mostra il
   seme e tutte le regolazioni, mai solo «a caso»; il
   pannello è `bottega/GeneratoriPanel.tsx`, l'editor a passi `BottegaPanel.tsx` resta come «Combina». Gli ornamenti
-  (campo `ornato`) usano `src/lib/ornato/` (le piastrelle ricostruite di stateyour/pattern, a tratto continuo) e le
+  (campo `ornato`) usano `src/lib/ornato/` (le piastrelle ricostruite di stateyour/pattern, a tratto continuo, e
+  `infinito.ts` che ne compone di nuove dal seme) e le
   regolazioni `REGOLE_ORNATO`; i generatori meno curati stanno nei gruppi `altri: true`. Niente
   concetti della città (abitanti, gusto degli abitanti, laboratorio) nell'interfaccia dei generatori.
 - **Copibolo**: le tavole fatte «da sistema» (pannello e assistente) passano da `lib/studio-agent/copibolo.ts` e

@@ -303,6 +303,23 @@ belli e raffinati, rosoni […] così come quelli li avevamo rifatti».
 - Da fare: la fascia tribale delle ricette è ancora fatta di pezzi (asse, lame, spine): va ridisegnata con le catene
   di `lib/ornato`; i cristalli e le camere della collezione di Copibolo (`sapere.json` → `collezione`) come schede.
 
+### Ornamenti infiniti — FATTO
+
+«Belli ma si può fare molto di meglio, più curati e dettagliati e vari, e infiniti».
+
+- **`lib/ornato/infinito.ts`**: dal seme una piastrella nuova nell'alfabeto della grammatica, in otto famiglie
+  (rosone ad anelli, palmetta composta, girale, candelabra, stelle geometriche, volute a colpo di frusta, medaglione
+  in cornice, arabesco), con `dettaglio` 1–5 (anelli, rami simili, riempitivi, perline, intrecci, doppi fili). Ogni
+  voluta ha il raggio dato (`voluta.R`): senza, la spirale prende il raggio dell'ultimo arco e scappa via.
+- **Colori per anelli**: i motivi portano una `tinta` (patch minima in `grammatica.ts`), e «Un colore per parte»
+  alterna inchiostro e risalto anello per anello.
+- **Timbri**: con più di due piastrelle ognuna si disegna una volta sola (per contenuto e colore) e si ripete con
+  `setTransform`; le linee perdono i punti più vicini di mezzo pixel. Griglia di rosoni al dettaglio 5: da 3,3 s a
+  0,2 s.
+- **Scheda**: gruppo «Ornamenti infiniti» in cima (Ornamento infinito + una scheda per famiglia), regolazioni «Che
+  ornamento» e «Quanto dettaglio», e «Altre versioni»: sei miniature dei semi che seguono, «Altre sei», un clic
+  sceglie quella.
+
 ### E. Anteprime e gerarchie (richiesta 3)
 
 1. (Generatori: fatto, vedi sopra.) Ogni effetto/filtro mostrato come **scheda con miniatura** generata sull'immagine selezionata

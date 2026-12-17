@@ -4,7 +4,7 @@
  * Le chiavi sono quelle che gli strumenti di `studio-agent/hands` mettono nei loro parametri.
  */
 import { LOOKS } from '@/components/studio/fx/catalog'
-import { CENTRI_ROSONE, COLORI as COLORI_ORNATO, DISPOSIZIONI, FORME_PETALI, GRUPPI_ESAGONI_NOMI, GRUPPI_NOMI, PARTI, PIASTRELLE, TRATTI, type OpzioniOrnato } from '@/lib/ornato'
+import { CENTRI_ROSONE, FAMIGLIE, COLORI as COLORI_ORNATO, DISPOSIZIONI, FORME_PETALI, GRUPPI_ESAGONI_NOMI, GRUPPI_NOMI, PARTI, PIASTRELLE, TRATTI, type OpzioniOrnato } from '@/lib/ornato'
 
 export type Scelte = readonly (readonly [string | number, string])[]
 export interface Regola {
@@ -120,7 +120,9 @@ const conGriglia = (o: OpzioniOrnato) => o.disposizione !== 'solo' && o.disposiz
 export const REGOLE_ORNATO: { gruppo: string; regole: RegolaOrnato[] }[] = [
   { gruppo: 'La piastrella', regole: [
     { k: 'cella', nome: 'Quale piastrella', scelte: PIASTRELLE.map(p => [p.id, p.nome] as const) },
-    { k: 'variazione', nome: 'Quanto la cambia il seme', min: 0, max: 1, passo: 0.05 },
+    { k: 'famiglia', nome: 'Che ornamento', scelte: FAMIGLIE, quando: o => o.cella === 'infinito' },
+    { k: 'dettaglio', nome: 'Quanto dettaglio', min: 1, max: 5, passo: 1, quando: o => o.cella === 'infinito' },
+    { k: 'variazione', nome: 'Quanto la cambia il seme', min: 0, max: 1, passo: 0.05, quando: o => o.cella !== 'infinito' },
     { k: 'petali', nome: 'Quanti petali', min: 4, max: 32, passo: 1, quando: o => o.cella === 'rosone' },
     { k: 'anelli', nome: 'Quanti anelli', min: 1, max: 4, passo: 1, quando: o => o.cella === 'rosone' },
     { k: 'formaPetali', nome: 'Che petali', scelte: FORME_PETALI, quando: o => o.cella === 'rosone' },

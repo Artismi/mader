@@ -11,6 +11,8 @@
 import { CELLE } from './celle'
 import { GRUPPI, GRUPPI_ESAGONALI, T, istanzeCella, tratto } from './grammatica'
 import { pennella } from './pennello'
+import { ornamentoInfinito } from './infinito'
+export { FAMIGLIE } from './infinito'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type M6 = number[]
@@ -52,16 +54,20 @@ export interface OpzioniOrnato {
   formaPetali: string
   centroRosone: string
   angoliRosone: boolean
+  /** ornamento infinito: la famiglia ('' = a caso) e quanti strati di dettaglio (1–5) */
+  famiglia: string
+  dettaglio: number
 }
 
 export const BASE_ORNATO: OpzioniOrnato = {
   cella: 'palmetta', disposizione: 'tavola', gruppo: '', perRiga: 6, aria: 1, rotazione: 0, giraCella: 0, margine: 0.06,
   tratto: 'pieno', spessore: 1, colore: 'uno', aggiungi: '', parti: 'tutte', variazione: 0,
-  petali: 12, anelli: 2, formaPetali: 'lira', centroRosone: 'stella', angoliRosone: false,
+  petali: 12, anelli: 2, formaPetali: 'lira', centroRosone: 'stella', angoliRosone: false, famiglia: '', dettaglio: 3,
 }
 
 /** le piastrelle, con un nome semplice e a cosa servono */
 export const PIASTRELLE: { id: string; nome: string; serve: string; disposizione: Disposizione; perRiga?: number }[] = [
+  { id: 'infinito', nome: 'Ornamento infinito', serve: 'Ogni seme un ornamento nuovo: rosoni, palmette, girali, candelabre, stelle, volute.', disposizione: 'solo' },
   { id: 'rosone', nome: 'Rosone', serve: 'Un rosone tutto nuovo dal seme: un centro e anelli di petali.', disposizione: 'solo' },
   { id: 'palmetta', nome: 'Palmetta', serve: 'Petali a lira che si arricciano in punta, su una base a doppia voluta.', disposizione: 'solo' },
   { id: 'acanto', nome: 'Foglia d’acanto', serve: 'Una voluta che ne genera altre più piccole, specchiata.', disposizione: 'solo' },
@@ -199,10 +205,11 @@ function unisci(c: any, altra: any, parti: OpzioniOrnato['parti']): any {
 
 /* ------------------------------------------------------------ dalle istanze alle linee */
 const comp = (...Ms: M6[]) => Ms.reduce((a, b) => T.comp(a, b), T.id())
-function lineeDi(c: any, k: number, M: M6, ruolo?: string): { ruolo: string; linee: Linea[] }[] {
+function lineeDi(c: any, k: number, M: M6, ruolo?: string): { ruolo: string; tinta?: number; linee: Linea[] }[] {
   const { posti } = istanzeCella(c, k)
   return posti.filter((p: any) => !ruolo || p.ruolo === ruolo).map((p: any) => ({
     ruolo: p.ruolo,
+    tinta: p.tinta,
     linee: p.istanze.flatMap((ist: any) => {
       const MM = T.comp(M, ist.M), s = Math.sqrt(Math.abs(MM[0] * MM[3] - MM[1] * MM[2]))
       return (tratto(ist.tratto, ist.parametri) as Linea[]).map(l => l.map(q => { const a = T.applica(MM, q); return [a[0], a[1], (q[2] ?? 0) * s] }))
@@ -289,10 +296,10 @@ function posti(o: OpzioniOrnato, r: any, L: number, W: number, H: number, rnd: (
 /** la piastrella con le scelte: rosone dal seme, le parti aggiunte, le varianti */
 export function piastrella(o: OpzioniOrnato, seme: number): { c: any; r: any } {
   const rnd = caso(seme * 2654435761 + 17)
-  let r: any = o.cella === 'rosone' ? { cella: rosone(o, rnd), colonne: 1, righe: 1, gruppo: 'p1' } : clona((CELLE as any)[o.cella] ?? (CELLE as any).palmetta)
+  let r: any = o.cella === 'infinito' ? ornamentoInfinito(rnd, o.famiglia, o.dettaglio).r : o.cella === 'rosone' ? { cella: rosone(o, rnd), colonne: 1, righe: 1, gruppo: 'p1' } : clona((CELLE as any)[o.cella] ?? (CELLE as any).palmetta)
   let c = r.cella
   if (o.aggiungi && o.aggiungi !== o.cella) {
-    const a = o.aggiungi === 'rosone' ? rosone({ ...o, angoliRosone: false }, caso(seme + 99)) : clona((CELLE as any)[o.aggiungi]?.cella)
+    const a = o.aggiungi === 'infinito' ? ornamentoInfinito(caso(seme + 99), '', o.dettaglio).r.cella : o.aggiungi === 'rosone' ? rosone({ ...o, angoliRosone: false }, caso(seme + 99)) : clona((CELLE as any)[o.aggiungi]?.cella)
     if (a) c = unisci(c, a, o.parti)
   }
   if (o.variazione > 0) c = varia(c, rnd, o.variazione)
@@ -312,9 +319,10 @@ export function disegnaOrnamento(ctx: CanvasRenderingContext2D, W: number, H: nu
   const rnd = caso(seme + 5)
   const ps = posti(o, r, L, W, H, rnd)
   if (!ps.length) return false
-  const coloreDi = (ruolo: string, i: number, j: number) => {
+  const coloreDi = (ruolo: string, i: number, j: number, tinta?: number) => {
     switch (o.colore) {
-      case 'parti': return ruolo === 'centro' || ruolo === 'fusto' || ruolo === 'contenuto' ? col.ink : col.acc
+      case 'parti': if (tinta != null) return tinta % 2 ? col.acc : col.ink
+        return ruolo === 'centro' || ruolo === 'fusto' || ruolo === 'contenuto' ? col.ink : col.acc
       case 'righe': return j % 2 ? col.acc : col.ink
       case 'colonne': return i % 2 ? col.acc : col.ink
       case 'scacchi': return (i + j) % 2 ? col.acc : col.ink
@@ -323,30 +331,65 @@ export function disegnaOrnamento(ctx: CanvasRenderingContext2D, W: number, H: nu
   }
   // lo spessore più sottile che si vede ancora bene a questa grandezza
   const minimo = Math.max(1.2, Math.min(W, H) * 0.0017) * o.spessore
-  const voci: { punti: Linea; colore: string }[] = []
-  for (const p of ps) for (const pz of lineeDi(c, p.k, p.M)) {
-    const colore = coloreDi(pz.ruolo, p.i, p.j)
-    for (const l of pz.linee) {
-      if (l.length < 2) continue
-      const filo = o.tratto === 'filo'
-      voci.push({ colore, punti: l.map(q => [q[0], q[1], filo ? minimo : Math.max((q[2] ?? 0) * o.spessore, minimo)]) })
+  const filo = o.tratto === 'filo'
+  const contorno = Math.max(1.2, Math.min(W, H) * 0.0016) * o.spessore
+  /** le linee con lo spessore giusto, senza i punti più vicini di mezzo pixel (le simulazioni ne hanno migliaia) */
+  const voce = (l: Linea, colore: string) => {
+    const out: Punto[] = []
+    for (let n = 0; n < l.length; n++) {
+      const q = l[n], u = out[out.length - 1]
+      if (u && n < l.length - 1 && Math.abs(q[0] - u[0]) + Math.abs(q[1] - u[1]) < 0.5) continue
+      out.push([q[0], q[1], filo ? minimo : Math.max((q[2] ?? 0) * o.spessore, minimo)])
     }
+    return { colore, punti: out }
   }
-  if (!voci.length) return false
-  // su un foglio a parte: il doppio filo buca il corpo e lascia vedere il fondo (o il trasparente)
+  const pennellaVoci = (g: CanvasRenderingContext2D, voci: { punti: Linea; colore: string }[]) => {
+    g.lineJoin = 'round'; g.lineCap = 'round'
+    const id = (v: number) => v
+    if (o.tratto === 'contorno') {
+      // il doppio filo: il corpo un po' più largo, poi lo si buca (resta il fondo, o il trasparente)
+      for (const v of voci) pennella(g, v.punti.map(q => [q[0], q[1], q[2] + contorno * 2]), id, id, 1, 'pieno', v.colore, 0)
+      g.globalCompositeOperation = 'destination-out'
+      for (const v of voci) pennella(g, v.punti, id, id, 1, 'pieno', '#000', 0)
+      g.globalCompositeOperation = 'source-over'
+    } else for (const v of voci) pennella(g, v.punti, id, id, 1, 'pieno', v.colore, 0)
+  }
   const lv = document.createElement('canvas'); lv.width = W; lv.height = H
   const g = lv.getContext('2d')!
-  g.lineJoin = 'round'; g.lineCap = 'round'
-  const id = (v: number) => v
-  if (o.tratto === 'contorno') {
-    const filo = Math.max(1.2, Math.min(W, H) * 0.0016) * o.spessore
-    for (const v of voci) pennella(g, v.punti.map(q => [q[0], q[1], q[2] + filo * 2]), id, id, 1, 'pieno', v.colore, 0)
-    g.globalCompositeOperation = 'destination-out'
-    for (const v of voci) pennella(g, v.punti, id, id, 1, 'pieno', '#000', 0)
-    g.globalCompositeOperation = 'source-over'
+  let qualcosa = false
+  if (ps.length <= 2) {
+    const voci: { punti: Linea; colore: string }[] = []
+    for (const p of ps) for (const pz of lineeDi(c, p.k, p.M)) for (const l of pz.linee) if (l.length > 1) voci.push(voce(l, coloreDi(pz.ruolo, p.i, p.j, pz.tinta)))
+    pennellaVoci(g, voci); qualcosa = voci.length > 0
   } else {
-    for (const v of voci) pennella(g, v.punti, id, id, 1, 'pieno', v.colore, 0)
+    // molte piastrelle: ognuna (per contenuto e colore) si disegna una volta sola, poi si ripete come un timbro
+    const sc = Math.sqrt(Math.abs(ps[0].M[0] * ps[0].M[3] - ps[0].M[1] * ps[0].M[2]))
+    const chiaveColore = (i: number, j: number) => (o.colore === 'righe' ? j % 2 : o.colore === 'colonne' ? i % 2 : o.colore === 'scacchi' ? (i + j) % 2 : 0)
+    const timbri = new Map<string, { cv: HTMLCanvasElement; ox: number; oy: number } | null>()
+    for (const p of ps) {
+      const ck = chiaveColore(p.i, p.j), key = `${p.k}:${ck}`
+      if (!timbri.has(key)) {
+        const S: M6 = [sc, 0, 0, sc, 0, 0]
+        const pezzi = lineeDi(c, p.k, S)
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+        for (const pz of pezzi) for (const l of pz.linee) for (const q of l) { const w = (q[2] ?? 0) * o.spessore + minimo + contorno * 2; x0 = Math.min(x0, q[0] - w); y0 = Math.min(y0, q[1] - w); x1 = Math.max(x1, q[0] + w); y1 = Math.max(y1, q[1] + w) }
+        if (!isFinite(x0) || (x1 - x0) * (y1 - y0) > 64e6) { timbri.set(key, null); continue }
+        const pad = 2, cv = document.createElement('canvas'); cv.width = Math.ceil(x1 - x0 + pad * 2); cv.height = Math.ceil(y1 - y0 + pad * 2)
+        const ox = pad - x0, oy = pad - y0
+        const voci: { punti: Linea; colore: string }[] = []
+        for (const pz of pezzi) for (const l of pz.linee) if (l.length > 1) voci.push(voce(l.map(q => [q[0] + ox, q[1] + oy, q[2]]), coloreDi(pz.ruolo, ck, ck, pz.tinta)))
+        pennellaVoci(cv.getContext('2d')!, voci)
+        timbri.set(key, voci.length ? { cv, ox, oy } : null)
+      }
+      const t = timbri.get(key)
+      if (!t) continue
+      // dalla piastrella in scala sc alla pagina: M · (1/sc) · trasla(−ox, −oy)
+      const A = T.comp(T.comp(p.M, [1 / sc, 0, 0, 1 / sc, 0, 0]), T.trasla(-t.ox, -t.oy))
+      g.setTransform(A[0], A[1], A[2], A[3], A[4], A[5]); g.drawImage(t.cv, 0, 0); qualcosa = true
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0)
   }
+  if (!qualcosa) return false
   if (fondo) { ctx.fillStyle = col.bg; ctx.fillRect(0, 0, W, H) }
   ctx.drawImage(lv, 0, 0)
   return true

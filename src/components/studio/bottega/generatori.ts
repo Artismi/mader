@@ -6,7 +6,8 @@
  * Ogni generatore fa anche un elemento solo, senza fondo, da mettere dentro una tavola (un albero, un pattern, un fregio).
  */
 import type { Catena } from './motore'
-import { PIASTRELLE, type OpzioniOrnato } from '@/lib/ornato'
+import { FAMIGLIE, PIASTRELLE, type OpzioniOrnato } from '@/lib/ornato'
+import { DISPOSIZIONE_DI } from '@/lib/ornato/infinito'
 
 export interface Generatore {
   id: string
@@ -37,12 +38,26 @@ const fregio = (posto: string, motivo: Catena = con(c('geometria'), 'geometria',
 /** una trasformazione mostrata su una sagoma (o su un pattern e una sagoma, se ne servono due) */
 const su = (tool: string, due = false): Catena => con(c(...(due ? ['pattern'] : ['fondo']), 'geometria', tool), 'geometria', SAGOMA)
 
+const SERVE_FAMIGLIA: Record<string, string> = {
+  rosone: 'Anelli di petali, perline, intrecci e doppi fili attorno a un centro.',
+  palmetta: 'Un ventaglio di petali su una base a doppia voluta, con calice e arco a lira.',
+  girale: 'Uno stelo che ondeggia e a ogni onda si avvolge in un viticcio: il fregio classico.',
+  candelabra: 'Uno stelo che sale con rami a ricciolo, foglie e un medaglione.',
+  stella: 'Stelle annidate, poligoni e riempitivi: la geometria moresca e bizantina.',
+  frusta: 'Volute lunghe che girano attorno al centro, come nel liberty.',
+  medaglione: 'Un rosone chiuso in una cornice, con le volute negli angoli.',
+  arabesco: 'Volute specchiate in due o in quattro, con petali dove si incontrano.',
+}
 /** un ornamento: nessun passo, la piastrella e le sue scelte */
 const orn = (id: string, nome: string, serve: string, o: Partial<OpzioniOrnato>, solo = true): Generatore => ({ id, nome, serve, catena: { passi: [] }, ornato: o, solo })
 
 export const GRUPPI_GENERATORI: GruppoGeneratori[] = [
+  { id: 'infiniti', nome: 'Ornamenti infiniti', serve: 'Ogni seme compone un ornamento nuovo, mai visto: sfoglia le altre versioni sotto l’anteprima e alza il dettaglio per più anelli, rami e perline.', voci: [
+    orn('orn-infinito', 'Ornamento infinito', 'Ogni seme un ornamento nuovo, di una famiglia a caso.', { cella: 'infinito', disposizione: 'solo', dettaglio: 3 }),
+    ...FAMIGLIE.filter(([id]) => id).map(([id, nome]) => orn(`inf-${id}`, nome, SERVE_FAMIGLIA[id] ?? '', { cella: 'infinito', famiglia: id, dettaglio: 3, disposizione: DISPOSIZIONE_DI[id] as OpzioniOrnato['disposizione'], perRiga: id === 'girale' ? 3 : 3 }, DISPOSIZIONE_DI[id] !== 'griglia')),
+  ] },
   { id: 'ornamenti', nome: 'Ornamenti e rosoni', serve: 'Le piastrelle ricostruite dalle tavole degli ornamenti: tratto continuo, da illustrazione. Ognuna si dispone, si gira, si colora e si combina.', voci:
-    PIASTRELLE.map(p => orn(`orn-${p.id}`, p.nome, p.serve, { cella: p.id, disposizione: p.disposizione, ...(p.perRiga ? { perRiga: p.perRiga } : {}) }, p.disposizione === 'solo' || p.disposizione === 'fregio')) },
+    PIASTRELLE.filter(p => p.id !== 'infinito').map(p => orn(`orn-${p.id}`, p.nome, p.serve, { cella: p.id, disposizione: p.disposizione, ...(p.perRiga ? { perRiga: p.perRiga } : {}) }, p.disposizione === 'solo' || p.disposizione === 'fregio')) },
   { id: 'ornamenti-composti', nome: 'Ornamenti già disposti', serve: 'Piastrelle messe in cornice, a scacchi, combinate fra loro: pronte da usare o da cambiare.', voci: [
     orn('orn-cornice-palmette', 'Cornice di palmette', 'Palmette tutt’attorno, rivolte verso l’esterno.', { cella: 'palmetta', disposizione: 'cornice', perRiga: 6 }),
     orn('orn-cornice-girali', 'Cornice di girali', 'Il girale che corre lungo i quattro lati.', { cella: 'girale', disposizione: 'cornice', perRiga: 7 }),
