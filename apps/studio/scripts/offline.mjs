@@ -39,7 +39,7 @@ const citate = new Set([...sorgente.matchAll(/['"`]([A-Z][A-Za-z0-9 ]{1,40})['"`
 // famiglie scritte nelle URL di Google (Playfair+Display:wght@…)
 for (const m of sorgente.matchAll(/family=([A-Za-z0-9+]+)/g)) citate.add(m[1].replace(/\+/g, ' '))
 
-const indicePrima = existsSync(join(CAR, 'indice.json')) ? JSON.parse(readFileSync(join(CAR, 'indice.json'), 'utf8')) : { famiglie: {} }
+let indicePrima = existsSync(join(CAR, 'indice.json')) ? JSON.parse(readFileSync(join(CAR, 'indice.json'), 'utf8')) : { famiglie: {} }
 let meta = null
 async function metadati() {
   if (meta) return meta
@@ -88,7 +88,9 @@ async function scaricaFacce(xs) {
   return xs.filter(f => f.src)
 }
 
-async function caratteri() {
+async function caratteri(giro = 1) {
+  // a ogni giro i problemi dei caratteri si ricontano da capo (quelli del giro prima si riprovano)
+  for (let i = problemi.length - 1; i >= 0; i--) if (problemi[i].startsWith('carattere')) problemi.splice(i, 1)
   const famiglie = { ...indicePrima.famiglie }
   const M = await metadati()
   // senza l'elenco di Google (sito irraggiungibile) si prova ogni nome del catalogo e degli indirizzi: un nome che non è
@@ -138,6 +140,13 @@ async function caratteri() {
   writeFileSync(join(CAR, 'indice.json'), JSON.stringify({ creato: new Date().toISOString(), famiglie }))
   const n = Object.values(famiglie).reduce((s, f) => s + f.facce.length, 0)
   for (const fam of pesiCatalogo.keys()) if (!famiglie[fam]) problemi.push(`carattere Google del catalogo: ${fam}`)
+  // un intoppo di rete fa perdere qualche carattere: si riprovano solo quelli che mancano, fino a tre giri
+  if (problemi.some(p => p.startsWith('carattere')) && giro < 3) {
+    console.warn(`[offline] mancano ${problemi.filter(p => p.startsWith('carattere')).length} caratteri: riprovo (giro ${giro + 1})`)
+    indicePrima = { famiglie }
+    await new Promise(r => setTimeout(r, 4000 * giro))
+    return caratteri(giro + 1)
+  }
   console.log(`[offline] caratteri pronti: ${Object.keys(famiglie).length} famiglie, ${n} facce`)
 }
 
