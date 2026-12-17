@@ -20,6 +20,8 @@ import { GRUPPI_GENERATORI, type Generatore } from './generatori'
 import { tavolaDiCopibolo } from './tavolaCopibolo'
 import { BottegaPanel, Parametri } from './BottegaPanel'
 import { Seme } from './Seme'
+import { REGOLE_ORNATO } from './regolazioni'
+import { BASE_ORNATO, disegnaOrnamento, type OpzioniOrnato } from '@/lib/ornato'
 
 /** i colori delle anteprime: uno diverso per scheda (si vede subito che i colori si possono cambiare) */
 const TONI_ANTEPRIMA = ['carta', 'osso', 'cobalto', 'notte', 'acido', 'rosanotte', 'carta', 'livido']
@@ -28,7 +30,7 @@ const CHECKER = 'repeating-conic-gradient(#e4e4e4 0% 25%, #ffffff 0% 50%) 50% / 
 /** quella scura, per un disegno chiaro */
 const CHECKER_SCURO = 'repeating-conic-gradient(#2a2a2a 0% 25%, #1f1f1f 0% 50%) 50% / 14px 14px'
 const chiaro = (hex: string) => { const n = parseInt(hex.replace('#', '').slice(0, 6), 16); return ((n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114) > 150 }
-const VERSIONE_ANTEPRIME = 'v6'
+const VERSIONE_ANTEPRIME = 'v7'
 
 /** una scheda: un generatore della bottega o una delle tavole migliori di Copibolo */
 interface Scheda { id: string; nome: string; serve: string; parole?: boolean; gen?: Generatore; genoma?: Genoma; /** i colori con cui si apre (quelli dell'anteprima) */ tono?: string }
@@ -77,11 +79,22 @@ function ritaglia(cv: HTMLCanvasElement): HTMLCanvasElement | null {
 /** fa la scheda; se viene (quasi) vuota riprova con un altro caso, fino a tre volte */
 async function faiScheda(s: Scheda, imp: Impostazioni, seme: number, o: Opzioni = {}): Promise<Fatto | null> {
   let f: Fatto | null = null
+  if (s.gen?.ornato) return faiOrnamento(s.gen.ornato, imp, seme, !!o.solo)
   for (let k = 0; k < (o.prove ?? 3); k++) {
     f = await faiUnaVolta(s, imp, seme + k * 7919, k, o)
     if (f && !(await quasiVuota(f.url))) return f
   }
   return f
+}
+/** un ornamento: la piastrella disposta sul foglio, con i colori scelti; senza fondo è trasparente e ritagliato */
+async function faiOrnamento(scelte: Partial<OpzioniOrnato>, imp: Impostazioni, seme: number, solo: boolean): Promise<Fatto | null> {
+  const m = imp.misura ?? formato(imp.formato)
+  const t = TONES.find(x => x.id === imp.tono) ?? TONES[0], col = imp.colori ?? [t.bg, t.ink, t.acc]
+  const cv = document.createElement('canvas'); cv.width = m.W; cv.height = m.H
+  const ok = disegnaOrnamento(cv.getContext('2d')!, m.W, m.H, { ...BASE_ORNATO, ...scelte }, seme, { bg: col[0], ink: col[1], acc: col[2] }, !solo)
+  if (!ok) return null
+  const out = solo ? ritaglia(cv) : cv
+  return out ? { url: out.toDataURL('image/png'), seme } : null
 }
 async function faiUnaVolta(s: Scheda, imp: Impostazioni, seme: number, tentativo: number, o: Opzioni): Promise<Fatto | null> {
   if (s.gen) {
@@ -200,6 +213,50 @@ function diverse(prima: Params, dopo: Params): Params {
   return Object.fromEntries(Object.entries(dopo).filter(([k, v]) => JSON.stringify(prima[k]) !== JSON.stringify(v)))
 }
 
+/** le regolazioni di un ornamento, a gruppi: la piastrella, come sono disposte, tratto e colore, combina */
+function RegolazioniOrnato({ o, base, onChange, onRimetti, toccato }: {
+  o: OpzioniOrnato; base: OpzioniOrnato; onChange: (k: keyof OpzioniOrnato, v: unknown) => void; onRimetti: () => void; toccato: boolean
+}) {
+  return (
+    <section className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold text-white/75">Regolazioni</span>
+        {toccato && <button onClick={onRimetti} className="flex items-center gap-1 text-[12px] text-white/70 hover:text-white"><RotateCcw className="w-3.5 h-3.5" /> Rimetti tutto com’era</button>}
+      </div>
+      {REGOLE_ORNATO.map(g => {
+        const regole = g.regole.filter(x => !x.quando || x.quando(o))
+        if (!regole.length) return null
+        return (
+          <div key={g.gruppo} className="rounded-xl border border-white/10 bg-white/[0.02] p-2 space-y-1.5">
+            <span className="block text-[13px] font-semibold text-white/90">{g.gruppo}</span>
+            {regole.map(x => {
+              const v = o[x.k], cambiato = JSON.stringify(v) !== JSON.stringify(base[x.k])
+              const id = `orn-${String(x.k)}-${x.nome}`
+              return (
+                <div key={id} className="space-y-0.5" data-chiave={String(x.k)} data-valore={String(v)}>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={id} className="text-[12px] text-white/70">{x.nome}{typeof v === 'number' ? `: ${Number.isInteger(x.passo ?? 0.01) && x.passo! >= 1 ? v : (v as number).toFixed(2).replace(/\.?0+$/, '')}${x.unita ?? ''}` : ''}</label>
+                    {cambiato && <button onClick={() => onChange(x.k, base[x.k])} aria-label={`Rimetti ${x.nome}`} className="text-white/55 hover:text-white"><RotateCcw className="w-3 h-3" /></button>}
+                  </div>
+                  {x.scelte ? (
+                    <select id={id} value={String(v)} onChange={e => onChange(x.k, e.target.value)} className="w-full h-8 bg-white/5 border border-white/10 rounded-lg px-2 text-[12px] focus:outline-none">
+                      {x.scelte.map(([val, nome]) => <option key={String(val)} value={String(val)} className="bg-[#141414]">{nome}</option>)}
+                    </select>
+                  ) : typeof v === 'boolean' ? (
+                    <input id={id} type="checkbox" checked={v} onChange={e => onChange(x.k, e.target.checked)} className="accent-[var(--color-accent)]" />
+                  ) : (
+                    <input id={id} type="range" min={x.min} max={x.max} step={x.passo} value={v as number} onChange={e => onChange(x.k, Number(e.target.value))} className="w-full accent-[var(--color-accent)]" />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 /** la scheda aperta: anteprima grande, il seme e tutte le regolazioni di ogni passo */
 function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
   s: Scheda; onIndietro: () => void; onInsert: (url: string, name: string) => void
@@ -210,6 +267,8 @@ function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
   /** le regolazioni cambiate a mano e i semi dei passi scelti a mano: restano anche cambiando il seme generale */
   const [forze, setForze] = useState<Record<number, Params>>({})
   const [semi, setSemi] = useState<Record<number, number>>({})
+  /** gli ornamenti: le scelte cambiate a mano */
+  const [orn, setOrn] = useState<Partial<OpzioniOrnato>>({})
   const [gesti, setGesti] = useState(2)
   const [solo, setSolo] = useState(!!s.gen?.solo)
   const [fatto, setFatto] = useState<Fatto | null>(null)
@@ -217,17 +276,18 @@ function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
   const [errore, setErrore] = useState('')
   const gen = useRef(0)
   const salta = useRef(false)
-  const toccato = Object.keys(forze).length > 0 || Object.keys(semi).length > 0
+  const toccato = Object.keys(forze).length > 0 || Object.keys(semi).length > 0 || Object.keys(orn).length > 0
 
   const scheda = useMemo<Scheda>(() => {
     if (!s.gen) return s
+    if (s.gen.ornato) return { ...s, gen: { ...s.gen, ornato: { ...s.gen.ornato, ...orn } } }
     const passi = s.gen.catena.passi.map((x, i): Passo => ({
       ...x,
       ...(forze[i] || x.forza ? { forza: { ...x.forza, ...forze[i] } } : {}),
       ...(semi[i] !== undefined ? { semeFisso: semi[i] } : {}),
     }))
     return { ...s, gen: { ...s.gen, catena: { passi } } }
-  }, [s, forze, semi])
+  }, [s, forze, semi, orn])
 
   const rifai = useCallback(async () => {
     const mio = ++gen.current
@@ -287,7 +347,7 @@ function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
       <div className="space-y-1">
         <span className="text-[12px] font-semibold text-white/75">Seme</span>
         <Seme valore={seme} onChange={setSeme} etichetta="Seme" />
-        <p className="text-[12px] text-white/60 leading-snug">Lo stesso seme rifà sempre lo stesso disegno: annotalo per ritrovarlo. {s.gen ? 'Le regolazioni che cambi a mano restano anche quando cambi il seme.' : ''}</p>
+        <p className="text-[12px] text-white/60 leading-snug">Lo stesso seme rifà sempre lo stesso disegno: annotalo per ritrovarlo. {s.gen ? 'Le regolazioni che cambi a mano restano anche quando cambi il seme.' : ''}{s.gen?.ornato ? ' Il seme cambia il rosone, e le altre piastrelle quando «Quanto la cambia il seme» è sopra zero.' : ''}</p>
       </div>
       <Colori imp={imp} setImp={setImp} />
       <label className="block">
@@ -309,11 +369,15 @@ function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
         </label>
       )}
 
-      {s.gen && (
+      {s.gen?.ornato && (
+        <RegolazioniOrnato o={{ ...BASE_ORNATO, ...s.gen.ornato, ...orn }} base={{ ...BASE_ORNATO, ...s.gen.ornato }}
+          onChange={(k, v) => setOrn(x => ({ ...x, [k]: v }))} onRimetti={() => setOrn({})} toccato={toccato} />
+      )}
+      {s.gen && !s.gen.ornato && (
         <section className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-semibold text-white/75">Regolazioni</span>
-            {toccato && <button onClick={() => { setForze({}); setSemi({}) }} className="flex items-center gap-1 text-[12px] text-white/70 hover:text-white"><RotateCcw className="w-3.5 h-3.5" /> Rimetti tutto com’era</button>}
+            {toccato && <button onClick={() => { setForze({}); setSemi({}); setOrn({}) }} className="flex items-center gap-1 text-[12px] text-white/70 hover:text-white"><RotateCcw className="w-3.5 h-3.5" /> Rimetti tutto com’era</button>}
           </div>
           <p className="text-[12px] text-white/60 leading-snug">Il disegno si fa in {s.gen.catena.passi.length} {s.gen.catena.passi.length === 1 ? 'passo' : 'passi'}, uno sopra l’altro. Ogni passo ha le sue regolazioni e il suo seme.</p>
           {!passi.length && <p className="text-[12px] text-white/60">{lavoro ? 'Le regolazioni compaiono appena il disegno è pronto…' : 'Nessuna regolazione da mostrare.'}</p>}
@@ -335,10 +399,10 @@ function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
 
       <div className="flex gap-2">
         <button onClick={scarica} disabled={!fatto} className="flex-1 h-9 rounded-xl bg-white/5 text-[12px] flex items-center justify-center gap-1.5 disabled:opacity-40"><Download className="w-3.5 h-3.5" /> Scarica</button>
-        {s.gen && <button onClick={() => fatto?.catena && onCombina(fatto.catena, imp)} disabled={!fatto?.catena} className="flex-1 h-9 rounded-xl bg-white/5 text-[12px] flex items-center justify-center gap-1.5 disabled:opacity-40"><Layers className="w-3.5 h-3.5" /> Aggiungi altri passi</button>}
+        {s.gen && !s.gen.ornato && <button onClick={() => fatto?.catena && onCombina(fatto.catena, imp)} disabled={!fatto?.catena} className="flex-1 h-9 rounded-xl bg-white/5 text-[12px] flex items-center justify-center gap-1.5 disabled:opacity-40"><Layers className="w-3.5 h-3.5" /> Aggiungi altri passi</button>}
         {s.genoma && <button onClick={() => onTavola(s.genoma!.id)} className="flex-1 h-9 rounded-xl bg-white/5 text-[12px] flex items-center justify-center gap-1.5"><Sparkles className="w-3.5 h-3.5" /> Fanne una tavola</button>}
       </div>
-      {s.gen && <p className="text-[12px] text-white/60 leading-snug">«Aggiungi altri passi» apre l’editor dove puoi mettere altri generatori, materie e filtri sopra a questo.</p>}
+      {s.gen && !s.gen.ornato && <p className="text-[12px] text-white/60 leading-snug">«Aggiungi altri passi» apre l’editor dove puoi mettere altri generatori, materie e filtri sopra a questo.</p>}
     </div>
   )
 }
@@ -420,6 +484,7 @@ export function GeneratoriPanel({ search = '', onInsert, onCompose }: { search?:
   const [migliori, setMigliori] = useState<Scheda[]>([])
   const [vediMigliori, setVediMigliori] = useState(false)
   const [partenza, setPartenza] = useState<string | null>(null)
+  const [vediAltri, setVediAltri] = useState(false)
   const q = search.trim().toLowerCase()
   useEffect(() => { miglioriDiCopibolo().then(xs => setMigliori(xs.map(g => ({ id: `copibolo-${g.id}`, nome: g.nome, serve: 'Una delle tavole migliori di Copibolo, rifatta con i tuoi colori.', genoma: g })))) }, [])
 
@@ -428,13 +493,12 @@ export function GeneratoriPanel({ search = '', onInsert, onCompose }: { search?:
     onCombina={(c, imp) => { setAperta(null); setCombina({ catena: c, imp }) }} onTavola={id => { setAperta(null); setPartenza(id) }} />
 
   const trova = (s: Scheda) => !q || s.nome.toLowerCase().includes(q) || s.serve.toLowerCase().includes(q)
-  const gruppi = GRUPPI_GENERATORI.map(g => ({ ...g, schede: g.voci.map(v => ({ id: v.id, nome: v.nome, serve: v.serve, parole: v.parole, gen: v } as Scheda)).filter(trova) })).filter(g => g.schede.length)
+  const tutti = GRUPPI_GENERATORI.map(g => ({ ...g, schede: g.voci.map(v => ({ id: v.id, nome: v.nome, serve: v.serve, parole: v.parole, gen: v } as Scheda)).filter(trova) })).filter(g => g.schede.length)
+  const gruppi = tutti.filter(g => !g.altri || q || vediAltri)
+  const nascosti = tutti.filter(g => g.altri).reduce((n, g) => n + g.schede.length, 0)
   const mieiMigliori = migliori.filter(trova)
-  return (
-    <div className="space-y-5 text-white/80">
-      {!q && <TavolaCopibolo onCompose={onCompose} partenza={partenza} onPartenzaUsata={() => setPartenza(null)} />}
-      {gruppi.map((g, gi) => (
-        <section key={g.id} className="space-y-2">
+  const sezione = (g: (typeof tutti)[number], gi: number) => (
+      <section key={g.id} className="space-y-2">
           <div>
             <h3 className="text-[13px] font-semibold text-white">{g.nome}</h3>
             <p className="text-[12px] text-white/60 leading-snug">{g.serve}</p>
@@ -443,7 +507,21 @@ export function GeneratoriPanel({ search = '', onInsert, onCompose }: { search?:
             {g.schede.map((s, i) => { const tono = g.id === 'spazio' ? 'notte' : TONI_ANTEPRIMA[(gi * 3 + i) % TONI_ANTEPRIMA.length]; return <SchedaPiccola key={s.id} s={s} tono={tono} onApri={() => setAperta({ ...s, tono })} /> })}
           </div>
         </section>
-      ))}
+  )
+  return (
+    <div className="space-y-5 text-white/80">
+      {!q && <TavolaCopibolo onCompose={onCompose} partenza={partenza} onPartenzaUsata={() => setPartenza(null)} />}
+      {gruppi.filter(g => !g.altri).map(sezione)}
+      {!q && nascosti > 0 && (
+        <button onClick={() => setVediAltri(!vediAltri)} className="w-full text-left flex items-start justify-between gap-2 rounded-xl border border-white/10 p-2.5 hover:bg-white/[0.04]">
+          <span>
+            <span className="block text-[13px] font-semibold text-white">{vediAltri ? 'Nascondi gli altri generatori' : `Altri generatori (${nascosti})`}</span>
+            <span className="block text-[12px] text-white/60 leading-snug">Pattern semplici, cornici a forme, cosmo, trasformazioni: utili da combinare nell’editor a passi.</span>
+          </span>
+          {vediAltri ? <ChevronDown className="w-4 h-4 mt-0.5 text-white/60" /> : <ChevronRight className="w-4 h-4 mt-0.5 text-white/60" />}
+        </button>
+      )}
+      {gruppi.filter(g => g.altri).map((g, gi) => sezione(g, gi + 3))}
       {mieiMigliori.length > 0 && (
         <section className="space-y-2">
           <button onClick={() => setVediMigliori(!vediMigliori)} className="w-full text-left flex items-start justify-between gap-2">

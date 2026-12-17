@@ -21,8 +21,16 @@ in Creative OS arriva nello Studio alla build successiva.
   arte generativa). Si scrive il proprio contenuto e ogni «Crea» impagina tavole nuove con palette,
   ornamenti, fondi e arte tirati a sorte entro lo stile; «Serie coerente» fa un carosello numerato;
   «Sorprendimi» inventa un modello. I modelli si salvano («I miei modelli»).
-- **Libreria → Generatori** — un generatore per scheda, con l'anteprima e una riga che dice a cosa serve:
-  Muffa, Albero, Cristallo, Roccia e neve, Bolle, Campo di flusso, Cerchi che disegnano, Pennellate, Pattern,
+- **Libreria → Generatori** — un generatore per scheda, con l'anteprima e una riga che dice a cosa serve.
+  In cima **Ornamenti e rosoni**: le piastrelle ricostruite dalle tavole degli ornamenti (Rosone dal seme,
+  Palmetta, Foglia d'acanto, Candelabro, Spirali greche, Palmetta greca, Girale, Nuvole, Stelle ed esagoni
+  bizantini, Cerchi intrecciati, Greca, Corolle, Riquadri a ritmo, Ventagli, Rombi, Quattro spicchi, Fregio a
+  onde), a tratto continuo; ognuna si dispone (sola, a griglia, a mattoni, a nido d'ape, in fascia, in cornice)
+  con il gruppo di simmetria che si vuole, si gira, si colora (un colore, per parti, a righe, a colonne, a
+  scacchi), si disegna piena, a doppio filo o a filo, e si combina con le parti di un'altra; il seme fa il rosone
+  e varia le altre di quanto si vuole. Poi **Ornamenti già disposti** (cornice di palmette, rosoni a griglia,
+  acanto a scacchi…), Muffa e Albero; sotto «Altri generatori»:
+   Albero, Cristallo, Roccia e neve, Bolle, Campo di flusso, Cerchi che disegnano, Pennellate, Pattern,
   Pattern infinito, Ornato, Caleidoscopio, Tasselli, Cosmo, Atomi, Colore che si muove, Forma geometrica, Parola
   come immagine; **cornici e fregi** (cornice, pattern in cornice, fregio sopra e sotto o ai lati, fascia),
   **motivi disposti** (a mattoni, a squame, a rombi, sparso), i **pattern già composti**, **trasforma un disegno**

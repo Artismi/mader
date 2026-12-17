@@ -6,19 +6,23 @@
  * Ogni generatore fa anche un elemento solo, senza fondo, da mettere dentro una tavola (un albero, un pattern, un fregio).
  */
 import type { Catena } from './motore'
+import { PIASTRELLE, type OpzioniOrnato } from '@/lib/ornato'
 
 export interface Generatore {
   id: string
   nome: string
   /** a cosa serve, in una riga */
   serve: string
+  /** i passi della bottega (vuota per gli ornamenti, che si disegnano da sé) */
   catena: Catena
+  /** è un ornamento: una piastrella ricostruita, con le sue scelte di partenza */
+  ornato?: Partial<OpzioniOrnato>
   /** chiede le parole (strumenti di testo) */
   parole?: boolean
   /** è un elemento da mettere dentro una tavola: si apre «senza fondo» (si può sempre rimettere) */
   solo?: boolean
 }
-export interface GruppoGeneratori { id: string; nome: string; serve: string; voci: Generatore[] }
+export interface GruppoGeneratori { id: string; nome: string; serve: string; voci: Generatore[]; /** si apre a richiesta, sotto gli altri */ altri?: boolean }
 
 const c = (...tools: string[]): Catena => ({ passi: tools.map(tool => ({ tool, seme: 0, p: {} })) })
 /** un passo con alcune regolazioni fisse (le altre restano al caso) */
@@ -33,40 +37,58 @@ const fregio = (posto: string, motivo: Catena = con(c('geometria'), 'geometria',
 /** una trasformazione mostrata su una sagoma (o su un pattern e una sagoma, se ne servono due) */
 const su = (tool: string, due = false): Catena => con(c(...(due ? ['pattern'] : ['fondo']), 'geometria', tool), 'geometria', SAGOMA)
 
+/** un ornamento: nessun passo, la piastrella e le sue scelte */
+const orn = (id: string, nome: string, serve: string, o: Partial<OpzioniOrnato>, solo = true): Generatore => ({ id, nome, serve, catena: { passi: [] }, ornato: o, solo })
+
 export const GRUPPI_GENERATORI: GruppoGeneratori[] = [
+  { id: 'ornamenti', nome: 'Ornamenti e rosoni', serve: 'Le piastrelle ricostruite dalle tavole degli ornamenti: tratto continuo, da illustrazione. Ognuna si dispone, si gira, si colora e si combina.', voci:
+    PIASTRELLE.map(p => orn(`orn-${p.id}`, p.nome, p.serve, { cella: p.id, disposizione: p.disposizione, ...(p.perRiga ? { perRiga: p.perRiga } : {}) }, p.disposizione === 'solo' || p.disposizione === 'fregio')) },
+  { id: 'ornamenti-composti', nome: 'Ornamenti già disposti', serve: 'Piastrelle messe in cornice, a scacchi, combinate fra loro: pronte da usare o da cambiare.', voci: [
+    orn('orn-cornice-palmette', 'Cornice di palmette', 'Palmette tutt’attorno, rivolte verso l’esterno.', { cella: 'palmetta', disposizione: 'cornice', perRiga: 6 }),
+    orn('orn-cornice-girali', 'Cornice di girali', 'Il girale che corre lungo i quattro lati.', { cella: 'girale', disposizione: 'cornice', perRiga: 7 }),
+    orn('orn-fregio-spirali', 'Fregio di spirali', 'Spirali greche in fila, sopra e sotto.', { cella: 'spirali_greche', disposizione: 'fregio', perRiga: 5 }),
+    orn('orn-rosoni-griglia', 'Rosoni a griglia', 'Rosoni fatti dal seme, ripetuti, a due colori.', { cella: 'rosone', disposizione: 'griglia', perRiga: 4, colore: 'parti' }, false),
+    orn('orn-acanto-scacchi', 'Acanto a scacchi', 'Foglie d’acanto specchiate, a due colori come una scacchiera.', { cella: 'acanto', disposizione: 'griglia', perRiga: 4, gruppo: 'pmm', colore: 'scacchi' }, false),
+    orn('orn-palmette-mattoni', 'Palmette inclinate', 'Palmette greche a file sfalsate, girate e a righe di due colori.', { cella: 'palmetta_greca', disposizione: 'mattoni', perRiga: 5, rotazione: 30, colore: 'righe' }, false),
+    orn('orn-stelle-palmette', 'Stelle con palmette', 'Le stelle bizantine con una palmetta dentro ognuna.', { cella: 'bizantino_stelle', disposizione: 'griglia', perRiga: 4, aggiungi: 'palmetta_greca', parti: 'centro', colore: 'parti' }, false),
+    orn('orn-nuvole-esagoni', 'Nuvole a nido d’ape', 'Nuvole che girano di un sesto da una cella all’altra.', { cella: 'nuvola_ruyi', disposizione: 'esagoni', perRiga: 5, gruppo: 'p6' }, false),
+    orn('orn-candelabro-filo', 'Candelabro a doppio filo', 'Il candelabro disegnato solo con il contorno, come nelle tavole incise.', { cella: 'candelabro', disposizione: 'solo', tratto: 'contorno', spessore: 1.4 }),
+  ] },
   { id: 'natura', nome: 'Natura che cresce', serve: 'Forme che crescono da sole, come in natura.', voci: [
     { id: 'muffa', nome: 'Muffa', serve: 'Macchie che si allargano e si toccano, come la muffa su un muro.', catena: c('fondo', 'muffa'), solo: true },
     { id: 'albero', nome: 'Albero', serve: 'Rami che si dividono e crescono come un albero vero.', catena: c('fondo', 'albero'), solo: true },
+  ] },
+  { id: 'natura-altre', nome: 'Altre forme naturali', serve: 'Cristalli, rocce e bolle.', altri: true, voci: [
     { id: 'cristallo', nome: 'Cristallo', serve: 'Un cristallo a facce che cresce da un punto.', catena: c('fondo', 'cristallo'), solo: true },
     { id: 'roccia', nome: 'Roccia e neve', serve: 'Granito visto al microscopio, un fiocco di neve, strati di terra.', catena: c('roccia') },
     { id: 'bolle', nome: 'Bolle', serve: 'Bolle e celle che si spingono una contro l’altra.', catena: c('fondo', 'camera'), solo: true },
   ] },
-  { id: 'linee', nome: 'Linee e movimento', serve: 'Segni che seguono una corrente o un giro.', voci: [
+  { id: 'linee', nome: 'Linee e movimento', serve: 'Segni che seguono una corrente o un giro.', altri: true, voci: [
     { id: 'flusso', nome: 'Campo di flusso', serve: 'Migliaia di linee che seguono una corrente invisibile.', catena: c('fondo', 'flusso') },
     { id: 'fourier', nome: 'Cerchi che disegnano', serve: 'Un disegno tracciato da cerchi che girano uno dentro l’altro.', catena: c('fondo', 'epicicli'), solo: true },
     { id: 'pennellate', nome: 'Pennellate', serve: 'Segni di pennello fatti a mano, con il loro ritmo.', catena: c('fondo', 'traccia'), solo: true },
   ] },
-  { id: 'pattern', nome: 'Pattern', serve: 'Un motivo che si ripete su tutto il foglio.', voci: [
+  { id: 'pattern', nome: 'Pattern', serve: 'Un motivo che si ripete su tutto il foglio.', altri: true, voci: [
     { id: 'pattern', nome: 'Pattern', serve: 'Righe, quadretti, pois, onde: un motivo che riempie il foglio.', catena: c('pattern') },
     { id: 'infinito', nome: 'Pattern infinito', serve: 'Un motivo diverso ogni volta, preso da una biblioteca di regole.', catena: c('universo') },
     { id: 'ornato', nome: 'Ornato', serve: 'Una forma ripetuta a griglia, come una carta da parati.', catena: c('fondo', 'geometria', 'ornato') },
     { id: 'caleido', nome: 'Caleidoscopio', serve: 'Il disegno si specchia in spicchi, come in un caleidoscopio.', catena: c('pattern', 'caleido') },
     { id: 'tasselli', nome: 'Tasselli', serve: 'Il foglio diviso in tessere che mescolano due disegni.', catena: c('pattern', 'geometria', 'tasselli') },
   ] },
-  { id: 'cornici', nome: 'Cornici e fregi', serve: 'Un motivo ripetuto lungo i bordi: una cornice da mettere attorno o dentro una tavola.', voci: [
+  { id: 'cornici', nome: 'Cornici e fregi', serve: 'Un motivo ripetuto lungo i bordi: una cornice da mettere attorno o dentro una tavola.', altri: true, voci: [
     { id: 'cornice', nome: 'Cornice a fregio', serve: 'Un motivo che gira tutt’attorno al foglio, come una cornice.', catena: fregio('cornice'), solo: true },
     { id: 'cornice-pattern', nome: 'Pattern in cornice', serve: 'Un pattern disposto lungo una cornice tutt’attorno.', catena: fregio('cornice', c('pattern')), solo: true },
     { id: 'fregio-testa-piede', nome: 'Fregio sopra e sotto', serve: 'Due fasce decorate, in alto e in basso.', catena: fregio('testa+piede'), solo: true },
     { id: 'fregio-lati', nome: 'Fregio ai lati', serve: 'Due fasce decorate, a sinistra e a destra.', catena: fregio('ai lati'), solo: true },
     { id: 'fascia', nome: 'Fascia decorata', serve: 'Una fascia con il motivo ripetuto, a metà foglio.', catena: fregio('fascia'), solo: true },
   ] },
-  { id: 'disposti', nome: 'Motivi disposti', serve: 'Una forma ripetuta secondo una regola: mattoni, squame, rombi, sparsa.', voci: [
+  { id: 'disposti', nome: 'Motivi disposti', serve: 'Una forma ripetuta secondo una regola: mattoni, squame, rombi, sparsa.', altri: true, voci: [
     { id: 'mattoni', nome: 'A mattoni', serve: 'Il motivo ripetuto a file sfalsate, come i mattoni.', catena: con(con(c('geometria', 'ornato'), 'geometria', MOTIVO), 'ornato', { sistema: 'mattone', sostituisci: true, alpha: 1 }), solo: true },
     { id: 'squame', nome: 'A squame', serve: 'Il motivo ripetuto a squame, come la pelle di un pesce.', catena: con(con(c('geometria', 'ornato'), 'geometria', MOTIVO), 'ornato', { sistema: 'squame', sostituisci: true, alpha: 1 }), solo: true },
     { id: 'rombi', nome: 'A rombi', serve: 'Il motivo ripetuto su una griglia di rombi.', catena: con(con(c('geometria', 'ornato'), 'geometria', MOTIVO), 'ornato', { sistema: 'diamante', sostituisci: true, alpha: 1 }), solo: true },
     { id: 'sparso', nome: 'Sparso', serve: 'Il motivo sparso sul foglio, senza una fila che si veda.', catena: con(con(c('geometria', 'ornato'), 'geometria', MOTIVO), 'ornato', { sistema: 'spolvero', sostituisci: true, alpha: 1 }), solo: true },
   ] },
-  { id: 'composti', nome: 'Pattern già composti', serve: 'Più passi già messi insieme e rifiniti: pronti da usare.', voci: [
+  { id: 'composti', nome: 'Pattern già composti', serve: 'Più passi già messi insieme e rifiniti: pronti da usare.', altri: true, voci: [
     { id: 'ornato-grana', nome: 'Carta da parati', serve: 'Un ornato sopra un pattern, con la grana della stampa.', catena: c('pattern', 'geometria', 'ornato', 'grana') },
     { id: 'tessuto', nome: 'Tessuto a retino', serve: 'Un pattern stampato a puntini, come un tessuto serigrafato.', catena: c('pattern', 'retino', 'grana') },
     { id: 'caleido-flussi', nome: 'Caleidoscopio di correnti', serve: 'Linee di flusso specchiate in un caleidoscopio.', catena: c('fondo', 'flusso', 'caleido') },
@@ -75,16 +97,16 @@ export const GRUPPI_GENERATORI: GruppoGeneratori[] = [
     { id: 'muffa-grana', nome: 'Muro antico', serve: 'Muffa con la grana: un muro vecchio e vissuto.', catena: c('fondo', 'muffa', 'grana') },
     { id: 'albero-luce', nome: 'Albero fotografico', serve: 'Un albero con un look da fotografia e la grana.', catena: c('fondo', 'albero', 'luce', 'grana') },
   ] },
-  { id: 'spazio', nome: 'Spazio e luce', serve: 'Cieli, stelle, particelle, colore che si muove.', voci: [
+  { id: 'spazio', nome: 'Spazio e luce', serve: 'Cieli, stelle, particelle, colore che si muove.', altri: true, voci: [
     { id: 'cosmo', nome: 'Cosmo', serve: 'Una galassia, un campo di stelle o una rete di punti.', catena: c('cosmo', 'grana') },
     { id: 'atomi', nome: 'Atomi', serve: 'Nuclei e orbite, come in un disegno di fisica.', catena: c('fondo', 'atomi'), solo: true },
     { id: 'onde', nome: 'Colore che si muove', serve: 'Onde, celle o anelli di colore disegnati dal codice.', catena: c('shader') },
   ] },
-  { id: 'forme', nome: 'Forme e parole', serve: 'Forme geometriche e parole usate come immagine.', voci: [
+  { id: 'forme', nome: 'Forme e parole', serve: 'Forme geometriche e parole usate come immagine.', altri: true, voci: [
     { id: 'forma', nome: 'Forma geometrica', serve: 'Un cerchio, un arco, una croce o un rettangolo grande, disegnato con la geometria.', catena: con(c('fondo', 'geometria'), 'geometria', { x: 0.5, y: 0.5, size: 0.6, stroke: 14, alpha: 1, blend: 'source-over' }), solo: true },
     { id: 'parola', nome: 'Parola come immagine', serve: 'Una tua parola grande, usata come una forma.', catena: con(c('fondo', 'tipografia'), 'tipografia', { modo: 'gigante', blend: 'source-over' }), parole: true, solo: true },
   ] },
-  { id: 'trasforma', nome: 'Trasforma un disegno', serve: 'Gli strumenti che cambiano un disegno: qui li vedi su una forma, poi li usi sui tuoi passi.', voci: [
+  { id: 'trasforma', nome: 'Trasforma un disegno', serve: 'Gli strumenti che cambiano un disegno: qui li vedi su una forma, poi li usi sui tuoi passi.', altri: true, voci: [
     { id: 't-particelle', nome: 'Nuvola di particelle', serve: 'Il disegno si sfalda in migliaia di puntini.', catena: su('particelle'), solo: true },
     { id: 't-sciame', nome: 'Sciame di pixel', serve: 'I pixel del disegno volano via come uno sciame.', catena: su('sciame') },
     { id: 't-ombra', nome: 'Ombra ed estrusione', serve: 'Il disegno prende spessore e fa ombra, come un oggetto.', catena: su('ombra'), solo: true },

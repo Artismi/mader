@@ -27,26 +27,44 @@ export function walk(x: number, y: number, angle: number, length: number, curv: 
 /**
  * Tratto a spessore variabile: il bordo sinistro e destro seguono la normale.
  * `width(t, angolo)` permette sia il profilo ad ago sia il pennino calligrafico.
+ *
+ * Il tratto si riempie come unione di pezzi (un trapezio per segmento e un disco a ogni punto, tutti girati nello stesso
+ * verso): così resta una linea sola, pulita e continua anche dove la curva è più stretta del suo spessore (i riccioli,
+ * gli uncini), senza le tacche e le punte mozze del contorno che si ripiega su se stesso.
  */
 export function taper(ctx: Ctx, pts: Pt[], width: (t: number, ang: number) => number) {
   const n = pts.length
   if (n < 2) return
-  const L: Pt[] = [], R: Pt[] = []
+  const L: Pt[] = [], R: Pt[] = [], W: number[] = []
   for (let i = 0; i < n; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]
     let tx = b[0] - a[0], ty = b[1] - a[1]
     const len = Math.hypot(tx, ty) || 1
     tx /= len; ty /= len
-    const w = width(i / (n - 1), Math.atan2(ty, tx)) / 2
+    const w = Math.max(0, width(i / (n - 1), Math.atan2(ty, tx)) / 2)
+    W.push(w)
     L.push([pts[i][0] - ty * w, pts[i][1] + tx * w])
     R.push([pts[i][0] + ty * w, pts[i][1] - tx * w])
   }
   ctx.beginPath()
-  ctx.moveTo(L[0][0], L[0][1])
-  for (let i = 1; i < n; i++) ctx.lineTo(L[i][0], L[i][1])
-  for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1])
-  ctx.closePath()
-  ctx.fill()
+  const quad = (q: Pt[]) => {
+    // tutti nello stesso verso: con la regola «nonzero» i pezzi si sommano e non si bucano a vicenda
+    let area = 0
+    for (let k = 0; k < 4; k++) { const u = q[k], v = q[(k + 1) % 4]; area += u[0] * v[1] - v[0] * u[1] }
+    if (Math.abs(area) < 1e-6) return
+    const o = area > 0 ? q : [q[3], q[2], q[1], q[0]]
+    ctx.moveTo(o[0][0], o[0][1]); for (let k = 1; k < 4; k++) ctx.lineTo(o[k][0], o[k][1]); ctx.closePath()
+  }
+  for (let i = 0; i < n - 1; i++) quad([L[i], L[i + 1], R[i + 1], R[i]])
+  // i dischi tengono unite le giunzioni; sui tratti dritti basta uno ogni tanto
+  let ultimo = -1
+  for (let i = 0; i < n; i++) {
+    if (W[i] < 0.35) continue
+    const curva = i > 0 && i < n - 1 ? Math.abs(Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]) - Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0])) : 1
+    if (curva < 0.02 && ultimo >= 0 && Math.hypot(pts[i][0] - pts[ultimo][0], pts[i][1] - pts[ultimo][1]) < W[i] * 0.8 && i !== n - 1) continue
+    ctx.moveTo(pts[i][0] + W[i], pts[i][1]); ctx.arc(pts[i][0], pts[i][1], W[i], 0, Math.PI * 2, false); ultimo = i
+  }
+  ctx.fill('nonzero')
 }
 
 /** profili di spessore */
@@ -326,10 +344,13 @@ export function band(ctx: Ctx, r: Rnd, cx: number, cy: number, Wd: number, S: nu
  */
 export function swash(ctx: Ctx, x: number, y: number, angle: number, len: number, curl: number, nib: number, nibAngle = -0.75, dir = 1) {
   const { pts } = walk(x, y, angle, len, t => dir * (curl * Math.pow(t, 2.2) * 3 + 0.4 * curl * Math.sin(t * 6)) / len * 6, Math.max(1, len / 500))
-  taper(ctx, pts, (t, a) => {
-    const fade = Math.min(1, t / 0.04) * Math.pow(1 - t, 0.35)
-    return (nib * Math.abs(Math.sin(a - nibAngle)) + nib * 0.06) * fade
-  })
+  // pieni e filetti: il filetto resta un filo visibile (un quinto del pennino), così la spirale si legge come un tratto solo
+  const peso = (t: number, a: number) => (nib * 0.8 * Math.abs(Math.sin(a - nibAngle)) + nib * 0.2) * Math.min(1, t / 0.04) * (0.45 + 0.55 * Math.pow(1 - t, 0.6))
+  taper(ctx, pts, peso)
+  // la fine del ricciolo è una goccia, come la lascia il pennino quando si ferma
+  const e = pts[pts.length - 1], f = pts[Math.max(0, pts.length - 4)]
+  const r = nib * 0.42
+  ctx.beginPath(); ctx.arc(e[0] + (e[0] - f[0]) * 0.15, e[1] + (e[1] - f[1]) * 0.15, r, 0, Math.PI * 2); ctx.fill()
   return pts[pts.length - 1]
 }
 

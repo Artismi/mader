@@ -6,6 +6,7 @@
 //    il picco di Wundt (quanta novità gli piace), le manopole tarate in palestra;
 //  • le scelte di design che ha imparato (il bandito: caratteri, accenti, scala, colonne, sagome…) e l'ultimo brief;
 //  • le tavole migliori (l'archivio degli stili: una per casella) e il repertorio, come catene di gesti da rifare.
+//  • la collezione: gli indirizzi più belli del Cristallo e della camera dei pattern (i generatori di pattern).
 // Uso: node scripts/sapere-copibolo.mjs <archivio.json.gz | archivio.json> [uscita]
 // (l'archivio: git -C ../artista-osservatore show origin/memoria:archivio.json.gz > archivio.json.gz)
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -44,6 +45,9 @@ const sapere = {
   firma: st.scuola?.firma ? { face: st.scuola.firma.face, tone: st.scuola.firma.tone, margine: st.scuola.firma.margine, griglia: st.scuola.firma.griglia, regole: st.scuola.firma.regole } : undefined,
   migliori: Object.values(st.archivio ?? {}).filter(g => g.gestures?.length).sort((a, b) => (b.quality ?? 0) - (a.quality ?? 0)).map(genoma),
   repertorio: (st.repertorio ?? []).filter(g => g.gestures?.length).slice(0, 24).map(genoma),
+  // la collezione dei mondi: gli indirizzi più belli del Cristallo e della camera dei pattern, col voto del suo occhio
+  collezione: Object.fromEntries(['cristallo', 'camera'].map(k => [k, Object.values(st.collezione?.[k] ?? {})
+    .sort((a, b) => b.voto - a.voto).slice(0, 80).map(x => ({ indirizzo: x.indirizzo, voto: Math.round(x.voto * 1000) / 1000, nicchia: x.nicchia }))])),
 }
 mkdirSync(dirname(uscita), { recursive: true })
 const testo = JSON.stringify(tondo(sapere))

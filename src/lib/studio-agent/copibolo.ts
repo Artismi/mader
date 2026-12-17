@@ -19,6 +19,7 @@ import { FACES } from '@/components/studio/genera/fonts'
 
 export interface Genoma { id: string; tone: string; interest: number; quality?: number; cell?: string; gestures: { tool: string; params: Record<string, unknown> }[] }
 type Beta = { a: number; b: number; n: number }
+export interface PezzoCollezione { indirizzo: string; voto: number; nicchia: string }
 export interface Sapere {
   nome: string
   giorni: number
@@ -28,6 +29,8 @@ export interface Sapere {
   firma?: { face?: string; tone?: string; margine?: number; regole?: string[] }
   migliori: Genoma[]
   repertorio: Genoma[]
+  /** gli indirizzi più belli dei due mondi dei pattern, col voto */
+  collezione?: { cristallo: PezzoCollezione[]; camera: PezzoCollezione[] }
 }
 
 let promessa: Promise<Sapere | null> | null = null

@@ -89,7 +89,7 @@ export const FAMIGLIE_EFFETTI: Record<string, Voce> = {
 export type SchedaLibreria = 'modelli' | 'bottega' | 'genera' | 'shapes' | 'icons' | 'fonts' | 'textures' | 'bricolage' | 'pack'
 export const SCHEDE_LIBRERIA: Record<SchedaLibreria, Voce> = {
   modelli: { nome: 'Modelli', serve: 'Tavole già impaginate: scrivi il tuo testo e premi «Crea».' },
-  bottega: { nome: 'Generatori', serve: 'Immagini ed elementi che si creano da soli: muffa, alberi, pattern, cornici, cristalli, cosmo… Apri una scheda: solo l’elemento o con il fondo, il seme e tutte le regolazioni. In cima, Copibolo fa una tavola intera da un titolo.' },
+  bottega: { nome: 'Generatori', serve: 'Immagini ed elementi che si creano da soli: ornamenti e rosoni a tratto continuo, muffa, alberi, e altri ancora… Apri una scheda: solo l’elemento o con il fondo, il seme e tutte le regolazioni. In cima, Copibolo fa una tavola intera da un titolo.' },
   genera: { nome: 'Effetti speciali', serve: 'Sigilli, scritte gotiche, cromo, inchiostri e decori in alta risoluzione.' },
   shapes: { nome: 'Forme', serve: 'Frecce, stelle, fumetti, cornici e altre forme pronte.' },
   icons: { nome: 'Icone', serve: 'Piccoli disegni semplici: cuori, case, telefoni, frecce…' },
@@ -185,7 +185,7 @@ export const VOCI_MENU = {
   laboratorio: { nome: 'Laboratorio (shader)…', serve: 'Effetti sperimentali in tempo reale con la scheda grafica.' },
   // Genera (Libreria)
   genModelli: { nome: 'Modelli pronti…', serve: 'Scegli uno stile e il tuo testo: le tavole si impaginano da sole.' },
-  genGeneratori: { nome: 'Generatori…', serve: 'Muffa, alberi, pattern, cornici e fregi, motivi disposti, trasformazioni: ognuno con il seme e le sue regolazioni.' },
+  genGeneratori: { nome: 'Generatori…', serve: 'Ornamenti e rosoni (palmette, acanto, girali, stelle…), muffa, alberi e gli altri: ognuno con il seme e le sue regolazioni.' },
   genSpeciali: { nome: 'Effetti speciali…', serve: 'Ricette pronte: scritte, fondi e decorazioni generate.' },
   genForme: { nome: 'Forme…', serve: 'Forme geometriche, frecce, stelle e decorazioni.' },
   genIcone: { nome: 'Icone…', serve: 'Simboli semplici per spiegare al volo.' },

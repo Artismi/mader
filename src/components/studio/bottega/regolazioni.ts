@@ -4,6 +4,7 @@
  * Le chiavi sono quelle che gli strumenti di `studio-agent/hands` mettono nei loro parametri.
  */
 import { LOOKS } from '@/components/studio/fx/catalog'
+import { CENTRI_ROSONE, COLORI as COLORI_ORNATO, DISPOSIZIONI, FORME_PETALI, GRUPPI_ESAGONI_NOMI, GRUPPI_NOMI, PARTI, PIASTRELLE, TRATTI, type OpzioniOrnato } from '@/lib/ornato'
 
 export type Scelte = readonly (readonly [string | number, string])[]
 export interface Regola {
@@ -100,3 +101,49 @@ export function regolaDi(tool: string, k: string, v: unknown): Regola {
   if (r.seme && !(typeof v === 'number' && Number.isInteger(v))) delete r.seme
   return r
 }
+
+/* ─── gli ornamenti (piastrelle ricostruite, `lib/ornato`): le regolazioni, a gruppi ─── */
+
+export interface RegolaOrnato {
+  k: keyof OpzioniOrnato
+  nome: string
+  scelte?: Scelte
+  min?: number
+  max?: number
+  passo?: number
+  /** si mostra solo quando serve */
+  quando?: (o: OpzioniOrnato) => boolean
+  /** come si legge il numero */
+  unita?: string
+}
+const conGriglia = (o: OpzioniOrnato) => o.disposizione !== 'solo' && o.disposizione !== 'tavola'
+export const REGOLE_ORNATO: { gruppo: string; regole: RegolaOrnato[] }[] = [
+  { gruppo: 'La piastrella', regole: [
+    { k: 'cella', nome: 'Quale piastrella', scelte: PIASTRELLE.map(p => [p.id, p.nome] as const) },
+    { k: 'variazione', nome: 'Quanto la cambia il seme', min: 0, max: 1, passo: 0.05 },
+    { k: 'petali', nome: 'Quanti petali', min: 4, max: 32, passo: 1, quando: o => o.cella === 'rosone' },
+    { k: 'anelli', nome: 'Quanti anelli', min: 1, max: 4, passo: 1, quando: o => o.cella === 'rosone' },
+    { k: 'formaPetali', nome: 'Che petali', scelte: FORME_PETALI, quando: o => o.cella === 'rosone' },
+    { k: 'centroRosone', nome: 'Che cosa c’è al centro', scelte: CENTRI_ROSONE, quando: o => o.cella === 'rosone' },
+    { k: 'angoliRosone', nome: 'Riempitivi agli angoli', quando: o => o.cella === 'rosone' },
+  ] },
+  { gruppo: 'Come sono disposte', regole: [
+    { k: 'disposizione', nome: 'Disposizione', scelte: DISPOSIZIONI },
+    { k: 'gruppo', nome: 'Come si specchiano e girano', scelte: GRUPPI_NOMI, quando: o => o.disposizione !== 'esagoni' && o.disposizione !== 'solo' },
+    { k: 'gruppo', nome: 'Come girano', scelte: GRUPPI_ESAGONI_NOMI, quando: o => o.disposizione === 'esagoni' },
+    { k: 'perRiga', nome: 'Quante in una riga', min: 1, max: 16, passo: 1, quando: conGriglia },
+    { k: 'aria', nome: 'Spazio fra una e l’altra', min: 0.6, max: 2, passo: 0.05, quando: conGriglia },
+    { k: 'rotazione', nome: 'Gira tutto il pattern', min: 0, max: 180, passo: 5, unita: '°', quando: o => ['griglia', 'mattoni', 'esagoni'].includes(o.disposizione) },
+    { k: 'giraCella', nome: 'Gira ogni piastrella', min: -180, max: 180, passo: 5, unita: '°' },
+    { k: 'margine', nome: 'Margine dai bordi', min: 0, max: 0.25, passo: 0.01 },
+  ] },
+  { gruppo: 'Tratto e colore', regole: [
+    { k: 'tratto', nome: 'Tratto', scelte: TRATTI },
+    { k: 'spessore', nome: 'Spessore del tratto', min: 0.3, max: 3, passo: 0.05 },
+    { k: 'colore', nome: 'Colori', scelte: COLORI_ORNATO },
+  ] },
+  { gruppo: 'Combina con un’altra', regole: [
+    { k: 'aggiungi', nome: 'Aggiungi le parti di', scelte: [['', 'Nessuna'], ...PIASTRELLE.map(p => [p.id, p.nome] as const)] },
+    { k: 'parti', nome: 'Quali parti', scelte: PARTI, quando: o => !!o.aggiungi },
+  ] },
+]

@@ -276,6 +276,33 @@ mettere dentro, un pattern disposto secondo una delle nostre cornici procedurali
 - Limiti: le anteprime delle schede sono sempre con il fondo; le trasformazioni nella scheda partono da una sagoma
   (per usarle su un proprio disegno: «Aggiungi altri passi» o l'editor a passi).
 
+### Ornamenti e rosoni a tratto continuo — FATTO
+
+«Questi sono orribili a parte la muffa e forse l'albero», «sono tutti interrotti e spezzati, non hanno un tratto
+pulito e continuo da illustrazione», «disposizione e colore dei pattern, combinazioni e orientamenti, pattern più
+belli e raffinati, rosoni […] così come quelli li avevamo rifatti».
+
+- **Il motore delle piastrelle** (`src/lib/ornato/`): copiato da `stateyour/pattern/src` (motore, catena, partiture,
+  motivi, grammatica, celle, pennello; `// @ts-nocheck`, import senza `.js`). Le linee continue per ancoraggi
+  (biarchi, volute, rami con la regola di Leonardo) e il pennello a spessore variabile.
+- **`lib/ornato/index.ts`**: `disegnaOrnamento(ctx, W, H, opzioni, seme, colori, fondo)`. Disposizioni: come nella
+  tavola, una sola, griglia, mattoni, nido d'ape, fregio, cornice (le piastrelle girate verso l'esterno sui quattro
+  lati); gruppi p1/pm/pmm/p2/p4/pg/cm e esagonali p3/p6/p31m; rotazione del pattern e della piastrella; aria,
+  margine; tratto pieno / doppio filo (bucato, trasparente anche senza fondo) / filo; colori per parti, righe,
+  colonne, scacchi; «Aggiungi le parti di» un'altra piastrella (centro, cornice e angoli, corolla); il seme fa il
+  rosone (centro, anelli, petali a spatola, a lira, gocce, archi, uncini, volute, raggi) e varia le altre piastrelle
+  di quanto dice «Quanto la cambia il seme».
+- **Schede** (`generatori.ts`, campo `ornato`): «Ornamenti e rosoni» (18) e «Ornamenti già disposti» (9) in cima;
+  Muffa e Albero; tutto il resto in gruppi `altri: true`, sotto «Altri generatori» (si apre a richiesta, la ricerca li
+  trova sempre). Regolazioni a gruppi (`REGOLE_ORNATO` in `regolazioni.ts`, ↺ per ognuna, «Rimetti tutto com'era»).
+- **Tratti delle ricette** (`genera/strokes.ts`): `taper` riempie l'unione dei pezzi (niente tacche nei riccioli);
+  `swash` tiene il filetto visibile e chiude il ricciolo con una goccia.
+- Collaudo (rete bloccata): tutte le piastrelle e le combinazioni disegnate (10–420 ms l'una), rosone → gocce → in
+  cornice → a scacchi → altro seme (cambia, le regolazioni restano) → Metti sulla tavola; zero richieste esterne,
+  zero errori.
+- Da fare: la fascia tribale delle ricette è ancora fatta di pezzi (asse, lame, spine): va ridisegnata con le catene
+  di `lib/ornato`; i cristalli e le camere della collezione di Copibolo (`sapere.json` → `collezione`) come schede.
+
 ### E. Anteprime e gerarchie (richiesta 3)
 
 1. (Generatori: fatto, vedi sopra.) Ogni effetto/filtro mostrato come **scheda con miniatura** generata sull'immagine selezionata
