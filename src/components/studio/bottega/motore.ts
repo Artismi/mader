@@ -142,6 +142,8 @@ export interface Passo {
   prima?: string[]
   /** regolazioni fisse: restano queste a ogni variante (il resto lo propone lo strumento) */
   forza?: Params
+  /** il caso di questo passo scelto a mano (le varianti lo tengono; gli altri passi restano quelli del seme generale) */
+  semeFisso?: number
 }
 export interface Catena { passi: Passo[] }
 
@@ -205,8 +207,11 @@ export async function variante(c: Catena, imp: Impostazioni, seme = nuovoSeme())
   for (const p0 of c.passi) {
     await new Promise(res => setTimeout(res, 0))
     const fisso = (p0 as Passo & { fisso?: boolean }).fisso
-    const p0p = fisso ? { ...p0, prima: s.layers.map(l => l.id) } : proponi(p0.tool, s, imp, Math.floor(r() * 1e9)) ?? p0
-    const p = p0.forza ? { ...p0p, forza: p0.forza, p: { ...p0p.p, ...p0.forza } } : p0p
+    // il seme del passo si estrae sempre, così fissarne uno non cambia gli altri
+    const semeDelPasso = Math.floor(r() * 1e9)
+    const p0p = fisso ? { ...p0, prima: s.layers.map(l => l.id) } : proponi(p0.tool, s, imp, p0.semeFisso ?? semeDelPasso) ?? p0
+    const p1 = p0.semeFisso !== undefined ? { ...p0p, semeFisso: p0.semeFisso } : p0p
+    const p = p0.forza ? { ...p1, forza: p0.forza, p: { ...p1.p, ...p0.forza } } : p1
     passi.push(p)
     s = await eseguiPasso(s, p, imp)
     fogli.push(s)

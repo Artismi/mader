@@ -5,28 +5,38 @@
  *  1. In cima Copibolo: scrivi un titolo e fa una tavola intera con quello che ha imparato (arte + testo modificabile).
  *  2. Le schede: un generatore per scheda (Muffa, Albero, Pattern, Caleidoscopio…), con l'anteprima, il nome e a cosa
  *     serve; poi i pattern già composti e le tavole migliori di Copibolo da cui partire.
- *  3. Un clic apre la scheda: anteprima grande, «Un'altra versione», colori, formato e «Metti sulla tavola».
+ *  3. Un clic apre la scheda: anteprima grande, il seme (da scrivere, ±1 o a caso), colori, formato, tutte le
+ *     regolazioni di ogni passo con il suo seme, e «Metti sulla tavola».
  *  4. Chi vuole di più apre «Combina più generatori» (l'editor a passi della bottega).
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronDown, ChevronRight, Download, Layers, Loader2, Plus, Shuffle, Sparkles } from 'lucide-react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ChevronDown, ChevronRight, Download, Layers, Loader2, Plus, RotateCcw, Shuffle, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ComposeBoard } from '@/lib/design/compose-spec'
 import { arteDiCopibolo, miglioriDiCopibolo, sapere, type Genoma } from '@/lib/studio-agent/copibolo'
-import { FORMATI, IMPOSTAZIONI_BASE, TONES, formato, immagine, variante, type Catena, type Impostazioni } from './motore'
+import { FORMATI, IMPOSTAZIONI_BASE, TONES, esegui, formato, immagine, nomeStrumento, nuovoSeme, variante, type Catena, type Impostazioni, type Passo } from './motore'
+import type { Params } from '@/lib/studio-agent/hands/tools'
 import { GRUPPI_GENERATORI, type Generatore } from './generatori'
 import { tavolaDiCopibolo } from './tavolaCopibolo'
-import { BottegaPanel } from './BottegaPanel'
+import { BottegaPanel, Parametri } from './BottegaPanel'
+import { Seme } from './Seme'
 
 /** i colori delle anteprime: uno diverso per scheda (si vede subito che i colori si possono cambiare) */
 const TONI_ANTEPRIMA = ['carta', 'osso', 'cobalto', 'notte', 'acido', 'rosanotte', 'carta', 'livido']
-const CHECKER = 'repeating-conic-gradient(#2a2a2a 0% 25%, #1f1f1f 0% 50%) 50% / 14px 14px'
-const VERSIONE_ANTEPRIME = 'v5'
+/** la scacchiera chiara dietro i disegni senza fondo (come nei programmi di grafica): si vede anche un segno scuro */
+const CHECKER = 'repeating-conic-gradient(#e4e4e4 0% 25%, #ffffff 0% 50%) 50% / 14px 14px'
+/** quella scura, per un disegno chiaro */
+const CHECKER_SCURO = 'repeating-conic-gradient(#2a2a2a 0% 25%, #1f1f1f 0% 50%) 50% / 14px 14px'
+const chiaro = (hex: string) => { const n = parseInt(hex.replace('#', '').slice(0, 6), 16); return ((n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114) > 150 }
+const VERSIONE_ANTEPRIME = 'v6'
 
 /** una scheda: un generatore della bottega o una delle tavole migliori di Copibolo */
 interface Scheda { id: string; nome: string; serve: string; parole?: boolean; gen?: Generatore; genoma?: Genoma; /** i colori con cui si apre (quelli dell'anteprima) */ tono?: string }
 
-type Fatto = { url: string; catena?: Catena }
+/** seme: quello usato davvero (se il primo dava un foglio vuoto se ne prova un altro) */
+type Fatto = { url: string; catena?: Catena; seme: number }
+/** quante mosse Copibolo aggiunge alla sua tavola di partenza */
+interface Opzioni { gesti?: number; /** solo l'elemento: senza fondo, trasparente e ritagliato attorno al disegno */ solo?: boolean; /** quante prove con un altro seme se il foglio viene vuoto (di base tre) */ prove?: number }
 
 /** un'immagine quasi tutta di un colore (il generatore ha disegnato poco o niente) */
 async function quasiVuota(url: string): Promise<boolean> {
@@ -35,32 +45,72 @@ async function quasiVuota(url: string): Promise<boolean> {
   const c = document.createElement('canvas'); c.width = 32; c.height = 40
   const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0, 32, 40)
   const d = g.getImageData(0, 0, 32, 40).data, ls: number[] = []
-  for (let i = 0; i < d.length; i += 4) ls.push(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114)
+  // le parti trasparenti contano come un grigio medio: un disegno senza fondo non sembra vuoto
+  for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; ls.push((d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) * a + 128 * (1 - a)) }
   const m = ls.reduce((a, b) => a + b, 0) / ls.length
   return Math.sqrt(ls.reduce((a, b) => a + (b - m) ** 2, 0) / ls.length) < 5
 }
 
+/** gli strumenti che si disegnano il fondo da soli: senza fondo glielo si toglie */
+const COL_FONDO = new Set(['roccia', 'cosmo', 'atomi'])
+/** la catena senza il fondo: niente passo «Fondo» e niente fondo disegnato dagli strumenti */
+function senzaFondo(c: Catena, inchiostro: string): Catena {
+  const passi = c.passi.filter(x => x.tool !== 'fondo')
+  return { passi: (passi.length ? passi : c.passi).map(x => (
+    COL_FONDO.has(x.tool) ? { ...x, forza: { ...x.forza, fondo: false } }
+      // la ripetizione si colora da sé: senza fondo, con il colore del disegno (quello del fondo sparirebbe sulla tavola)
+      : x.tool === 'ornato' ? { ...x, forza: { colore: inchiostro, ...x.forza } } : x)) }
+}
+/** taglia i bordi trasparenti, lasciando un po' d'aria attorno al disegno; null se non c'è niente */
+function ritaglia(cv: HTMLCanvasElement): HTMLCanvasElement | null {
+  const { width: W, height: H } = cv, d = cv.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, W, H).data
+  let x0 = W, y0 = H, x1 = -1, y1 = -1
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+  if (x1 < 0) return null
+  const m = Math.round(Math.max(W, H) * 0.015)
+  x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m + 1); y1 = Math.min(H - 1, y1 + m + 1)
+  const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1
+  out.getContext('2d')!.drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height)
+  return out
+}
+
 /** fa la scheda; se viene (quasi) vuota riprova con un altro caso, fino a tre volte */
-async function faiScheda(s: Scheda, imp: Impostazioni, seme: number): Promise<Fatto | null> {
+async function faiScheda(s: Scheda, imp: Impostazioni, seme: number, o: Opzioni = {}): Promise<Fatto | null> {
   let f: Fatto | null = null
-  for (let k = 0; k < 3; k++) {
-    f = await faiUnaVolta(s, imp, seme + k * 7919, k)
+  for (let k = 0; k < (o.prove ?? 3); k++) {
+    f = await faiUnaVolta(s, imp, seme + k * 7919, k, o)
     if (f && !(await quasiVuota(f.url))) return f
   }
   return f
 }
-async function faiUnaVolta(s: Scheda, imp: Impostazioni, seme: number, tentativo: number): Promise<Fatto | null> {
+async function faiUnaVolta(s: Scheda, imp: Impostazioni, seme: number, tentativo: number, o: Opzioni): Promise<Fatto | null> {
   if (s.gen) {
-    const v = await variante(s.gen.catena, imp, seme)
+    const t = TONES.find(x => x.id === imp.tono) ?? TONES[0]
+    const v = await variante(o.solo ? senzaFondo(s.gen.catena, imp.colori?.[1] ?? t.ink) : s.gen.catena, imp, seme)
     const f = v.fogli[v.fogli.length - 1]
     if (!f.layers.length && f.bg === v.fogli[0].bg) return null
-    return { url: immagine(f, 1).toDataURL('image/png'), catena: v.catena }
+    if (o.solo) {
+      // senza fondo, un colore uguale al fondo sparirebbe sulla tavola: diventa il colore del disegno (se non l'hai scelto tu)
+      const bg = (imp.colori?.[0] ?? t.bg).toLowerCase(), ink = imp.colori?.[1] ?? t.ink
+      let cambiato = false
+      const passi = v.catena.passi.map(x => {
+        const p = Object.fromEntries(Object.entries(x.p).map(([k, val]) => {
+          if (typeof val === 'string' && val.toLowerCase() === bg && !(x.forza && k in x.forza)) { cambiato = true; return [k, ink] }
+          return [k, val]
+        }))
+        return { ...x, p }
+      })
+      const fogli = cambiato ? await esegui({ passi }, imp) : v.fogli
+      const r = ritaglia(immagine(fogli[fogli.length - 1], 1, true))
+      return r ? { url: r.toDataURL('image/png'), catena: cambiato ? { passi } : v.catena, seme } : null
+    }
+    return { url: immagine(f, 1).toDataURL('image/png'), catena: v.catena, seme }
   }
   if (s.genoma) {
     const m = imp.misura ?? formato(imp.formato)
     const t = TONES.find(x => x.id === imp.tono) ?? TONES[0], col = imp.colori ?? [t.bg, t.ink, t.acc]
-    const a = await arteDiCopibolo({ W: m.W, H: m.H, colori: { bg: col[0], ink: col[1], accent: col[2] }, partenza: s.genoma.id, gesti: imp.misura && !tentativo ? 0 : 2, seme })
-    return a ? { url: a.url } : null
+    const a = await arteDiCopibolo({ W: m.W, H: m.H, colori: { bg: col[0], ink: col[1], accent: col[2] }, partenza: s.genoma.id, gesti: o.gesti ?? (imp.misura && !tentativo ? 0 : 2), seme })
+    return a ? { url: a.url, seme } : null
   }
   return null
 }
@@ -145,30 +195,68 @@ function Colori({ imp, setImp }: { imp: Impostazioni; setImp: (i: Impostazioni) 
   )
 }
 
-/** la scheda aperta: anteprima grande e poche regolazioni chiare */
+/** le regolazioni cambiate a mano: per passo, quelle diverse dalla proposta */
+function diverse(prima: Params, dopo: Params): Params {
+  return Object.fromEntries(Object.entries(dopo).filter(([k, v]) => JSON.stringify(prima[k]) !== JSON.stringify(v)))
+}
+
+/** la scheda aperta: anteprima grande, il seme e tutte le regolazioni di ogni passo */
 function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
   s: Scheda; onIndietro: () => void; onInsert: (url: string, name: string) => void
   onCombina: (c: Catena, imp: Impostazioni) => void; onTavola: (partenza: string) => void
 }) {
   const [imp, setImp] = useState<Impostazioni>({ ...IMPOSTAZIONI_BASE, tono: s.tono ?? (s.genoma?.tone && TONES.some(t => t.id === s.genoma!.tone) ? s.genoma.tone : 'carta'), parole: s.parole ? 'Ciao' : '' })
   const [seme, setSeme] = useState(7)
+  /** le regolazioni cambiate a mano e i semi dei passi scelti a mano: restano anche cambiando il seme generale */
+  const [forze, setForze] = useState<Record<number, Params>>({})
+  const [semi, setSemi] = useState<Record<number, number>>({})
+  const [gesti, setGesti] = useState(2)
+  const [solo, setSolo] = useState(!!s.gen?.solo)
   const [fatto, setFatto] = useState<Fatto | null>(null)
   const [lavoro, setLavoro] = useState(false)
   const [errore, setErrore] = useState('')
   const gen = useRef(0)
+  const salta = useRef(false)
+  const toccato = Object.keys(forze).length > 0 || Object.keys(semi).length > 0
+
+  const scheda = useMemo<Scheda>(() => {
+    if (!s.gen) return s
+    const passi = s.gen.catena.passi.map((x, i): Passo => ({
+      ...x,
+      ...(forze[i] || x.forza ? { forza: { ...x.forza, ...forze[i] } } : {}),
+      ...(semi[i] !== undefined ? { semeFisso: semi[i] } : {}),
+    }))
+    return { ...s, gen: { ...s.gen, catena: { passi } } }
+  }, [s, forze, semi])
+
   const rifai = useCallback(async () => {
     const mio = ++gen.current
     setLavoro(true); setErrore('')
     try {
-      const f = await faiScheda(s, imp, seme)
+      const f = await faiScheda(scheda, imp, seme, { ...(s.genoma ? { gesti } : {}), ...(toccato ? { prove: 1 } : {}), ...(s.gen && solo ? { solo } : {}) })
       if (gen.current !== mio) return
-      setFatto(f); if (!f) setErrore('Questa volta non è venuto niente: prova «Un’altra versione».')
-    } catch { if (gen.current === mio) setErrore('Qualcosa non ha funzionato: prova «Un’altra versione».') }
+      setFatto(f); if (!f) setErrore('Con queste regolazioni non viene niente: cambia il seme o rimetti tutto com’era.')
+      // il primo seme dava un foglio vuoto e se n'è usato un altro: si mostra quello vero
+      if (f && f.seme !== seme) { salta.current = true; setSeme(f.seme) }
+    } catch { if (gen.current === mio) setErrore('Qualcosa non ha funzionato: cambia il seme.') }
     finally { if (gen.current === mio) setLavoro(false) }
-  }, [s, imp, seme])
-  useEffect(() => { const t = setTimeout(rifai, s.parole ? 350 : 0); return () => clearTimeout(t) }, [rifai, s.parole])
+  }, [scheda, imp, seme, gesti, s.genoma, toccato, solo])
+  useEffect(() => {
+    if (salta.current) { salta.current = false; return }
+    const t = setTimeout(rifai, 250); return () => clearTimeout(t)
+  }, [rifai])
 
-  const scarica = () => { if (!fatto) return; const a = document.createElement('a'); a.href = fatto.url; a.download = `${s.nome}.png`; a.click() }
+  const cambiaPasso = (i: number, prima: Passo, dopo: Passo) => {
+    const d = diverse(prima.p, dopo.p); if (!Object.keys(d).length) return
+    setForze(f => ({ ...f, [i]: { ...f[i], ...d } }))
+  }
+  const rimettiPasso = (i: number) => {
+    setForze(f => { const n = { ...f }; delete n[i]; return n })
+    setSemi(x => { const n = { ...x }; delete n[i]; return n })
+  }
+
+  const scarica = () => { if (!fatto) return; const a = document.createElement('a'); a.href = fatto.url; a.download = `${s.nome}-${fatto.seme}.png`; a.click() }
+  const passi = fatto?.catena?.passi ?? []
   return (
     <div className="space-y-3 text-white/80">
       <button onClick={onIndietro} className="flex items-center gap-1.5 text-[12px] text-white/70 hover:text-white"><ArrowLeft className="w-3.5 h-3.5" /> Tutti i generatori</button>
@@ -176,14 +264,30 @@ function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
         <h3 className="text-[15px] font-semibold text-white">{s.nome}</h3>
         <p className="text-[12px] text-white/70 leading-snug">{s.serve}</p>
       </div>
-      <div className="relative rounded-2xl overflow-hidden border border-white/10" style={{ background: CHECKER }}>
+      <div className="relative rounded-2xl overflow-hidden border border-white/10" style={{ background: chiaro(imp.colori?.[1] ?? (TONES.find(x => x.id === imp.tono) ?? TONES[0]).ink) ? CHECKER_SCURO : CHECKER }}>
         {fatto ? <img src={fatto.url} alt={`Anteprima: ${s.nome}`} className="w-full block" /> : <div className="aspect-[4/5]" />}
         {lavoro && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40"><Loader2 className="w-6 h-6 animate-spin text-white/80" /><span className="text-[12px] text-white/80">Lo sto facendo…</span></div>}
       </div>
       {errore && <p role="status" className="text-[12px] text-amber-200">{errore}</p>}
       <div className="grid grid-cols-2 gap-2">
         <button onClick={() => fatto && onInsert(fatto.url, s.nome)} disabled={!fatto || lavoro} className="h-10 rounded-xl bg-accent text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40"><Plus className="w-4 h-4" /> Metti sulla tavola</button>
-        <button onClick={() => setSeme(Math.floor(Math.random() * 1e9))} disabled={lavoro} className="h-10 rounded-xl bg-white/10 text-[13px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40"><Shuffle className="w-4 h-4" /> Un’altra versione</button>
+        <button onClick={() => setSeme(nuovoSeme())} disabled={lavoro} className="h-10 rounded-xl bg-white/10 text-[13px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40"><Shuffle className="w-4 h-4" /> Un’altra versione</button>
+      </div>
+
+      {s.gen && (
+        <div role="radiogroup" aria-label="Che cosa fare" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5">
+          {([[true, 'Solo l’elemento', 'senza fondo, da mettere dentro'], [false, 'Con il fondo', 'un’immagine intera']] as const).map(([v, nome, sotto]) => (
+            <button key={nome} role="radio" aria-checked={solo === v} onClick={() => setSolo(v)}
+              className={cn('rounded-lg px-2 py-1.5 text-left', solo === v ? 'bg-accent text-white' : 'text-white/75 hover:bg-white/10')}>
+              <span className="block text-[12px] font-semibold">{nome}</span><span className={cn('block text-[11px]', solo === v ? 'text-white/85' : 'text-white/60')}>{sotto}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="space-y-1">
+        <span className="text-[12px] font-semibold text-white/75">Seme</span>
+        <Seme valore={seme} onChange={setSeme} etichetta="Seme" />
+        <p className="text-[12px] text-white/60 leading-snug">Lo stesso seme rifà sempre lo stesso disegno: annotalo per ritrovarlo. {s.gen ? 'Le regolazioni che cambi a mano restano anche quando cambi il seme.' : ''}</p>
       </div>
       <Colori imp={imp} setImp={setImp} />
       <label className="block">
@@ -198,12 +302,43 @@ function Dettaglio({ s, onIndietro, onInsert, onCombina, onTavola }: {
           <input value={imp.parole} onChange={e => setImp({ ...imp, parole: e.target.value })} className="mt-1 w-full h-9 bg-white/5 border border-white/10 rounded-xl px-3 text-[13px] focus:outline-none" />
         </label>
       )}
+      {s.genoma && (
+        <label className="block">
+          <span className="text-[12px] font-semibold text-white/75">Quanto la cambia Copibolo: {gesti === 0 ? 'per niente, la rifà uguale' : `${gesti} ${gesti === 1 ? 'gesto' : 'gesti'} in più`}</span>
+          <input type="range" min={0} max={12} step={1} value={gesti} onChange={e => setGesti(Number(e.target.value))} aria-label="Quanti gesti aggiunge Copibolo" className="mt-1 w-full accent-[var(--color-accent)]" />
+        </label>
+      )}
+
+      {s.gen && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold text-white/75">Regolazioni</span>
+            {toccato && <button onClick={() => { setForze({}); setSemi({}) }} className="flex items-center gap-1 text-[12px] text-white/70 hover:text-white"><RotateCcw className="w-3.5 h-3.5" /> Rimetti tutto com’era</button>}
+          </div>
+          <p className="text-[12px] text-white/60 leading-snug">Il disegno si fa in {s.gen.catena.passi.length} {s.gen.catena.passi.length === 1 ? 'passo' : 'passi'}, uno sopra l’altro. Ogni passo ha le sue regolazioni e il suo seme.</p>
+          {!passi.length && <p className="text-[12px] text-white/60">{lavoro ? 'Le regolazioni compaiono appena il disegno è pronto…' : 'Nessuna regolazione da mostrare.'}</p>}
+          {passi.map((passo, i) => (
+            <div key={i} className="rounded-xl border border-white/10 bg-white/[0.02] p-2 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-semibold text-white/90">{i + 1}. {nomeStrumento(passo.tool)}</span>
+                {(forze[i] || semi[i] !== undefined) && <button onClick={() => rimettiPasso(i)} className="flex items-center gap-1 text-[12px] text-white/65 hover:text-white"><RotateCcw className="w-3 h-3" /> Com’era</button>}
+              </div>
+              <div className="space-y-1">
+                <span className="block text-[12px] text-white/65">Seme del passo (cambia tutte le sue regolazioni insieme)</span>
+                <div><Seme piccolo valore={passo.seme} onChange={n => { setSemi(x => ({ ...x, [i]: n })); setForze(f => { const m = { ...f }; delete m[i]; return m }) }} etichetta={`Seme del passo ${i + 1}`} /></div>
+              </div>
+              <Parametri passo={passo} onChange={dopo => cambiaPasso(i, passo, dopo)} />
+            </div>
+          ))}
+        </section>
+      )}
+
       <div className="flex gap-2">
         <button onClick={scarica} disabled={!fatto} className="flex-1 h-9 rounded-xl bg-white/5 text-[12px] flex items-center justify-center gap-1.5 disabled:opacity-40"><Download className="w-3.5 h-3.5" /> Scarica</button>
-        {s.gen && <button onClick={() => fatto?.catena && onCombina(fatto.catena, imp)} disabled={!fatto?.catena} className="flex-1 h-9 rounded-xl bg-white/5 text-[12px] flex items-center justify-center gap-1.5 disabled:opacity-40"><Layers className="w-3.5 h-3.5" /> Cambialo a passi</button>}
+        {s.gen && <button onClick={() => fatto?.catena && onCombina(fatto.catena, imp)} disabled={!fatto?.catena} className="flex-1 h-9 rounded-xl bg-white/5 text-[12px] flex items-center justify-center gap-1.5 disabled:opacity-40"><Layers className="w-3.5 h-3.5" /> Aggiungi altri passi</button>}
         {s.genoma && <button onClick={() => onTavola(s.genoma!.id)} className="flex-1 h-9 rounded-xl bg-white/5 text-[12px] flex items-center justify-center gap-1.5"><Sparkles className="w-3.5 h-3.5" /> Fanne una tavola</button>}
       </div>
-      {s.gen && <p className="text-[12px] text-white/60 leading-snug">«Cambialo a passi» apre l’editor dove puoi regolare ogni passo e aggiungere altri generatori sopra.</p>}
+      {s.gen && <p className="text-[12px] text-white/60 leading-snug">«Aggiungi altri passi» apre l’editor dove puoi mettere altri generatori, materie e filtri sopra a questo.</p>}
     </div>
   )
 }

@@ -9,6 +9,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, Dices, Download, Loader2, Plus, Save, Shuffle, Trash2, Upload, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { regolaDi } from './regolazioni'
+import { Seme } from './Seme'
 import type { Sheet } from '@/lib/studio-agent/hands/sheet'
 import {
   FORMATI, IMPOSTAZIONI_BASE, TONES, catalogo, cosaServe, disponibili, esegui, esportaRicetta, immagine, importaRicetta, nomeStrumento,
@@ -318,11 +320,18 @@ const NOMI_REGOLAZIONI: Record<string, string> = {
   profondita: 'Profondità', prospettiva: 'Prospettiva', giro: 'Giri', spicchi: 'Spicchi', taper: 'Assottiglia le punte', edge: 'Bordo', tutta: 'Su tutto il foglio',
 }
 const nomeRegolazione = (k: string) => NOMI_REGOLAZIONI[k] ?? (k.charAt(0).toUpperCase() + k.slice(1)).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, c => c.toUpperCase())
+/** i modi di fusione, con un nome che si capisce */
+const FUSIONI: readonly (readonly [string, string])[] = [
+  ['source-over', 'Normale'], ['multiply', 'Moltiplica (scurisce)'], ['screen', 'Scherma (schiarisce)'], ['overlay', 'Sovrapponi'],
+  ['soft-light', 'Luce morbida'], ['hard-light', 'Luce forte'], ['darken', 'Solo il più scuro'], ['lighten', 'Solo il più chiaro'],
+  ['color-dodge', 'Colore brillante'], ['color-burn', 'Colore bruciato'], ['difference', 'Differenza'], ['exclusion', 'Esclusione'],
+  ['hue', 'Tinta'], ['saturation', 'Saturazione'], ['color', 'Colore'], ['luminosity', 'Luminosità'], ['lighter', 'Somma la luce'],
+]
 /** chiavi che sono riferimenti interni, non regolazioni */
 const INTERNE = new Set(['perche', 'layer', 'id', 'fonte', 'source', 'code', 'recipe'])
 
 /** i parametri di un passo, regolabili a mano: numeri, colori, scelte, testi */
-function Parametri({ passo, onChange }: { passo: Passo; onChange: (p: Passo) => void }) {
+export function Parametri({ passo, onChange }: { passo: Passo; onChange: (p: Passo) => void }) {
   const [p, setP] = useState(passo.p)
   useEffect(() => setP(passo.p), [passo])
   // i valori di partenza del passo (cambiano solo se cambia lo strumento o il caso), per il ↺
@@ -335,25 +344,52 @@ function Parametri({ passo, onChange }: { passo: Passo; onChange: (p: Passo) => 
     if (t.current) clearTimeout(t.current)
     t.current = setTimeout(() => onChange({ ...passo, p: np }), 250)
   }
-  const voci = Object.entries(p).filter(([k, v]) => !INTERNE.has(k) && !k.startsWith('__') && (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length < 80)))
+  const voci = Object.entries(p).filter(([k, v]) => !INTERNE.has(k) && !k.startsWith('__') && !regolaDi(passo.tool, k, v).nascosta
+    && (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length < 80)))
+  const riga = 'flex items-center gap-2 text-[12px]'
+  const etichetta = 'w-28 flex-shrink-0 text-white/70 leading-tight'
+  const indietro = (k: string, v: unknown) => origine.p[k] !== undefined && JSON.stringify(origine.p[k]) !== JSON.stringify(v)
+    ? <button type="button" onClick={e => { e.preventDefault(); metti(k, origine.p[k]) }} aria-label="Rimetti il valore di prima" className="w-5 flex-shrink-0 text-white/60 hover:text-white">↺</button>
+    : <span className="w-5 flex-shrink-0" aria-hidden />
   return (
     <div className="rounded-xl border border-accent/20 bg-black/20 p-2 space-y-1.5">
-      {typeof p.perche === 'string' && <p className="text-[10px] text-white/65 italic">{p.perche}</p>}
-      {voci.length > 0 && <p className="text-[11px] text-white/60">Muovi i cursori: il foglio si aggiorna da solo. ↺ rimette il valore di prima.</p>}
-      {!voci.length && <p className="text-[10px] text-white/60">Questo passo non ha parametri da regolare: rilancia il caso.</p>}
+      {typeof p.perche === 'string' && <p className="text-[11px] text-white/65 italic">{p.perche}</p>}
+      {voci.length > 0 && <p className="text-[11px] text-white/60">Il disegno si aggiorna da solo. ↺ rimette il valore di prima.</p>}
+      {!voci.length && <p className="text-[11px] text-white/60">Questo passo non ha regolazioni: cambia il suo seme.</p>}
       {voci.map(([k, v]) => {
-        if (typeof v === 'boolean') return <label key={k} className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={v} onChange={e => metti(k, e.target.checked)} /> {nomeRegolazione(k)}</label>
-        if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) return <label key={k} className="flex items-center gap-2 text-[11px]"><span className="w-24 text-white/70 leading-tight">{nomeRegolazione(k)}</span><input type="color" value={v} onChange={e => metti(k, e.target.value)} className="w-6 h-5 bg-transparent" /></label>
-        if (typeof v === 'string') return <label key={k} className="flex items-center gap-2 text-[11px]"><span className="w-24 text-white/70 leading-tight">{nomeRegolazione(k)}</span><input value={v} onChange={e => metti(k, e.target.value)} className="flex-1 min-w-0 bg-white/5 rounded px-1.5 py-0.5" /></label>
+        const r = regolaDi(passo.tool, k, v), nome = r.nome ?? nomeRegolazione(k)
+        if (typeof v === 'boolean') return <label key={k} data-chiave={k} data-valore={String(v)} className={riga}><input type="checkbox" checked={v} onChange={e => metti(k, e.target.checked)} /> <span className="flex-1">{nome}</span>{indietro(k, v)}</label>
+        const scelte = k === 'blend' && typeof v === 'string' ? FUSIONI : r.scelte
+        if (scelte) {
+          const tutte = scelte.some(([id]) => id === v) ? scelte : [[v as string, String(v)] as const, ...scelte]
+          return (
+            <label key={k} data-chiave={k} data-valore={String(v)} className={riga}><span className={etichetta}>{nome}</span>
+              <select value={String(v)} aria-label={nome} onChange={e => { const x = tutte.find(([id]) => String(id) === e.target.value)?.[0]; metti(k, x ?? e.target.value) }}
+                className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded px-1.5 py-1">
+                {tutte.map(([id, n]) => <option key={String(id)} value={String(id)} className="bg-[#141414]">{n}</option>)}
+              </select>{indietro(k, v)}</label>
+          )
+        }
+        if (r.seme) return (
+          <div key={k} data-chiave={k} data-valore={String(v)} className={riga}><span className={etichetta}>{nome}</span>
+            <div className="flex-1 min-w-0"><Seme piccolo valore={v as number} onChange={n => metti(k, n)} etichetta={nome} /></div>{indietro(k, v)}</div>
+        )
+        if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) return <label key={k} data-chiave={k} data-valore={String(v)} className={riga}><span className={etichetta}>{nome}</span><input type="color" value={v} aria-label={nome} onChange={e => metti(k, e.target.value)} className="w-8 h-6 bg-transparent" /><span className="flex-1" />{indietro(k, v)}</label>
+        if (typeof v === 'string') return <label key={k} data-chiave={k} data-valore={String(v)} className={riga}><span className={etichetta}>{nome}</span><input value={v} aria-label={nome} onChange={e => metti(k, e.target.value)} className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded px-1.5 py-1" />{indietro(k, v)}</label>
         const n = v as number
-        const intero = Number.isInteger(n) && Math.abs(n) > 1
-        const [min, max] = n >= 0 && n <= 1 && !intero ? [0, 1] : n < 0 && n >= -1 ? [-1, 1] : intero ? [0, Math.max(10, Math.ceil(Math.abs(n) * 2.5))] : [Math.min(0, n * 2.5), Math.max(1, Math.abs(n) * 2.5)]
+        // l'intervallo del cursore: quello della regola, o calcolato dal valore di partenza (così non scappa mentre lo muovi)
+        const o = typeof origine.p[k] === 'number' ? origine.p[k] as number : n
+        const intero = Number.isInteger(o) && Math.abs(o) > 1
+        const [min0, max0] = r.min !== undefined && r.max !== undefined ? [r.min, r.max]
+          : o >= 0 && o <= 1 && !intero ? [0, 1] : o < 0 && o >= -1 ? [-1, 1] : intero ? [0, Math.max(10, Math.ceil(Math.abs(o) * 2.5))] : [Math.min(0, o * 2.5), Math.max(1, Math.abs(o) * 2.5)]
+        const min = Math.min(min0, n), max = Math.max(max0, n)
+        const passoCursore = intero ? 1 : (max - min) / 200
         return (
-          <label key={k} className="flex items-center gap-2 text-[11px]">
-            <span className="w-24 text-white/70 leading-tight">{nomeRegolazione(k)}</span>
-            <input type="range" min={min} max={max} step={intero ? 1 : (max - min) / 200} value={n} onChange={e => metti(k, Number(e.target.value))} aria-label={nomeRegolazione(k)} className="flex-1 min-w-0 accent-[var(--color-accent)]" />
-            <span className="w-10 text-right text-white/70 tabular-nums">{intero ? n : n.toFixed(2)}</span>
-            {typeof origine.p[k] === 'number' && origine.p[k] !== n ? <button type="button" onClick={e => { e.preventDefault(); metti(k, origine.p[k]) }} aria-label="Rimetti il valore di prima" className="w-5 text-white/60 hover:text-white">↺</button> : <span className="w-5" aria-hidden />}
+          <label key={k} data-chiave={k} data-valore={String(v)} className={riga}>
+            <span className={etichetta}>{nome}</span>
+            <input type="range" min={min} max={max} step={passoCursore} value={n} onChange={e => metti(k, intero ? Math.round(Number(e.target.value)) : Number(e.target.value))} aria-label={nome} className="flex-1 min-w-0 accent-[var(--color-accent)]" />
+            <span className="w-11 flex-shrink-0 text-right text-white/70 tabular-nums">{intero ? n : Math.abs(n) >= 10 ? n.toFixed(0) : n.toFixed(Math.abs(n) < 0.1 && n !== 0 ? 3 : 2)}</span>
+            {indietro(k, v)}
           </label>
         )
       })}

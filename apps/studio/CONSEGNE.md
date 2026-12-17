@@ -246,6 +246,36 @@ sistema, che adesso genera un'immagine con l'AI, ci mette sopra un testo e basta
 - Limiti: il lavoro di Copibolo gira nel thread della pagina (il pannello resta reattivo fra un gesto e l'altro, ma
   un gesto lungo blocca per un attimo); le sue tavole tendono al bianco e nero perché è il suo gusto.
 
+### Generatori con seme e regolazioni, ogni elemento un generatore — FATTO
+
+«Quando la apri devono esserci tutte le regolazioni e i seed per modificarli, senza doversi solo affidare ad un
+pulsante randomizza» e «tutti i singoli elementi devono essere generatori a sé […] magari faccio solo un pattern da
+mettere dentro, un pattern disposto secondo una delle nostre cornici procedurali, solo un albero».
+
+- **La scheda** (`Dettaglio` in `bottega/GeneratoriPanel.tsx`): il seme generale (`bottega/Seme.tsx`: si scrive, −1,
+  +1, a caso; lo stesso seme rifà lo stesso disegno, provato) e, per ogni passo, il suo seme e tutte le regolazioni
+  (`Parametri` di `BottegaPanel.tsx`, ora esportato). Le regolazioni cambiate a mano diventano `forza` del passo e
+  i semi scelti a mano `semeFisso` (`motore.ts`: `variante` estrae sempre il seme di ogni passo, così fissarne uno
+  non sposta gli altri): restano quando si cambia il seme generale. «Com'era» per passo, «Rimetti tutto com'era».
+  Con regolazioni toccate non si riprova con altri semi se il foglio viene vuoto: lo si dice.
+- **Nomi e scelte** (`bottega/regolazioni.ts`): per strumento, nomi chiari, menù al posto dei campi di testo (motivo
+  del pattern, che cosa cresce, forma, come si dispone, dove sta la cornice, gruppo del fregio, caratteri, look,
+  ripresa del cosmo, scena degli atomi…), fusioni con nomi italiani, semi interi come semi, chiavi interne nascoste,
+  intervalli dei cursori fissi.
+- **Solo l'elemento** (interruttore nella scheda, di base per gli elementi `solo: true`): toglie il passo «Fondo» e
+  il fondo che si disegnano roccia/cosmo/atomi, esce trasparente e ritagliato attorno al disegno; i colori uguali al
+  fondo diventano quello del disegno (salvo scelti a mano); la scacchiera dell'anteprima è chiara o scura secondo
+  il colore del disegno.
+- **Schede nuove** (`generatori.ts`): Cornici e fregi (Cornice a fregio, Pattern in cornice, Fregio sopra e sotto,
+  Fregio ai lati, Fascia decorata: l'ornato con `sistema: 'fregio'` e il suo `posto`) · Motivi disposti (a mattoni,
+  a squame, a rombi, sparso) · Trasforma un disegno (18 strumenti di trasformazione e materia, mostrati su una
+  sagoma). 52 schede in tutto.
+- Collaudo (rete bloccata): tutte le 52 schede danno un'immagine; seme deterministico; regolazione che resta al
+  cambio di seme e «Rimetti»; seme del passo; Cornice a fregio → «In alto e in basso» → Metti sulla tavola
+  (immagine trasparente sulla tavola); zero richieste esterne, zero errori.
+- Limiti: le anteprime delle schede sono sempre con il fondo; le trasformazioni nella scheda partono da una sagoma
+  (per usarle su un proprio disegno: «Aggiungi altri passi» o l'editor a passi).
+
 ### E. Anteprime e gerarchie (richiesta 3)
 
 1. (Generatori: fatto, vedi sopra.) Ogni effetto/filtro mostrato come **scheda con miniatura** generata sull'immagine selezionata

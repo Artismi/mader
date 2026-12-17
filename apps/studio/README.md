@@ -24,9 +24,13 @@ in Creative OS arriva nello Studio alla build successiva.
 - **Libreria → Generatori** — un generatore per scheda, con l'anteprima e una riga che dice a cosa serve:
   Muffa, Albero, Cristallo, Roccia e neve, Bolle, Campo di flusso, Cerchi che disegnano, Pennellate, Pattern,
   Pattern infinito, Ornato, Caleidoscopio, Tasselli, Cosmo, Atomi, Colore che si muove, Forma geometrica, Parola
-  come immagine; poi i **pattern già composti** (carta da parati, tessuto a retino, caleidoscopio di correnti…) e
-  **le tavole migliori di Copibolo**. Un clic apre la scheda: colori, formato, «Un'altra versione», «Metti sulla
-  tavola». «Combina più generatori» apre l'editor a passi (più di cinquanta strumenti uno sopra l'altro, ricette
+  come immagine; **cornici e fregi** (cornice, pattern in cornice, fregio sopra e sotto o ai lati, fascia),
+  **motivi disposti** (a mattoni, a squame, a rombi, sparso), i **pattern già composti**, **trasforma un disegno**
+  (particelle, ombra, deformazione, vetro, acqua, tratteggio…) e **le tavole migliori di Copibolo**. Un clic apre
+  la scheda: «Solo l'elemento» (senza fondo, ritagliato, da mettere dentro una tavola) o «Con il fondo», il **seme**
+  (da scrivere, ±1 o a caso: lo stesso seme rifà lo stesso disegno), colori, formato e **tutte le regolazioni di
+  ogni passo** con nomi chiari, menù per le scelte e il seme del passo; le regolazioni cambiate restano quando si
+  cambia il seme. Poi «Metti sulla tavola». «Combina più generatori» apre l'editor a passi (più di cinquanta strumenti uno sopra l'altro, ricette
   salvabili e su file, shader GLSL dell'utente).
 - **Fai una tavola con Copibolo** — in cima ai Generatori: si scrive un titolo e Copibolo, l'artista che ha
   imparato questi strumenti in migliaia di tavole (l'Artista Osservatore), fa la tavola intera con il suo sapere

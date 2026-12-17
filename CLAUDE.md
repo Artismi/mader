@@ -141,7 +141,9 @@ Regole dell'interfaccia dell'editor (valgono anche in Creative OS):
   motivo quando non si può usare; mai voci finte.
 - **Effetti sulla tavola**: `fx/livello.ts` (livello «Effetti della tavola»); gli effetti di un elemento restano dati
   sull'oggetto (`fx`, `look`, `adjust`).
-- **Generatori**: un generatore per scheda in `bottega/generatori.ts` (nome, «a cosa serve», catena di passi); il
+- **Generatori**: un generatore per scheda in `bottega/generatori.ts` (nome, «a cosa serve», catena di passi, `solo` se
+  è un elemento da mettere dentro); nomi e scelte delle regolazioni in `bottega/regolazioni.ts`; ogni scheda mostra il
+  seme e tutte le regolazioni, mai solo «a caso»; il
   pannello è `bottega/GeneratoriPanel.tsx`, l'editor a passi `BottegaPanel.tsx` resta come «Combina». Niente
   concetti della città (abitanti, gusto degli abitanti, laboratorio) nell'interfaccia dei generatori.
 - **Copibolo**: le tavole fatte «da sistema» (pannello e assistente) passano da `lib/studio-agent/copibolo.ts` e
