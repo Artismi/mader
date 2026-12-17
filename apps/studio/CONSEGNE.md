@@ -1,7 +1,7 @@
 # Creative OS Studio — passaggio di consegne
 
 Ramo: `claude/eager-volta-uvv0hz` (repo `Artismi/mader`; prima `claude/trusting-bardeen-01d03o`). Cartella: `apps/studio/`.
-Stato al 16/12/2026 (aggiornato dopo i blocchi A, B, C, D e gli effetti sulla tavola).
+Stato al 17/12/2026, alla chiusura del lavoro. Per ripartire leggi prima `PASSAGGIO-STUDIO.md` nella radice del repo.
 
 ---
 
@@ -338,6 +338,14 @@ che rendono evidente la discontinuità, linee in più a caso».
 - **Da soli** (`disposizione: 'solo'`) i riempitivi degli angoli e dei lati non si disegnano (resterebbero sospesi),
   salvo nelle piastrelle con `angoliDentro` (il medaglione).
 - Tolte le piastrelle fatte solo di segni sparsi: Ventagli e Corolle che girano.
+
+### Restano aperti (alla chiusura)
+
+- **Cornice del girale**: nella disposizione «cornice» lo stelo si spezza agli angoli (manca un pezzo d'angolo).
+- **Girale e stella** si possono arricchire ancora (più varianti dal seme).
+- **CI macOS**: l'ultimo giro (`50036020991`, commit `4806669`) ha Linux e Windows verdi; macOS è «cancelled»
+  senza passi perché nessun runner l'ha preso in 15 minuti. Non è un errore del codice: il push successivo lo rifà.
+- E, F, G qui sotto.
 
 ### E. Anteprime e gerarchie (richiesta 3)
 
