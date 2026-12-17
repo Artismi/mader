@@ -83,6 +83,11 @@ famiglie con più semi e guardale insieme.
 
 ## Cosa resta
 
+Il piano completo del prossimo lavoro è in **`PIANO-STUDIO-QUALITA.md`**: qualità da strumento vero in tutti gli
+elementi, Laboratorio unito, interfaccia unica. Regola sopra tutto: **non si perde nessuna funzione**, e quello che
+non funzionava si ripara.
+
+
 1. **Cornice del girale**: nella disposizione «cornice» lo stelo si spezza agli angoli. Serve un pezzo d'angolo
    che raccordi i due lati.
 2. **Girale e stella**: si possono arricchire con più varianti dal seme.
