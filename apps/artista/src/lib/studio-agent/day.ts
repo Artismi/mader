@@ -997,7 +997,12 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const { cantiere } = await import('./hands/cantiere'), { TOOLS } = await import('./hands/tools'), { gusto: gustoC } = await import('./eyes/gusto')
       const usati = new Set(sheet.layers.map(l => l.canvas))
       const scarti = (scenaPrimaPianta?.layers ?? []).filter(l => !usati.has(l.canvas) && !(!!l.meta?.text || /testo|tipografia|etichette|firma|piastra|fascia/.test(l.kind)))
-      const seduti = sedutiPieni.length ? sedutiPieni : saL ? [{ id: saL.chi.id, nome: saL.chi.nome, geni: manoGeni((Vs as unknown as { ab: Record<string, { corpo?: Parameters<typeof manoGeni>[0] }> }).ab[saL.chi.id]?.corpo ?? ({} as Parameters<typeof manoGeni>[0])) as unknown as Record<string, number> }] : []
+      // al cantiere siede tutta la città: oltre al tavolo della seduta, ogni abitante con un corpo (mani diverse, gusti diversi)
+      const VA = (Vs as unknown as { ab: Record<string, { corpo?: Parameters<typeof manoGeni>[0] }> }).ab ?? {}
+      const altri = Object.keys(VA).filter(id => /^c\d+-/.test(id) && VA[id]?.corpo && !sedutiPieni.some(p => p.id === id)).sort(() => r() - 0.5).slice(0, 240)
+        .map(id => ({ id, nome: nomeDi(st, id), geni: manoGeni(VA[id].corpo!) as unknown as Record<string, number> }))
+      const seduti0 = sedutiPieni.length ? [...sedutiPieni, ...altri] : saL ? [{ id: saL.chi.id, nome: saL.chi.nome, geni: manoGeni((Vs as unknown as { ab: Record<string, { corpo?: Parameters<typeof manoGeni>[0] }> }).ab[saL.chi.id]?.corpo ?? ({} as Parameters<typeof manoGeni>[0])) as unknown as Record<string, number> }, ...altri] : altri
+      const seduti = seduti0
       if (seduti.length) {
         const tC = (tctxCur as { tone?: typeof tone }).tone ?? tone
         const K = await cantiere({ tavola: sheet, scarti, pezzi: pezziCur, seduti, autore: saL?.chi.id, tools: TOOLS, ctx: { ...tctxCur, r, noText: true }, preferiti: Lcur.strumenti, r, gusto: f => gustoC(st, f), carta: tC.bg, giri: 9, tenere: 5, colori: coloriCur, facce: ['gotico', 'bodoni', 'grotesk', 'condensato', 'corsivo', 'grenze', 'kalnia', 'schibsted', 'newsreader', 'espanso', faceCur] })
