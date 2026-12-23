@@ -92,14 +92,14 @@ export function gustoDi(p: Seduto): { vuole: Vista; peso: Vista } {
   }
 }
 /** il voto di uno: quanto la vista è vicina al suo gusto (e al gusto della città); e la quantità che gli pesa di più */
-function giudica(p: Seduto, v: Vista, citta: number) {
+export function giudica(p: Seduto, v: Vista, citta: number) {
   const { vuole, peso } = gustoDi(p), scarti = (Object.keys(QUANTITA) as (keyof Vista)[]).map(k => ({ k, d: peso[k] * (v[k] - vuole[k]) ** 2 }))
   const voto = cl(Math.exp(-scarti.reduce((s, x) => s + x.d, 0) * 1.6) + (citta - 0.5) * 0.2)
   return { voto, peggio: scarti.sort((a, b) => b.d - a.d)[0], vuole }
 }
 
 // ── le trasformazioni possibili (le mani che provano) ───────────────────────────────────────────────────────────────
-function prova(s: Sheet, p: Seduto, pezzi: Pezzo[], r: () => number, carta: string): { s: Sheet; detto: string } | null {
+export function prova(s: Sheet, p: Seduto, pezzi: Pezzo[], r: () => number, carta: string): { s: Sheet; detto: string } | null {
   const L = s.layers.map(l => ({ ...l })), el = L.filter(l => !TXT(l) && l.kind !== 'fondo' && !(l.genera?.p as { imp?: unknown } | undefined)?.imp && l.scale < 0.98 * Math.max(s.W, s.H) / Math.min(s.W, s.H) - 0.02), testi = L.filter(l => l.meta?.text)
   const scegli = <T>(a: T[]) => a[Math.floor(r() * a.length)], n = (x: number) => (r() - 0.5) * 2 * x
   const op = Math.floor(r() * 9), e = el.length ? scegli(el) : undefined, nome = (l: Layer) => l.kind === 'disegno' ? 'il disegno' : l.kind === 'fascia' ? 'la fascia' : `il pezzo «${l.kind}»`

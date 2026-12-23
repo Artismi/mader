@@ -703,7 +703,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   const usatiSeq = new Set<string>(), detti: string[] = [], featSeq: { f: Record<string, number>; nome: string }[] = []
   // la regia nuova (PROGETTO-INTERVENTI): la pianta della tavola, scelta dall'occhio vero. Accesa; si spegne da st.regia2 o
   // window.__regia2 = { pianta: false } (e tutto torna come prima: sfoltire, occhio, testi per ultimi)
-  const R2 = { pianta: true, ...((st as AgentState & { regia2?: Record<string, boolean> }).regia2 ?? {}), ...((typeof window !== 'undefined' && (window as unknown as { __regia2?: Record<string, boolean> }).__regia2) || {}) }
+  const R2: Record<string, boolean> = { pianta: true, cantiere: true, ...((st as AgentState & { regia2?: Record<string, boolean> }).regia2 ?? {}), ...((typeof window !== 'undefined' && (window as unknown as { __regia2?: Record<string, boolean> }).__regia2) || {}) }
   const schemiSeq: import('./hands/pianta').Schema[] = []
   let motivoSerie: HTMLCanvasElement | undefined
   const attacco = (t: string) => t.toLowerCase().replace(/[«»"'’.,:;!?]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 4).join(' ')
@@ -926,6 +926,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     // la seduta e lo sfoltire non rimpiccioliscono le figure per far posto a testi che poi si rimettono comunque
     let riservaT: { x0: number; y0: number; x1: number; y1: number }[] = []
     let sedutiCur: { id: string; nome: string }[] = []
+    let sedutiPieni: import('./hands/seduta').Seduto[] = [], pezziCur: import('./hands/seduta').Pezzo[] = []
     { const RT0 = (sheet as Sheet & { testiRicetta?: import('./mind/episodio').RicettaTesti }).testiRicetta
       if (RT0 && !motoreSeq) { const loro = new Set(RT0.ids), base = new Set(RT0.base)
         // il posto dei testi resta riservato: dove stavano (le loro scatole, non le pagine intere) o la zona del linguaggio
@@ -945,9 +946,11 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const seduti = [...new Set(ids)].map(id => ({ id, nome: nomeDi(st, id), geni: (VS.ab[id]?.corpo ? manoGeni(VS.ab[id].corpo!) : {}) as Record<string, number>, tema: RS.find(R => R.chi === id)?.tema }))
       const carica = (src: string) => new Promise<HTMLCanvasElement | null>(ok => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d')!.drawImage(i, 0, 0); ok(c) }; i.onerror = () => ok(null); i.src = src })
       sedutiCur = seduti.map(p => ({ id: p.id, nome: p.nome }))
+      sedutiPieni = seduti
       const pezzi: import('./hands/seduta').Pezzo[] = []
       for (const p of seduti) { const R = RS.find(x => x.chi === p.id), q = R?.parti?.filter(x => x.img && !['testo', 'deduzione'].includes(x.idee?.[x.idee.length - 1]?.mezzo ?? '')).sort((a, b) => (b.voto ?? 0) - (a.voto ?? 0))[0]; if (!R || !q?.img) continue
         const cv = await carica(q.img); if (cv) pezzi.push({ id: `${R.chi}:${R.tema}:${q.nome}`, chi: R.chi, tema: R.tema, parte: q.nome, cv, perche: `porto ${q.nome} della mia ricerca su «${R.tema}», fatto ${q.idee?.[q.idee.length - 1]?.mezzo === 'shader' ? 'con uno shader' : q.idee?.[q.idee.length - 1]?.mezzo === 'disegno' ? 'a mano' : 'a parole'}${R.desiderio ? `, perché ${R.desiderio.replace(/^./, x => x.toLowerCase())}` : ''}.` }) }
+      pezziCur = pezzi
       if (seduti.length >= 2) {
         const { seduta } = await import('./hands/seduta'), { gusto: gustoC } = await import('./eyes/gusto')
         const SF = st as AgentState & { facilitatori?: string[] }
@@ -967,6 +970,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
     // la pianta: chi fa la tavola ne disegna l'intero con i materiali che ci sono, prova più piante (schemi del suo linguaggio,
     // le sue ossessioni, qualche rottura) e l'occhio vero sceglie quella più vicina alle tavole di riferimento (hands/pianta)
     let pianificata = false
+    const scenaPrimaPianta = sheet
     if (R2.pianta && !motoreSeq) try {
       const RTp = (sheet as Sheet & { testiRicetta?: import('./mind/episodio').RicettaTesti }).testiRicetta
       const P2 = await import('./hands/pianta'), tP = ((tctxCur as { tone?: typeof tone }).tone ?? tone)
@@ -986,6 +990,22 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
         log(`${saL?.chi.nome ?? 'Chi la fa'} disegna la pianta della tavola (${i + 1}): prova ${E.provate.length} piante (${E.provate.map(p => `${p.schema} ${Math.round(p.voto * 100)}`).join(', ')}); tiene «${E.schema}»${oss?.schema === E.schema ? ', la sua ossessione' : ''}: ${E.perche}. Materiali: ${E.materiali}`)
       } else log(`La pianta (${i + 1}): nessun materiale da comporre, resta la tavola com'è.`)
     } catch (e) { log(`La pianta (${i + 1}): ${e instanceof Error ? e.message : e}`) }
+    // il cantiere: sullo scheletro della pianta la città costruisce insieme, coi suoi gesti veri (gli strumenti), coi pezzi
+    // che la giornata aveva fatto e la pianta aveva lasciato fuori, con le ricerche di chi siede; ogni gesto si prova e lo
+    // guardano tutti, l'occhio e la leggibilità del titolo (hands/cantiere)
+    if (pianificata && R2.cantiere !== false && sheet) try {
+      const { cantiere } = await import('./hands/cantiere'), { TOOLS } = await import('./hands/tools'), { gusto: gustoC } = await import('./eyes/gusto')
+      const usati = new Set(sheet.layers.map(l => l.canvas))
+      const scarti = (scenaPrimaPianta?.layers ?? []).filter(l => !usati.has(l.canvas) && !(!!l.meta?.text || /testo|tipografia|etichette|firma|piastra|fascia/.test(l.kind)))
+      const seduti = sedutiPieni.length ? sedutiPieni : saL ? [{ id: saL.chi.id, nome: saL.chi.nome, geni: manoGeni((Vs as unknown as { ab: Record<string, { corpo?: Parameters<typeof manoGeni>[0] }> }).ab[saL.chi.id]?.corpo ?? ({} as Parameters<typeof manoGeni>[0])) as unknown as Record<string, number> }] : []
+      if (seduti.length) {
+        const tC = (tctxCur as { tone?: typeof tone }).tone ?? tone
+        const K = await cantiere({ tavola: sheet, scarti, pezzi: pezziCur, seduti, autore: saL?.chi.id, tools: TOOLS, ctx: { ...tctxCur, r, noText: true }, preferiti: Lcur.strumenti, r, gusto: f => gustoC(st, f), carta: tC.bg, giri: 9, tenere: 5, colori: coloriCur, facce: ['gotico', 'bodoni', 'grotesk', 'condensato', 'corsivo', 'grenze', 'kalnia', 'schibsted', 'newsreader', 'espanso', faceCur] })
+        sheet = Object.assign(K.tavola, { testiRicetta: (sheet as Sheet & { testiRicetta?: unknown }).testiRicetta })
+        for (const v of K.verbale) log(`Cantiere (${i + 1}): ${v}`)
+        gestiCur.push({ tool: 'cantiere', params: { tenute: K.tenute.join(' · '), provate: K.provate, occhio: `${Math.round(K.occhio[0] * 100)}→${Math.round(K.occhio[1] * 100)}` }, kept: true, delta: K.dopo - K.prima })
+      }
+    } catch (e) { log(`Cantiere (${i + 1}): ${e instanceof Error ? e.message : e}`) }
     // sfoltire: ogni passo ha messo le sue cose; prima di impaginare la tavola torna una sola immagine (hands/sfoltisci):
     // un fondo, una trama, una pelle, le figure che il linguaggio regge, nessuna sopra i testi, i testi sopra a tutto
     // le figure ritagliate in un riquadro (un generatore col suo fondo, un'immagine col suo foglio) si staccano dal

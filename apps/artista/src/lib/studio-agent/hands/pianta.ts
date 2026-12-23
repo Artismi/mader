@@ -155,7 +155,7 @@ function nitidezza(cv: HTMLCanvasElement): number {
 export type Superficie = 'retino' | 'righe' | 'statico' | 'sfumato' | 'puntini'
 /** le superfici a tutta pagina delle tavole storiche: il retino che cresce lungo una diagonale, le righe oblique su una
  *  fascia, il rumore di uno schermo, la sfumatura fra due colori della serie, la griglia di punti */
-function superficie(tipo: Superficie, W: number, H: number, col: string, col2: string, r: Rnd): HTMLCanvasElement {
+export function superficie(tipo: Superficie, W: number, H: number, col: string, col2: string, r: Rnd): HTMLCanvasElement {
   const c = newCanvas(W, H), g = c.getContext('2d')!
   const ang = (r() < 0.5 ? 1 : -1) * (0.3 + r() * 0.9), ca = Math.cos(ang), sa = Math.sin(ang)
   if (tipo === 'sfumato') { const gr = g.createLinearGradient(W * (0.5 - ca * 0.6), H * (0.5 - sa * 0.6), W * (0.5 + ca * 0.6), H * (0.5 + sa * 0.6)); gr.addColorStop(0, col2); gr.addColorStop(0.35 + r() * 0.3, col2 + '00'); g.fillStyle = gr; g.fillRect(0, 0, W, H); return c }
