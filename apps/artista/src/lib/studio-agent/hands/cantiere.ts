@@ -22,6 +22,8 @@ import type { Face } from '@/components/studio/genera/raster'
 import { misuraCanvas, giudica as giudicaOcchio, corpus, type Corpus } from '../eyes/occhioVero'
 
 type Rnd = () => number
+/** la preposizione articolata: «a» + «il testo» → «al testo», «da» + «l'elemento» → «dall'elemento» */
+const prep = (pr: 'a' | 'da' | 'di', t: string) => !/^(il|la|l'|lo|i|gli|le)\b/.test(t) ? `${pr} ${t}` : t.replace(/^(il|la|l'|lo|i|gli|le) ?/, (m, a: string) => `${pr === 'di' ? 'de' : pr}${{ il: 'l ', la: 'lla ', "l'": "ll'", lo: 'llo ', i: 'i ', gli: 'gli ', le: 'lle ' }[a]}`)
 const TXT = (l: Layer) => !!l.meta?.text || /testo|tipografia|etichette|firma|piastra|fascia/.test(l.kind)
 const cl = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 
@@ -144,9 +146,14 @@ function mossa(d: Dimensione, s: Sheet, r: Rnd, colori: string[], facce: string[
         () => { const a = (r() - 0.5) * 0.5; return { s: { ...s, layers: L.map(l => l === e ? { ...l, rot: (l.rot ?? 0) + a } : l) }, detto: `ruota ${nome} di ${Math.round(Math.abs(a) * 57)}°`, tocca: [e.id] } },
         () => { const bl = pick(['multiply', 'screen', 'hard-light', 'difference', 'source-over', 'overlay'] as Layer['blend'][]); if (bl === e.blend) return null; return { s: { ...s, layers: L.map(l => l === e ? { ...l, blend: bl } : l) }, detto: `fonde ${nome} in ${bl}`, tocca: [e.id] } },
         () => { const c = document.createElement('canvas'); c.width = e.canvas.width; c.height = e.canvas.height; const g = c.getContext('2d')!; g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(e.canvas, 0, 0); return { s: { ...s, layers: L.map(l => l === e ? { ...l, canvas: c } : l) }, detto: `specchia ${nome}`, tocca: [e.id] } },
-        () => { const n = 1 + Math.floor(r() * 3), eco: Layer[] = []; for (let k = 0; k < n; k++) eco.push({ ...e, id: `${e.id}-eco${k}${Math.floor(r() * 1e6)}`, scale: e.scale * (0.18 + r() * 0.22), x: cl(e.x + (r() - 0.5) * 0.7, 0.08, 0.92), y: cl(e.y + (r() - 0.5) * 0.7, 0.08, 0.92), alpha: e.alpha * 0.9, rot: (r() - 0.5) * 0.6 })
-          const N = L.slice(); N.splice(L.indexOf(e) + 1, 0, ...eco); return { s: { ...s, layers: N }, detto: `fa nascere da ${nome} ${n === 1 ? 'un\'eco piccola' : `${n} echi piccoli`}`, tocca: [e.id, ...eco.map(x => x.id)] } },
-        () => { const k = r() < 0.5 ? 1.25 : 0.7; return { s: { ...s, layers: L.map(l => l === e ? { ...l, alpha: cl(l.alpha * k, 0.15, 1) } : l) }, detto: `${k > 1 ? 'dà più voce a' : 'fa arretrare'} ${nome}`, tocca: [e.id] } },
+        () => { const n = 1 + Math.floor(r() * 3), eco: Layer[] = []; const testi = L.filter(TXT).map(t => ({ t, b: scat(s, t) }))
+          for (let k = 0; k < n; k++) { const sc = e.scale * (0.18 + r() * 0.22); let x = 0.5, y = 0.5, ok = false
+            for (let t = 0; t < 12 && !ok; t++) { x = cl(e.x + (r() - 0.5) * 0.75, 0.08, 0.92); y = cl(e.y + (r() - 0.5) * 0.75, 0.08, 0.92); const bw = b0.w * sc / e.scale / 2 + 0.03, bh = b0.h * sc / e.scale / 2 + 0.03
+              ok = testi.every(({ t, b }) => Math.abs(x - t.x) > b.w / 2 + bw || Math.abs(y - t.y) > b.h / 2 + bh) }
+            if (ok) eco.push({ ...e, id: `${e.id}-eco${k}${Math.floor(r() * 1e6)}`, scale: sc, x, y, alpha: e.alpha * 0.9, rot: (r() - 0.5) * 0.6 }) }
+          if (!eco.length) return null
+          const N = L.slice(); N.splice(L.indexOf(e) + 1, 0, ...eco); return { s: { ...s, layers: N }, detto: `fa nascere ${prep('da', nome)} ${eco.length === 1 ? 'un\'eco piccola' : `${eco.length} echi piccoli`}`, tocca: [e.id, ...eco.map(x => x.id)] } },
+        () => { const k = r() < 0.5 ? 1.25 : 0.7; return { s: { ...s, layers: L.map(l => l === e ? { ...l, alpha: cl(l.alpha * k, 0.15, 1) } : l) }, detto: k > 1 ? `dà più voce ${prep('a', nome)}` : `fa arretrare ${nome}`, tocca: [e.id] } },
       ]
       return pick(ops)() }
   }
@@ -171,7 +178,9 @@ export async function cantiere(o: {
   const valuta = (s: Sheet) => {
     const v = guarda(comeFondo(s)), c = o.gusto(measure(rasterize(flatten(s, 0.2))))
     const occ = C ? giudicaOcchio(misuraCanvas(flatten(s, 0.25)), C).voto : 0.5
-    return { v, g: P.map(p => giudicaSeduto(p, v, c)), occ, legge: leggibile(s) }
+    // due testi che si coprono non si leggono, qualunque sia il contrasto
+    const T = s.layers.filter(TXT).map(l => ({ l, b: scat(s, l) })), urta = T.some((A, i) => T.some((B, j) => j > i && Math.abs(A.l.x - B.l.x) < (A.b.w + B.b.w) / 2 * 0.92 && Math.abs(A.l.y - B.l.y) < (A.b.h + B.b.h) / 2 * 0.85))
+    return { v, g: P.map(p => giudicaSeduto(p, v, c)), occ, legge: urta ? Math.min(leggibile(s), 1) : leggibile(s) }
   }
   let cur = conTesti(soloImg(o.tavola)), stato = valuta(cur)
   type Stato = ReturnType<typeof valuta>
@@ -266,7 +275,7 @@ export async function cantiere(o: {
   const G = (p: Seduto, k: string) => p.geni[k] ?? 0.5
   const CANTIERI: Cantiere[] = [
     { nome: 'il testo', dims: ['testo', 'carattere', 'palette'], affine: p => G(p, 'testi') * 1.3 + G(p, 'ostinazione') * 0.2 },
-    ...el.map((x, k) => ({ nome: `${k === 0 ? 'la figura' : 'l\'elemento'} ${nomeEl(x.l)}`, dims: ['elemento' as Dimensione], su: x.l.id, affine: (p: Seduto) => G(p, 'forza') * (k === 0 ? 0.9 : 0.6) + G(p, 'complessita') * 0.5 })),
+    ...el.map((x, k) => ({ nome: k === 0 ? (x.l.kind === 'disegno' ? 'il disegno' : `la figura ${nomeEl(x.l)}`) : `l'elemento ${nomeEl(x.l)}`, dims: ['elemento' as Dimensione], su: x.l.id, affine: (p: Seduto) => G(p, 'forza') * (k === 0 ? 0.9 : 0.6) + G(p, 'complessita') * 0.5 })),
     { nome: 'la materia e il colore', dims: ['texture', 'palette'], affine: p => G(p, 'complessita') * 0.7 + G(p, 'contrasto') * 0.5 },
     { nome: "l'impaginazione", dims: ['impaginazione', 'allineamento'], affine: p => G(p, 'forza') * 0.5 + G(p, 'simmetria') * 0.6 + G(p, 'vuoto') * 0.3 },
     { nome: "l'immaginazione", dims: ['contenuto'], affine: p => G(p, 'novita') * 0.9 + G(p, 'curiosita') * 0.6 },
@@ -278,11 +287,39 @@ export async function cantiere(o: {
   // qualche voce d'apertura: chi sente più forte una necessità la dice
   for (const c of attivi.slice(0, 5)) { const m = membri.get(c.nome)!.slice().sort((a, b) => c.affine(b) - c.affine(a))[0]; verbale.push(`${m.nome} (${c.nome}): «${quantita(m, stato).dice}: è da qui che si comincia».`) }
   // il voto di un gruppo di persone su una tavola rispetto a un'altra: favorevoli, contrari, astenuti
-  const conta = (chi: Seduto[], a: Stato, b: Stato) => { let si = 0, no = 0, ast = 0; for (const q of chi) { const d = b.g[idx(q)].voto - a.g[idx(q)].voto; if (d > 0.01) si++; else if (d < -0.03) no++; else ast++ } return { si, no, ast } }
-  const voci = (chi: Seduto[], a: Stato, b: Stato, n = 2) => { const D = chi.map(q => ({ q, d: b.g[idx(q)].voto - a.g[idx(q)].voto })).sort((x, y) => y.d - x.d)
-    const pro = D.filter(x => x.d > 0.01).slice(0, n).map(x => `${x.q.nome}: «sì, ${QUANTITA[(quantita(x.q, a).k)]} va meglio»`), contro = D.filter(x => x.d < -0.03).slice(-n).map(x => `${x.q.nome}: «no, ${QUANTITA[b.g[idx(x.q)].peggio.k as keyof typeof QUANTITA]} peggiora»`)
+  // ── il parere di ognuno: non solo il difetto che tutti vedono. Ognuno ha una bandiera (la quantità che difende più
+  // degli altri, scelta dal suo gusto), un rapporto suo col cambiamento (chi ama il nuovo vota le svolte, chi è ostinato
+  // diffida di quello che cambia molto) e un occhio più o meno attento alle tavole vere ──
+  const QK = Object.keys(SPINGE) as (keyof Vista)[]
+  const hs = (t: string) => { let h = 2166136261; for (let k = 0; k < t.length; k++) h = Math.imul(h ^ t.charCodeAt(k), 16777619); return ((h >>> 0) % 10007) / 10007 }
+  const bandiera = new Map(P.map(p => { const gu = gustoDi(p); return [p.id, QK.filter(q => q in stato.v).map(q => ({ q, v: gu.peso[q] * (0.5 + hs(p.id + q)) })).sort((a, b) => b.v - a.v)[0].q] }))
+  const parere = (q: Seduto, a: Stato, b: Stato) => {
+    const gu = gustoDi(q), k = bandiera.get(q.id)!, av = a.v as Record<string, number>, bv = b.v as Record<string, number>
+    const band = ((av[k] - gu.vuole[k]) ** 2 - (bv[k] - gu.vuole[k]) ** 2) * (1 + (q.geni.ostinazione ?? 0.5) * 2)
+    const cambio = QK.reduce((t, x) => t + Math.abs((bv[x] ?? 0) - (av[x] ?? 0)), 0), nov = ((q.geni.novita ?? 0.5) - 0.5) * 0.12 * Math.min(1, cambio * 3)
+    const occhio = (b.occ - a.occ) * (0.3 + hs(q.id + 'occ') * 0.9), gusto = (b.g[idx(q)].voto - a.g[idx(q)].voto) * 0.6
+    const umore = (hs(q.id + b.occ.toFixed(4) + b.legge.toFixed(3)) - 0.5) * 0.014
+    const d = gusto + band + nov + occhio + umore
+    const R: [number, string, string][] = [[band, `${QUANTITA[k]} va dove la voglio`, `mi toglie ${QUANTITA[k]}`], [nov, 'finalmente qualcosa si muove', 'cambia troppo, si perde la tavola'],
+      [occhio, 'somiglia di più alle tavole vere', 'si allontana dalle tavole vere'], [gusto, `${QUANTITA[(quantita(q, a).k)]} va meglio`, `${QUANTITA[b.g[idx(q)].peggio.k as keyof typeof QUANTITA]} peggiora`]]
+    const top = R.filter(x => Math.sign(x[0]) === Math.sign(d) || d === 0).sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]))[0] ?? R[3]
+    const perche = d >= 0 ? top[1] : top[2]
+    return { d, perche } }
+  const conta = (chi: Seduto[], a: Stato, b: Stato) => { let si = 0, no = 0, ast = 0; for (const q of chi) { const { d } = parere(q, a, b); if (d > 0.006) si++; else if (d < -0.006) no++; else ast++ } return { si, no, ast } }
+  const voci = (chi: Seduto[], a: Stato, b: Stato, n = 2) => { const D = chi.map(q => ({ q, ...parere(q, a, b) })).sort((x, y) => y.d - x.d)
+    const pro = D.filter(x => x.d > 0.006).slice(0, n).map(x => `${x.q.nome}: «sì, ${x.perche}»`), contro = D.filter(x => x.d < -0.006).slice(-n).reverse().map(x => `${x.q.nome}: «no, ${x.perche}»`)
     return [...pro, ...contro].join(' ') }
-  const passa = (c: { si: number; no: number; ast: number }) => c.si >= Math.max(1, c.no * 2) && c.no <= (c.si + c.no + c.ast) * 0.3
+  // il dominio di un cantiere: ognuno lavora sul suo. Il testo tocca solo i testi; un elemento solo sé stesso e i suoi echi;
+  // nessuno fuori dal testo aggiunge parole alla tavola
+  const PAROLA = (l: Layer) => TXT(l) || /tipograf|parol|frase|scritt|lettera/.test(`${l.genera?.tool ?? ''} ${l.kind}`)
+  const nelDominio = (Cn: { nome: string; su?: string }, a: Sheet, b: Sheet) => {
+    const d = diff(a, b), toccati = [...d.cam.values(), ...d.agg.map(x => x.l)], tolti = a.layers.filter(l => d.tolti.has(l.id))
+    if (Cn.nome === 'il testo') return [...toccati, ...tolti].every(TXT)
+    if (d.agg.some(x => PAROLA(x.l)) || tolti.some(TXT)) return false
+    if (Cn.nome !== "l'impaginazione" && [...d.cam.values()].some(TXT)) return false
+    if (Cn.su) { const su = Cn.su.replace(/~+$/, ''); return [...toccati, ...tolti].every(l => l.id.replace(/~+$/, '') === su || l.id.startsWith(`${su}-eco`)) }
+    return true }
+  const passa = (c: { si: number; no: number; ast: number }) => c.si >= Math.max(1, c.no * 1.5) && c.no <= (c.si + c.no + c.ast) * 0.35
 
   const richieste = new Map<string, Dimensione[]>()
   for (let giro = 0; giro < 2; giro++) {
@@ -300,9 +337,9 @@ export async function cantiere(o: {
         for (let q = 0; q < n; q++) {
           const dims = rich.length && r() < 0.35 ? rich : C.dims, nec = necessita(p, bst.v)
           const tw = dims.reduce((a, d) => a + nec[d], 0); let u = r() * tw, dim = dims[0]; for (const d of dims) { u -= nec[d]; if (u <= 0) { dim = d; break } }
-          const C2 = await proponi(p, dim, bs, bst, C.su ?? tocca[tocca.length - 1]); if (!C2.length) continue
+          const C2 = (await proponi(p, dim, bs, bst, C.su ?? tocca[tocca.length - 1])).filter(c => !passi.includes(c.detto) && nelDominio(C, bs, c.s)); if (!C2.length) continue
           let mig: { c: typeof C2[number]; st: Stato; v: number } | null = null
-          for (const c of C2) { const st = valuta(c.s), cc = conta(chi, bst, st), v = (cc.si - cc.no) / chi.length * 0.6 + st.occ * 0.9 + st.g[idx(p)].voto * 0.3; if (!mig || v > mig.v) mig = { c, st, v } }
+          for (const c of C2) { const st = valuta(c.s), cc = conta(chi, bst, st), v = (cc.si - cc.no) / chi.length * 0.6 + st.occ * 0.9 + parere(p, bst, st).d * 1.5 + st.g[idx(p)].voto * 0.3; if (!mig || v > mig.v) mig = { c, st, v } }
           const v0 = bst.occ * 0.9 + bst.g[idx(p)].voto * 0.3
           if (mig && mig.st.legge >= Math.min(2.6, legge0 - 0.2) && mig.v >= v0 - 0.012) { bs = mig.c.s; bst = mig.st; passi.push(mig.c.detto); tocca.push(...(mig.c.tocca ?? [])) }
         }
@@ -311,11 +348,11 @@ export async function cantiere(o: {
       if (!bozzetti.length) { verbale.push(`  Nessun bozzetto regge.`); esiti.push({ c: C, chi, s: gs, st: gst, fatte: [], deduce: 'niente di quello che abbiamo provato reggeva' }); continue }
       // i bozzetti si appendono al muro: tutto il cantiere vota, si contano le mani
       const conti = bozzetti.map(b => ({ b, c: conta(chi, gst, b.st) })).sort((x, y) => (y.c.si - y.c.no) - (x.c.si - x.c.no) || y.b.st.occ - x.b.st.occ)
-      for (const { b, c } of conti) verbale.push(`  Bozzetto di ${b.chi.nome}: ${b.passi.join(', poi ')}. Mani: ${c.si} sì, ${c.no} no, ${c.ast} astenuti.`)
+      for (const { b, c } of conti) verbale.push(`  Bozzetto di ${b.chi.nome}: ${b.passi.join(', poi ')}. Mani: ${c.si} sì, ${c.no} no, ${c.ast} astenuti. ${voci(chi, gst, b.st, 1)}`)
       let W = conti[0].b
       // il rilancio: uno di quelli che hanno votato il bozzetto (non chi l'ha disegnato) lo prende e lo spinge
       const fan = chi.filter(q => q !== W.chi && W.st.g[idx(q)].voto > gst.g[idx(q)].voto + 0.01).sort((a, b) => C.affine(b) - C.affine(a))[0]
-      if (fan) { const dim = C.dims[Math.floor(r() * C.dims.length)], C2 = await proponi(fan, dim, W.s, W.st, C.su ?? W.tocca[W.tocca.length - 1])
+      if (fan) { const dim = C.dims[Math.floor(r() * C.dims.length)], C2 = (await proponi(fan, dim, W.s, W.st, C.su ?? W.tocca[W.tocca.length - 1])).filter(c => !W.passi.includes(c.detto) && nelDominio(C, W.s, c.s))
         for (const c of C2) { const st = valuta(c.s), a = conta(chi, gst, st), b0 = conta(chi, gst, W.st)
           if (st.legge >= Math.min(2.6, legge0 - 0.2) && a.si - a.no > b0.si - b0.no && st.occ >= W.st.occ - 0.01) { verbale.push(`  ${fan.nome}: «riprendo il bozzetto di ${W.chi.nome} e lo spingo: ${c.detto}». Mani: ${a.si} sì, ${a.no} no.`); W = { ...W, s: c.s, st, passi: [...W.passi, `${c.detto} (rilancio di ${fan.nome})`] }; break } } }
       const fin = conta(chi, gst, W.st), osa = W.st.occ > gst.occ + 0.01 && fin.no <= chi.length * 0.4
@@ -332,12 +369,12 @@ export async function cantiere(o: {
     richieste.clear()
     for (const E of esiti.sort((a, b) => (b.st.occ - stBase.occ) - (a.st.occ - stBase.occ))) {
       const portav = E.chi.slice().sort((a, b) => E.c.affine(b) - E.c.affine(a))[0]
-      verbale.push(`  ${E.c.nome}, per bocca di ${portav.nome}: «${E.deduce}${E.chiede ? `; a ${E.chiede.c} chiediamo ${DETTO[E.chiede.dim]}` : ''}».`)
+      verbale.push(`  ${E.c.nome}, per bocca di ${portav.nome}: «${E.deduce}${E.chiede ? `; ${prep('a', E.chiede.c)} chiediamo ${DETTO[E.chiede.dim]}` : ''}».`)
       if (E.chiede) richieste.set(E.chiede.c, [...(richieste.get(E.chiede.c) ?? []), E.chiede.dim])
       if (!E.fatte.length) continue
       const prova = applica(cur, diff(base, E.s)), N = valuta(prova), cc = conta(P, stato, N)
       const legge = N.legge >= Math.min(2.6, legge0 - 0.2), occhioNo = N.occ < stato.occ - 0.025
-      if (legge && !occhioNo && (passa(cc) || (N.occ > stato.occ + 0.01 && cc.no <= P.length * 0.35))) { cur = prova; stato = N; tenute.push(...E.fatte); verbale.push(`  La città: ${cc.si} sì, ${cc.no} no, ${cc.ast} astenuti. ${voci(P, stBase, N, 1)} → il lavoro di ${E.c.nome} entra nella tavola.`) }
+      if (legge && !occhioNo && (passa(cc) || (N.occ > stato.occ + 0.01 && cc.no <= P.length * 0.35))) { cur = prova; stato = N; tenute.push(...E.fatte); verbale.push(`  La città: ${cc.si} sì, ${cc.no} no, ${cc.ast} astenuti. ${voci(P, stBase, N, 1)} → il lavoro ${prep('di', E.c.nome)} entra nella tavola.`) }
       else verbale.push(`  La città: ${cc.si} sì, ${cc.no} no, ${cc.ast} astenuti${!legge ? '; e il titolo non si legge più' : occhioNo ? "; e l'occhio la allontana dalle tavole vere" : ''}. ${voci(P, stBase, N, 1)} → ${E.c.nome} ci rilavora.`)
     }
   }
