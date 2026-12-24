@@ -49,9 +49,40 @@ async function imageUrl(id: string) {
   return u
 }
 
-export const getState = () => tx<AgentState | undefined>('state', 'readonly', s => s.get('main')).then(x => x ?? null)
-export const putState = (st: AgentState) => tx('state', 'readwrite', s => s.put(st, 'main'))
-export const deleteState = () => tx('state', 'readwrite', s => s.delete('main'))
+// lo stato è diviso in tre valori (il resto, la città, la vita della città): IndexedDB non accetta un valore oltre ~127 MB
+// e lo stato intero lo ha superato (dal 15 dicembre ogni giro restava appeso al salvataggio). Niente si butta: si rimonta alla lettura.
+type Diviso = AgentState & { __diviso?: 1; citta?: Record<string, unknown> & { vita?: unknown } }
+export async function getState(): Promise<AgentState | null> {
+  const d = await db()
+  return new Promise((res, rej) => {
+    const t = d.transaction('state', 'readonly'), s = t.objectStore('state')
+    const m = s.get('main'), c = s.get('citta'), v = s.get('vita')
+    t.oncomplete = () => {
+      const st = m.result as Diviso | undefined
+      if (!st) return res(null)
+      if (!st.__diviso) return res(st)
+      const { __diviso: _, ...resto } = st
+      res({ ...resto, ...(c.result ? { citta: { ...c.result, ...(v.result !== undefined ? { vita: v.result } : {}) } } : {}) } as AgentState)
+    }
+    t.onerror = () => rej(t.error)
+    t.onabort = () => rej(t.error ?? new Error('IndexedDB: lettura dello stato interrotta'))
+  })
+}
+export async function putState(st: AgentState) {
+  const { citta, ...resto } = st as Diviso
+  const { vita, ...cittaResto } = citta ?? {}
+  const d = await db()
+  return new Promise<void>((res, rej) => {
+    const t = d.transaction('state', 'readwrite'), s = t.objectStore('state')
+    s.put({ ...resto, __diviso: 1 }, 'main')
+    if (citta) s.put(cittaResto, 'citta'); else s.delete('citta')
+    if (citta && vita !== undefined) s.put(vita, 'vita'); else s.delete('vita')
+    t.oncomplete = () => res()
+    t.onerror = () => rej(t.error)
+    t.onabort = () => rej(t.error ?? new Error('IndexedDB: salvataggio dello stato interrotto'))
+  })
+}
+export const deleteState = () => tx('state', 'readwrite', s => { s.delete('citta'); s.delete('vita'); return s.delete('main') })
 
 export async function listWorks(): Promise<Work[]> {
   const all = await tx<Work[]>('works', 'readonly', s => s.getAll())
