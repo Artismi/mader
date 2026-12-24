@@ -1648,7 +1648,8 @@ async function faiReel(st0: AgentState, r: () => number, fogli: Sheet[], info: {
         let mn = [255, 255, 255], mx = [0, 0, 0]; for (let p = 0; p < 64; p++) { if (d[p * 4 + 3] < 230) return false; for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], d[p * 4 + k]); mx[k] = Math.max(mx[k], d[p * 4 + k]) } }
         return mx.every((v, k) => v - mn[k] < 14) } catch { return false } }
       const prima = layers.length
-      layers = layers.filter(l => { if (TXT(l) || l.scale >= 0.99 || l.genera) return true
+      // la campitura voluta dall'assemblea (il rettangolo di colore che dialoga con la figura) non è una piastra vuota
+      layers = layers.filter(l => { if (TXT(l) || l.scale >= 0.99 || l.genera || l.kind === 'campitura') return true
         if (!pieno(l)) return true
         const b = scatola(f, l); return testiQui.some(v => { const cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2; return cx > b.x0 && cx < b.x1 && cy > b.y0 && cy < b.y1 }) })
       if (layers.length < prima) vuote += prima - layers.length

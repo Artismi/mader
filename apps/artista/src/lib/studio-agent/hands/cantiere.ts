@@ -139,7 +139,8 @@ function mossa(d: Dimensione, s: Sheet, r: Rnd, colori: string[], facce: string[
     case 'campitura': {
       // un pezzo di colore pieno che dialoga con la figura: il rettangolo, la banda in diagonale, il triangolo che sfuma
       const sat = (c: string) => { const n = parseInt(c.slice(1, 7), 16), R = (n >> 16) / 255, G2 = (n >> 8 & 255) / 255, B = (n & 255) / 255, mx = Math.max(R, G2, B), mn = Math.min(R, G2, B); return mx ? (mx - mn) / mx * (0.4 + mx) : 0 }
-      const cand = colori.filter(c => /^#[0-9a-f]{6}/i.test(c) && c !== s.bg).sort((a, b) => sat(b) - sat(a)); if (!cand.length) return null
+      const lumC = (c: string) => { const n = parseInt(c.slice(1, 7), 16); return (0.2126 * (n >> 16) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255 }, lb = /^#[0-9a-f]{6}/i.test(s.bg ?? '') ? lumC(s.bg!) : 0.9
+      const cand = colori.filter(c => /^#[0-9a-f]{6}/i.test(c) && c !== s.bg && Math.abs(lumC(c) - lb) >= 0.2).sort((a, b) => sat(b) - sat(a)); if (!cand.length) return null
       const c = pick(cand.slice(0, 2)), forma = pick(['rettangolo', 'rettangolo', 'banda', 'triangolo'] as const), M = Math.min(s.W, s.H)
       const w = forma === 'banda' ? 1.5 : 0.28 + r() * 0.34, h = forma === 'banda' ? 0.07 + r() * 0.08 : 0.24 + r() * 0.32
       const cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(w * s.W)); cv.height = Math.max(8, Math.round(h * s.H)); const g = cv.getContext('2d')!
@@ -202,7 +203,8 @@ export async function cantiere(o: {
   const minimo = (g: { voto: number }[]) => Math.min(...g.map(x => x.voto)), somma = (g: { voto: number }[]) => g.reduce((s, x) => s + x.voto, 0)
   const prima = minimo(stato.g), occ0 = stato.occ, legge0 = stato.legge
   const carta = o.carta ?? cur.bg ?? '#efe9dd'
-  const scarti = o.scarti.filter(l => !TXT(l) && l.alpha > 0.08).slice()
+  // fra gli scarti non tornano le parole (una scritta riportata sotto è un fantasma, non un elemento)
+  const scarti = o.scarti.filter(l => !TXT(l) && !/tipograf|parol|frase|scritt|lettera/.test(`${l.genera?.tool ?? ''} ${l.kind}`) && l.alpha > 0.08).slice()
   const usati = new Map<string, number>(), strade = new Map<string, number>(), dimUsate = new Map<string, number>()
   let provate = 0
   const idx = (p: Seduto) => P.indexOf(p)
@@ -392,6 +394,45 @@ export async function cantiere(o: {
       if (legge && !occhioNo && (passa(cc) || (N.occ > stato.occ + 0.01 && cc.no <= P.length * 0.35))) { cur = prova; stato = N; tenute.push(...E.fatte); verbale.push(`  La città: ${cc.si} sì, ${cc.no} no, ${cc.ast} astenuti. ${voci(P, stBase, N, 1)} → il lavoro ${prep('di', E.c.nome)} entra nella tavola.`) }
       else verbale.push(`  La città: ${cc.si} sì, ${cc.no} no, ${cc.ast} astenuti${!legge ? '; e il titolo non si legge più' : occhioNo ? "; e l'occhio la allontana dalle tavole vere" : ''}. ${voci(P, stBase, N, 1)} → ${E.c.nome} ci rilavora.`)
     }
+  }
+  // ── la tavola non resta povera: servono almeno due elementi che pesano (una figura, una campitura, un pezzo della città
+  // grande abbastanza da contare). Se mancano, l'assemblea lo dice e chiede all'immaginazione di portarne uno, per davvero ──
+  // pesa quello che si vede: abbastanza grande, abbastanza coprente, e staccato dal fondo (scuro su scuro non conta)
+  const vista = new WeakMap<HTMLCanvasElement, { cop: number; lum: number }>()
+  const lumHex = (h?: string) => { const m = /^#?([0-9a-f]{6})/i.exec(h ?? ''); if (!m) return 0.9; const n = parseInt(m[1], 16); return (0.2126 * (n >> 16) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255)) / 255 }
+  const leggiStrato = (cv: HTMLCanvasElement) => { let v = vista.get(cv); if (v) return v
+    const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(cv, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data
+    let a = 0, L2 = 0; for (let k = 0; k < 256; k++) { const al = d[k * 4 + 3] / 255; a += al; L2 += al * (0.2126 * d[k * 4] + 0.7152 * d[k * 4 + 1] + 0.0722 * d[k * 4 + 2]) / 255 }
+    v = { cop: a / 256, lum: a ? L2 / a : 0 }; vista.set(cv, v); return v }
+  const forti = (s: Sheet) => { const Mx2 = Math.max(s.W, s.H) / Math.min(s.W, s.H), lb = lumHex(s.bg)
+    return s.layers.filter(l => { if (TXT(l) || l.kind === 'fondo' || /superficie|carta|velatura|grana|registro|materia/.test(l.kind) || l.id.includes('-eco') || l.alpha < 0.45 || l.scale >= 0.98 * Mx2 - 0.02) return false
+      const b = scat(s, l), v = leggiStrato(l.canvas); return b.w * b.h * v.cop >= 0.035 && Math.abs(v.lum - lb) * l.alpha >= 0.14 }).length }
+  const IMM = CANTIERI.find(c => c.nome === "l'immaginazione")!, chiImm = (membri.get(IMM.nome) ?? []).length ? membri.get(IMM.nome)! : P
+  for (let giro = 0; giro < 4 && forti(cur) < 2; giro++) {
+    const n0 = forti(cur)
+    verbale.push(`${giro === 0 ? 'Prima di chiudere, qualcuno lo dice' : 'Ancora'}: «la tavola è povera, ${n0 === 0 ? 'non c\'è niente che pesi' : 'c\'è un solo elemento che pesa'}». Si chiede all'immaginazione un elemento forte.`)
+    const cand: { p: Seduto; c: { s: Sheet; detto: string }; st: Stato; v: number }[] = []
+    for (const p of chiImm.slice().sort((a, b) => IMM.affine(b) - IMM.affine(a)).filter((_, k) => k % 4 === giro % 4).slice(0, 3)) {
+      for (const dim of ['contenuto', 'contenuto', 'campitura'] as Dimensione[]) {
+        for (let c of (await proponi(p, dim, cur, stato)).filter(c => nelDominio(IMM, cur, c.s))) {
+          // quello che entra deve contare: un pezzo troppo piccolo o troppo trasparente cresce finché si vede
+          const D = diff(cur, c.s), nuovi = new Set(D.agg.map(x => x.l.id))
+          c = { ...c, s: { ...c.s, layers: c.s.layers.map(l => { if (!nuovi.has(l.id) || TXT(l)) return l; const b = scat(c.s, l), a = b.w * b.h; return a < 0.07 && a > 0.0005 ? { ...l, scale: cl(l.scale * Math.sqrt(0.12 / a), 0.06, 2.4), alpha: Math.max(l.alpha, 0.7) } : { ...l, alpha: Math.max(l.alpha, 0.6) } }) } }
+          if (forti(c.s) <= n0) continue
+          const st = valuta(c.s); if (st.legge < Math.min(2.6, legge0 - 0.2)) continue
+          const cc = conta(P, stato, st); cand.push({ p, c, st, v: (cc.si - cc.no) / P.length + (st.occ - stato.occ) * 4 })
+        }
+      }
+    }
+    const W2 = cand.sort((a, b) => b.v - a.v)[0]
+    if (!W2) { verbale.push('  Niente di quello che arriva regge accanto al titolo.'); continue }
+    const cc = conta(P, stato, W2.st)
+    // la città vota: se dice di no si cerca ancora; solo dopo due rifiuti l'immaginazione insiste, e lo dice
+    if (cc.no > cc.si && giro < 2) { verbale.push(`  ${W2.p.nome} porta: ${W2.c.detto}. La città: ${cc.si} sì, ${cc.no} no → si cerca altro.`); continue }
+    if (cc.no > cc.si) verbale.push(`  L'immaginazione insiste: «la città dice di no, ma senza un secondo elemento la tavola non regge».`)
+    if (W2.st.occ < stato.occ - 0.035) { verbale.push(`  ${W2.p.nome} porta: ${W2.c.detto}; ma l'occhio la allontana troppo dalle tavole vere.`); continue }
+    const vv = voci(P, stato, W2.st, 1); cur = W2.c.s; stato = W2.st; tenute.push(`${W2.p.nome} ${W2.c.detto}`)
+    verbale.push(`  ${W2.p.nome} porta: ${W2.c.detto}. La città: ${cc.si} sì, ${cc.no} no, ${cc.ast} astenuti. ${vv} → entra: ora gli elementi che pesano sono ${forti(cur)}.`)
   }
   const dopo = minimo(stato.g)
   verbale.push(`L'assemblea chiude: ${tenute.length} gesti nella tavola comune su ${provate} provati (il più scontento dal ${Math.round(prima * 100)}% al ${Math.round(dopo * 100)}%, l'occhio da ${Math.round(occ0 * 100)} a ${Math.round(stato.occ * 100)}).`)

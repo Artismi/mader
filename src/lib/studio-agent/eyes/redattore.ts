@@ -34,7 +34,8 @@ function pieno(l: Layer): boolean { try { const c = document.createElement('canv
 /** le piastre vuote: blocchi pieni di un colore, non a tutta pagina, non generati, senza una scritta sopra */
 export function piastreVuote(s: Sheet): Layer[] {
   const testi = s.layers.filter(l => l.meta?.text).map(l => scatolaDi(s, l))
-  return s.layers.filter(l => !l.meta?.text && l.scale < 0.99 && !l.genera && pieno(l) && !testi.some(v => { const b = scatolaDi(s, l), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2; return cx > b.x0 && cx < b.x1 && cy > b.y0 && cy < b.y1 }))
+  // la campitura voluta (kind 'campitura': il cantiere l'ha messa a dialogare con la figura) non è una piastra vuota
+  return s.layers.filter(l => !l.meta?.text && l.kind !== 'campitura' && l.scale < 0.99 && !l.genera && pieno(l) && !testi.some(v => { const b = scatolaDi(s, l), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2; return cx > b.x0 && cx < b.x1 && cy > b.y0 && cy < b.y1 }))
 }
 
 export function redattore(s: Sheet, f?: Features, o: { margine?: number; safe?: { alto: number; basso: number }; dette?: string[] } = {}): Redazione {

@@ -288,6 +288,15 @@ function carta(W: number, H: number, scura: boolean, r: Rnd): HTMLCanvasElement 
 
 export interface Esito { materiali: string; protagonista: HTMLCanvasElement; sheet: Sheet; schema: Schema; voto: number; perche: string; provate: { schema: Schema; voto: number }[]; testi: string[] }
 
+/** il corpo non ripete il titolo: se comincia con la stessa frase, resta solo quello che viene dopo */
+function corpoSenzaTitolo(T: Testi): Testi {
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-zà-ù0-9]+/g, ' ').trim(), t = T.titolo, c = T.corpo
+  if (!t || !c) return T
+  const nt = norm(t), nc = norm(c); if (nt.length < 12 || !nc.startsWith(nt.slice(0, Math.min(nt.length, 40)))) return T
+  const resto = c.replace(/^[^?!.]*[?!.]?\s*/, '').trim()
+  return { ...T, corpo: resto.length >= 12 && !norm(resto).startsWith(nt.slice(0, 20)) ? resto : undefined }
+}
+
 /** compone la tavola: n piante, ognuna resa, giudicata dall'occhio; tiene la migliore */
 export async function componiPianta(o: {
   sheet: Sheet; testi: Testi; stile: StileT; lay: string[]; linguaggio: string; tono: Tono; colori: string[]; r: Rnd
@@ -300,7 +309,9 @@ export async function componiPianta(o: {
   const { sheet: s0, r, tono } = o, W = s0.W, H = s0.H, M = Math.min(W, H), asp = H / W
   // il titolo a stampo (la cronaca della città) diventa un titolo d'autore; la cronaca scende nel corpo
   let titolato = ''
+  o = { ...o, testi: corpoSenzaTitolo(o.testi) }
   if (o.titolista !== false && o.testi.titolo) { const T = titoloDAutore(o.testi.titolo, o.testi.corpo, o.r); if (T) { titolato = ` Titolo: «${T.titolo}» (dalla cronaca: ${T.come}).`; o = { ...o, testi: { ...o.testi, titolo: T.titolo, corpo: T.corpo } } } }
+  o = { ...o, testi: corpoSenzaTitolo(o.testi) }
   if (o.testi.titolo) { const tb = titoloBreve(o.testi.titolo); o = { ...o, testi: { ...o.testi, titolo: tb.titolo, corpo: o.testi.corpo || tb.resto } } }
   await loadLabFonts()
   const C: Corpus | null = await corpus()
@@ -494,7 +505,8 @@ export async function componiPianta(o: {
       const bleed = R0.x0 < 0.03 || R0.x1 > 0.97
       rT = mettiTesto(fin.cv, x0, y0, { text: T, color: v.color, size: size * M, font: FT, ruolo: 'titolo' }, tit.rot ?? 0, bleed)
       // la parola enorme: il titolo intero, piccolo, sotto (come «ABBIAMO» con la sua frase)
-      if (tit.parola && testo !== o.testi.titolo) {
+      const nn = (x: string) => x.toLowerCase().replace(/[^a-zà-ù0-9]+/g, ' ').trim()
+      if (tit.parola && nn(testo) !== nn(o.testi.titolo) && !nn(o.testi.titolo).startsWith(nn(testo) + ' ') === false || (tit.parola && nn(testo).length < nn(o.testi.titolo).length * 0.7)) {
         const fz = 0.024 * SC, pr = righe(o.testi.titolo, FL, fz * M, 0.6 * W, '#000'), xx = 0.07, yy = cl(rT.y1 + 0.02, 0.05, 0.95 - pr.h / H)
         const v2 = voce(mini, { x0: xx, y0: yy, x1: xx + pr.w / W, y1: yy + pr.h / H }, colori, false, tono.acc)
         mettiTesto(righe(o.testi.titolo, FL, fz * M, 0.6 * W, v2.color, { alone: v2.alone }).cv, xx, yy, { text: o.testi.titolo, color: v2.color, size: fz * M, font: FL, ruolo: 'corpo' })
