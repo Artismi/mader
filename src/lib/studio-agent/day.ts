@@ -1218,8 +1218,11 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   // ogni tanto, quando la tavola più forte ha livelli vivi, il reel è lei sola che vive (la tavola viva); si chiede con
   // window.__reelModo = 'viva', si spegne da regia2.viva = false
   const WV = typeof window !== 'undefined' ? (window as unknown as { __reelModo?: string }) : {}
-  const forteV = infoReel.length ? infoReel.reduce((m, x, k) => (x.interesse > infoReel[m].interesse ? k : m), 0) : -1
-  const vivaOggi = reelOggi && forteV >= 0 && R2.viva !== false && (WV.__reelModo === 'viva' || (fogli[forteV]?.layers.some(l => l.genera) && r() < 0.3))
+  // la tavola che vive di più: quella con più livelli ancora generati (shader, trame, figure che possono ricrescere); a parità la più forte
+  const viviDi = (k: number) => fogli[k]?.layers.filter(l => l.genera).length ?? 0
+  const forteV = infoReel.length ? infoReel.map((x, k) => k).sort((a, b) => viviDi(b) - viviDi(a) || infoReel[b].interesse - infoReel[a].interesse)[0] : -1
+  if (reelOggi && forteV >= 0) log(`Tavola viva: livelli vivi per tavola ${fogli.map((_, k) => viviDi(k)).join(', ')}.`)
+  const vivaOggi = reelOggi && forteV >= 0 && R2.viva !== false && (WV.__reelModo === 'viva' || (viviDi(forteV) >= 2 && r() < 0.3))
   if (vivaOggi) { try { const rr = await reelViva(st, r, fogli[forteV], plan.d?.a ?? intention.word, log); if (rr) { video = rr.video; audioReel = rr.audio } } catch (e) { log(`Tavola viva: ${e instanceof Error ? e.message : e}`) } }
   if (reelOggi && !video) { try { const rr = await reelTavole(st, r, fogli, plan.d?.a ?? intention.word, log, operaEp); if (rr) { video = rr.video; audioReel = rr.audio; { const DO = st as AgentState & { discorsoOggi?: import('./mind/curatore').Discorso }; if (DO.discorsoOggi) { raccontato(st, DO.discorsoOggi); delete DO.discorsoOggi } } } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) } }
   const prec = getEpisodi(st).slice(-1)[0] as ({ conclusione?: string; domanda?: string } | undefined)
