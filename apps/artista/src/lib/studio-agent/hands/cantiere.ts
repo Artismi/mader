@@ -204,7 +204,7 @@ export async function cantiere(o: {
   const prima = minimo(stato.g), occ0 = stato.occ, legge0 = stato.legge
   const carta = o.carta ?? cur.bg ?? '#efe9dd'
   // fra gli scarti non tornano le parole (una scritta riportata sotto è un fantasma, non un elemento)
-  const scarti = o.scarti.filter(l => !TXT(l) && !/tipograf|parol|frase|scritt|lettera/.test(`${l.genera?.tool ?? ''} ${l.kind}`) && l.alpha > 0.08).slice()
+  const scarti = o.scarti.filter(l => !TXT(l) && !/tipograf|parol|frase|scritt|lettera|testo/.test(`${l.genera?.tool ?? ''} ${l.kind}`) && !(l.kind === 'disegno' && Math.max(l.canvas.width / l.canvas.height, l.canvas.height / l.canvas.width) > 3.5) && l.alpha > 0.08).slice()
   const usati = new Map<string, number>(), strade = new Map<string, number>(), dimUsate = new Map<string, number>()
   let provate = 0
   const idx = (p: Seduto) => P.indexOf(p)

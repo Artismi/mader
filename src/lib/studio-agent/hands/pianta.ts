@@ -318,7 +318,10 @@ export async function componiPianta(o: {
   // ── i materiali ──
   // a tutta pagina: il fondo e le trame che coprono il foglio. Un «fondo» più piccolo del foglio è un riquadro: diventa figura
   const intera = (l: Layer) => l.scale >= 0.98 * Math.max(W, H) / M - 0.02
-  const pagina = s0.layers.filter(l => !TXT(l) && ((l.kind === 'fondo' && intera(l)) || ePagina(s0, l)))
+  // le scritte che non sono testo (una riga scritta a mano, una trama di frasi, la parola come immagine di un altro passo)
+  // non entrano nella pianta: sotto il titolo sarebbero fantasmi. La pianta ha il suo titolo
+  const SCRITTA = (l: Layer) => /tipograf|parol|frase|scritt|lettera|testo/.test(`${l.genera?.tool ?? ''} ${l.kind}`) || (l.kind === 'disegno' && Math.max(l.canvas.width / l.canvas.height, l.canvas.height / l.canvas.width) > 3.5)
+  const pagina = s0.layers.filter(l => !TXT(l) && !SCRITTA(l) && ((l.kind === 'fondo' && intera(l)) || ePagina(s0, l)))
   const fondo = pagina.filter(l => l.kind === 'fondo'), altre = pagina.filter(l => l.kind !== 'fondo')
   const pelli = altre.filter(l => PELLE.test((l.genera?.tool ?? '') + ' ' + l.kind)), strutture = altre.filter(l => !pelli.includes(l))
   const struttura = strutture.find(l => /cristallo|camera|universo|pattern|ornato|tessut/.test(l.genera?.tool ?? l.kind)) ?? strutture[strutture.length - 1]
@@ -326,6 +329,7 @@ export async function componiPianta(o: {
   const figure: Fig[] = []
   const diario: string[] = []
   for (const l of s0.layers) { if (TXT(l) || pagina.includes(l) || l.alpha < 0.08) continue
+    if (SCRITTA(l)) { diario.push(`${l.kind} ${l.canvas.width}×${l.canvas.height} scartata: è una scritta`); continue }
     let cv = l.nudo ? l.canvas : stacca(l.canvas, tono.bg), come = 'viva'
     if (riquadroPieno(cv)) { cv = inSagoma(cv, r); come = 'sagomata' } // il riquadro che resta (una trama, una foto) prende una sagoma
     else { const rq = riquadroDentro(cv); if (rq) { cv = inSagoma(rq, r); come = 'ritagliata' } } // il riquadro chiuso dentro il foglio, idem
@@ -483,7 +487,11 @@ export async function componiPianta(o: {
     const mettiTesto = (cv: HTMLCanvasElement, x0: number, y0: number, meta: Layer['meta'], rot = 0, voluto = false) => {
       const w = cv.width / W, h = cv.height / H
       const l: Layer = { id: pid(), kind: 'testo', canvas: cv, x: x0 + w / 2, y: y0 + h / 2, scale: Math.max(cv.width, cv.height) / M, rot, alpha: 1, blend: 'source-over', meta, voluto }
-      testiL.push(l); if (meta?.text) dette.push(meta.text); return { x0, y0, x1: x0 + w, y1: y0 + h }
+      testiL.push(l); if (meta?.text) dette.push(meta.text)
+      // un testo ruotato occupa più spazio di quello dritto: la sua scatola è quella del rettangolo girato (così il corpo non ci finisce sotto)
+      if (!rot) return { x0, y0, x1: x0 + w, y1: y0 + h }
+      const c = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot)), wr = (w * W * c + h * H * sn) / W, hr = (w * W * sn + h * H * c) / H, cx = x0 + w / 2, cy = y0 + h / 2
+      return { x0: cx - wr / 2, y0: cy - hr / 2, x1: cx + wr / 2, y1: cy + hr / 2 }
     }
     let rT: Rett | null = null
     if (o.testi.titolo) {
@@ -506,7 +514,8 @@ export async function componiPianta(o: {
       rT = mettiTesto(fin.cv, x0, y0, { text: T, color: v.color, size: size * M, font: FT, ruolo: 'titolo' }, tit.rot ?? 0, bleed)
       // la parola enorme: il titolo intero, piccolo, sotto (come «ABBIAMO» con la sua frase)
       const nn = (x: string) => x.toLowerCase().replace(/[^a-zà-ù0-9]+/g, ' ').trim()
-      if (tit.parola && nn(testo) !== nn(o.testi.titolo) && !nn(o.testi.titolo).startsWith(nn(testo) + ' ') === false || (tit.parola && nn(testo).length < nn(o.testi.titolo).length * 0.7)) {
+      // il titolo intero, piccolo, sotto: solo se in grande c'è davvero una parola (al più tre), un pezzo del titolo
+      if (tit.parola && testo.trim().split(/\s+/).length <= 3 && nn(testo).length < nn(o.testi.titolo).length * 0.7) {
         const fz = 0.024 * SC, pr = righe(o.testi.titolo, FL, fz * M, 0.6 * W, '#000'), xx = 0.07, yy = cl(rT.y1 + 0.02, 0.05, 0.95 - pr.h / H)
         const v2 = voce(mini, { x0: xx, y0: yy, x1: xx + pr.w / W, y1: yy + pr.h / H }, colori, false, tono.acc)
         mettiTesto(righe(o.testi.titolo, FL, fz * M, 0.6 * W, v2.color, { alone: v2.alone }).cv, xx, yy, { text: o.testi.titolo, color: v2.color, size: fz * M, font: FL, ruolo: 'corpo' })

@@ -300,7 +300,9 @@ export async function runDay(input: AgentState, hooks: DayHooks): Promise<{ stat
   const salientToday = [...new Set(readings.flatMap(rd => salient(rd.text, df, st.words.docs, 10)))]
   // con il lessico le definizioni sono istantanee: ne cerca di più, e il web solo per ciò che il lessico non sa
   const nLook = conceptsReady() ? 14 : hooks.fast ? 3 : 6
-  const look = [...toLookUp(st, salientToday, nLook), ...frontier(st, conceptsReady() ? 10 : hooks.fast ? 2 : 5)]
+  // non si cercano i resti dell'HTML (rsquo, egrave, ldquo…) né i frammenti incollati: solo parole vere
+  const ENT = /^(n?[rl]?[sd]quo|[aeiou](grave|acute|circ|uml)|nbsp|amp|quot|hellip|[mn]dash|laquo|raquo|lsaquo|rsaquo)$/
+  const look = [...toLookUp(st, salientToday.filter(w => !ENT.test(w)), nLook), ...frontier(st, conceptsReady() ? 10 : hooks.fast ? 2 : 5)].filter(w => !ENT.test(w))
   let webDefs = 0
   for (const w of look) {
     const d = describe(w)
@@ -977,13 +979,31 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const OS = st as AgentState & { ossessioni?: Record<string, import('./hands/pianta').Ossessione> }
       OS.ossessioni ??= {}
       const oss = saL ? OS.ossessioni[saL.chi.id] ??= P2.ossessioneDi(saL.chi.id, saL.chi.mano.gusto as Record<string, number>) : undefined
-      const testiP = RTp ? RTp.testi : { titolo: scL.titolo, corpo: scL.corpo }
+      // la redazione dei testi: le parole della tavola si studiano. Tutta la città, in sottosquadre (lettori in biblioteca,
+      // cercatori fuori, scrittori al tavolo), porta materiale vero sul tema della tavola, e tutti votano il testo (mind/redazioneTesti)
+      let testiRed: { titolo: string; corpo?: string; fonte?: string } | null = null
+      const T0 = RTp ? RTp.testi : { titolo: scL.titolo, corpo: scL.corpo }
+      if (R2.redazione !== false && (T0.titolo || scL.titolo)) try {
+        const RD = await import('./mind/redazioneTesti'), BB = await import('./mind/biblioteca')
+        const VB = Vs as unknown as { biblioteca?: import('./mind/biblioteca').Biblioteca; ab?: Record<string, { corpo?: Parameters<typeof manoGeni>[0] }>; giorno?: number } | null
+        if (VB) {
+          const Bb = VB.biblioteca ??= BB.nuovaBiblioteca(), ab = VB.ab ?? {}
+          const chiR = Object.keys(ab).filter(id => ab[id]?.corpo).map(id => ({ id, nome: nomeDi(st, id), geni: manoGeni(ab[id].corpo!) as unknown as Record<string, number> }))
+          const nomiAb = new Set(chiR.flatMap(x => x.nome.toLowerCase().split(/\s+/)))
+          const RS = st as AgentState & { vociUsate?: string[]; formeTesti?: string[] }, usate = new Set(RS.vociUsate ?? [])
+          const ER = await RD.redazione({ B: Bb, chi: chiR, tema: RD.temaDi({ titolo: T0.titolo || scL.titolo, corpo: T0.corpo ?? scL.corpo, a: sc.a, b: sc.b, parola: intention.word }, nomiAb), usate, r, giorno: VB.giorno ?? 0, nome: id => nomeDi(st, id), recenti: (RS.formeTesti ?? []).slice(-4) })
+          if (ER && ER.materiale >= 0) { testiRed = ER.testi; if (ER.forma) RS.formeTesti = [...(RS.formeTesti ?? []), ER.forma].slice(-12); if (ER.voce) { RS.vociUsate = [...(RS.vociUsate ?? []), ER.voce].slice(-120) } }
+          for (const x of ER?.verbale ?? []) log(`Redazione (${i + 1}): ${x}`)
+          if (!ER || ER.materiale < 0) log(`Redazione (${i + 1}): la tavola tiene il testo della cronaca.`)
+        }
+      } catch (e) { log(`Redazione (${i + 1}): ${e instanceof Error ? e.message : e}`) }
+      const testiP = testiRed ? { ...T0, titolo: testiRed.titolo, corpo: testiRed.corpo, fonte: testiRed.fonte } : T0
       const stileP = RTp ? RTp.stile : { face: faceCur, lettura: faceCur, colori: coloriCur, bg: tP.bg, maiuscolo: Lcur.tipo.maiuscolo, scala: Lcur.tipo.scala }
       const loro = new Set(RTp?.ids ?? [])
       const base: Sheet = { ...sheet, layers: sheet.layers.filter(l => !loro.has(l.id)) }
       const voci = sedutiCur.filter(p => p.id !== saL?.chi.id).map(p => { const ab = (Vs as unknown as { ab: Record<string, { corpo?: Parameters<typeof manoGeni>[0] }> } | null)?.ab[p.id]; const g = ab?.corpo ? manoGeni(ab.corpo) as unknown as Record<string, number> : {}; return { nome: p.nome, o: (OS.ossessioni![p.id] ??= P2.ossessioneDi(p.id, g)) } })
       if (voci.length) log(`Al tavolo della pianta (${i + 1}): ${voci.map(v => `${v.nome} spinge per «${v.o.schema}»`).join(', ')}.`)
-      const E = await P2.componiPianta({ voci: voci.map(v => v.o), sheet: base, testi: testiP, stile: stileP, lay: Lcur.lay, linguaggio: Lcur.id, tono: tP, colori: coloriCur, r, recenti: schemiSeq, ossessione: oss, figure: dirCur.figure, maiuscolo: Lcur.tipo.maiuscolo, posto: { i, N: plan.schede.length }, motivo: motivoSerie, griglia: R2.griglia === true })
+      const E = await P2.componiPianta({ voci: voci.map(v => v.o), sheet: base, testi: testiP, stile: stileP, lay: Lcur.lay, linguaggio: Lcur.id, tono: tP, colori: coloriCur, r, recenti: schemiSeq, ossessione: oss, figure: dirCur.figure, maiuscolo: Lcur.tipo.maiuscolo, posto: { i, N: plan.schede.length }, motivo: motivoSerie, griglia: R2.griglia === true, titolista: !testiRed })
       if (E) {
         sheet = Object.assign(E.sheet, RTp ? { testiRicetta: { ...RTp, ids: E.testi } } : {}); pianificata = true; schemiSeq.push(E.schema); motivoSerie ??= E.protagonista
         gestiCur.push({ tool: `pianta:${E.schema}`, params: { voto: +E.voto.toFixed(3), provate: E.provate.map(p => `${p.schema} ${p.voto}`).join(', ') }, kept: true, delta: 0 })
