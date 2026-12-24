@@ -34,6 +34,8 @@ function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) 
     const req = fn(s)
     t.oncomplete = () => res(req ? (req.result as T) : (undefined as T))
     t.onerror = () => rej(t.error)
+    // una transazione abortita (spazio finito, stato troppo grande) non dà né complete né error: senza questo il giro resta appeso
+    t.onabort = () => rej(t.error ?? new Error(`IndexedDB: transazione su ${store} interrotta`))
   }))
 }
 
