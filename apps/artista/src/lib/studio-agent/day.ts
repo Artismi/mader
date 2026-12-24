@@ -1215,7 +1215,13 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
   const nomiMusica = musicistiEp.map(m => m.chi), elenco = nomiMusica.length > 1 ? `${nomiMusica.slice(0, -1).join(', ')} e ${nomiMusica[nomiMusica.length - 1]}` : nomiMusica[0]
   const musicaCap0 = operaEp ? `un brano intero che ${nomiMusica.length > 1 ? `hanno scritto e suonato insieme ${elenco}` : `ha scritto e suonato ${elenco}`}` : undefined
   const musicaCap = musicaCap0
-  if (reelOggi) { try { const rr = await reelTavole(st, r, fogli, plan.d?.a ?? intention.word, log, operaEp); if (rr) { video = rr.video; audioReel = rr.audio; { const DO = st as AgentState & { discorsoOggi?: import('./mind/curatore').Discorso }; if (DO.discorsoOggi) { raccontato(st, DO.discorsoOggi); delete DO.discorsoOggi } } } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) } }
+  // ogni tanto, quando la tavola più forte ha livelli vivi, il reel è lei sola che vive (la tavola viva); si chiede con
+  // window.__reelModo = 'viva', si spegne da regia2.viva = false
+  const WV = typeof window !== 'undefined' ? (window as unknown as { __reelModo?: string }) : {}
+  const forteV = infoReel.length ? infoReel.reduce((m, x, k) => (x.interesse > infoReel[m].interesse ? k : m), 0) : -1
+  const vivaOggi = reelOggi && forteV >= 0 && R2.viva !== false && (WV.__reelModo === 'viva' || (fogli[forteV]?.layers.some(l => l.genera) && r() < 0.3))
+  if (vivaOggi) { try { const rr = await reelViva(st, r, fogli[forteV], plan.d?.a ?? intention.word, log); if (rr) { video = rr.video; audioReel = rr.audio } } catch (e) { log(`Tavola viva: ${e instanceof Error ? e.message : e}`) } }
+  if (reelOggi && !video) { try { const rr = await reelTavole(st, r, fogli, plan.d?.a ?? intention.word, log, operaEp); if (rr) { video = rr.video; audioReel = rr.audio; { const DO = st as AgentState & { discorsoOggi?: import('./mind/curatore').Discorso }; if (DO.discorsoOggi) { raccontato(st, DO.discorsoOggi); delete DO.discorsoOggi } } } } catch (e) { log(`Reel non riuscito: ${e instanceof Error ? e.message : e}`) } }
   const prec = getEpisodi(st).slice(-1)[0] as ({ conclusione?: string; domanda?: string } | undefined)
   // la didascalia: ne scrive alcune (con e senza una storia del maestro che tocca le stesse parole) e tiene quella la cui
   // voce è più vicina a quella del manuale — frasi corte, cose concrete, domande vere, «noi», poche parole astratte
@@ -1551,6 +1557,38 @@ async function reelTavole(st0: AgentState, r: () => number, fogli: Sheet[], paro
   if (!(video instanceof Blob)) return null
   ;(st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = 'genesi'
   log(`Reel: le ${fogli.length} tavole di oggi come sono, che si fanno strato per strato (${Math.round(Math.min(brano.durata, servono))} s).`)
+  return { video, audio: wav(audio) }
+}
+
+/** la tavola viva: una tavola sola, la più forte del giorno, che si costruisce e poi resta viva per tutto il brano (i
+ *  livelli generati, shader, trame e figure, continuano a crescere e a respirare). È una modalità accanto al reel di più
+ *  tavole: con la genesi una tavola sola dura al più 5,6 s (durataTavola), qui il brano è suo e lungo quanto serve a viverla */
+async function reelViva(st0: AgentState, r: () => number, s: Sheet, parola: string, log: (m: string) => void): Promise<{ video: Blob; audio: Blob } | null> {
+  if (typeof VideoEncoder === 'undefined') return null
+  const st = st0 as ConMovimento
+  await loadLabFonts()
+  const vivi = s.layers.filter(l => l.genera).length, parole = s.layers.filter(l => l.meta?.text).reduce((a, l) => a + l.meta!.text.split(/\s+/).length, 0)
+  // quanto dura: il tempo di costruirla, di leggerla con calma e di vederla vivere (più a lungo se ha più livelli vivi)
+  const secondi = Math.round(Math.max(14, Math.min(28, 8 + parole * 0.35 + vivi * 1.5)))
+  const gusto = st.beat ?? (st.beat = { stili: [], pattern: [] })
+  let migliore: { audio: AudioBuffer; brano: Awaited<ReturnType<typeof suonaBeat>>['brano']; voto: number; stile: ReturnType<typeof scegliStile> } | null = null
+  for (let k = 0; k < 3; k++) {
+    const stile = scegliStile(gusto, r, st.day)
+    const b = await suonaBeat(stile, { seme: Math.floor(r() * 1e9), parola, secondi, memoria: gusto.pattern })
+    const o = ascoltaBeat(b.audio, b.brano.cassa, b.brano.rullante)
+    premiaStile(gusto, stile.id, Math.max(0, Math.min(1, (o.voto + 1) / 3)))
+    if (!migliore || o.voto > migliore.voto) migliore = { ...b, voto: o.voto, stile }
+  }
+  const { audio, brano, stile } = migliore!
+  gusto.pattern = [...gusto.pattern, brano.pattern].slice(-24)
+  ;(st as ConMovimento & { ultimoReelStile?: string }).ultimoReelStile = stile.id
+  const { giraTavole } = await import('./hands/animata')
+  // si costruisce nel primo terzo, i testi si scrivono, poi vive: la luce passa, la camera respira appena
+  const anim = { vita: 1, costruzione: 0.55, ordine: 'strati' as const, luce: 0.35 + r() * 0.3, camera: 0.2 + r() * 0.25, parole: 'scrive' as const, passaggio: 'dissolvenza' as const }
+  const video = await giraTavole({ fogli: [s], anim: [anim], brano }).catch(e => { log(`Tavola viva: ${e instanceof Error ? e.message : e}`); return null })
+  if (!(video instanceof Blob)) return null
+  ;(st0 as AgentState & { ultimoReelModo?: string }).ultimoReelModo = 'viva'
+  log(`Reel: la tavola viva (${Math.round(brano.durata)} s, ${vivi} livelli vivi): si costruisce, si legge e resta viva.`)
   return { video, audio: wav(audio) }
 }
 
