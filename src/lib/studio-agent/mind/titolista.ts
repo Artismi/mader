@@ -46,6 +46,13 @@ export function titoloDAutore(t: string | undefined, corpo: string | undefined, 
   if (!t) return null
   let orig = t.replace(/\s*(…|\.\.\.)\s*$/, '').trim()
   if (orig === orig.toUpperCase()) orig = cap(orig.toLowerCase())  // la cronaca scritta tutta maiuscola torna voce
+  // la frase intera come protagonista (come nelle tavole vere: «Ho trascinato chi pensa a «concetto» in biblioteca…»):
+  // la cronaca in grande, e sotto quello che c'era nel corpo
+  if (orig.length >= 26 && orig.length <= 150 && r() < 0.45) { const cc = corpo?.trim() ?? '', testa = orig.slice(0, 20).toLowerCase(), k = cc.toLowerCase().indexOf(testa)
+    // il corpo non ripete la frase: se la contiene, resta solo quello che viene dopo
+    let c: string | undefined = !cc || orig.toLowerCase().includes(cc.slice(0, 20).toLowerCase()) ? undefined : k >= 0 ? cc.slice(k).replace(/^[^?!.]*[?!.]?\s*/, '').trim() : cc
+    if (c && c.length < 12) c = undefined; if (c) c = cap(c)
+    return { titolo: fin(cap(orig)), corpo: c && c.length > 220 ? c.slice(0, 220).replace(/\s+\S*$/, '') + '…' : c, come: 'frase' } }
   const n = nodo(orig)
   if (!n || !n.a) return null
   const a = n.a.trim().toLowerCase(), b = n.b?.trim().toLowerCase()

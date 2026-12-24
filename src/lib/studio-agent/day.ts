@@ -983,7 +983,7 @@ async function episodioCuratoDentro(st: AgentState, r: () => number, hooks: DayH
       const base: Sheet = { ...sheet, layers: sheet.layers.filter(l => !loro.has(l.id)) }
       const voci = sedutiCur.filter(p => p.id !== saL?.chi.id).map(p => { const ab = (Vs as unknown as { ab: Record<string, { corpo?: Parameters<typeof manoGeni>[0] }> } | null)?.ab[p.id]; const g = ab?.corpo ? manoGeni(ab.corpo) as unknown as Record<string, number> : {}; return { nome: p.nome, o: (OS.ossessioni![p.id] ??= P2.ossessioneDi(p.id, g)) } })
       if (voci.length) log(`Al tavolo della pianta (${i + 1}): ${voci.map(v => `${v.nome} spinge per «${v.o.schema}»`).join(', ')}.`)
-      const E = await P2.componiPianta({ voci: voci.map(v => v.o), sheet: base, testi: testiP, stile: stileP, lay: Lcur.lay, linguaggio: Lcur.id, tono: tP, colori: coloriCur, r, recenti: schemiSeq, ossessione: oss, figure: dirCur.figure, maiuscolo: Lcur.tipo.maiuscolo, posto: { i, N: plan.schede.length }, motivo: motivoSerie })
+      const E = await P2.componiPianta({ voci: voci.map(v => v.o), sheet: base, testi: testiP, stile: stileP, lay: Lcur.lay, linguaggio: Lcur.id, tono: tP, colori: coloriCur, r, recenti: schemiSeq, ossessione: oss, figure: dirCur.figure, maiuscolo: Lcur.tipo.maiuscolo, posto: { i, N: plan.schede.length }, motivo: motivoSerie, griglia: R2.griglia === true })
       if (E) {
         sheet = Object.assign(E.sheet, RTp ? { testiRicetta: { ...RTp, ids: E.testi } } : {}); pianificata = true; schemiSeq.push(E.schema); motivoSerie ??= E.protagonista
         gestiCur.push({ tool: `pianta:${E.schema}`, params: { voto: +E.voto.toFixed(3), provate: E.provate.map(p => `${p.schema} ${p.voto}`).join(', ') }, kept: true, delta: 0 })

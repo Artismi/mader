@@ -133,22 +133,22 @@ function prepara(s: Sheet, W: number, H: number): { strati: Strato[]; carta: HTM
   return { strati, carta }
 }
 
-/** quanto dura una tavola: farsi (2.4–3.4 s, più strati più tempo) e leggersi (le sue parole, al passo di chi legge) */
+/** quanto dura una tavola: farsi (1.0–2.2 s, più strati più tempo) e leggersi (le sue parole, al passo di chi legge) */
 export function durataTavola(s: Sheet): number {
   const corpo = s.layers.filter(l => !l.meta?.text && !TESTO.test(l.kind)).length, parole = s.layers.filter(l => l.meta?.text).reduce((a, l) => a + l.meta!.text.split(/\s+/).filter(Boolean).length, 0)
-  return Math.max(3.6, Math.min(8, 2.4 + Math.min(1, corpo * 0.12) + 0.6 + parole * 0.22))
+  return Math.max(2.6, Math.min(5.6, 1.5 + Math.min(0.8, corpo * 0.1) + 0.3 + parole * 0.13))
 }
 
 /** i tempi di una tavola che dura D secondi: la costruzione nei primi 1.6–3.4 s, gruppo dopo gruppo (gli strati di un
  *  gruppo insieme, sfalsati); le parole quando le figure sono quasi fatte, svelte; poi la tavola resta, finita.
  *  Un disegno che si fa gesto per gesto (o un'arte impaginata che porta i suoi tempi) occupa quasi tutta la tavola */
 function programma(strati: Strato[], D: number) {
-  const cost = Math.max(1.6, Math.min(3.4, D * 0.55)), figure = strati.filter(s => !s.testo), parole = strati.filter(s => s.testo)
+  const cost = Math.max(1.0, Math.min(2.2, D * 0.45)), figure = strati.filter(s => !s.testo), parole = strati.filter(s => s.testo)
   const gruppi = [...new Set(figure.map(s => s.gruppo))], fF = parole.length ? 0.8 : 1, passo = cost * fF / Math.max(1, gruppi.length)
   figure.forEach(s => { const gi = gruppi.indexOf(s.gruppo), nel = figure.filter(x => x.gruppo === s.gruppo), j = nel.indexOf(s); s.t0 = gi * passo * 0.7 + j * Math.min(0.12, passo * 0.5 / nel.length); s.d = Math.max(0.7, passo * 1.6) })
   for (const s of figure) if (s.reg || s.lungo) { s.d = Math.max(2.2, D - s.t0 - Math.min(1.4, D * 0.18)) }
   let tp = cost * fF * 0.75
-  parole.forEach(s => { s.t0 = tp; s.d = Math.max(0.3, Math.min(1.2, s.parole * 0.07)); tp += s.d * 0.6 })
+  parole.forEach(s => { s.t0 = tp; s.d = Math.max(0.25, Math.min(0.8, s.parole * 0.045)); tp += s.d * 0.5 })
 }
 
 /** quando arriva ogni punto di uno strato che si disegna gesto per gesto (rifacendo i gesti a pezzi) */
@@ -210,8 +210,8 @@ export async function giraGenesi(o: { fogli: Sheet[]; durata: number; confini?: 
   // non uno zoom), e a ogni colpo di cassa, quando è fatta, le dà una spinta di un niente
   const out = document.createElement('canvas'); out.width = W; out.height = H; const go = out.getContext('2d')!
   const respiro = (t: number, i: number) => { const D = Math.max(0.5, fini[i] - inizi[i]), u = Math.min(1, Math.max(0, (t - inizi[i]) / D))
-    let k = 1 + 0.032 * (u * u * (3 - 2 * u)); const fatta = (t - inizi[i]) > Math.min(3.4, D * 0.55) + 0.4
-    if (fatta) { let ul = -1; for (const c of cassa) { if (c > t) break; ul = c } if (ul >= inizi[i]) k += 0.005 * Math.exp(-(t - ul) / (beat * 0.3)) }
+    let k = 1 + 0.06 * (u * u * (3 - 2 * u)); const fatta = (t - inizi[i]) > Math.min(2.2, D * 0.45) + 0.2
+    if (fatta) { let ul = -1; for (const c of cassa) { if (c > t) break; ul = c } if (ul >= inizi[i]) k += 0.014 * Math.exp(-(t - ul) / (beat * 0.25)) }
     return k }
   const posa = (t: number, i: number) => { const k = respiro(t, i); go.fillStyle = '#000'; go.fillRect(0, 0, W, H); go.imageSmoothingQuality = 'high'; go.drawImage(cv, (W - W * k) / 2, (H - H * k) / 2, W * k, H * k); return out }
   const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; const gt = tmp.getContext('2d')!

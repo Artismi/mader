@@ -59,16 +59,16 @@ function leggibile(s: Sheet): number {
 const conTempo = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>(ok => setTimeout(() => ok(null), ms))])
 
 // ── le dimensioni del lavoro: ognuno sente necessarie cose diverse (dai suoi geni) e guarda cosa manca alla tavola ──
-export type Dimensione = 'allineamento' | 'impaginazione' | 'contenuto' | 'testo' | 'carattere' | 'texture' | 'palette' | 'elemento'
+export type Dimensione = 'allineamento' | 'impaginazione' | 'contenuto' | 'testo' | 'carattere' | 'texture' | 'palette' | 'elemento' | 'campitura'
 const DIM: Dimensione[] = ['allineamento', 'impaginazione', 'contenuto', 'testo', 'carattere', 'texture', 'palette']
-const DETTO: Record<Dimensione, string> = { allineamento: 'gli allineamenti', impaginazione: "l'impaginazione", contenuto: 'il contenuto', testo: 'il testo', carattere: 'il carattere', texture: 'la materia', palette: 'la tavolozza', elemento: 'l\'elemento' }
+const DETTO: Record<Dimensione, string> = { allineamento: 'gli allineamenti', impaginazione: "l'impaginazione", contenuto: 'il contenuto', testo: 'il testo', carattere: 'il carattere', texture: 'la materia', palette: 'la tavolozza', elemento: 'l\'elemento', campitura: 'una campitura di colore' }
 function necessita(p: Seduto, v: Vista): Record<Dimensione, number> {
   const G = (k: string) => p.geni[k] ?? 0.5, x = (k: string) => (v as Record<string, number>)[k] ?? 0.5
   const affine: Record<string, number> = { allineamento: G('simmetria') * 0.8 + (1 - G('novita')) * 0.4, impaginazione: G('forza') * 0.7 + G('vuoto') * 0.4, contenuto: G('complessita') * 0.6 + G('novita') * 0.5,
     testo: G('testi'), carattere: G('testi') * 0.6 + G('novita') * 0.5, texture: G('complessita') * 0.7 + (1 - G('vuoto')) * 0.3, palette: G('contrasto') * 0.8 + G('novita') * 0.3 }
   const manca: Record<string, number> = { allineamento: Math.abs(x('terzi') - 0.5) + x('squilibrio') * 0.5, impaginazione: x('coperto') + Math.abs(x('vuoto') - 0.45), contenuto: Math.max(0, 0.5 - x('macchie')) + Math.max(0, 0.45 - x('dominio')),
     testo: Math.max(0, 0.8 - x('leggi')) + x('coperto') * 0.5, carattere: 0.25, texture: Math.max(0, 0.35 - x('rumore')) * 2 + Math.max(0, 0.4 - x('complessita')), palette: Math.abs(x('contrasto') - 0.6) }
-  return { ...Object.fromEntries(DIM.map(d => [d, (0.3 + affine[d]) * (0.35 + manca[d])])), elemento: (0.3 + G('complessita') * 0.5 + G('forza') * 0.4) * (0.35 + Math.max(0, 0.5 - x('macchie'))) } as Record<Dimensione, number>
+  return { ...Object.fromEntries(DIM.map(d => [d, (0.3 + affine[d]) * (0.35 + manca[d])])), elemento: (0.3 + G('complessita') * 0.5 + G('forza') * 0.4) * (0.35 + Math.max(0, 0.5 - x('macchie'))), campitura: (0.3 + G('contrasto') * 0.6 + G('novita') * 0.4) * (0.5 + Math.max(0, 0.6 - x('contrasto'))) } as Record<Dimensione, number>
 }
 const scat = (s: Sheet, l: Layer) => { const M = Math.min(s.W, s.H), k = l.scale * M / Math.max(l.canvas.width, l.canvas.height); return { w: l.canvas.width * k / s.W, h: l.canvas.height * k / s.H } }
 /** rifà un testo con un altro carattere, corpo, colore o maiuscolo, tenendo fermo l'angolo in alto a sinistra */
@@ -136,6 +136,21 @@ function mossa(d: Dimensione, s: Sheet, r: Rnd, colori: string[], facce: string[
         () => { const f = (dove && !TXT(dove) ? dove : princ); if (!f) return null; const b = f.blend === 'multiply' ? 'luminosity' : r() < 0.5 ? 'multiply' : 'hard-light'; return { s: { ...s, layers: L.map(l => l === f ? { ...l, blend: b as Layer['blend'] } : l) }, detto: `fa entrare la figura nel colore della carta (${b})`, tocca: [f.id] } },
       ]
       return pick(ops)() }
+    case 'campitura': {
+      // un pezzo di colore pieno che dialoga con la figura: il rettangolo, la banda in diagonale, il triangolo che sfuma
+      const sat = (c: string) => { const n = parseInt(c.slice(1, 7), 16), R = (n >> 16) / 255, G2 = (n >> 8 & 255) / 255, B = (n & 255) / 255, mx = Math.max(R, G2, B), mn = Math.min(R, G2, B); return mx ? (mx - mn) / mx * (0.4 + mx) : 0 }
+      const cand = colori.filter(c => /^#[0-9a-f]{6}/i.test(c) && c !== s.bg).sort((a, b) => sat(b) - sat(a)); if (!cand.length) return null
+      const c = pick(cand.slice(0, 2)), forma = pick(['rettangolo', 'rettangolo', 'banda', 'triangolo'] as const), M = Math.min(s.W, s.H)
+      const w = forma === 'banda' ? 1.5 : 0.28 + r() * 0.34, h = forma === 'banda' ? 0.07 + r() * 0.08 : 0.24 + r() * 0.32
+      const cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(w * s.W)); cv.height = Math.max(8, Math.round(h * s.H)); const g = cv.getContext('2d')!
+      if (forma === 'rettangolo') { g.fillStyle = c; g.fillRect(0, 0, cv.width, cv.height) }
+      else if (forma === 'banda') { const pad = cv.height * 0.25; g.filter = `blur(${Math.round(cv.height * 0.12)}px)`; g.fillStyle = c; g.fillRect(0, pad, cv.width, cv.height - pad * 2) }
+      else { const gr = g.createLinearGradient(0, cv.height, 0, 0); gr.addColorStop(0, c); gr.addColorStop(1, c + '00'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, cv.height); g.lineTo(cv.width / 2, 0); g.lineTo(cv.width, cv.height); g.closePath(); g.fill() }
+      const lato = r() < 0.5, x = forma === 'banda' ? 0.5 : lato ? 1 - w / 2 - 0.04 : w / 2 + 0.04, y = forma === 'banda' ? 0.3 + r() * 0.45 : 0.15 + r() * 0.6
+      const nuovo: Layer = { id: `camp${Math.floor(r() * 1e9)}`, kind: 'campitura', canvas: cv, x, y, scale: Math.max(cv.width, cv.height) / M, rot: forma === 'banda' ? (r() < 0.5 ? -1 : 1) * (0.35 + r() * 0.4) : 0, alpha: 0.85 + r() * 0.15, blend: r() < 0.7 ? 'source-over' : 'multiply', nudo: true }
+      const dietro = r() < 0.55, k = dietro ? Math.max(1, L.findIndex(l => !TXT(l) && l.kind !== 'fondo' && !/superficie|carta|velatura|grana|registro/.test(l.kind))) : Math.max(0, L.findIndex(TXT))
+      const N = L.slice(); N.splice(k < 0 ? N.length : k, 0, nuovo)
+      return { s: { ...s, layers: N }, detto: `ci mette ${forma === 'rettangolo' ? 'un rettangolo pieno' : forma === 'banda' ? 'una banda di colore in diagonale' : 'un triangolo che sfuma'} (${c}) ${dietro ? 'dietro la figura' : 'sopra la figura'}`, tocca: [nuovo.id] } }
     case 'elemento': {
       const e = L.find(l => l.id === su || l.id === (su ?? '').replace(/~+$/, '')) ?? princ; if (!e || TXT(e)) return null
       const nome = e.kind === 'disegno' ? 'il disegno' : `l'elemento «${(e.genera?.tool ?? e.kind).replace(/^[a-z]+:/, '')}»`, b0 = scat(s, e)
@@ -146,7 +161,7 @@ function mossa(d: Dimensione, s: Sheet, r: Rnd, colori: string[], facce: string[
         () => { const a = (r() - 0.5) * 0.5; return { s: { ...s, layers: L.map(l => l === e ? { ...l, rot: (l.rot ?? 0) + a } : l) }, detto: `ruota ${nome} di ${Math.round(Math.abs(a) * 57)}°`, tocca: [e.id] } },
         () => { const bl = pick(['multiply', 'screen', 'hard-light', 'difference', 'source-over', 'overlay'] as Layer['blend'][]); if (bl === e.blend) return null; return { s: { ...s, layers: L.map(l => l === e ? { ...l, blend: bl } : l) }, detto: `fonde ${nome} in ${bl}`, tocca: [e.id] } },
         () => { const c = document.createElement('canvas'); c.width = e.canvas.width; c.height = e.canvas.height; const g = c.getContext('2d')!; g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(e.canvas, 0, 0); return { s: { ...s, layers: L.map(l => l === e ? { ...l, canvas: c } : l) }, detto: `specchia ${nome}`, tocca: [e.id] } },
-        () => { const n = 1 + Math.floor(r() * 3), eco: Layer[] = []; const testi = L.filter(TXT).map(t => ({ t, b: scat(s, t) }))
+        () => { if (L.some(l => l.id.startsWith(`${e.id}-eco`))) return null; const n = 1 + Math.floor(r() * 3), eco: Layer[] = []; const testi = L.filter(TXT).map(t => ({ t, b: scat(s, t) }))
           for (let k = 0; k < n; k++) { const sc = e.scale * (0.18 + r() * 0.22); let x = 0.5, y = 0.5, ok = false
             for (let t = 0; t < 12 && !ok; t++) { x = cl(e.x + (r() - 0.5) * 0.75, 0.08, 0.92); y = cl(e.y + (r() - 0.5) * 0.75, 0.08, 0.92); const bw = b0.w * sc / e.scale / 2 + 0.03, bh = b0.h * sc / e.scale / 2 + 0.03
               ok = testi.every(({ t, b }) => Math.abs(x - t.x) > b.w / 2 + bw || Math.abs(y - t.y) > b.h / 2 + bh) }
@@ -278,7 +293,7 @@ export async function cantiere(o: {
     ...el.map((x, k) => ({ nome: k === 0 ? (x.l.kind === 'disegno' ? 'il disegno' : `la figura ${nomeEl(x.l)}`) : `l'elemento ${nomeEl(x.l)}`, dims: ['elemento' as Dimensione], su: x.l.id, affine: (p: Seduto) => G(p, 'forza') * (k === 0 ? 0.9 : 0.6) + G(p, 'complessita') * 0.5 })),
     { nome: 'la materia e il colore', dims: ['texture', 'palette'], affine: p => G(p, 'complessita') * 0.7 + G(p, 'contrasto') * 0.5 },
     { nome: "l'impaginazione", dims: ['impaginazione', 'allineamento'], affine: p => G(p, 'forza') * 0.5 + G(p, 'simmetria') * 0.6 + G(p, 'vuoto') * 0.3 },
-    { nome: "l'immaginazione", dims: ['contenuto'], affine: p => G(p, 'novita') * 0.9 + G(p, 'curiosita') * 0.6 },
+    { nome: "l'immaginazione", dims: ['contenuto', 'contenuto', 'campitura'], affine: p => G(p, 'novita') * 0.9 + G(p, 'curiosita') * 0.6 },
   ]
   const membri = new Map<string, Seduto[]>(CANTIERI.map(c => [c.nome, []]))
   for (const p of P) { const c = CANTIERI.map(c => ({ c, v: c.affine(p) + r() * 0.35 })).sort((a, b) => b.v - a.v)[0].c; membri.get(c.nome)!.push(p) }
@@ -333,7 +348,7 @@ export async function cantiere(o: {
       const bozzetti: { chi: Seduto; s: Sheet; st: Stato; passi: string[]; tocca: string[] }[] = []
       for (const p of disegnano) {
         let bs = gs, bst = gst; const passi: string[] = [], tocca: string[] = C.su ? [C.su] : []
-        const n = 2 + Math.floor(r() * 2)
+        const n = (C.nome === "l'immaginazione" ? 3 : 2) + Math.floor(r() * 2)
         for (let q = 0; q < n; q++) {
           const dims = rich.length && r() < 0.35 ? rich : C.dims, nec = necessita(p, bst.v)
           const tw = dims.reduce((a, d) => a + nec[d], 0); let u = r() * tw, dim = dims[0]; for (const d of dims) { u -= nec[d]; if (u <= 0) { dim = d; break } }

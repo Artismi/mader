@@ -293,7 +293,7 @@ export async function componiPianta(o: {
   sheet: Sheet; testi: Testi; stile: StileT; lay: string[]; linguaggio: string; tono: Tono; colori: string[]; r: Rnd
   n?: number; recenti?: Schema[]; ossessione?: Ossessione; figure?: number; maiuscolo?: boolean
   /** il posto nella serie (l'arco: apertura, sviluppo, chiusa) e il motivo che la serie porta con sé */
-  posto?: { i: number; N: number }; motivo?: HTMLCanvasElement; titolista?: boolean; velatura?: boolean; materia?: boolean; firma?: string; parolaChiave?: string
+  posto?: { i: number; N: number }; motivo?: HTMLCanvasElement; titolista?: boolean; velatura?: boolean; materia?: boolean; griglia?: boolean; firma?: string; parolaChiave?: string
   /** le ossessioni di chi siede al tavolo: ognuno spinge per il suo schema */
   voci?: Ossessione[]
 }): Promise<Esito | null> {
@@ -369,6 +369,8 @@ export async function componiPianta(o: {
   if ((o.recenti?.filter(k => k === 'costellazione').length ?? 0) >= 1) pesi.costellazione *= 0.4
   for (const k of o.recenti?.slice(-2) ?? []) pesi[k] *= 0.45 // la serie non ripete lo schema delle ultime tavole
   if (!o.testi.titolo) pesi.parola = 0
+  // la griglia di figure ripetute è spenta: si riaccende con l'interruttore (regia2.griglia), non con un'ossessione
+  if (o.griglia !== true) pesi.griglia = 0
   if (!comp.length) { pesi.sovrapposti *= 0.3 }
   const N = o.n ?? 8, scelte: Schema[] = []
   const tira = () => { const tot = SCHEMI.reduce((a, k) => a + pesi[k], 0); let v = r() * tot; for (const k of SCHEMI) { v -= pesi[k]; if (v <= 0) return k } return 'vuoto' as Schema }
