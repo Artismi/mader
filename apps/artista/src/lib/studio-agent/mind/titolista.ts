@@ -48,6 +48,10 @@ export function titoloDAutore(t: string | undefined, corpo: string | undefined, 
   if (orig === orig.toUpperCase()) orig = cap(orig.toLowerCase())  // la cronaca scritta tutta maiuscola torna voce
   // la frase intera come protagonista (come nelle tavole vere: «Ho trascinato chi pensa a «concetto» in biblioteca…»):
   // la cronaca in grande, e sotto quello che c'era nel corpo
+  // il titolo è una parola sola e il corpo ha una frase della misura giusta: la frase sale in grande, la parola resta nella testatina
+  { const f0 = corpo?.trim().match(/^[^?!.]*[?!.]/)?.[0]?.trim() ?? corpo?.trim() ?? ''
+    if (orig.length < 26 && f0.length >= 26 && f0.length <= 150 && r() < 0.45) { const resto = corpo!.trim().slice(f0.length).trim()
+      return { titolo: fin(cap(f0)), corpo: resto.length >= 12 ? cap(resto.length > 220 ? resto.slice(0, 220).replace(/\s+\S*$/, '') + '…' : resto) : undefined, come: 'frase' } } }
   if (orig.length >= 26 && orig.length <= 150 && r() < 0.45) { const cc = corpo?.trim() ?? '', testa = orig.slice(0, 20).toLowerCase(), k = cc.toLowerCase().indexOf(testa)
     // il corpo non ripete la frase: se la contiene, resta solo quello che viene dopo
     let c: string | undefined = !cc || orig.toLowerCase().includes(cc.slice(0, 20).toLowerCase()) ? undefined : k >= 0 ? cc.slice(k).replace(/^[^?!.]*[?!.]?\s*/, '').trim() : cc
